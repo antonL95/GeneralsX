@@ -82,7 +82,7 @@ const CacheEntry *ShaderLibrary::store(const CacheKey &key, std::optional<Transl
 	}
 	++m_stats.built;
 	m_dirty = true;
-	return &m_cache.insert(key, CacheEntry{std::move(*translation), {}});
+	return &m_cache.insert(key, CacheEntry{std::move(*translation), {}, key});
 }
 
 const CacheEntry *ShaderLibrary::entryFor(const std::function<CacheKey(SpirvWriter)> &keyFor, std::string_view labelKind, uint64_t labelHash,

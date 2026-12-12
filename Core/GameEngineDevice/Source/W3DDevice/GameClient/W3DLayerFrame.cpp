@@ -39,7 +39,8 @@ W3DLayerFrame::W3DLayerFrame(std::unique_ptr<Render::Device> device, bool liveDe
 		Post->Set_Lookup_Effect_Loader([] { return RetailFX::loadEffectFile("shaders/compiled/postfx_lookuptable.fxo"); });
 		Cache = std::make_unique<W3DLayerRenderCache>(*Layer);
 		ShadowCasters = std::make_unique<W3DLayerShadows>(*Layer, *Mirrors, *Cache);
-		MeshDraw = std::make_unique<W3DLayerMeshDraw>(*Layer, *BufferTwins, *Mirrors, *Cache, liveDefaultMesh, NativeWorld);
+		MeshDraw = std::make_unique<W3DLayerMeshDraw>(*Layer, *BufferTwins, *Mirrors, *Cache,
+			ShadowCasters->Palette_Cache(), liveDefaultMesh, NativeWorld);
 		TerrainScene = std::make_unique<W3DLayerTerrainScene>(*Layer, *BufferTwins, *Mirrors, *Cache);
 	}
 }

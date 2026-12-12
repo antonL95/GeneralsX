@@ -6,24 +6,25 @@
 
 namespace Render
 {
-namespace
-{
-constexpr std::uint32_t RegisterBytes = 16;
 
-bool Equal_Textures(const MeshRunState &a, const MeshRunState &b)
+static bool Equal_Textures(const MeshRunState &a, const MeshRunState &b)
 {
 	return std::equal(a.textures.begin(), a.textures.end(), b.textures.begin(), [](const auto &x, const auto &y) {
 		return x.texture.value == y.texture.value && x.sampler.value == y.sampler.value;
 	});
 }
 
-bool Equal_State(const MeshRunState &a, const MeshRunState &b)
+bool Same_Mesh_Run_State(const MeshRunState &a, const MeshRunState &b)
 {
 	return a.pipeline.value == b.pipeline.value && a.instancedPipeline.value == b.instancedPipeline.value &&
 		a.stencilReference == b.stencilReference && a.viewport.x == b.viewport.x && a.viewport.y == b.viewport.y &&
 		a.viewport.width == b.viewport.width && a.viewport.height == b.viewport.height &&
 		a.viewport.minDepth == b.viewport.minDepth && a.viewport.maxDepth == b.viewport.maxDepth && Equal_Textures(a, b);
 }
+
+namespace
+{
+constexpr std::uint32_t RegisterBytes = 16;
 
 bool Equal_Shared(const std::vector<std::uint8_t> &a, std::span<const std::uint8_t> b,
 	std::span<const MeshRunRegisters> instanced)
@@ -99,7 +100,7 @@ std::span<std::uint8_t> MeshRuns::Vertex_Target(std::uint32_t count, std::uint32
 bool MeshRuns::Joins_Pass(const Run &run, const MeshRunDraw &draw) const
 {
 	const std::uint32_t instanceBytes = Instance_Bytes(draw.vertexInstance, draw.pixelInstance);
-	if (!Equal_State(run.state, draw.state))
+	if (!Same_Mesh_Run_State(run.state, draw.state))
 		return false;
 	if (instanceBytes && (!draw.state.instancedPipeline ||
 			std::uint64_t(m_run.draws + 1) * instanceBytes > m_limits.instanceRunBytes))

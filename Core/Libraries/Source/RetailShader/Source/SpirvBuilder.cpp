@@ -99,6 +99,11 @@ Id Module::typeArray(Id element, uint32_t length)
 	return declared(Op::TypeArray, {element, constantUint(length)});
 }
 
+Id Module::typeRuntimeArray(Id element)
+{
+	return declared(Op::TypeRuntimeArray, {element});
+}
+
 Id Module::typeStruct(const std::vector<Id> &members)
 {
 	const Id id = newId();

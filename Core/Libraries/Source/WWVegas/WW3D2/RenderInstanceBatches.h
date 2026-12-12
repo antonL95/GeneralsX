@@ -1,0 +1,60 @@
+#pragma once
+
+#include "RenderMeshRuns.h"
+#include "RenderStaticMeshes.h"
+
+#include <optional>
+#include <unordered_map>
+
+namespace Render
+{
+
+struct InstanceDraw
+{
+	MeshRunState state;
+	const StaticMesh *mesh = nullptr;
+	std::uint32_t firstIndex = 0;
+	std::uint32_t indexCount = 0;
+	std::span<const std::uint8_t> vertexUniforms, pixelUniforms;
+	std::span<const float> vertexInstance, pixelInstance;
+	std::optional<std::uint32_t> palette;
+	bool ordered = false;
+};
+
+struct InstanceBatchCounters
+{
+	std::uint32_t instances = 0;
+	std::uint32_t draws = 0;
+	std::uint32_t refused = 0;
+};
+
+bool Add_Skin_Stream(VertexLayoutDesc &layout);
+
+class InstanceBatches
+{
+public:
+	bool Append(const InstanceDraw &draw);
+	bool Flush(Device &device, const StorageBinding &palettes);
+	void Clear();
+	const InstanceBatchCounters &Counters() const { return Stats; }
+	void Reset_Counters() { Stats = {}; }
+
+private:
+	struct Batch
+	{
+		MeshRunState state;
+		StaticMesh mesh;
+		std::uint32_t firstIndex, indexCount;
+		std::vector<std::uint8_t> vertexUniforms, pixelUniforms;
+		std::vector<float> vertexRecords, pixelRecords;
+		std::size_t vertexSize, pixelSize;
+		bool skinned;
+		std::uint32_t members = 0;
+	};
+
+	std::vector<Batch> Pending;
+	std::unordered_map<const StaticMesh *, std::vector<std::size_t>> Open;
+	InstanceBatchCounters Stats;
+};
+
+}

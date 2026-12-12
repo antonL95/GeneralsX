@@ -331,7 +331,9 @@ TEST(RetailShaderInstanceRegisters, ListsSelectedEffectPrograms)
 				translation->shaderInterface.instanceRefusal.c_str(), names.c_str());
 			EXPECT_TRUE(translation->shaderInterface.instanceRefusal.empty()) << array;
 			if (vertex)
+			{
 				EXPECT_GT(translation->shaderInterface.instanceSlots, 0u) << array;
+			}
 		}
 	}
 }

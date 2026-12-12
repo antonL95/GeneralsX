@@ -107,7 +107,19 @@ void Analysis::selectInstanceRegisters()
 	const InstanceRegisters &requested = m_options.instance;
 	if (!requested.requested())
 		return;
-	if (!m_shader.pixel && m_inputs.count(instanceIndexLocation))
+	if (!m_shader.pixel && requested.skinned)
+	{
+		for (unsigned reg = skinFirstLocation; reg < skinFirstLocation + skinLocationCount; ++reg)
+		{
+			if (!m_inputs.count(reg))
+				continue;
+			m_interface.instanceRefusal = "the program declares or reads v" + std::to_string(reg);
+			return;
+		}
+		m_interface.skinned = true;
+	}
+	m_interface.instanceStorage = requested.storage || m_interface.skinned;
+	if (!m_shader.pixel && !m_interface.instanceStorage && m_inputs.count(instanceIndexLocation))
 	{
 		m_interface.instanceRefusal = "the program declares v15";
 		return;
@@ -135,7 +147,7 @@ void Analysis::selectInstanceRegisters()
 				m_interface.instanceRegisters.reset(reg);
 		m_interface.instanceSlots = static_cast<uint32_t>(m_interface.instanceRegisters.count());
 	}
-	m_interface.instanceIndex = m_interface.instanceSlots != 0 || (!m_shader.pixel && requested.forwardIndex);
+	m_interface.instanceIndex = m_interface.instanceRecordSlots() != 0 || (!m_shader.pixel && requested.forwardIndex);
 }
 
 void Analysis::declare(const Instruction &instruction)

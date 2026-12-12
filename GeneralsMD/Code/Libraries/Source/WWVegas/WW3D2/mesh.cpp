@@ -955,6 +955,7 @@ void MeshClass::Render(RenderInfoClass & rinfo)
 			** If the rendering context specifies procedural material passes, register them
 			** for rendering
 			*/
+			HasSkinMaterialPass = rinfo.Additional_Pass_Count() != 0;
 			for (int i=0; i<rinfo.Additional_Pass_Count(); i++) {
 
 				MaterialPassClass * matpass = rinfo.Peek_Additional_Pass(i);

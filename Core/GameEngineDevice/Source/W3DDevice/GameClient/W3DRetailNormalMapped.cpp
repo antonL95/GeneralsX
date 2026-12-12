@@ -1,6 +1,6 @@
 #include "W3DDevice/GameClient/RetailEffectInput.h"
 
-#include "Common/PosePrepass.h"
+#include "WW3D2/RenderSkinGeometry.h"
 #include "Common/ThingTemplate.h"
 #include "GameClient/Drawable.h"
 #include "GameClient/DrawableInfo.h"
@@ -33,6 +33,7 @@
 #include <atomic>
 #include <cstdio>
 #include <cstdlib>
+#include <cstring>
 #include <memory>
 #include <set>
 #include <tuple>
@@ -65,6 +66,12 @@ struct PackedMesh
 	} source;
 	std::vector<NormalMappedVertex> vertices;
 	std::vector<uint32_t> indices;
+	struct Skin
+	{
+		std::vector<Matrix3D> bindTransforms;
+		std::shared_ptr<const Render::SkinGeometry> geometry;
+	};
+	std::vector<Skin> skins;
 	std::uint64_t serial = 0;
 	std::uint64_t generation = 0;
 };
@@ -109,18 +116,6 @@ namespace
 {
 
 constexpr auto normalMappedEffect = "shaders/compiled/normalmapped.fxo";
-
-struct PreparedSkin
-{
-	MeshClass *mesh;
-	const PackedMesh *geometry;
-	std::uint64_t generation;
-	std::size_t offset;
-};
-
-std::vector<PreparedSkin> preparedSkins;
-std::vector<std::size_t> preparedSkinMeshes;
-std::vector<NormalMappedVertex> preparedSkinVertices;
 
 const HTreeClass *skinTree(const MeshClass &mesh, const MeshModelClass &model, std::size_t count)
 {
@@ -179,63 +174,6 @@ void composeSkin(MeshClass &mesh, const HTreeClass &tree, const PackedMesh &geom
 	}
 }
 
-std::span<const NormalMappedVertex> preparedSkin(const MeshClass &mesh, const PackedMesh &geometry)
-{
-	auto found = std::ranges::lower_bound(preparedSkins, &mesh, std::less<const MeshClass *>(), &PreparedSkin::mesh);
-	for (; found != preparedSkins.end() && found->mesh == &mesh; ++found)
-		if (found->geometry == &geometry && found->generation == geometry.generation)
-			return {preparedSkinVertices.data() + found->offset, geometry.vertices.size()};
-	return {};
-}
-
-void composePreparedSkins(std::size_t first, std::size_t last)
-{
-	for (std::size_t i = first; i < last; ++i)
-	{
-		auto &skin = preparedSkins[i];
-		const auto count = skin.geometry->vertices.size();
-		const auto *tree = skinTree(*skin.mesh, *skin.mesh->Peek_Model(), count);
-		if (tree)
-			composeSkin(*skin.mesh, *tree, *skin.geometry, {preparedSkinVertices.data() + skin.offset, count});
-		else
-			skin.generation = 0;
-	}
-}
-
-void prepareSkinVertices(const std::vector<MeshClass *> &skins)
-{
-	std::size_t total = 0;
-	preparedSkinMeshes.clear();
-	for (MeshClass *mesh : skins)
-	{
-		auto *model = mesh->Peek_Model();
-		const auto count = static_cast<std::size_t>(model->Get_Vertex_Count());
-		const auto first = preparedSkins.size();
-		DX8PolygonRendererListIterator renderers(&model->Peek_Polygon_Renderers());
-		for (; !renderers.Is_Done(); renderers.Next())
-		{
-			const auto *geometry = renderers.Peek_Obj()->Effect_Mesh().get();
-			if (!geometry || geometry->vertices.size() != count)
-				continue;
-			preparedSkins.push_back({mesh, geometry, geometry->generation, total});
-			total += count;
-		}
-		if (preparedSkins.size() == first)
-			continue;
-		preparedSkinMeshes.push_back(first);
-		const auto *container = model->Peek_Second_Skin_Influences() ? mesh->Get_Container() : nullptr;
-		if (container && container->Get_HTree())
-			container->Get_HTree()->Get_Bind_Pose();
-	}
-	preparedSkinVertices.resize(total);
-	TheClientJobs().parallelFor(preparedSkinMeshes.size(), 4, [](std::size_t begin, std::size_t end) {
-		for (std::size_t mesh = begin; mesh < end; ++mesh)
-			composePreparedSkins(preparedSkinMeshes[mesh],
-				mesh + 1 < preparedSkinMeshes.size() ? preparedSkinMeshes[mesh + 1] : preparedSkins.size());
-	});
-	RenderStats::instance().verticesPrepared.fetch_add(total, std::memory_order_relaxed);
-}
-
 class NormalMappedRuntime : public DX8_CleanupHook
 {
 public:
@@ -285,6 +223,7 @@ bool fillMesh(MeshModelClass &model, const W3dFx::Mesh *fx, PackedMesh &geometry
 	if (source == geometry.source)
 		return true;
 	geometry.source = {};
+	geometry.skins.clear();
 	geometry.vertices.clear();
 	geometry.vertices.reserve(vertexCount);
 	for (Int i = 0; i < vertexCount; ++i)
@@ -319,6 +258,59 @@ bool fillMesh(MeshModelClass &model, const W3dFx::Mesh *fx, PackedMesh &geometry
 	return true;
 }
 
+std::optional<EffectSkinSource> prepareEffectSkin(const MeshClass &mesh, MeshModelClass &model, PackedMesh &geometry)
+{
+	const auto *container = mesh.Get_Container();
+	const auto *tree = container ? container->Get_HTree() : nullptr;
+	if (!tree || tree->Num_Pivots() <= 0)
+		return std::nullopt;
+	const auto count = geometry.vertices.size();
+	const auto *influences = model.Peek_Second_Skin_Influences();
+	const auto *bind = influences && geometry.source.fx ? &tree->Get_Bind_Pose() : nullptr;
+	const auto sameBind = [bind](const PackedMesh::Skin &cached) {
+		if (!bind)
+			return cached.bindTransforms.empty();
+		return cached.bindTransforms.size() == bind->Transforms.size() &&
+			std::memcmp(cached.bindTransforms.data(), bind->Transforms.data(),
+				cached.bindTransforms.size() * sizeof(Matrix3D)) == 0;
+	};
+	for (const auto &cached : geometry.skins)
+		if (sameBind(cached))
+			return EffectSkinSource{tree, cached.geometry};
+
+	const auto array = [count]<typename T>(const T *data) {
+		return data ? std::span(data, count) : std::span<const T>{};
+	};
+	Render::SkinSource input;
+	input.positions = array(model.Get_Vertex_Array());
+	input.normals = array(model.Get_Vertex_Normal_Array());
+	input.positions1 = array(model.Peek_Second_Skin_Positions());
+	input.normals1 = array(model.Peek_Second_Skin_Normals());
+	input.influences = array(influences);
+	input.boneLinks = array(model.Get_Vertex_Bone_Links());
+	std::vector<Vector3> tangents, binormals;
+	if (bind)
+	{
+		tangents.reserve(count);
+		binormals.reserve(count);
+		for (const auto &vertex : geometry.vertices)
+		{
+			tangents.emplace_back(vertex.tangent[0], vertex.tangent[1], vertex.tangent[2]);
+			binormals.emplace_back(vertex.bitangent[0], vertex.bitangent[1], vertex.bitangent[2]);
+		}
+		input.tangents = tangents;
+		input.binormals = binormals;
+		input.bindTransforms = bind->Transforms;
+		input.bindInverses = bind->Inverses;
+	}
+	auto skin = Render::Build_Skin_Geometry(input);
+	if (!skin)
+		return std::nullopt;
+	auto owned = std::make_shared<const Render::SkinGeometry>(std::move(*skin));
+	geometry.skins.push_back({bind ? bind->Transforms : std::vector<Matrix3D>{}, owned});
+	return EffectSkinSource{tree, std::move(owned)};
+}
+
 std::optional<unsigned> selectMaterial(MeshModelClass &model, const W3dFx::Mesh &fx, unsigned pass,
 	const VertexMaterialClass *vertexMaterial)
 {
@@ -347,11 +339,8 @@ std::span<const NormalMappedVertex> poseMesh(MeshClass &mesh, const PackedMesh &
 		return geometry.vertices;
 
 	const auto count = geometry.vertices.size();
-	const auto prepared = preparedSkin(mesh, geometry);
-	if (!prepared.empty() && destination.size() != count)
-		return prepared;
-	const auto *tree = prepared.empty() ? skinTree(mesh, model, count) : nullptr;
-	if (prepared.empty() && !tree)
+	const auto *tree = skinTree(mesh, model, count);
+	if (!tree)
 		return {};
 
 	if (destination.size() != count)
@@ -359,13 +348,8 @@ std::span<const NormalMappedVertex> poseMesh(MeshClass &mesh, const PackedMesh &
 		runtime->posed.resize(count);
 		destination = runtime->posed;
 	}
-	if (!prepared.empty())
-		std::copy(prepared.begin(), prepared.end(), destination.begin());
-	else
-	{
-		RenderStats::instance().verticesInline.fetch_add(count, std::memory_order_relaxed);
-		composeSkin(mesh, *tree, geometry, destination);
-	}
+	RenderStats::instance().verticesInline.fetch_add(count, std::memory_order_relaxed);
+	composeSkin(mesh, *tree, geometry, destination);
 	return destination;
 }
 
@@ -503,7 +487,8 @@ bool drawEffectPass(
 	const Matrix4x4 *viewOverride = nullptr,
 	RigidMeshObserver *heldObserver = nullptr,
 	const RigidMeshDraw *heldDraw = nullptr,
-	std::shared_ptr<const NativePass::PreparedSortedDraw> *preparedSorted = nullptr)
+	std::shared_ptr<const NativePass::PreparedSortedDraw> *preparedSorted = nullptr,
+	const EffectSkinSource *skin = nullptr)
 {
 	const char *label = normalMapped ? "NormalMapped Default_M" : "DefaultW3D Default";
 	NativePass *pass = ensureRetailPass(device, normalMapped, label);
@@ -641,7 +626,7 @@ bool drawEffectPass(
 					name == "ShroudTexture" ? layerTextures->shroud :
 					name == "CloudTexture" ? layerTextures->cloud : nullptr;
 				return texture ? texture->Peek_D3D_Base_Texture() : nullptr;
-			}, &params};
+			}, &params, skin};
 	}
 	const bool layerShadowReady = !layer || !useShadows || layer->Effect_Shadow_Ready(shadow);
 	const auto draw = [&](NativePass &effectPass, bool shadowPass = false, bool layerOnly = false) {
@@ -661,6 +646,8 @@ bool drawEffectPass(
 	const bool shadowPair = useShadows && shadowedPass && runtime->composite;
 	bool drewShadows = false;
 	bool drawn = false;
+	if (skin && !replace)
+		return false;
 	if (replace)
 	{
 		if (shadowPair && layerShadowReady)
@@ -675,6 +662,8 @@ bool drawEffectPass(
 	}
 	if (!drawn)
 	{
+		if (skin)
+			return false;
 		drewShadows = shadowPair && draw(*shadowedPass, true) && draw(*runtime->composite, true);
 		drawn = drewShadows || draw(*pass);
 	}
@@ -905,10 +894,14 @@ bool drawRetailMesh(MeshClass &mesh, TextureClass *diffuse, TextureClass *second
 			static_cast<unsigned>(geometry.vertices.size()), static_cast<unsigned>(geometry.indices.size()));
 	}
 	auto *layer = Layer_Mesh_Observer_For_Draw();
+	const bool skinned = model.Get_Flag(MeshGeometryClass::SKIN);
+	const auto gpuSkin = skinned && cacheable && !useSorting && model.Get_Pass_Count() == 1 &&
+		!mesh.Has_Skin_Overlay() && layer && layer->Replaces_Retail_Mesh()
+		? prepareEffectSkin(mesh, model, geometry) : std::nullopt;
 	const bool shadowPass = normalMapped && !alphaBlend && material.technique == 2 && TheRetailTerrainShadow;
-	const auto target = layer && !useSorting && !shadowPass && model.Get_Flag(MeshGeometryClass::SKIN)
+	const auto target = layer && !gpuSkin && !useSorting && !shadowPass && skinned
 		? layer->Effect_Vertex_Target(geometry.vertices.size()) : std::span<NormalMappedVertex>{};
-	const auto vertices = poseMesh(mesh, geometry, target);
+	auto vertices = gpuSkin ? std::span<const NormalMappedVertex>(geometry.vertices) : poseMesh(mesh, geometry, target);
 	if (vertices.empty())
 	{
 		if (useSorting)
@@ -962,6 +955,8 @@ bool drawRetailMesh(MeshClass &mesh, TextureClass *diffuse, TextureClass *second
 
 	if (useSorting)
 	{
+		if (skinned && layer)
+			layer->Skin_Fallback(meshPass, "sorted");
 		DynamicVBAccessClass vb(BUFFER_TYPE_DYNAMIC_SORTING, dynamic_fvf_type, static_cast<unsigned short>(vertices.size()));
 		{
 			DynamicVBAccessClass::WriteLockClass lock(&vb);
@@ -1046,7 +1041,6 @@ bool drawRetailMesh(MeshClass &mesh, TextureClass *diffuse, TextureClass *second
 		return true;
 	}
 
-	const bool skinned = model.Get_Flag(MeshGeometryClass::SKIN);
 	const char *writer = skinned ? "effect-mesh-skinned" : cacheable ? "effect-mesh-rigid" : "effect-mesh-rigid-temporary";
 	auto *observer = skinned ? nullptr : drawObserver();
 	RigidMeshDraw rigid;
@@ -1056,7 +1050,8 @@ bool drawRetailMesh(MeshClass &mesh, TextureClass *diffuse, TextureClass *second
 		rigid = {geometry.serial, geometry.generation, mesh.Get_Name(), vertices, geometry.indices};
 		held = observer->Rigid_Prepare(rigid);
 	}
-	const bool drawn = drawEffectPass(
+	const auto render = [&](const EffectSkinSource *skin) {
+		return drawEffectPass(
 		device,
 		normalMapped,
 		&material,
@@ -1087,7 +1082,18 @@ bool drawRetailMesh(MeshClass &mesh, TextureClass *diffuse, TextureClass *second
 		writer,
 		nullptr,
 		held ? observer : nullptr,
-		held ? &rigid : nullptr);
+		held ? &rigid : nullptr,
+		nullptr,
+		skin);
+	};
+	bool drawn = render(gpuSkin ? &*gpuSkin : nullptr);
+	if (skinned && layer && (!gpuSkin || !drawn))
+		layer->Skin_Fallback(meshPass, mesh.Has_Skin_Overlay() ? "overlay" : "effect");
+	if (!drawn && gpuSkin)
+	{
+		vertices = poseMesh(mesh, geometry, {});
+		drawn = !vertices.empty() && render(nullptr);
+	}
 	if (drawn && observer && !cacheable)
 		observer->Rigid_Temporary_Drawn((vertices.size() * sizeof(vertices[0])) + (geometry.indices.size() * sizeof(geometry.indices[0])));
 	if (drawn && skinned)
@@ -1107,34 +1113,16 @@ void prepareRetailMeshPasses()
 	ensureRetailShadowPasses(device);
 }
 
-void prepareSkinPoses(std::vector<MeshClass *> &skins, bool needNormals)
-{
-	preparedSkins.clear();
-	if (MeshClass::Counting_Skin_Work())
-		return;
-	std::erase_if(skins, [](MeshClass *mesh) {
-		auto *model = mesh->Peek_Model();
-		return !model || !model->Get_Flag(MeshGeometryClass::SKIN);
-	});
-	for (MeshClass *mesh : skins)
-		mesh->Peek_Model()->Get_Vertex_Normal_Array();
-	RenderStats::instance().posesPrepared.fetch_add(preparePoses(TheClientJobs(), skins, needNormals, RenderStats::instance().poseJobs), std::memory_order_relaxed);
-	if (needNormals)
-		prepareSkinVertices(skins);
-}
-
 void installRetailMeshDraw()
 {
 	DX8TextureCategoryClass::Set_Effect_Draw(drawRetailMesh);
 	SortingRendererClass::Set_Effect_Draw(drawSortedRetailMeshes);
-	DX8MeshRendererClass::Set_Pose_Prepare(prepareSkinPoses);
 }
 
 void removeRetailMeshDraw()
 {
 	DX8TextureCategoryClass::Set_Effect_Draw(nullptr);
 	SortingRendererClass::Set_Effect_Draw(nullptr);
-	DX8MeshRendererClass::Set_Pose_Prepare(nullptr);
 	runtime.reset();
 }
 

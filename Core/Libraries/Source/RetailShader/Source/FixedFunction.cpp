@@ -56,7 +56,9 @@ public:
 		for (uint32_t index = 0; index < FixedRegister::vertexCount; ++index)
 			m_interface.instanceRegisters.set(index, instance.floats.test(index));
 		m_interface.instanceSlots = static_cast<uint32_t>(m_interface.instanceRegisters.count());
-		m_interface.instanceIndex = m_interface.instanceSlots != 0;
+		m_interface.skinned = instance.skinned;
+		m_interface.instanceStorage = instance.storage || instance.skinned;
+		m_interface.instanceIndex = m_interface.instanceRecordSlots() != 0;
 	}
 
 	Translation run()
@@ -64,6 +66,8 @@ public:
 		const bool screen = m_key.position == PositionKind::Screen;
 		if (screen && m_key.lighting)
 			throw std::runtime_error("lighting with pretransformed vertices");
+		if (m_interface.skinned && (screen || m_key.texcoordSizes[6] || m_key.texcoordSizes[7]))
+			throw std::runtime_error("fixed function vertex layout cannot use the skin inputs");
 		std::string out = "#version 450\n" + Glsl::uniformBlock(false, FixedRegister::vertexCount, 0, m_key.clipPlanes);
 		addInput(out, positionLocation, screen ? UsagePositionT : UsagePosition, 0, "position");
 		if (m_key.normal)
@@ -81,9 +85,12 @@ public:
 		}
 		if (m_interface.instanceIndex)
 		{
-			out += "layout(location = " + text(instanceIndexLocation) + ") in vec4 in_instance;\n";
-			out += Glsl::instanceBlock(false, m_instance.blockRegisters) + "uint gx_instance;\n";
+			if (!m_interface.instanceStorage)
+				out += "layout(location = " + text(instanceIndexLocation) + ") in vec4 in_instance;\n";
+			out += Glsl::instanceBlock(false, m_instance.blockRegisters, m_interface.instanceStorage) + "uint gx_instance;\n";
 		}
+		if (m_interface.skinned)
+			out += Glsl::skinInputs() + Glsl::skinFunction(m_interface.instanceRecordSlots());
 		out += "invariant gl_Position;\n";
 		if (m_key.clipPlanes)
 			out += Glsl::clipDistanceOutput();
@@ -94,9 +101,11 @@ public:
 			const uint32_t index = location == varyingFog ? 0 : location >= varyingColor ? location - varyingColor : location;
 			m_interface.varyings.push_back({location, usage, index});
 		}
-		out += "void main()\n{\n\tvec4 position = in_position;\n";
+		out += "void main()\n{\n";
 		if (m_interface.instanceIndex)
-			out += "\tgx_instance = uint(in_instance.x);\n";
+			out += m_interface.instanceStorage ? "\tgx_instance = uint(gl_InstanceIndex);\n" : "\tgx_instance = uint(in_instance.x);\n";
+		out += "\tvec4 position = " +
+			(m_interface.skinned ? Glsl::skinInput("in_position", UsagePosition, 0) : std::string("in_position")) + ";\n";
 		out += "\tvec4 diffuse = " + std::string(m_key.diffuse ? "in_diffuse" : "vec4(1.0)") + ";\n";
 		out += "\tvec4 specular = " + std::string(m_key.specular ? "in_specular" : "vec4(0.0)") + ";\n";
 		if (screen)
@@ -111,8 +120,11 @@ public:
 			out += "\tposition.w = 1.0;\n\tvec4 eye = " + transform("position", FixedRegister::worldView) + ";\n";
 			if (m_key.normal)
 			{
-				out += "\tvec3 normal = vec3(dot(in_normal.xyz, " + reg(FixedRegister::normalMatrix) + ".xyz), dot(in_normal.xyz, " +
-					reg(FixedRegister::normalMatrix + 1) + ".xyz), dot(in_normal.xyz, " + reg(FixedRegister::normalMatrix + 2) +
+				const std::string normal = m_interface.skinned ? "gx_normal" : "in_normal";
+				if (m_interface.skinned)
+					out += "\tvec4 gx_normal = " + Glsl::skinInput("in_normal", UsageNormal, 0) + ";\n";
+				out += "\tvec3 normal = vec3(dot(" + normal + ".xyz, " + reg(FixedRegister::normalMatrix) + ".xyz), dot(" + normal + ".xyz, " +
+					reg(FixedRegister::normalMatrix + 1) + ".xyz), dot(" + normal + ".xyz, " + reg(FixedRegister::normalMatrix + 2) +
 					".xyz));\n";
 				if (m_key.normalizeNormals)
 					out += "\tnormal = length(normal) > 0.0 ? normalize(normal) : normal;\n";
@@ -140,7 +152,7 @@ private:
 	{
 		if (!m_interface.instanceRegisters.test(index))
 			return "U.c[" + text(index) + "]";
-		return "I.regs[gx_instance * " + text(m_interface.instanceSlots) + "u + " + text(m_interface.instanceSlot(index)) + "u]";
+		return "I.regs[gx_instance * " + text(m_interface.instanceRecordSlots()) + "u + " + text(m_interface.instanceSlot(index)) + "u]";
 	}
 
 	std::string transform(const std::string &vector, uint32_t first) const

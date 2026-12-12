@@ -323,6 +323,8 @@ public:
 		for (uint32_t index = 0; index < FixedRegister::vertexCount; ++index)
 			m_selected.instanceRegisters.set(index, instance.floats.test(index));
 		m_selected.instanceSlots = static_cast<uint32_t>(m_selected.instanceRegisters.count());
+		m_selected.skinned = instance.skinned;
+		m_selected.instanceStorage = instance.storage || instance.skinned;
 	}
 
 	std::vector<uint32_t> run()
@@ -339,8 +341,9 @@ public:
 		const Id voidType = m_module.typeVoid();
 		const Id main = m_module.beginFunction(voidType, m_module.typeFunction(voidType, {}));
 		m_module.label();
-		if (m_selected.instanceSlots)
-			m_instanceIndex = m_module.op(Op::ConvertFToU, m_uint, {component(input(instanceIndexLocation), 0)});
+		if (m_selected.instanceRecordSlots())
+			m_instanceIndex = m_selected.instanceStorage ? load(m_builtinInstance, m_uint) :
+				m_module.op(Op::ConvertFToU, m_uint, {component(input(instanceIndexLocation), 0)});
 		const Id position = input(positionLocation);
 		m_diffuse = m_key.diffuse ? input(diffuseLocation) : splatConstant(1.0f);
 		m_specular = m_key.specular ? input(specularLocation) : splatConstant(0.0f);
@@ -363,6 +366,8 @@ private:
 	{
 		if (screen && m_key.lighting)
 			throw Unsupported("fixed function lighting with pretransformed vertices");
+		if (m_selected.skinned && (screen || m_key.texcoordSizes[6] || m_key.texcoordSizes[7]))
+			throw Unsupported("fixed function vertex layout cannot use the skin inputs");
 		if (m_key.pointSize)
 			throw Unsupported("fixed function point size");
 		if (m_key.specular)
@@ -403,11 +408,16 @@ private:
 			addInput(diffuseLocation);
 		if (m_key.specular)
 			addInput(specularLocation);
-		if (m_selected.instanceSlots)
+		if (m_selected.instanceRecordSlots())
 		{
-			addInput(instanceIndexLocation);
-			instanceBlock(false, m_instanceRegisters.blockRegisters);
+			if (m_selected.instanceStorage)
+				m_builtinInstance = instanceInput(m_interfaceIds);
+			else
+				addInput(instanceIndexLocation);
+			instanceBlock(false, m_instanceRegisters.blockRegisters, m_selected.instanceStorage);
 		}
+		if (m_selected.skinned)
+			skinInterface(m_interfaceIds);
 		for (uint32_t set = 0; set < fixedTexcoordSetCount; ++set)
 			if (m_key.texcoordSizes[set])
 				addInput(texcoordLocation + set);
@@ -423,7 +433,14 @@ private:
 		}
 	}
 
-	Id input(uint32_t location) { return load(m_inputs.at(location), m_vec4); }
+	Id input(uint32_t location)
+	{
+		const Id value = load(m_inputs.at(location), m_vec4);
+		if (m_selected.skinned && (location == positionLocation || location == normalLocation))
+			return skinInput(value, location == positionLocation ? UsagePosition : UsageNormal, 0,
+				m_instanceIndex, m_selected.instanceRecordSlots());
+		return value;
+	}
 
 	Id branchSelect(Id condition, Id type, const std::function<Id()> &whenTrue, const std::function<Id()> &whenFalse)
 	{
@@ -443,7 +460,7 @@ private:
 	Id reg(uint32_t index)
 	{
 		if (m_selected.instanceRegisters.test(index))
-			return instanceRegister(m_instanceIndex, m_selected.instanceSlots, m_selected.instanceSlot(index));
+			return instanceRegister(m_instanceIndex, m_selected.instanceRecordSlots(), m_selected.instanceSlot(index));
 		return uniformRegister(m_memberC, intConstant(static_cast<int32_t>(index)));
 	}
 	Id xyz(Id value) { return m_module.op(Op::VectorShuffle, m_vec3, {value, value, 0, 1, 2}); }
@@ -687,6 +704,7 @@ private:
 	const InstanceRegisters &m_instanceRegisters;
 	Interface m_selected;
 	Id m_instanceIndex = 0;
+	Id m_builtinInstance = 0;
 	Id m_vec3 = 0, m_perVertex = 0, m_eye = 0, m_normal = 0, m_diffuse = 0, m_specular = 0;
 	std::map<uint32_t, Id> m_inputs, m_outputs;
 	std::vector<Id> m_interfaceIds;

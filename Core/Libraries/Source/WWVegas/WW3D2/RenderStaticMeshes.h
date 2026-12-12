@@ -4,6 +4,7 @@
 
 #include <map>
 #include <memory>
+#include <span>
 
 class MeshModelClass;
 class Vector2;
@@ -11,6 +12,8 @@ struct StaticGeometryLifetime;
 
 namespace Render
 {
+
+struct SkinGeometry;
 
 struct StaticMeshVertex
 {
@@ -35,6 +38,8 @@ public:
 	StaticMeshes &operator=(const StaticMeshes &) = delete;
 	void Begin_Frame();
 	const StaticMesh *Find(const MeshModelClass &model);
+	const StaticMesh *Find_Detailed(const std::shared_ptr<const SkinGeometry> &skin,
+		std::span<const std::byte> vertices, std::span<const std::uint32_t> indices);
 
 private:
 	using Streams = std::map<const Vector2 *, StaticMesh>;
@@ -42,6 +47,7 @@ private:
 	void Release(const StaticMesh &mesh);
 	Device &Layer;
 	std::map<std::weak_ptr<const StaticGeometryLifetime>, Streams, std::owner_less<>> Models;
+	std::map<std::weak_ptr<const SkinGeometry>, StaticMesh, std::owner_less<>> Detailed;
 };
 
 }

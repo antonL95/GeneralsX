@@ -40,6 +40,8 @@ uint64_t optionsHash(const Options &options)
 		for (unsigned i = 0; i < 4; ++i)
 			hash = mix(hash, static_cast<uint8_t>(options.instance.blockRegisters >> (i * 8)));
 		hash = mix(hash, options.instance.forwardIndex ? 2 : 3);
+		hash = mix(hash, options.instance.skinned);
+		hash = mix(hash, options.instance.storage);
 	}
 	return hash;
 }
@@ -185,6 +187,8 @@ void writeInterface(Writer &writer, const Interface &interface)
 	}
 	writer.u32(interface.instanceSlots);
 	writer.u8(interface.instanceIndex);
+	writer.u8(interface.skinned);
+	writer.u8(interface.instanceStorage);
 	writer.text(interface.instanceRefusal);
 }
 
@@ -241,6 +245,8 @@ Interface readInterface(Reader &reader)
 	}
 	interface.instanceSlots = reader.u32();
 	interface.instanceIndex = reader.u8();
+	interface.skinned = reader.u8();
+	interface.instanceStorage = reader.u8();
 	interface.instanceRefusal = reader.text();
 	return interface;
 }
@@ -293,7 +299,7 @@ const CacheEntry *TranslationCache::translateCached(std::span<const uint32_t> to
 	auto translation = translateFunction(tokens, options, error);
 	if (!translation)
 		return nullptr;
-	return &insert(key, CacheEntry{std::move(*translation), {}});
+	return &insert(key, CacheEntry{std::move(*translation), {}, key});
 }
 
 std::vector<uint8_t> TranslationCache::serialize() const
