@@ -1388,7 +1388,7 @@ void endPacingIteration(double totalMs)
 	if (s_pacingProbe->record(s_pacingIteration, pacingNowMs() / 1000.0, SyncClock::Get_Sync_Time()))
 	{
 		s_pacingProbe->setRender(PacingProbe::renderSamples().take());
-		char line[896];
+		char line[1024];
 		int length = s_pacingProbe->format(line, sizeof(line));
 		RenderStats &stats = RenderStats::instance();
 		const double seconds = s_pacingProbe->last().wallSeconds > 0.0 ? s_pacingProbe->last().wallSeconds : 1.0;
@@ -1420,6 +1420,12 @@ void endPacingIteration(double totalMs)
 				static_cast<double>(meshDraws) / frames, static_cast<double>(meshKeys) / frames, static_cast<double>(allocations) / frames,
 				static_cast<double>(terrainNormals) / frames,
 				static_cast<double>(posesInline) / frames, static_cast<double>(posesPrepared) / frames);
+		for (size_t slot = 0; slot < stats.poseJobs.size(); ++slot)
+		{
+			const size_t used = strlen(line);
+			snprintf(line + used, sizeof(line) - used, "%s%.1f", slot == 0 ? " posejobs=" : "/",
+				static_cast<double>(stats.poseJobs[slot].exchange(0)) / frames);
+		}
 		fprintf(stderr, "%s\n", line);
 		fflush(stderr);
 	}

@@ -18,6 +18,7 @@ public:
 	JobPool &operator=(const JobPool &) = delete;
 
 	static unsigned slot();
+	static unsigned clientWorkers(const char *value, unsigned hardware);
 	unsigned workers() const;
 	void parallelFor(std::size_t count, std::size_t grain, const Job &job);
 

@@ -4,6 +4,9 @@
 #include "Common/PosePrepass.h"
 
 #include <atomic>
+#include <array>
+#include <atomic>
+#include <cstdint>
 #include <vector>
 
 namespace
@@ -52,4 +55,16 @@ TEST(PosePrepassTest, CountsOnlyTheMembersWhosePoseChanged)
 		list.push_back(&members[i]);
 	}
 	EXPECT_EQ(preparePoses(jobs, list, false), 5u);
+}
+
+TEST(PosePrepassTest, CountsTheMembersRunOnEachThread)
+{
+	JobPool jobs(4);
+	std::vector<Member> members(200);
+	std::vector<Member *> list;
+	for (Member &member : members)
+		list.push_back(&member);
+	std::array<std::atomic<std::uint64_t>, 3> perThread{};
+	preparePoses(jobs, list, false, perThread);
+	EXPECT_EQ(perThread[0].load() + perThread[1].load() + perThread[2].load(), 200u);
 }

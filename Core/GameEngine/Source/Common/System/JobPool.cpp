@@ -17,15 +17,6 @@ public:
 private:
 	bool m_previous;
 };
-
-unsigned configuredWorkers()
-{
-	const char *value = std::getenv("GENERALSX_TEST_CLIENT_WORKERS");
-	if (value == nullptr || *value == '\0')
-		return 0;
-	const long parsed = std::strtol(value, nullptr, 10);
-	return parsed > 0 ? static_cast<unsigned>(std::min(parsed, 64L)) : 0;
-}
 }
 
 JobPool::JobPool(unsigned workers)
@@ -65,6 +56,14 @@ std::size_t JobPool::runChunks()
 		++finished;
 	}
 	return finished;
+}
+
+unsigned JobPool::clientWorkers(const char *value, unsigned hardware)
+{
+	if (value == nullptr || *value == '\0')
+		return hardware > 2 ? std::min(hardware - 2, 4u) : 0u;
+	const long parsed = std::strtol(value, nullptr, 10);
+	return parsed > 0 ? static_cast<unsigned>(std::min(parsed, 64L)) : 0u;
 }
 
 unsigned JobPool::slot()
@@ -132,6 +131,6 @@ void JobPool::parallelFor(std::size_t count, std::size_t grain, const Job &job)
 
 JobPool &TheClientJobs()
 {
-	static JobPool jobs(configuredWorkers());
+	static JobPool jobs(JobPool::clientWorkers(std::getenv("GENERALSX_TEST_CLIENT_WORKERS"), std::thread::hardware_concurrency()));
 	return jobs;
 }

@@ -155,3 +155,14 @@ TEST(JobPoolTest, ZeroWorkersRunsInlineOnSlotZero)
 	});
 	EXPECT_EQ(chunks, 4);
 }
+
+TEST(JobPoolTest, ClientWorkersDefaultToFourAndLeaveTwoHardwareThreads)
+{
+	EXPECT_EQ(JobPool::clientWorkers(nullptr, 14), 4u);
+	EXPECT_EQ(JobPool::clientWorkers("", 5), 3u);
+	EXPECT_EQ(JobPool::clientWorkers(nullptr, 2), 0u);
+	EXPECT_EQ(JobPool::clientWorkers(nullptr, 0), 0u);
+	EXPECT_EQ(JobPool::clientWorkers("0", 14), 0u);
+	EXPECT_EQ(JobPool::clientWorkers("8", 14), 8u);
+	EXPECT_EQ(JobPool::clientWorkers("900", 14), 64u);
+}
