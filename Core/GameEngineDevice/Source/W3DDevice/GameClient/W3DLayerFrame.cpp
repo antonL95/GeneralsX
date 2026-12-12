@@ -3,6 +3,7 @@
 
 #include "SmudgeBackdropPass.h"
 #include "W3DDevice/GameClient/LayerParticles.h"
+#include "W3DDevice/GameClient/LayerParticleMotion.h"
 #include "W3DDevice/GameClient/W3DLayerBuffers.h"
 #include "W3DDevice/GameClient/W3DLayerMeshDraw.h"
 #include "W3DDevice/GameClient/W3DLayerRenderCache.h"
@@ -41,6 +42,7 @@ W3DLayerFrame::W3DLayerFrame(std::unique_ptr<Render::Device> device, bool liveDe
 		Cache = std::make_unique<W3DLayerRenderCache>(*Layer);
 		ShadowCasters = std::make_unique<W3DLayerShadows>(*Layer, *Mirrors, *Cache);
 		ParticlePass = std::make_unique<Render::LayerParticles>(*Layer);
+		ParticleMotion = std::make_unique<Render::LayerParticleMotion>(*Layer);
 		MeshDraw = std::make_unique<W3DLayerMeshDraw>(*Layer, *BufferTwins, *Mirrors, *Cache,
 			ShadowCasters->Palette_Cache(), liveDefaultMesh, NativeWorld);
 		TerrainScene = std::make_unique<W3DLayerTerrainScene>(*Layer, *BufferTwins, *Mirrors, *Cache);

@@ -26,7 +26,7 @@ TEST(RenderLayerParticles, PacksTheRecordInShaderOrder)
 		EXPECT_EQ(record.angle, angle);
 		EXPECT_EQ(record.colour, 0x3fff7f00u);
 		EXPECT_EQ(record.groundAlpha, 0.25f);
-		EXPECT_EQ(record.pad, 0.0f);
+		EXPECT_EQ(record.motionSlot, 0u);
 	}
 	EXPECT_EQ(sizeof(ParticleRecord), 32u);
 	EXPECT_EQ(offsetof(ParticleRecord, position), 0u);
@@ -34,7 +34,7 @@ TEST(RenderLayerParticles, PacksTheRecordInShaderOrder)
 	EXPECT_EQ(offsetof(ParticleRecord, angle), 16u);
 	EXPECT_EQ(offsetof(ParticleRecord, colour), 20u);
 	EXPECT_EQ(offsetof(ParticleRecord, groundAlpha), 24u);
-	EXPECT_EQ(offsetof(ParticleRecord, pad), 28u);
+	EXPECT_EQ(offsetof(ParticleRecord, motionSlot), 28u);
 }
 
 TEST(RenderLayerParticles, GroundFadeAppliesBeforeAlphaQuantization)

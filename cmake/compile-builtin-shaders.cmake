@@ -11,6 +11,7 @@ set(shader_entries
     "LayerCursorFrag:LayerCursor.frag"
     "LayerParticlesVert:LayerParticles.vert"
     "LayerParticlesFrag:LayerParticles.frag"
+    "ParticleMotionComp:ParticleMotion.comp"
     "SmudgeBackdropVert:SmudgeBackdrop.vert"
     "SmudgeBackdropFrag:SmudgeBackdrop.frag"
     "WaterReflectionCopyVert:WaterReflectionCopy.vert"

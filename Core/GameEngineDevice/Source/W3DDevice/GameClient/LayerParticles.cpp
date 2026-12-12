@@ -116,6 +116,7 @@ void LayerParticles::Begin(const ParticleView &nextView, const TargetFormats &ne
 	records.clear();
 	batches.clear();
 	storage = {};
+	motionStorage = {};
 }
 
 TextureId LayerParticles::Upload_Heights(const ParticleHeightTexture &source)
@@ -271,6 +272,7 @@ bool LayerParticles::Draw(std::uint32_t index, std::string &error)
 	device.Set_Viewport(viewport);
 	device.Set_Scissor(scissor);
 	device.Set_Storage(ShaderStage::Vertex, InstanceStorageSlot, storage);
+	device.Set_Storage(ShaderStage::Vertex, PaletteStorageSlot, motionStorage.buffer ? motionStorage : storage);
 	if (!Bind_Uniforms(device, ShaderStage::Vertex, &vertexUniforms, sizeof(vertexUniforms)) ||
 		!Bind_Uniforms(device, ShaderStage::Pixel, pixelUniforms.data(), sizeof(pixelUniforms)) ||
 		!device.Set_Textures(ShaderStage::Vertex, 0, heights.data(), heights.size()) ||

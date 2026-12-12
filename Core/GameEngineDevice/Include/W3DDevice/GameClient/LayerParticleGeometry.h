@@ -18,7 +18,7 @@ struct alignas(16) ParticleRecord
 	float angle;
 	std::uint32_t colour;
 	float groundAlpha;
-	float pad;
+	std::uint32_t motionSlot;
 };
 
 static_assert(sizeof(ParticleRecord) == 32);

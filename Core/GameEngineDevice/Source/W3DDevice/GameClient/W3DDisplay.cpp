@@ -1270,6 +1270,8 @@ void W3DDisplay::init()
 					Render::CreationNoteHook = &RenderSpikeLog::note;
 				m_layerWater = std::make_unique<RetailFX::LiveWater>(*m_layerFrame);
 			}
+			if (TheParticleSystemManager)
+				static_cast<W3DParticleSystemManager *>(TheParticleSystemManager)->setMotionLayer(m_layerFrame.get());
 		}
 #endif
 		WW3DErrorType ww3d_result = WW3D::Init( deviceWindow );
@@ -2566,8 +2568,10 @@ void W3DDisplay::prepareDraw()
 		TheW3DProjectedShadowManager->prepareDraw();
 	if (TheParticleSystemManager)
 	{
+		auto &particles = *static_cast<W3DParticleSystemManager *>(TheParticleSystemManager);
+		particles.setMotionLayer(m_layerFrame.get());
 		TheParticleSystemManager->DRAW();
-		static_cast<W3DParticleSystemManager *>(TheParticleSystemManager)->prepareDraw();
+		particles.prepareDraw();
 	}
 	RetailFX::prepareRetailMeshPasses();
 	W3DBuffDraw::prepareDraw(rts::getObservedOrLocalPlayerIndex_Safe());
@@ -3664,6 +3668,11 @@ AGAIN:
 				bool layerMeshScene = false;
 				if (m_layerFrame)
 				{
+					if (TheParticleSystemManager)
+					{
+						m_layerFrame->Begin();
+						static_cast<W3DParticleSystemManager *>(TheParticleSystemManager)->dispatchMotion();
+					}
 					m_layerFrame->Set_Samples(static_cast<std::uint32_t>(WW3D::Get_MSAA_Mode()));
 					m_layerFrame->Set_Scene_Clear_Alpha(TheWaterTransparency ? TheWaterTransparency->m_minWaterOpacity : 0.0f);
 					W3DLayerFrame::Pre_Scene_Pass prepareWater;

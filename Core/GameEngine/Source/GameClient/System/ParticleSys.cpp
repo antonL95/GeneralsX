@@ -57,6 +57,7 @@
 #include "GameLogic/Object.h"
 #include "GameLogic/TerrainLogic.h"
 
+#include <algorithm>
 #include <cstdio>
 #include <cstdlib>
 
@@ -409,6 +410,8 @@ Particle::Particle( ParticleSystem *system, const ParticleInfo *info )
 // ------------------------------------------------------------------------------------------------
 Particle::~Particle()
 {
+	if (m_motionSlot != ParticleMotion::noSlot)
+		TheParticleSystemManager->releaseMotionSlot(m_motionSlot);
 	// tell the particle system that this particle is gone
 	m_system->removeParticle( this );
 
@@ -442,6 +445,17 @@ Bool Particle::usesGpuDraw() const
 	return definition && definition->usesGpuDraw();
 }
 
+void Particle::startGpuMotion(std::uint32_t slot, std::uint32_t generation, std::uint64_t birth)
+{
+	m_motionSlot = slot;
+	m_motionBirth = birth;
+	m_motionSeed.positionSize = {m_pos.x, m_pos.y, m_pos.z, m_size};
+	m_motionSeed.velocityRate = {m_vel.x, m_vel.y, m_vel.z, m_sizeRate};
+	m_motionSeed.factors = {m_velDamping, m_sizeRateDamping, m_windRandomness,
+		reduceParticleTurbulencePhase(static_cast<float>(m_personality))};
+	m_motionSeed.identity = {generation, m_createTimestamp, 0, 0};
+}
+
 // ------------------------------------------------------------------------------------------------
 /** Update the behavior of an individual particle */
 // ------------------------------------------------------------------------------------------------
@@ -458,13 +472,16 @@ Bool Particle::update()
 	// steps without changing the result.
 
 	// integrate acceleration into velocity
-	m_vel.x += m_accel.x;
-	m_vel.y += m_accel.y;
-	m_vel.z += m_accel.z;
+	if (m_motionSlot == ParticleMotion::noSlot)
+	{
+		m_vel.x += m_accel.x;
+		m_vel.y += m_accel.y;
+		m_vel.z += m_accel.z;
 
-	m_vel.x *= m_velDamping;
-	m_vel.y *= m_velDamping;
-	m_vel.z *= m_velDamping;
+		m_vel.x *= m_velDamping;
+		m_vel.y *= m_velDamping;
+		m_vel.z *= m_velDamping;
+	}
 
 	// reset the acceleration for accumulation next frame
 	m_accel.x = 0.0f;
@@ -560,14 +577,15 @@ Bool Particle::update()
 // ------------------------------------------------------------------------------------------------
 void Particle::draw(Real timeScale, const ParticleWindPass *wind)
 {
-	// integrate velocity into position
-	const Coord3D *driftVel = m_system->getDriftVelocity();
-	m_pos.x += (m_vel.x + driftVel->x) * timeScale;
-	m_pos.y += (m_vel.y + driftVel->y) * timeScale;
-	m_pos.z += (m_vel.z + driftVel->z) * timeScale;
-
-	if( wind )
-		doWindMotion(timeScale, *wind);
+	if (m_motionSlot == ParticleMotion::noSlot)
+	{
+		const Coord3D *driftVel = m_system->getDriftVelocity();
+		m_pos.x += (m_vel.x + driftVel->x) * timeScale;
+		m_pos.y += (m_vel.y + driftVel->y) * timeScale;
+		m_pos.z += (m_vel.z + driftVel->z) * timeScale;
+		if (wind)
+			doWindMotion(timeScale, *wind);
+	}
 	const ParticleSystemTemplate *definition = m_system->getTemplate();
 	if (definition && definition->isSwirly())
 	{
@@ -651,7 +669,8 @@ void Particle::doWindMotion(Real timeScale, const ParticleWindPass &wind)
 		const ParticleSystemTemplate *windTemplate = m_system->getTemplate();
 		if (windTemplate && windTemplate->getTurbulenceAmplitude() > 0.0f)
 		{
-			const Real phase = static_cast<Real>(m_personality) + m_pos.z * windTemplate->getTurbulenceFrequency();
+			const Real phase = reduceParticleTurbulencePhase(
+				static_cast<Real>(m_personality) + m_pos.z * windTemplate->getTurbulenceFrequency());
 			m_pos.x += (Cos(phase) + Sin(phase)) * windTemplate->getTurbulenceAmplitude() * m_size * timeScale;
 		}
 	}
@@ -736,13 +755,34 @@ void Particle::xfer( Xfer *xfer )
 {
 
 	// version
-	XferVersion currentVersion = 1;
-	currentVersion = 4;
+	XferVersion currentVersion = 5;
 	XferVersion version = currentVersion;
 	xfer->xferVersion( &version, currentVersion );
 
 	// base class particle info
 	ParticleInfo::xfer( xfer );
+	if (version >= 5)
+	{
+		Bool hasMotion = m_motionSlot != ParticleMotion::noSlot;
+		xfer->xferBool(&hasMotion);
+		ParticleMotion::State state;
+		if (hasMotion)
+		{
+			if (xfer->getXferMode() == XFER_SAVE)
+				state = TheParticleSystemManager->savedMotion(m_motionSlot);
+			xfer->xferUser(&state, sizeof(state));
+			if (xfer->getXferMode() == XFER_LOAD)
+			{
+				m_pos = {state.positionSize[0], state.positionSize[1], state.positionSize[2]};
+				m_vel = {state.velocityRate[0], state.velocityRate[1], state.velocityRate[2]};
+			}
+		}
+		if (xfer->getXferMode() == XFER_LOAD && m_motionSlot != ParticleMotion::noSlot && hasMotion)
+		{
+			state.identity[0] = m_motionSeed.identity[0];
+			m_motionSeed = state;
+		}
+	}
 
 	// personality
 	xfer->xferUnsignedInt( &m_personality );
@@ -1440,6 +1480,7 @@ ParticleSystem::~ParticleSystem()
 // ------------------------------------------------------------------------------------------------
 void ParticleSystem::setMaster( ParticleSystem *master )
 {
+	m_motionWasAttached |= master != nullptr;
 
 	m_masterSystem = master;
 	m_masterSystemID = master ? master->getSystemID() : INVALID_PARTICLE_SYSTEM_ID;
@@ -1450,6 +1491,7 @@ void ParticleSystem::setMaster( ParticleSystem *master )
 // ------------------------------------------------------------------------------------------------
 void ParticleSystem::setSlave( ParticleSystem *slave )
 {
+	m_motionWasAttached |= slave != nullptr;
 
 	m_slaveSystem = slave;
 	m_slaveSystemID = slave ? slave->getSystemID() : INVALID_PARTICLE_SYSTEM_ID;
@@ -1564,6 +1606,7 @@ void ParticleSystem::attachToDrawable( const Drawable *draw )
 
 void ParticleSystem::attachToDrawable(DrawableID id)
 {
+	m_motionWasAttached |= id != INVALID_DRAWABLE_ID;
 	m_attachedToDrawableID = id;
 	if (id != INVALID_DRAWABLE_ID)
 	{
@@ -1582,6 +1625,7 @@ void ParticleSystem::attachToObject( const Object *obj )
 
 void ParticleSystem::attachToObject(ObjectID id)
 {
+	m_motionWasAttached |= id != INVALID_ID;
 	m_retailAttachmentBone.clear();
 	m_attachedToObjectID = id;
 	if (id != INVALID_ID)
@@ -2371,15 +2415,15 @@ Bool ParticleSystem::update( Int localPlayerIndex  )
 	}
 
 	//
-	// Update all particles in the system
-	//
+	if (usesGpuMotion() && m_systemParticlesHead)
+		m_motionSteps.push_back(ParticleMotion::Step::tick(TheParticleSystemManager->getClientFrame(), m_gravity));
 	Particle *p = m_systemParticlesHead;
 	Particle *oldParticle;
 	while (p)
 	{
 
 		// apply 'gravity' force
-		if (m_gravity != 0.0f)
+		if (m_gravity != 0.0f && p->motionSlot() == ParticleMotion::noSlot)
 		{
 			Coord3D force;
 			force.x = 0.0f;
@@ -2651,6 +2695,13 @@ void ParticleSystem::draw(Real timeScale)
 		wind = &windPass;
 	}
 
+	if (usesGpuMotion() && m_systemParticlesHead)
+	{
+		const auto &drift = *getDriftVelocity();
+		m_motionSteps.push_back(ParticleMotion::Step::draw(timeScale, drift.x, drift.y, drift.z, wind,
+			m_template->getTurbulenceAmplitude(), m_template->getTurbulenceFrequency()));
+	}
+
 	Particle *p = m_systemParticlesHead;
 	while (p)
 	{
@@ -2824,6 +2875,31 @@ void ParticleSystem::addParticle( Particle *particleToAdd )
 
 	particleToAdd->setPersonality( m_personalityStore++ );
 
+	if (!m_motionDecided)
+	{
+		const bool billboard = m_particleAlignment == PARTICLE_ALIGNMENT_BILLBOARD;
+		const bool attached = m_motionWasAttached || m_masterSystem || m_slaveSystem || m_controlParticle ||
+			m_attachedToObjectID != INVALID_ID || m_attachedToDrawableID != INVALID_DRAWABLE_ID ||
+			m_attachedSystemName.isNotEmpty() || m_slaveSystemName.isNotEmpty();
+		const bool positionReader = m_isParticleUpTowardsEmitter || (m_template && m_template->isSwirly());
+		m_motionRefusal = ParticleMotion::classify({
+			TheParticleSystemManager->supportsGpuMotion(), attached, positionReader, m_template && m_template->movesOnGpu(),
+			m_priority == AREA_EFFECT && isFieldParticle(), billboard && m_shaderType != ALPHA_TEST
+		});
+		m_motionDecided = true;
+	}
+	if (usesGpuMotion())
+		particleToAdd->startGpuMotion(TheParticleSystemManager->allocateMotionSlot(),
+			TheParticleSystemManager->nextMotionGeneration(), motionCursor());
+}
+
+void ParticleSystem::discardMotionSteps(std::uint64_t cursor)
+{
+	if (cursor <= m_motionFirst)
+		return;
+	const auto count = static_cast<std::size_t>(std::min(cursor, motionCursor()) - m_motionFirst);
+	m_motionSteps.erase(m_motionSteps.begin(), m_motionSteps.begin() + count);
+	m_motionFirst += count;
 }
 
 // ------------------------------------------------------------------------------------------------
@@ -2862,6 +2938,7 @@ void ParticleSystem::setLifetimeRange( Real min, Real max )
 // ------------------------------------------------------------------------------------------------
 void ParticleSystem::setControlParticle( Particle *p )
 {
+	m_motionWasAttached |= p != nullptr;
 	m_controlParticle = p;
 }
 
@@ -2882,7 +2959,7 @@ void ParticleSystem::xfer( Xfer *xfer )
 {
 
 	// version
-	XferVersion currentVersion = 3;
+	XferVersion currentVersion = 4;
 	XferVersion version = currentVersion;
 	xfer->xferVersion( &version, currentVersion );
 
@@ -2934,8 +3011,18 @@ void ParticleSystem::xfer( Xfer *xfer )
 	// is stopped
 	xfer->xferBool( &m_isStopped );
 
-	// we never save destroyed particle systems so there is no need to consider m_isDestroyed
-	// m_isDestroyed <-- do nothing with me
+	if (version >= 4)
+	{
+		xfer->xferBool(&m_isDestroyed);
+		Bool gpu = usesGpuMotion();
+		xfer->xferBool(&gpu);
+		if (xfer->getXferMode() == XFER_LOAD)
+		{
+			m_motionDecided = true;
+			m_motionRefusal = gpu && TheParticleSystemManager->supportsGpuMotion() ?
+				ParticleMotion::Refusal::None : ParticleMotion::Refusal::Backend;
+		}
+	}
 
 	// ditto for m_isSaveable
 	// m_isSaveable <-- do nothing with me
@@ -3459,6 +3546,11 @@ void ParticleSystemManager::reset()
 
 	m_uniqueSystemID = INVALID_PARTICLE_SYSTEM_ID;
 	m_handles.clear();
+	m_savedMotion.clear();
+	m_freeMotionSlots.clear();
+	m_nextMotionSlot = 0;
+	m_motionGeneration = 0;
+	m_resumeMotionCursor = false;
 
 	m_frameSplitter.reset();
 	m_clientFrame = 0;
@@ -4026,9 +4118,43 @@ void ParticleSystemManager::xfer( Xfer *xfer )
 	const ScopedVisualRandom random(VisualRandomStream::Particles);
 
 	// version
-	XferVersion currentVersion = 1;
+	XferVersion currentVersion = 2;
 	XferVersion version = currentVersion;
 	xfer->xferVersion( &version, currentVersion );
+	const bool saving = xfer->getXferMode() == XFER_SAVE;
+	struct SavedMotion
+	{
+		std::vector<ParticleMotion::State> &states;
+		~SavedMotion() { states.clear(); }
+	} saved{m_savedMotion};
+	if (version >= 2)
+	{
+		Bool hasMotion = saving && std::any_of(m_allParticleSystemList.begin(), m_allParticleSystemList.end(),
+			[](const ParticleSystem *system) { return system->usesGpuMotion() && system->isSaveable() && system->getParticleCount(); });
+		xfer->xferBool(&hasMotion);
+		if (hasMotion)
+		{
+			if (saving)
+			{
+				m_savedMotion.resize(m_nextMotionSlot);
+				if (!captureMotion(m_savedMotion))
+					throw SC_INVALID_DATA;
+			}
+			auto cursor = m_frameSplitter.state();
+			Bool complete = cursor.complete;
+			xfer->xferReal(&cursor.drawn);
+			xfer->xferInt(&cursor.ticked);
+			xfer->xferBool(&complete);
+			xfer->xferUnsignedInt(&m_stepClientFrame);
+			xfer->xferUnsignedInt(&m_clientFrame);
+			if (!saving)
+			{
+				cursor.complete = complete;
+				m_frameSplitter.restore(cursor);
+				m_resumeMotionCursor = true;
+			}
+		}
+	}
 
 	// unique system ID counter
 	xfer->xferUser( &m_uniqueSystemID, sizeof( ParticleSystemID ) );
@@ -4052,7 +4178,8 @@ void ParticleSystemManager::xfer( Xfer *xfer )
 			system = *it;
 
 			// ignore destroyed systems and non-saveable systems
-			if( system->isDestroyed() == TRUE || system->isSaveable() == FALSE )	{
+			if (!system->isSaveable() || (system->isDestroyed() && (!system->usesGpuMotion() || !system->getParticleCount())))
+			{
 				AsciiString mtString;
 				xfer->xferAsciiString(&mtString); // write null string as key for destroyed system.
 				continue;
@@ -4126,9 +4253,23 @@ void ParticleSystemManager::xfer( Xfer *xfer )
 // ------------------------------------------------------------------------------------------------
 void ParticleSystemManager::loadPostProcess()
 {
+	if (m_resumeMotionCursor)
+	{
+		m_resumeMotionCursor = false;
+		return;
+	}
 	m_frameSplitter.reset();
 	m_stepClientFrame = TheGameClient->getFrame() * static_cast<UnsignedInt>(ClientTime::FRAMES_PER_LOGIC_STEP);
 	m_clientFrame = m_stepClientFrame;
+}
+
+std::uint32_t ParticleSystemManager::allocateMotionSlot()
+{
+	if (m_freeMotionSlots.empty())
+		return m_nextMotionSlot++;
+	const auto slot = m_freeMotionSlots.back();
+	m_freeMotionSlots.pop_back();
+	return slot;
 }
 
 // ------------------------------------------------------------------------------------------------

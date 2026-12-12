@@ -32,6 +32,7 @@
 #include "GameClient/GameClient.h"
 #include "GameClient/TerrainVisual.h"
 #include "W3DDevice/GameClient/LayerParticles.h"
+#include "W3DDevice/GameClient/LayerParticleMotion.h"
 #include "W3DDevice/GameClient/RetailEffectInput.h"
 #include "W3DDevice/GameClient/W3DParticleSys.h"
 #include "W3DDevice/GameClient/W3DLayerFrame.h"
@@ -126,6 +127,7 @@ struct CpuParticleSystemSnapshot
 	Bool usingSmudge = FALSE;
 	Bool directedStreak = FALSE;
 	Bool fieldParticle = FALSE;
+	bool gpuMotion = false;
 	std::vector<CpuParticleTuple> particles;
 	std::uint32_t firstSprite = 0;
 	std::uint32_t spriteCount = 0;
@@ -223,12 +225,21 @@ const ShaderClass *spritePreset(ParticleSystemInfo::ParticleShaderType blend)
 
 void addSprite(ParticleRenderSnapshot &snapshot, CpuParticleSystemSnapshot &system, Particle &particle)
 {
-	const auto &position = *particle.getPosition();
 	const auto &colour = *particle.getColor();
 	const float size = particle.getSize();
 	const auto angle = static_cast<std::uint8_t>(particle.getAngle() * 255.0f / (2.0f * PI));
-	snapshot.sprites.push_back(Render::Pack_Particle_Record({position.x, position.y, position.z}, size, angle,
-		{colour.red, colour.green, colour.blue, particle.getAlpha()}));
+	const auto slot = particle.motionSlot();
+	const auto position = slot == ParticleMotion::noSlot ? *particle.getPosition() : Coord3D{};
+	auto record = Render::Pack_Particle_Record({position.x, position.y, position.z}, size, angle,
+		{colour.red, colour.green, colour.blue, particle.getAlpha()});
+	if (slot != ParticleMotion::noSlot)
+	{
+		record.motionSlot = slot + 1;
+		snapshot.sprites.push_back(record);
+		++system.spriteCount;
+		return;
+	}
+	snapshot.sprites.push_back(record);
 	const Vector3 center(position.x, position.y, position.z);
 	if (system.spriteCount++ == 0)
 	{
@@ -360,6 +371,8 @@ bool prepareSpriteBatches(W3DLayerFrame &frame, Render::LayerParticles &particle
 
 	const auto view = makeParticleView(camera, bounds);
 	particles.Begin(view, scene->formats, viewport, scissor);
+	if (const auto *motion = frame.Particle_Motion())
+		particles.Set_Motion_Storage(motion->Binding());
 	if (!particles.Set_Height_Samples(snapshot.heightSamples))
 	{
 		std::fprintf(stderr, "Particle height texture allocation failed\n");
@@ -548,12 +561,114 @@ void W3DParticleSystemManager::reset()
 	m_renderSnapshot.reset();
 	m_preparedModels.clear();
 	m_preparedTextures.clear();
+	m_motionApplied.clear();
+	m_motionNext.clear();
+	m_motionGenerations.clear();
+	m_motionInvocations.clear();
+	m_motionSteps.clear();
+	m_motionLiveSlots = 0;
+	m_motionPrepared = false;
+}
+
+void W3DParticleSystemManager::setMotionLayer(W3DLayerFrame *layer)
+{
+	if (layer == m_motionLayer)
+		return;
+	m_motionLayer = layer;
+	m_motionAvailable = false;
+	m_motionApplied.clear();
+	m_motionGenerations.clear();
+	m_motionPrepared = false;
+	if (!layer || !layer->Uses_Native_World() || !layer->Particle_Motion())
+		return;
+	std::string error;
+	m_motionAvailable = layer->Particle_Motion()->Initialize(error);
+	if (!m_motionAvailable)
+		std::fprintf(stderr, "Particle compute unavailable: %s\n", error.c_str());
+}
+
+void W3DParticleSystemManager::prepareMotion()
+{
+	m_motionInvocations.clear();
+	m_motionSteps.clear();
+	m_motionNext.clear();
+	m_motionLiveSlots = 0;
+	m_motionPrepared = m_motionAvailable;
+	std::array<std::uint32_t, static_cast<std::size_t>(ParticleMotion::Refusal::Count)> counts{};
+	for (auto *system : m_allParticleSystemList)
+	{
+		if (!system)
+			continue;
+		counts[static_cast<std::size_t>(system->motionRefusal())] += system->getParticleCount();
+		if (!m_motionAvailable || !system->usesGpuMotion())
+			continue;
+		const auto id = system->getSystemID();
+		const auto previous = m_motionApplied.find(id);
+		if (previous != m_motionApplied.end())
+			system->discardMotionSteps(previous->second);
+		const auto steps = system->motionSteps();
+		const auto first = system->motionFirst();
+		const auto cursor = system->motionCursor();
+		const auto begin = static_cast<std::uint32_t>(m_motionSteps.size());
+		m_motionSteps.insert(m_motionSteps.end(), steps.begin(), steps.end());
+		for (auto *particle = system->getFirstParticle(); particle; particle = particle->m_systemNext)
+		{
+			const auto slot = particle->motionSlot();
+			if (slot == ParticleMotion::noSlot)
+				continue;
+			m_motionLiveSlots = std::max(m_motionLiveSlots, slot + 1);
+			const auto &seed = particle->motionSeed();
+			const bool initialize = slot >= m_motionGenerations.size() || m_motionGenerations[slot] != seed.identity[0];
+			const auto start = std::max(first, particle->motionBirth());
+			if (initialize || start < cursor)
+				m_motionInvocations.push_back({{slot, begin + static_cast<std::uint32_t>(start - first),
+					static_cast<std::uint32_t>(cursor - start), initialize ? 1u : 0u}, seed});
+		}
+		m_motionNext.emplace(id, cursor);
+	}
+	static const bool trace = std::getenv("GENERALSX_TEST_PARTICLE_MOTION") != nullptr;
+	if (trace)
+		std::fprintf(stderr, "TEST particle-motion frame=%u gpu=%u backend=%u attachment=%u reader=%u draw=%u field=%u sort=%u\n",
+			getClientFrame(), counts[0], counts[1], counts[2], counts[3], counts[4], counts[5], counts[6]);
+}
+
+bool W3DParticleSystemManager::dispatchMotion()
+{
+	if (!m_motionPrepared)
+		return true;
+	auto &motion = *m_motionLayer->Particle_Motion();
+	if (!motion.Update(m_motionInvocations, m_motionSteps))
+	{
+		std::fprintf(stderr, "Particle motion dispatch failed\n");
+		return false;
+	}
+	if (m_motionGenerations.size() < m_motionLiveSlots)
+		m_motionGenerations.resize(m_motionLiveSlots);
+	for (const auto &invocation : m_motionInvocations)
+		m_motionGenerations[invocation.range[0]] = invocation.seed.identity[0];
+	m_motionApplied.swap(m_motionNext);
+	m_motionPrepared = false;
+	return true;
+}
+
+bool W3DParticleSystemManager::captureMotion(std::span<ParticleMotion::State> states)
+{
+	if (!m_motionAvailable || m_motionLayer->Frame_Open())
+		return false;
+	prepareMotion();
+	auto &device = m_motionLayer->Device();
+	device.Begin_Frame();
+	const bool dispatched = dispatchMotion();
+	device.End_Frame();
+	return dispatched && m_motionLiveSlots <= states.size() &&
+		m_motionLayer->Particle_Motion()->Read(states.first(m_motionLiveSlots));
 }
 
 void W3DParticleSystemManager::prepareDraw()
 {
 	RT_ACCESS_READ("Particles.list");
 	RT_ACCESS_WRITE("Particles.snapshot");
+	prepareMotion();
 	if (!m_renderSnapshot)
 		m_renderSnapshot = std::make_unique<ParticleRenderSnapshot>();
 	m_renderSnapshot->clear();
@@ -742,6 +857,7 @@ void W3DParticleSystemManager::prepareDraw()
 		cpu.usingVolumeParticles = system->isUsingVolumeParticles();
 		cpu.directedStreak = system->isUsingStreak() && system->getRetailTargetEndpoint();
 		cpu.fieldParticle = system->isFieldParticle();
+		cpu.gpuMotion = system->usesGpuMotion();
 		if (usesSpriteInstances(cpu))
 		{
 			cpu.firstSprite = static_cast<std::uint32_t>(m_renderSnapshot->sprites.size());
@@ -970,7 +1086,7 @@ void W3DParticleSystemManager::doParticles(RenderInfoClass &rinfo)
 			{
 				flushParticleBatch(rinfo, pointCount);
 				const bool field = sys.priority == AREA_EFFECT && sys.fieldParticle;
-				if (field || TheGlobalData->m_displayDebug)
+				if (field || (TheGlobalData->m_displayDebug && !sys.gpuMotion))
 				{
 					const auto records = std::span<const Render::ParticleRecord>(snapshot.sprites)
 						.subspan(sys.firstSprite, sys.spriteCount);
@@ -983,7 +1099,7 @@ void W3DParticleSystemManager::doParticles(RenderInfoClass &rinfo)
 				{
 					m_onScreenParticleCount += sys.spriteCount;
 				}
-				if (spriteDraws)
+				if (spriteDraws && (!sys.gpuMotion || (!m_motionPrepared && m_motionAvailable)))
 				{
 					const auto &batch = spritePass->Batch(spriteBatch);
 					if (batch.sorted)

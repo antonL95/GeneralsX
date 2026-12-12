@@ -43,6 +43,7 @@ class W3DTerrainParticles;
 namespace RetailFX { class GpuParticlePass; }
 struct ParticleRenderSnapshot;
 struct GpuParticleSystemSnapshot;
+class W3DLayerFrame;
 
 class W3DParticleSystemManager : public ParticleSystemManager
 {
@@ -54,11 +55,16 @@ public:
 	virtual void doParticles(RenderInfoClass &rinfo) override;
 	virtual void reset() override;
 	void prepareDraw();
+	void setMotionLayer(W3DLayerFrame *layer);
+	bool dispatchMotion();
+	bool supportsGpuMotion() const override { return m_motionAvailable; }
 	virtual void queueParticleRender() override;
 	///< returns the number of particles shown on screen per frame
 	virtual Int getOnScreenParticleCount() override { return m_onScreenParticleCount; }
 
 private:
+	void prepareMotion();
+	bool captureMotion(std::span<ParticleMotion::State> states) override;
 	Bool finishedBatch(ParticleSystemInfo::ParticleShaderType shaderType, ParticleSystemInfo::ParticleAlignmentType alignment, const RefCountPtr<TextureClass>& texture);
 	void initializeBatch(ParticleSystemInfo::ParticleShaderType shaderType, ParticleSystemInfo::ParticleAlignmentType alignment, const RefCountPtr<TextureClass>& texture);
 	void flushParticleBatch(RenderInfoClass& rinfo, UnsignedInt& pointCount);
@@ -71,6 +77,15 @@ private:
 	RefCountPtr<TextureClass> m_batchTexture;
 	std::unique_ptr<RetailFX::GpuParticlePass> m_gpuParticlePass;
 	std::unique_ptr<ParticleRenderSnapshot> m_renderSnapshot;
+	W3DLayerFrame *m_motionLayer = nullptr;
+	bool m_motionAvailable = false;
+	bool m_motionPrepared = false;
+	std::vector<ParticleMotion::Invocation> m_motionInvocations;
+	std::vector<ParticleMotion::Step> m_motionSteps;
+	std::vector<std::uint32_t> m_motionGenerations;
+	std::unordered_map<ParticleSystemID, std::uint64_t> m_motionApplied;
+	std::unordered_map<ParticleSystemID, std::uint64_t> m_motionNext;
+	std::uint32_t m_motionLiveSlots = 0;
 	void *m_gpuEffectDevice = nullptr;
 	std::set<std::string> m_preparedModels;
 	std::set<std::string> m_preparedTextures;

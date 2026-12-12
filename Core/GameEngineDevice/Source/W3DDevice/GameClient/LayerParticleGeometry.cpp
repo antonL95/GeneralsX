@@ -36,7 +36,7 @@ ParticleRecord Pack_Particle_Record(BillboardGroundClip::Vec3 position, float si
 {
 	const std::uint32_t argb = (Colour_Byte(colour[3]) << 24) | (Colour_Byte(colour[0]) << 16) |
 		(Colour_Byte(colour[1]) << 8) | Colour_Byte(colour[2]);
-	return {{position.x, position.y, position.z}, size, static_cast<float>(angle), argb, colour[3], 0.0f};
+	return {{position.x, position.y, position.z}, size, static_cast<float>(angle), argb, colour[3], 0u};
 }
 
 std::uint32_t Ground_Particle_Colour(const ParticleRecord &record, float alphaScale)

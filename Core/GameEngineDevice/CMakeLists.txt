@@ -11,6 +11,7 @@ set(GAMEENGINEDEVICE_SRC
     Include/W3DDevice/GameClient/FlatHeightMap.h
     Include/W3DDevice/GameClient/HeightMap.h
     Include/W3DDevice/GameClient/LayerParticleGeometry.h
+    Include/W3DDevice/GameClient/LayerParticleMotion.h
     Include/W3DDevice/GameClient/LayerParticles.h
     Include/W3DDevice/GameClient/Module/W3DDebrisDraw.h
     Include/W3DDevice/GameClient/Module/W3DDefaultDraw.h
@@ -204,6 +205,7 @@ set(GAMEENGINEDEVICE_SRC
     Source/W3DDevice/GameClient/W3DTerrainBackground.cpp
     Source/W3DDevice/GameClient/W3DBillboardParticles.cpp
     Source/W3DDevice/GameClient/LayerParticleGeometry.cpp
+    Source/W3DDevice/GameClient/LayerParticleMotion.cpp
     Source/W3DDevice/GameClient/LayerParticles.cpp
     Source/W3DDevice/GameClient/W3DTerrainParticles.cpp
     Source/W3DDevice/GameClient/W3DTerrainTracks.cpp
@@ -270,7 +272,8 @@ find_program(GENERALSX_BUILTIN_GLSLANG_VALIDATOR glslangValidator REQUIRED)
 set(LAYER_BUILTIN_SHADER_DIR "${CMAKE_CURRENT_SOURCE_DIR}/Source/W3DDevice/GameClient/Shaders")
 set(LAYER_BUILTIN_SPIRV_ROOT "${CMAKE_BINARY_DIR}/generated_shaders")
 set(LAYER_BUILTIN_SPIRV_HEADER "${LAYER_BUILTIN_SPIRV_ROOT}/W3DDevice/GameClient/LayerBuiltinSpirv.h")
-file(GLOB LAYER_BUILTIN_SHADER_SOURCES CONFIGURE_DEPENDS "${LAYER_BUILTIN_SHADER_DIR}/*.vert" "${LAYER_BUILTIN_SHADER_DIR}/*.frag")
+file(GLOB LAYER_BUILTIN_SHADER_SOURCES CONFIGURE_DEPENDS
+    "${LAYER_BUILTIN_SHADER_DIR}/*.vert" "${LAYER_BUILTIN_SHADER_DIR}/*.frag" "${LAYER_BUILTIN_SHADER_DIR}/*.comp")
 add_custom_command(
     OUTPUT "${LAYER_BUILTIN_SPIRV_HEADER}"
     COMMAND ${CMAKE_COMMAND}

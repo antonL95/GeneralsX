@@ -91,7 +91,8 @@ if(APPLE OR TARGET core_render_vulkan)
     target_sources(z_render_test PRIVATE RenderLayerCursorTest.cpp ${game_client_dir}/LayerCursorPass.cpp)
     target_sources(z_render_test PRIVATE RenderLayerVideoTest.cpp ${game_client_dir}/LayerVideoFrame.cpp)
     target_sources(z_render_test PRIVATE RenderLayerRadarTest.cpp ${game_client_dir}/LayerRadarTextures.cpp)
-    target_sources(z_render_test PRIVATE RenderLayerParticleDeviceTest.cpp ${game_client_dir}/LayerParticles.cpp)
+    target_sources(z_render_test PRIVATE RenderLayerParticleDeviceTest.cpp
+        ${game_client_dir}/LayerParticles.cpp ${game_client_dir}/LayerParticleMotion.cpp)
     target_sources(z_render_test PRIVATE RenderSmudgeBackdropTest.cpp ${game_client_dir}/SmudgeBackdropPass.cpp)
     target_include_directories(z_render_test PRIVATE ${game_client_dir} ${render_dir}/..
         ${PROJECT_SOURCE_DIR}/Core/GameEngineDevice/Include)

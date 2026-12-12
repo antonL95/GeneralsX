@@ -16,7 +16,20 @@ struct ParticleRecord
 	float angle;
 	uint colour;
 	float groundAlpha;
-	float padding;
+	uint motionSlot;
+};
+
+struct MotionState
+{
+	vec4 positionSize;
+	vec4 velocityRate;
+	vec4 factors;
+	uvec4 identity;
+};
+
+layout(set = 0, binding = 36, std430) readonly buffer ParticleMotion
+{
+	MotionState motion[];
 };
 
 layout(set = 0, binding = 37, std430) readonly buffer ParticleRecords
@@ -182,6 +195,8 @@ void main()
 {
 	ParticleRecord particle = records[gl_InstanceIndex];
 	vec3 center = particle.positionSize.xyz;
+	if (particle.motionSlot != 0u)
+		center = motion[particle.motionSlot - 1u].positionSize.xyz;
 	float size = particle.positionSize.w;
 	gl_Position = vec4(2, 2, 2, 1);
 	uv = vec2(0);

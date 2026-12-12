@@ -162,6 +162,21 @@ inline float perClientFrameSquared(float perLogicStepSquared, int clientFrames)
 class FrameSplitter
 {
 public:
+	struct State
+	{
+		float drawn;
+		int ticked;
+		bool complete;
+	};
+
+	State state() const { return {m_drawn, m_ticked, m_complete}; }
+	void restore(State state)
+	{
+		m_drawn = state.drawn;
+		m_ticked = state.ticked;
+		m_complete = state.complete;
+	}
+
 	void startLogicFrame()
 	{
 		m_drawn = 0.0f;

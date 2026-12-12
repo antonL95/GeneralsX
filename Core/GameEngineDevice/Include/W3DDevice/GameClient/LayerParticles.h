@@ -56,6 +56,7 @@ public:
 	bool Set_Height_Samples(std::shared_ptr<const ParticleHeightSamples> samples);
 	std::uint32_t Add(std::span<const ParticleRecord> records, const ParticleBatchDesc &desc);
 	bool Upload(std::string &error);
+	void Set_Motion_Storage(const StorageBinding &binding) { motionStorage = binding; }
 	bool Draw(std::uint32_t index, std::string &error);
 	const ParticleBatch &Batch(std::uint32_t index) const { return batches[index]; }
 
@@ -72,6 +73,7 @@ private:
 	std::vector<ParticleRecord> records;
 	std::vector<ParticleBatch> batches;
 	StorageBinding storage;
+	StorageBinding motionStorage;
 	TextureId groundTexture;
 	TextureId borderTexture;
 	TextureId emptyHeight;

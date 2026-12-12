@@ -316,6 +316,14 @@ void ParticleSystemTemplate::parseFXUnrendered( INI* ini, void *, void *, const 
 	}
 }
 
+bool ParticleSystemTemplate::movesOnGpu() const
+{
+	return m_isRenderable && m_particleType == PARTICLE && !usesGpuDraw() && !usesTerrainFire() &&
+		!m_isParticleUpTowardsEmitter && !isSwirly() && m_attachedSystemName.isEmpty() && m_slaveSystemName.isEmpty() &&
+		(m_particleAlignment == PARTICLE_ALIGNMENT_BILLBOARD || m_particleAlignment == PARTICLE_ALIGNMENT_XYPLANAR) &&
+		m_shaderType >= ADDITIVE && m_shaderType <= MULTIPLY;
+}
+
 Bool ParticleSystemTemplate::canDrawGpuParticles() const
 {
 	return m_isRenderable && m_isGpuParticle && m_hasGpuDraw &&

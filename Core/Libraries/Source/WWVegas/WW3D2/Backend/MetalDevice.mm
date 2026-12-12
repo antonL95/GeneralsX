@@ -610,10 +610,10 @@ public:
 		return id;
 	}
 
-	void Dispatch(PipelineId id, std::span<const StorageBinding> storage,
+	void Dispatch(PipelineId pipelineId, std::span<const StorageBinding> storage,
 		const UniformBinding &uniforms, std::uint32_t groups) override
 	{
-		const auto pipeline = ComputePipelines.find(id.value);
+		const auto pipeline = ComputePipelines.find(pipelineId.value);
 		if (!InFrame || Encoder != nil || groups == 0 || pipeline == ComputePipelines.end() ||
 			storage.size() > ComputeStorageSlotCount)
 			return;

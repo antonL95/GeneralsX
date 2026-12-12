@@ -34,7 +34,7 @@
 #include "Common/GameMemory.h"
 #include "Common/GameType.h"
 #include "Common/Snapshot.h"
-#include "GameClient/ParticleWind.h"
+#include "GameClient/ParticleMotion.h"
 #include "Common/SubsystemInterface.h"
 #include "GameClient/ClientRandomValue.h"
 #include "GameClient/ClientTime.h"
@@ -238,6 +238,10 @@ public:
 	Real getGpuSeed() const { return m_gpuSeed; }
 	void setGpuSeed(Real seed) { m_gpuSeed = seed; }
 	Bool usesGpuDraw() const;
+	std::uint32_t motionSlot() const { return m_motionSlot; }
+	std::uint64_t motionBirth() const { return m_motionBirth; }
+	const ParticleMotion::State &motionSeed() const { return m_motionSeed; }
+	void startGpuMotion(std::uint32_t slot, std::uint32_t generation, std::uint64_t birth);
 
 protected:
 
@@ -277,6 +281,9 @@ protected:
 	Bool							m_isCulled;														///< status of particle relative to screen bounds
 	Coord3D m_gpuSpawnPosition{};
 	Coord3D m_gpuSpawnVelocity{};
+	ParticleMotion::State m_motionSeed;
+	std::uint64_t m_motionBirth = 0;
+	std::uint32_t m_motionSlot = ParticleMotion::noSlot;
 	Real m_gpuSeed = 0.0f;
 	Real m_angleXY = 0.0f;
 	Real m_angularRateXY = 0.0f;
@@ -641,6 +648,7 @@ public:
 	Bool usesGpuDraw() const { return m_hasGpuDraw || m_isGpuParticle; }
 	Bool usesTerrainFire() const { return m_isTerrainFire && m_hasTerrainFireEmission; }
 	Bool canDrawGpuParticles() const;
+	bool movesOnGpu() const;
 	UnsignedInt getGpuFramesPerRow() const { return m_gpuFramesPerRow; }
 	UnsignedInt getGpuTotalFrames() const { return m_gpuTotalFrames; }
 	Real getGpuSpeedMultiplier() const { return m_gpuSpeedMultiplier; }
@@ -881,6 +889,12 @@ public:
 	/// when a particle dies, it calls this method - ONLY FOR USE BY PARTICLE
 	void removeParticle( Particle *p );
 	UnsignedInt getParticleCount() const { return m_particleCount; }
+	bool usesGpuMotion() const { return m_motionDecided && m_motionRefusal == ParticleMotion::Refusal::None; }
+	ParticleMotion::Refusal motionRefusal() const { return m_motionRefusal; }
+	std::uint64_t motionCursor() const { return m_motionFirst + m_motionSteps.size(); }
+	std::uint64_t motionFirst() const { return m_motionFirst; }
+	std::span<const ParticleMotion::Step> motionSteps() const { return m_motionSteps; }
+	void discardMotionSteps(std::uint64_t cursor);
 
 	ObjectID getAttachedObject() { return m_attachedToObjectID; }
 	DrawableID getAttachedDrawable() { return m_attachedToDrawableID; }
@@ -901,6 +915,12 @@ protected:
 	{
 		Bool blocksEmission = FALSE;
 	};
+
+	std::vector<ParticleMotion::Step> m_motionSteps;
+	std::uint64_t m_motionFirst = 0;
+	ParticleMotion::Refusal m_motionRefusal = ParticleMotion::Refusal::Backend;
+	bool m_motionDecided = false;
+	bool m_motionWasAttached = false;
 
 	// snapshot methods
 	virtual void crc( Xfer *xfer ) override;
@@ -1014,6 +1034,11 @@ public:
 	virtual void draw() override;									///< render update for all particle systems
 
 	virtual Bool isDummy() const { return false; }
+	virtual bool supportsGpuMotion() const { return false; }
+	std::uint32_t allocateMotionSlot();
+	void releaseMotionSlot(std::uint32_t slot) { m_freeMotionSlots.push_back(slot); }
+	std::uint32_t nextMotionGeneration() { return ++m_motionGeneration; }
+	const ParticleMotion::State &savedMotion(std::uint32_t slot) const { return m_savedMotion.at(slot); }
 
 	virtual Int getOnScreenParticleCount() = 0;   ///< returns the number of particles on screen
   virtual void setOnScreenParticleCount(int count);
@@ -1107,6 +1132,12 @@ protected:
 	Int m_onScreenParticleCount;                ///< number of particles displayed on screen per frame
 	Int m_localPlayerIndex;	///<used to tell particle systems which particles can be skipped due to player shroud status
 	ClientTime::FrameSplitter m_frameSplitter;
+	virtual bool captureMotion(std::span<ParticleMotion::State> states) { return states.empty(); }
+	std::vector<ParticleMotion::State> m_savedMotion;
+	std::vector<std::uint32_t> m_freeMotionSlots;
+	std::uint32_t m_nextMotionSlot = 0;
+	std::uint32_t m_motionGeneration = 0;
+	bool m_resumeMotionCursor = false;
 	UnsignedInt m_clientFrame = 0;
 	UnsignedInt m_stepClientFrame = 0;
 
