@@ -35,6 +35,7 @@
 #include "Common/FramePacer.h"
 #include "Common/PacingProbe.h"
 #include "WWLib/syncclock.h"
+#include "WW3D2/renderstats.h"
 #include <chrono>
 #include <cstdio>
 #include <cstdlib>
@@ -1386,8 +1387,17 @@ void endPacingIteration(double totalMs)
 	if (s_pacingProbe->record(s_pacingIteration, pacingNowMs() / 1000.0, SyncClock::Get_Sync_Time()))
 	{
 		s_pacingProbe->setRender(PacingProbe::renderSamples().take());
-		char line[384];
-		s_pacingProbe->format(line, sizeof(line));
+		char line[512];
+		int length = s_pacingProbe->format(line, sizeof(line));
+		RenderStats &stats = RenderStats::instance();
+		const double seconds = s_pacingProbe->last().wallSeconds > 0.0 ? s_pacingProbe->last().wallSeconds : 1.0;
+		const unsigned long long polygons = stats.sortedPolygons.exchange(0);
+		const unsigned long long sorts = stats.sortCalls.exchange(0);
+		const unsigned long long rebuilds = stats.treeRebuilds.exchange(0);
+		const unsigned long long pushes = stats.treePushUpdates.exchange(0);
+		if (length > 0 && static_cast<size_t>(length) < sizeof(line))
+			snprintf(line + length, sizeof(line) - length, " sortpoly=%.0f/s sorts=%.1f/s treerebuild=%.1f/s treepush=%.1f/s",
+				polygons / seconds, sorts / seconds, rebuilds / seconds, pushes / seconds);
 		fprintf(stderr, "%s\n", line);
 		fflush(stderr);
 	}

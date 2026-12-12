@@ -105,6 +105,7 @@ enum
 #include "WW3D2/matinfo.h"
 #include "WW3D2/mesh.h"
 #include "WW3D2/meshmdl.h"
+#include "WW3D2/renderstats.h"
 #include "d3dx8tex.h"
 
 
@@ -864,6 +865,7 @@ void W3DTreeBuffer::loadTreesInVertexAndIndexBuffers(RefRenderObjListIterator *p
 		return;
 	}
 
+	RenderStats::add(RenderStats::instance().treeRebuilds);
 	createTreeShadow();
 
 	// TheSuperHackers @bugfix Reset bufferNdx so updateVertexBuffer skips trees absent from this rebuild.
@@ -2090,6 +2092,7 @@ void W3DTreeBuffer::drawTrees(CameraClass * camera, RefRenderObjListIterator *pD
 		m_anythingChanged = false;
 	} else if (m_anyPushChanged) {
 		m_anyPushChanged = false;
+		RenderStats::add(RenderStats::instance().treePushUpdates);
 		updateVertexBuffer();
 	}
 
