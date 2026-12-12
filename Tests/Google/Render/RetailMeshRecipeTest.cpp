@@ -204,4 +204,16 @@ TEST(RetailMeshRecipe, RecordEqualsTheFullFixedPath)
 	}
 }
 
+TEST(RetailMeshRecipe, EqualViewBlocksShareOneIdUntilThePassEnds)
+{
+	Render::BlockIds ids;
+	const std::array<std::uint32_t, 3> first{1, 2, 3}, second{1, 2, 4};
+	EXPECT_EQ(ids.Id(first), 0u);
+	EXPECT_EQ(ids.Id(first), 0u);
+	EXPECT_EQ(ids.Id(second), 1u);
+	EXPECT_EQ(ids.Id(first), 0u);
+	ids.Clear();
+	EXPECT_EQ(ids.Id(second), 0u);
+}
+
 }

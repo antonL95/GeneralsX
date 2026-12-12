@@ -609,6 +609,7 @@ void W3DLayerMeshDraw::Begin(const Render::TargetFormats &formats, unsigned fram
 	Groups.Clear();
 	MemberEffectRecipes.Clear();
 	MemberFixedRecipes.Clear();
+	FixedViews.Clear();
 	MemberEffectDraws = MemberEffectFallbacks = MemberFixedDraws = 0;
 	ViewRegisters.valid = false;
 	Frame = frame;
@@ -2182,6 +2183,25 @@ bool W3DLayerMeshDraw::Prepare_Fixed_Pipeline(const DX8MeshDraw &draw, RetailSha
 	return true;
 }
 
+std::array<std::uint32_t, W3DLayerMeshDraw::ViewBlockWords> W3DLayerMeshDraw::View_Block() const
+{
+	static_assert(sizeof(Matrix4x4) == 16 * sizeof(std::uint32_t));
+	std::array<std::uint32_t, ViewBlockWords> block{};
+	auto *word = block.data();
+	for (const auto value : {viewport.X, viewport.Y, viewport.Width, viewport.Height})
+		*word++ = value;
+	*word++ = std::bit_cast<std::uint32_t>(viewport.MinZ);
+	*word++ = std::bit_cast<std::uint32_t>(viewport.MaxZ);
+	const auto addMatrix = [&](const Matrix4x4 &matrix) {
+		std::memcpy(word, &matrix[0][0], sizeof(Matrix4x4));
+		word += 16;
+	};
+	addMatrix(projection);
+	for (unsigned stage = 0; stage < RetailShader::fixedStageCount; ++stage)
+		addMatrix(textureTransforms[stage]);
+	return block;
+}
+
 bool W3DLayerMeshDraw::Draw_Fixed_Instance(const DX8MeshDraw &draw, unsigned indexCount, unsigned fvf, unsigned stride)
 {
 	auto &model = *const_cast<MeshModelClass *>(draw.model);
@@ -2201,18 +2221,7 @@ bool W3DLayerMeshDraw::Draw_Fixed_Instance(const DX8MeshDraw &draw, unsigned ind
 		key.push_back(reinterpret_cast<std::uintptr_t>(draw.textures[stage]));
 	for (unsigned i = 0; i < std::size(draw.bindings.Lights); ++i)
 		key.push_back(draw.bindings.LightEnable[i] ? draw.bindings.Lights[i].Type : 0);
-	for (const auto word : {viewport.X, viewport.Y, viewport.Width, viewport.Height})
-		key.push_back(word);
-	key.push_back(std::bit_cast<std::uint32_t>(viewport.MinZ));
-	key.push_back(std::bit_cast<std::uint32_t>(viewport.MaxZ));
-	const auto addMatrix = [&](const Matrix4x4 &matrix) {
-		for (unsigned row = 0; row < 4; ++row)
-			for (unsigned column = 0; column < 4; ++column)
-				key.push_back(std::bit_cast<std::uint32_t>(matrix[row][column]));
-	};
-	addMatrix(projection);
-	for (unsigned stage = 0; stage < RetailShader::fixedStageCount; ++stage)
-		addMatrix(textureTransforms[stage]);
+	key.push_back(FixedViews.Id(View_Block()));
 
 	static thread_local RetailShader::FixedDrawState fixed;
 	auto *entry = MemberFixedRecipes.Find(key);

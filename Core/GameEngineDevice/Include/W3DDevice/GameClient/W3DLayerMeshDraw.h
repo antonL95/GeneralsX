@@ -174,6 +174,8 @@ private:
 
 	bool Prepare_Fixed_Pipeline(const DX8MeshDraw &draw, RetailShader::FixedDrawState &fixed,
 		unsigned fvf, unsigned stride, FixedPipeline &result);
+	static constexpr std::size_t ViewBlockWords = 6 + 16 * (1 + RetailShader::fixedStageCount);
+	std::array<std::uint32_t, ViewBlockWords> View_Block() const;
 	bool Draw_Fixed_Instance(const DX8MeshDraw &draw, unsigned indexCount, unsigned fvf, unsigned stride);
 	bool View_Cache_Current();
 	bool Pack_Effect_Member(const Render::StaticMesh &mesh, const RetailFX::LayerMeshDraw &draw,
@@ -226,6 +228,7 @@ private:
 	std::vector<std::uint64_t> MemberEffectKey;
 	Render::FirstSeenTable<std::vector<std::uint64_t>, MemberEffectRecipe, Render::WordHash> MemberEffectRecipes;
 	std::vector<std::uint64_t> MemberFixedKey;
+	Render::BlockIds FixedViews;
 	Render::FirstSeenTable<std::vector<std::uint64_t>, FixedInstanceRecipe, Render::WordHash> MemberFixedRecipes;
 	unsigned MemberEffectDraws = 0, MemberEffectFallbacks = 0, MemberFixedDraws = 0;
 	Render::MeshRuns Runs;
