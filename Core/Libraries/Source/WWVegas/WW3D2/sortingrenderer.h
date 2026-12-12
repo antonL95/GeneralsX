@@ -24,7 +24,7 @@
 
 class SortingNodeStruct;
 class SphereClass;
-namespace Render { struct InstanceDraw; struct ScissorRect; }
+namespace Render { struct InstanceDraw; struct ScissorRect; struct SortNode; }
 struct RenderStateStruct;
 struct VertexFormatXYZNDUV2;
 
