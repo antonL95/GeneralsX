@@ -108,6 +108,8 @@ enum
 #include "WW3D2/renderstats.h"
 #include "d3dx8tex.h"
 
+static constexpr Real TREE_CULL_PAD_CELLS = 12.0f;
+
 
 // If TEST_AND_BLEND is defined, it will do an alpha test and blend.  Otherwise just alpha test. jba. [5/30/2003]
 #define dontTEST_AND_BLEND 1
@@ -327,28 +329,52 @@ void W3DTreeBuffer::cull(const CameraClass * camera)
 {
 	Int curTree;
 
+	const Real cullPad = TREE_CULL_PAD_CELLS * MAP_XY_FACTOR;
+	TreeCullView view;
+	const Matrix3D &cameraTransform = camera->Get_Transform();
+	for (Int row = 0; row < 3; row++) {
+		for (Int column = 0; column < 4; column++) {
+			view.matrix[row * 4 + column] = cameraTransform[row][column];
+		}
+	}
+	view.horizontalFov = camera->Get_Horizontal_FOV();
+	view.verticalFov = camera->Get_Vertical_FOV();
+	view.depth = camera->Get_Depth();
+	const Int kind = ShaderClass::Is_Backface_Culling_Inverted() ? 1 : 0;
+	if (m_cullViewValid[kind] && treeCullViewCovers(m_cullView[kind], view, cullPad)) {
+		return;
+	}
+	m_cullView[kind] = view;
+	m_cullViewValid[kind] = true;
+	RenderStats::add(RenderStats::instance().treeCullPasses);
+
 	// Calculate the vector direction that the camera is looking at.
 	const Matrix3D &camera_matrix = camera->Get_Transform();
 	float zmod = -1;
 	float x = zmod * camera_matrix[0][2] ;
 	float y = zmod * camera_matrix[1][2] ;
 	float z = zmod * camera_matrix[2][2] ;
-	m_cameraLookAtVector.Set(x,y,z);
+	if (kind == 0)
+		m_cameraLookAtVector.Set(x,y,z);
 
 	const FrustumClass &cameraFrustum = camera->Get_Frustum();
 	const Bool shadowsEnabled = TheGlobalData->m_useShadowDecals || TheGlobalData->m_useShadowVolumes;
 
 	for (curTree=0; curTree<m_numTrees; curTree++) {
 		Bool doKey = false;	// We calculate the key when a tree becomes visible.
-		Bool visible = !camera->Cull_Sphere(m_trees[curTree].bounds);
+		SphereClass paddedBounds = m_trees[curTree].bounds;
+		paddedBounds.Radius += cullPad;
+		Bool visible = !camera->Cull_Sphere(paddedBounds);
 		if (!visible && shadowsEnabled) {
 			Int type = m_trees[curTree].treeType;
 			if (type >= 0 && type < m_numTreeTypes && (m_treeTypes[type].m_doShadow || (TheGlobalData && TheGlobalData->m_shadowsForProps))) {
 				// GeneralsX @feature Olcay Seygan / Ilyas Akin 08/10/2026 Keep tree visible if its projected/extruded shadow enters the view frustum
-				if (volumeShadowCanReachView(cameraFrustum, m_trees[curTree].bounds, m_trees[curTree].location.Z))
+				if (volumeShadowCanReachView(cameraFrustum, paddedBounds, m_trees[curTree].location.Z))
 					visible = true;
 			}
 		}
+		m_trees[curTree].viewVisible[kind] = visible;
+		visible = m_trees[curTree].viewVisible[0] || m_trees[curTree].viewVisible[1];
 		if (visible != m_trees[curTree].visible) {
 			m_trees[curTree].visible=visible;
 			m_anythingChanged = true;
@@ -1382,6 +1408,7 @@ void W3DTreeBuffer::allocateTreeBuffers()
 	}
 	// TheSuperHackers @bugfix arcticdolphin 09/10/2026 Refill the new buffers after a device reset.
 	m_anythingChanged = true;
+	m_cullViewValid[0] = m_cullViewValid[1] = false;
 
 		//shader decleration
 	// DX8_FVF_XYZNDUV1
@@ -1442,6 +1469,7 @@ void W3DTreeBuffer::clearAllTrees()
 	REF_PTR_RELEASE(m_treeTexture);
 	m_curNumTreeIndices[0]=0;
 	m_anythingChanged = true;
+	m_cullViewValid[0] = m_cullViewValid[1] = false;
 	Int i;
 	for (i=0; i<MAX_TYPES; i++) {
 		REF_PTR_RELEASE(m_treeTypes[i].m_mesh);
@@ -1750,6 +1778,8 @@ Bool W3DTreeBuffer::addTree(DrawableID id, Coord3D location, Real scale, Real an
 	m_trees[m_numTrees].bounds.Center += m_trees[m_numTrees].location;
 	// Initially set it invisible.  cull will update it's visibility flag.
 	m_trees[m_numTrees].visible = false;
+	m_trees[m_numTrees].viewVisible[0] = m_trees[m_numTrees].viewVisible[1] = false;
+	m_cullViewValid[0] = m_cullViewValid[1] = false;
 	m_trees[m_numTrees].drawableID = id;
 
 	m_trees[m_numTrees].firstIndex = 0;
@@ -1786,6 +1816,7 @@ Bool W3DTreeBuffer::updateTreePosition(DrawableID id, Coord3D location, Real ang
 			m_trees[i].bounds.Radius *= m_trees[i].scale;
 			m_trees[i].bounds.Center += m_trees[i].location;
 			m_anythingChanged = true;
+			m_cullViewValid[0] = m_cullViewValid[1] = false;
 			return true;
 		}
 	}
@@ -2051,9 +2082,7 @@ void W3DTreeBuffer::drawTrees(CameraClass * camera, RefRenderObjListIterator *pD
 		}
 		return;
 	}
-	if (m_updateAllKeys) {
-		cull(camera);
-	}
+	cull(camera);
 
 	Int curTree;
 	// Draw tree shadows.
@@ -2438,6 +2467,7 @@ void W3DTreeBuffer::xfer( Xfer *xfer )
 		m_numTrees = 0;
 		m_updateAllKeys = true;
 		m_anythingChanged = true;
+		m_cullViewValid[0] = m_cullViewValid[1] = false;
 		for (i=0; i<PARTITION_WIDTH_HEIGHT*PARTITION_WIDTH_HEIGHT; i++) {
 			m_areaPartition[i] = END_OF_PARTITION;
 		}

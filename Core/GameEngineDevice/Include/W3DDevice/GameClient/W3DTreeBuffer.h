@@ -56,6 +56,7 @@
 #include "WW3D2/dx8indexbuffer.h"
 #include "WW3D2/shader.h"
 #include "WW3D2/vertmaterial.h"
+#include "WW3D2/treevisibility.h"
 #include "Lib/BaseType.h"
 #include "Common/GameType.h"
 #include "Common/AsciiString.h"
@@ -106,6 +107,7 @@ typedef struct {
 	Real		cos;							///< Cosine of the rotation angle at location.
 	Int			treeType;					///< Type of tree.
 	Bool		visible;					///< Visible flag, updated each frame.
+	Bool		viewVisible[2];
 	SphereClass bounds;				///< Bounding sphere for culling to set the visible flag.
 	Real		sortKey;					///< Sort key, essentially the distance along the look at vector.
 	DrawableID		drawableID;	///< Drawable this tree corresponds to.
@@ -281,6 +283,8 @@ private:
 	Bool		m_anythingChanged;	///< Set to true if visibility or sorting changed.
 	Bool		m_anyPushChanged;		///< Set to true if push aside is active.
 	Bool		m_updateAllKeys;  ///< Set to true when the view changes.
+	Bool		m_cullViewValid[2] = {false, false};
+	TreeCullView	m_cullView[2] = {};
 	Bool		m_initialized;		///< True if the subsystem initialized.
 	Bool		m_isTerrainPass;  ///< True if the terrain was drawn in this W3D scene render pass.
 	Bool		m_needToUpdateTexture; ///< True if we need to update the texture.
