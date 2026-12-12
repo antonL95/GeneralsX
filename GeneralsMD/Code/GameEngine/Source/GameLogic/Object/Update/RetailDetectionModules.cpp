@@ -136,28 +136,38 @@ Bool RetailDetection::hasNearbyObserver(const Object* object, Real range, Bool f
 	return FALSE;
 }
 
+Real RetailDetection::camouflageSearchRange(Real range)
+{
+	return range * TheThingFactory->getMaxCamouflageDetectionMultiplier();
+}
+
+Bool RetailDetection::withinCamouflageReach(const Object* object, const Object* other, Real range)
+{
+	const Real reach = range * other->getTemplate()->getRotWKObjectData().camouflageDetectionMultiplier;
+	const Coord3D* position = object->getPosition();
+	const Coord3D* at = other->getPosition();
+	const Real dx = position->x - at->x;
+	const Real dy = position->y - at->y;
+	const Real dz = position->z - at->z;
+	return dx * dx + dy * dy + dz * dz < reach * reach;
+}
+
+Bool RetailDetection::isCamouflageObserver(const Object* object, const Object* other, Bool friendliesOnly, const SpecialPowerObjectFilter* filter)
+{
+	if (object == other || other->isEffectivelyDead() || (other->isContained() && !other->testStatus(OBJECT_STATUS_HORDE_MEMBER)))
+		return FALSE;
+	if (object->getRelationship(other) != (friendliesOnly ? ALLIES : ENEMIES))
+		return FALSE;
+	return !filter || filter->matchesObject(object, other);
+}
+
 Bool RetailDetection::hasCamouflageObserver(const Object* object, Real range, Bool friendliesOnly, const SpecialPowerObjectFilter* filter)
 {
-	const Real searchRange = range * TheThingFactory->getMaxCamouflageDetectionMultiplier();
-	SimpleObjectIterator* nearby = ThePartitionManager->iterateObjectsInRange(object, searchRange, FROM_BOUNDINGSPHERE_3D);
+	SimpleObjectIterator* nearby = ThePartitionManager->iterateObjectsInRange(object, camouflageSearchRange(range), FROM_BOUNDINGSPHERE_3D);
 	MemoryPoolObjectHolder hold(nearby);
-	const Coord3D* position = object->getPosition();
 	for (Object* other = nearby->first(); other; other = nearby->next())
-	{
-		if (object == other || other->isEffectivelyDead() || (other->isContained() && !other->testStatus(OBJECT_STATUS_HORDE_MEMBER)))
-			continue;
-		if (object->getRelationship(other) != (friendliesOnly ? ALLIES : ENEMIES))
-			continue;
-		if (filter && !filter->matchesObject(object, other))
-			continue;
-		const Real reach = range * other->getTemplate()->getRotWKObjectData().camouflageDetectionMultiplier;
-		const Coord3D* at = other->getPosition();
-		const Real dx = position->x - at->x;
-		const Real dy = position->y - at->y;
-		const Real dz = position->z - at->z;
-		if (dx * dx + dy * dy + dz * dz < reach * reach)
+		if (isCamouflageObserver(object, other, friendliesOnly, filter) && withinCamouflageReach(object, other, range))
 			return TRUE;
-	}
 	return FALSE;
 }
 

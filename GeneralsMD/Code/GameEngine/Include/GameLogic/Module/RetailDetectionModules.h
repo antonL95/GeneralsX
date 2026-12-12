@@ -34,6 +34,9 @@ Bool nearTrees(const Object* object);
 Bool hasUpgrade(const Object* object, const AsciiString& name);
 Bool hasNearbyObserver(const Object* object, Real range, Bool friendliesOnly = FALSE);
 Bool hasCamouflageObserver(const Object* object, Real range, Bool friendliesOnly, const SpecialPowerObjectFilter* filter);
+Real camouflageSearchRange(Real range);
+Bool withinCamouflageReach(const Object* object, const Object* other, Real range);
+Bool isCamouflageObserver(const Object* object, const Object* other, Bool friendliesOnly, const SpecialPowerObjectFilter* filter);
 }
 
 struct RetailInvisibilityNugget

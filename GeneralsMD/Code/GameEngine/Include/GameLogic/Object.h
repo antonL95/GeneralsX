@@ -682,6 +682,7 @@ public:
 	void applyUpgradeAnimation(const SpecialPowerAnimation& animation);
 	void schedulePassengerConsumption(ObjectID passenger, const SpecialPowerAnimation& animation, Real healFraction);
 	void updateRotwkPowerState();
+	RotwkPowerState* findRotwkPowerState() const { return m_rotwkPowerState.get(); }
 
 	//When an AIAttackState is over, it needs to clean up any weapons that might be in leech range mode
 	//or else those weapons will have unlimited range!

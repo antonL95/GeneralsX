@@ -5,6 +5,7 @@
 #include <algorithm>
 
 #include "Common/Xfer.h"
+#include "GameLogic/CamouflageScanPrefetch.h"
 #include "Common/SpecialPowerINI.h"
 #include "GameClient/Drawable.h"
 #include "GameLogic/GameLogic.h"
@@ -132,12 +133,14 @@ void Object::updateRotwkPowerState()
 	const RetailInvisibilityNugget* nugget = nullptr;
 	Bool hasHint = FALSE;
 	Bool hint = FALSE;
-	std::erase_if(state.invisibilitySources, [&](const auto& entry)
+	std::erase_if(state.invisibilitySources, [&](auto& entry)
 	{
 		if (now >= entry.expires)
 			return true;
 		const Object* source = TheGameLogic->findObjectByID(entry.object);
-		const auto* module = source ? InvisibilityUpdate::find(source, TheNameKeyGenerator->nameToKey(entry.module)) : nullptr;
+		if (source && entry.moduleKey == NAMEKEY_INVALID)
+			entry.moduleKey = TheNameKeyGenerator->nameToKey(entry.module);
+		const auto* module = source ? InvisibilityUpdate::find(source, entry.moduleKey) : nullptr;
 		if (!module || source->isEffectivelyDead())
 			return true;
 		const auto& candidate = module->getNugget();
@@ -165,9 +168,11 @@ void Object::updateRotwkPowerState()
 		state.reinvisibilityFrame = 0;
 	else
 		hidden = FALSE;
-	if (hidden && camouflage && nugget->m_detectionRange > 0.0f &&
-		RetailDetection::hasCamouflageObserver(this, nugget->m_detectionRange, nugget->m_options & RetailInvisibilityNugget::DETECTED_BY_FRIENDLIES,
-			&TheGlobalData->m_camouflageDetectorObjectFilter))
+	const Real scanRange = hidden && camouflage ? std::max(nugget->m_detectionRange, 0.0f) : 0.0f;
+	state.camouflageScanRange = scanRange;
+	if (scanRange > 0.0f &&
+		CamouflageScanPrefetch::hasObserver(*this, state.camouflageScanTask, scanRange,
+			nugget->m_options & RetailInvisibilityNugget::DETECTED_BY_FRIENDLIES, &TheGlobalData->m_camouflageDetectorObjectFilter))
 		state.detectionEnd = std::max(state.detectionEnd, now + std::max(1u, reinvisibilityDelay));
 	state.powerStealthed = hidden;
 	if (hidden)

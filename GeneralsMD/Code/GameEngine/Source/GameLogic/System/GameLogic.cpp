@@ -125,6 +125,7 @@
 #include "Common/JobPool.h"
 #include "Common/XferRecord.h"
 #include "GameLogic/TargetScanPrefetch.h"
+#include "GameLogic/CamouflageScanPrefetch.h"
 #include "GameLogic/CreateAHeroSystem.h"
 #include "GameLogic/ExperienceLevelStore.h"
 #include "GameLogic/GameLogic.h"
@@ -4237,6 +4238,7 @@ void GameLogic::update()
 	{
 		PROFILER_SECTION_NAME("GameLogic::objectStatusLoop");
 		UnsignedInt objectCount = 0;
+		CamouflageScanPrefetch::run(m_objList);
 		for( Object *obj = m_objList; obj; obj = obj->getNextObject() )
 		{
 			++objectCount;
@@ -4246,6 +4248,7 @@ void GameLogic::update()
 			}
 			obj->updateRotwkPowerState();
 		}
+		CamouflageScanPrefetch::endStep();
 		if (RetailLogicBenchmark::active())
 		{
 			RetailLogicBenchmark::recordCounts(

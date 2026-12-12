@@ -66,6 +66,7 @@ set(GAMEENGINE_SRC
     Include/GameLogic/LogicPhase.h
     Include/GameLogic/PartitionGatherPlan.h
     Include/GameLogic/TargetScanPrefetch.h
+    Include/GameLogic/CamouflageScanPrefetch.h
     Include/GameLogic/TargetScanSlot.h
     Include/GameLogic/VersionGrid.h
     Include/GameLogic/ShroudQueue.h
@@ -643,6 +644,7 @@ set(GAMEENGINE_SRC
     Source/GameLogic/System/RetailWallMesh.cpp
     Source/GameLogic/AI/FormationAssistant.cpp
     Source/GameLogic/AI/TargetScanPrefetch.cpp
+    Source/GameLogic/AI/CamouflageScanPrefetch.cpp
     Source/GameLogic/System/RetailTestCommands.cpp
     Source/GameLogic/System/RetailRegistryDump.cpp
     Source/GameLogic/System/RetailRegistryDumpStores.cpp
