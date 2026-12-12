@@ -11,7 +11,10 @@ std::optional<std::uint32_t> StateBlock::Value(std::size_t slot) const
 
 void StateBlock::Set(std::size_t slot, std::optional<std::uint32_t> value)
 {
-	values[slot] = value.value_or(0);
+	const std::uint32_t stored = value.value_or(0);
+	if (values[slot] != stored || known[slot] != value.has_value())
+		version = s_versions.fetch_add(1, std::memory_order_relaxed) + 1;
+	values[slot] = stored;
 	known[slot] = value.has_value();
 }
 

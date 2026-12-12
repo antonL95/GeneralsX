@@ -1,6 +1,7 @@
 #pragma once
 
 #include <array>
+#include <atomic>
 #include <bitset>
 #include <cstddef>
 #include <cstdint>
@@ -26,8 +27,11 @@ public:
 	void Set(std::size_t slot, std::optional<std::uint32_t> value);
 	bool operator==(const StateBlock &other) const { return values == other.values && known == other.known; }
 	bool operator!=(const StateBlock &other) const { return !(*this == other); }
+	std::uint64_t Version() const { return version; }
 
 private:
+	static inline std::atomic<std::uint64_t> s_versions{0};
+	std::uint64_t version = 0;
 	std::array<std::uint32_t, SnapshotSlots> values{};
 	std::bitset<SnapshotSlots> known;
 };

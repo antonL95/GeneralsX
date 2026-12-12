@@ -2,6 +2,7 @@
 
 #include "W3DDevice/GameClient/RetailEffectDraw.h"
 #include "WW3D2/RenderDevice.h"
+#include "WW3D2/RenderMeshGroups.h"
 #include "WW3D2/RenderMeshRuns.h"
 #include "WW3D2/dx8wrapper.h"
 
@@ -124,6 +125,24 @@ private:
 		bool defaultMesh = false;
 	};
 
+	struct EffectGroup
+	{
+		EffectRecipe *recipe = nullptr;
+		std::array<RetailFX::Register, 4> fog{};
+		std::array<Render::TextureBinding, Render::MaxPixelTextures> textures{};
+	};
+
+	struct ViewCache
+	{
+		std::array<float, 16> sourceView{};
+		std::array<float, 16> sourceProjection{};
+		std::array<RetailFX::Register, 4> view{};
+		std::array<RetailFX::Register, 4> projection{};
+		std::array<RetailFX::Register, 4> inverseView{};
+		bool valid = false;
+	};
+
+	bool View_Cache_Current();
 	bool Submit_Pair();
 	EffectRecipe *Effect_Recipe(const RetailFX::LayerMeshDraw &draw, const RetailShader::FixedDrawState &fixed,
 		const std::array<Render::TextureId, Render::MaxPixelTextures> &textures, unsigned maxAnisotropy);
@@ -160,6 +179,9 @@ private:
 	std::vector<PreparedEffect> EffectBatch;
 	std::unordered_map<std::vector<std::uint32_t>, std::unique_ptr<EffectRecipe>, RecipeHash> Recipes;
 	std::vector<std::uint32_t> RecipeKey;
+	std::vector<std::uint64_t> GroupKey;
+	Render::FirstSeenTable<std::vector<std::uint64_t>, EffectGroup, Render::WordHash> Groups;
+	ViewCache ViewRegisters;
 	Render::MeshRuns Runs;
 	std::vector<PairDraw> Pair;
 	std::unordered_map<std::uint64_t, FixedInstanced> FixedRuns;

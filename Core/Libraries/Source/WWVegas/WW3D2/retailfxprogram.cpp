@@ -361,6 +361,8 @@ bool readInstructions(Words words, Program &program, size_t &remaining)
 		return false;
 	program.instructions.reserve(count);
 	words = words.subspan(1);
+	const bool firstBlock = program.instructions.empty();
+	unsigned tempWords = firstBlock ? 0 : program.tempWords;
 	for (unsigned i = 0; i < count; ++i)
 	{
 		if (words.size() < 2)
@@ -377,14 +379,22 @@ bool readInstructions(Words words, Program &program, size_t &remaining)
 			if (words[0] || (words[1] != 1 && words[1] != 2 && words[1] != 4 && words[1] != 7))
 				return false;
 			ins.inputs[j] = {words[1], words[2]};
+			if (words[1] == 7)
+			{
+				const unsigned components = j == 0 && ins.scalar ? 1 : ins.components;
+				tempWords = std::max<unsigned>(tempWords, words[2] + (components == 1 ? 1 : ins.components));
+			}
 			words = words.subspan(3);
 		}
 		if (words[0] || (words[1] != 4 && words[1] != 7))
 			return false;
 		ins.output = {words[1], words[2]};
+		if (words[1] == 7)
+			tempWords = std::max<unsigned>(tempWords, words[2] + (operation == 0x500 ? 1 : ins.components));
 		words = words.subspan(3);
 		program.instructions.push_back(ins);
 	}
+	program.tempWords = std::min<unsigned>(tempWords, 1024);
 	return true;
 }
 
@@ -604,7 +614,8 @@ namespace
 {
 bool runPreshader(const Program &program, const Registers &inputs, Registers &registers)
 {
-	std::array<float, 1024> temps{};
+	std::array<float, 1024> temps;
+	std::fill_n(temps.begin(), std::min<std::size_t>(program.tempWords, temps.size()), 0.0f);
 	for (const auto &ins : program.instructions)
 	{
 		const auto count = inputCount(ins.operation);
