@@ -41,6 +41,7 @@
 #include "sortingrenderer.h"
 #include "renderstats.h"
 #include "polygonsortorder.h"
+#include "sortprobe.h"
 #include "dx8vertexbuffer.h"
 #include "dx8indexbuffer.h"
 #include "dx8wrapper.h"
@@ -206,6 +207,18 @@ void SortingRendererClass::Insert_Triangles_Impl(
 		((state->sorting_state.index_buffer_type==BUFFER_TYPE_SORTING || state->sorting_state.index_buffer_type==BUFFER_TYPE_DYNAMIC_SORTING) &&
 		(state->sorting_state.vertex_buffer_types[0]==BUFFER_TYPE_SORTING || state->sorting_state.vertex_buffer_types[0]==BUFFER_TYPE_DYNAMIC_SORTING)));
 
+
+	if (SortProbe::enabled()) {
+		const RenderStateStruct &rs = state->sorting_state;
+		const TextureBaseClass *tex = rs.Textures[0];
+		char key[512];
+		std::snprintf(key, sizeof(key), "%s tex=%s src=%d dst=%d atest=%d dmask=%d%s",
+			effect ? effect->meshName : "legacy", tex ? tex->Get_Texture_Name().str() : "none",
+			static_cast<int>(rs.shader.Get_Src_Blend_Func()), static_cast<int>(rs.shader.Get_Dst_Blend_Func()),
+			static_cast<int>(rs.shader.Get_Alpha_Test()), static_cast<int>(rs.shader.Get_Depth_Mask()),
+			effect ? (effect->alphaBlend ? " fxblend" : " fxopaque") : "");
+		SortProbe::record(key, polygon_count);
+	}
 
 	state->start_index=start_index;
 	state->polygon_count=polygon_count;
@@ -390,6 +403,8 @@ static void Apply_Render_State(RenderStateStruct& render_state)
 
 void SortingRendererClass::Flush_Sorting_Pool()
 {
+	if (SortProbe::enabled())
+		SortProbe::flush();
 	if (!overlapping_node_count) return;
 
 	SNAPSHOT_SAY(("SortingSystem - Flush"));

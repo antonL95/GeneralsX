@@ -9,6 +9,11 @@ struct RenderStats
 	std::atomic<std::uint64_t> sortCalls{0};
 	std::atomic<std::uint64_t> treeRebuilds{0};
 	std::atomic<std::uint64_t> treePushUpdates{0};
+	std::atomic<std::uint64_t> treeCullPasses{0};
+	std::atomic<std::uint64_t> waterMirrors{0};
+	std::atomic<std::uint64_t> waterMirrorSkips{0};
+	std::atomic<std::uint64_t> waterMirrorReuses{0};
+	std::atomic<std::uint64_t> mirrorObjects{0};
 
 	static RenderStats &instance()
 	{
