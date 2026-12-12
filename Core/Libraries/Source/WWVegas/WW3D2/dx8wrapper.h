@@ -288,6 +288,7 @@ public:
 	virtual bool Draw_Sorted_Instances(std::span<const Render::InstanceDraw> draws) = 0;
 	virtual bool Scene_Active() const = 0;
 	virtual bool Native_World_Active() const = 0;
+	virtual bool Instance_World_Active() const = 0;
 	virtual void Sorted_Default_Mesh_Result(bool submitted) = 0;
 	virtual bool Wants_Sort_Snapshot() const = 0;
 	virtual void Flush_Mesh_Runs() = 0;
@@ -746,6 +747,10 @@ public:
 	static bool Native_World_Active()
 	{
 		return MeshDrawObserver && Observer_Thread() && MeshDrawObserver->Native_World_Active();
+	}
+	static bool Instance_World_Active()
+	{
+		return MeshDrawObserver && Observer_Thread() && MeshDrawObserver->Instance_World_Active();
 	}
 	static void Observe_Transient_Triangles(unsigned vertexCount, std::span<const std::byte> vertices,
 		std::span<const std::uint16_t> indices, unsigned textureStage, const Matrix4x4 *textureTransform);

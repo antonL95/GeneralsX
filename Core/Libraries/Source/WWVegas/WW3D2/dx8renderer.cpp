@@ -1337,8 +1337,7 @@ void DX8SkinFVFCategoryContainer::Render()
 		visible->Set_Needs_Skin_Vertices(false);
 	}
 	bool deferredRound = false;
-	const bool mirrored = ShaderClass::Is_Backface_Culling_Inverted();
-	const bool canDefer = !mirrored && (!sorting || DX8Wrapper::Native_World_Active());
+	const bool canDefer = !sorting || DX8Wrapper::Native_World_Active();
 	const auto roundVertexCount = [&](MeshClass *start, bool deferred) {
 		unsigned int total = 0;
 		for (MeshClass *candidate = start; candidate; candidate = candidate->Peek_Next_Visible_Skin())

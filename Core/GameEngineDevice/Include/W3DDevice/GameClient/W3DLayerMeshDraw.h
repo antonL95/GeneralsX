@@ -41,6 +41,7 @@ public:
 	bool Scene_Active() const override { return Active; }
 	bool Effect_Scene_Active() const override { return Active; }
 	bool Native_World_Active() const override;
+	bool Instance_World_Active() const override;
 	bool Replaces_Retail_Mesh() const override { return LiveDefaultMesh && Native_World_Active(); }
 	void Retail_Mesh_Result(unsigned submitted, unsigned fallback, bool sorted = false) override;
 	void Sorted_Default_Mesh_Result(bool submitted) override;

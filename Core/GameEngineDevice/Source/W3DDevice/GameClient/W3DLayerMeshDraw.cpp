@@ -606,6 +606,11 @@ void W3DLayerMeshDraw::Begin(const Render::TargetFormats &formats, unsigned fram
 	Runs.Begin_Frame(Device, limits);
 }
 
+bool W3DLayerMeshDraw::Instance_World_Active() const
+{
+	return Reflection ? Active && NativeWorld : Native_World_Active();
+}
+
 bool W3DLayerMeshDraw::Native_World_Active() const
 {
 	return Active && NativeWorld && !Reflection && (!TheWaterRenderObj || !TheWaterRenderObj->isRenderingMirror());

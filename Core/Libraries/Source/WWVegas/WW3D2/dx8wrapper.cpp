@@ -786,7 +786,7 @@ bool DX8Wrapper::Live_Fixed_Enabled()
 bool DX8Wrapper::Observe_Fixed_Mesh(DX8MeshDraw draw, bool programmableVertex)
 {
 	draw.requireSubmission = Live_Fixed_Enabled() && !programmableVertex && !draw.programmablePixel &&
-		Native_World_Active();
+		(Native_World_Active() || (draw.instanceMesh && !draw.sortedInstance && Instance_World_Active()));
 	draw.skinRound = SkinRound && draw.bindings.vertex_buffer_types[0] == BUFFER_TYPE_DYNAMIC_DX8;
 	const bool submitted = MeshDrawObserver->Mesh_Draw(draw);
 	if (draw.requireSubmission)
@@ -797,7 +797,7 @@ bool DX8Wrapper::Observe_Fixed_Mesh(DX8MeshDraw draw, bool programmableVertex)
 bool DX8Wrapper::Observe_Instance_Mesh(const MeshClass &mesh, const MeshModelClass &model, bool strip,
 	unsigned firstIndex, unsigned indexCount, bool sorted)
 {
-	if (!Native_World_Active() || indexCount < 3)
+	if (!(sorted ? Native_World_Active() : Instance_World_Active()) || indexCount < 3)
 		return false;
 	Apply_Render_State_Changes();
 	const unsigned primitives = strip ? indexCount - 2 : indexCount / 3;
