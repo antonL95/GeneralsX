@@ -1346,8 +1346,7 @@ void DX8SkinFVFCategoryContainer::Render()
 			if (deferred && (!candidate->Needs_Skin_Vertices() ||
 				(offset != VERTEX_BUFFER_DEFERRED && offset != VERTEX_BUFFER_OVERFLOW)))
 				continue;
-			const bool faded = candidate->Get_Alpha_Override() != 1.0f || candidate->Get_Animation_Opacity() != 1.0f;
-			if (!deferred && canDefer && !faded && !candidate->Has_Skin_Overlay())
+			if (!deferred && canDefer && !candidate->Has_Skin_Overlay())
 				continue;
 			total += candidate->Peek_Model()->Get_Vertex_Count();
 		}
@@ -1385,8 +1384,7 @@ void DX8SkinFVFCategoryContainer::Render()
 					mesh = mesh->Peek_Next_Visible_Skin();
 					continue;
 				}
-				const bool faded = mesh->Get_Alpha_Override() != 1.0f || mesh->Get_Animation_Opacity() != 1.0f;
-				if (!deferredRound && !remainingMesh && canDefer && !faded && !mesh->Has_Skin_Overlay())
+				if (!deferredRound && !remainingMesh && canDefer && !mesh->Has_Skin_Overlay())
 				{
 					mesh->Set_Base_Vertex_Offset(VERTEX_BUFFER_DEFERRED);
 					renderedVertexCount += mesh_vertex_count;
