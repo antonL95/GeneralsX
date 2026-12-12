@@ -88,6 +88,7 @@
 
 #include "mesh.h"
 #include "renderstats.h"
+#include "projectioncache.h"
 #include "DynamicBufferLimits.h"
 #include <assert.h>
 #include "w3d_file.h"
@@ -123,6 +124,7 @@
 #include "dx8rendererdebugger.h"
 #include <WWDebug/wwprofile.h>
 
+#include <atomic>
 #include <chrono>
 #include <cstring>
 #include <map>
@@ -137,12 +139,14 @@ struct MeshPoseCache
 	const Vector3 *Source = nullptr;
 	bool HasNormals = false;
 	bool NormalsRequested = false;
+	std::uint64_t Revision = 0;
 	std::vector<Matrix3D> Pose;
 	std::vector<Vector3> Positions;
 	std::vector<Vector3> Normals;
 };
 
 bool MeshClass::Legacy_Meshes_Fogged = true;
+static std::atomic<std::uint64_t> pose_revisions{0};
 static SimpleDynVecClass<uint32> temp_apt;
 
 /*
@@ -241,6 +245,7 @@ MeshClass & MeshClass::operator = (const MeshClass & that)
 
 		REF_PTR_SET(Model,that.Model);
 		PoseCache.reset();
+		Projection.reset();
 		BaseVertexOffset = that.BaseVertexOffset;
 
 		// just dont copy the decals or light environment
@@ -306,6 +311,7 @@ bool MeshClass::Contains(const Vector3 &point)
 void MeshClass::Free()
 {
 	PoseCache.reset();
+	Projection.reset();
 	REF_PTR_RELEASE(Model);
 	REF_PTR_RELEASE(DecalMesh);
 }
@@ -464,6 +470,7 @@ void MeshClass::Scale(float scale)
 	Make_Unique();
 	Model->Make_Geometry_Unique();
 	PoseCache.reset();
+	Projection.reset();
 	Model->Scale(sc);
 
    Invalidate_Cached_Bounding_Volumes();
@@ -497,6 +504,7 @@ void MeshClass::Scale(float scalex, float scaley, float scalez)
 	Make_Unique();
 	Model->Make_Geometry_Unique();
 	PoseCache.reset();
+	Projection.reset();
 	Model->Scale(sc);
 
    Invalidate_Cached_Bounding_Volumes();
@@ -663,6 +671,18 @@ MeshClass::DeformedPose MeshClass::Peek_Deformed_Pose()
 	return {pose.Positions, pose.Normals};
 }
 
+std::uint64_t MeshClass::Get_Pose_Revision() const
+{
+	return PoseCache ? PoseCache->Revision : 0;
+}
+
+ProjectionCache &MeshClass::Projection_Cache()
+{
+	if (!Projection)
+		Projection = std::make_unique<ProjectionCache>();
+	return *Projection;
+}
+
 const MeshPoseCache &MeshClass::Update_Pose_Cache(bool need_normals)
 {
 	if (Deform_Pose(need_normals))
@@ -699,6 +719,7 @@ bool MeshClass::Deform_Pose(bool need_normals)
 	cache.NormalsRequested = need_normals;
 	cache.Model = Model;
 	cache.Source = source;
+	cache.Revision = pose_revisions.fetch_add(1, std::memory_order_relaxed) + 1;
 	cache.HasNormals = normals;
 	cache.Pose.resize(pivots);
 	for (size_t pivot = 0; pivot < pivots; ++pivot)
@@ -1321,6 +1342,7 @@ void MeshClass::Make_Unique(bool force_meshmdl_clone)
 
 	MeshModelClass *newmesh=NEW_REF(MeshModelClass,(*Model));
 	PoseCache.reset();
+	Projection.reset();
 	REF_PTR_SET(Model,newmesh);
 	REF_PTR_RELEASE(newmesh);
 }
@@ -1350,6 +1372,7 @@ WW3DErrorType MeshClass::Load_W3D(ChunkLoadClass & cload)
 	** Create empty MaterialInfo and Model
 	*/
 	PoseCache.reset();
+	Projection.reset();
 	Model = NEW_REF(MeshModelClass,());
 	if (Model == nullptr) {
 		WWDEBUG_SAY(("MeshClass::Load - Failed to allocate model"));

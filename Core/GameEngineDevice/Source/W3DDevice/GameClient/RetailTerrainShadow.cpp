@@ -23,6 +23,7 @@
 
 #include <algorithm>
 #include <bit>
+#include "WW3D2/renderstats.h"
 #include <cfloat>
 #include <cmath>
 #include <cstdio>
@@ -430,6 +431,29 @@ void RetailTerrainShadow::projectMesh(const Vector3 *geometry, const Vector2 *uv
 	}
 }
 
+ProjectionKey RetailTerrainShadow::projectionKey(MeshClass &mesh, const Matrix3D &transform,
+	const Vector3 *geometry, const Vector2 *uv, bool skin) const
+{
+	ProjectionKey key;
+	std::size_t at = 0;
+	const auto add = [&](float value) { key.values[at++] = std::bit_cast<std::uint32_t>(value); };
+	for (const Vector3 *axis : {&m_centre, &m_right, &m_up, &m_ray})
+		for (int i = 0; i < 3; ++i)
+			add((*axis)[i]);
+	add(m_width);
+	add(m_height);
+	add(m_viewDistance);
+	add(static_cast<float>(m_size));
+	if (!skin)
+		for (int row = 0; row < 3; ++row)
+			for (int column = 0; column < 4; ++column)
+				add(transform[row][column]);
+	key.geometry = geometry;
+	key.uv = uv;
+	key.pose = skin ? mesh.Get_Pose_Revision() : 0;
+	return key;
+}
+
 void RetailTerrainShadow::castMesh(MeshClass &mesh, const Matrix3D &transform, Bool tree)
 {
 	auto *model = mesh.Peek_Model();
@@ -509,7 +533,15 @@ void RetailTerrainShadow::castMesh(MeshClass &mesh, const Matrix3D &transform, B
 
 	const std::size_t baseVertex = batch.vertices.size();
 	batch.vertices.resize(baseVertex + static_cast<std::size_t>(vertices));
-	projectMesh(geometry, uv, transform, vertices, skin, batch.vertices.data() + baseVertex);
+	const std::span<CasterVertex> projected(batch.vertices.data() + baseVertex, static_cast<std::size_t>(vertices));
+	const auto project = [&] { projectMesh(geometry, uv, transform, vertices, skin, projected.data()); };
+	auto &stats = RenderStats::instance();
+	if (tree)
+		project();
+	else if (mesh.Projection_Cache().fill(projectionKey(mesh, transform, geometry, uv, skin), std::as_writable_bytes(projected), project))
+		stats.shadowReused.fetch_add(projected.size(), std::memory_order_relaxed);
+	if (!tree)
+		stats.shadowCast.fetch_add(projected.size(), std::memory_order_relaxed);
 
 	const std::size_t baseIndex = batch.indices.size();
 	batch.indices.resize(baseIndex + indexCount);
