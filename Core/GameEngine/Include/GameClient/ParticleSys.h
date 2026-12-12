@@ -34,6 +34,7 @@
 #include "Common/GameMemory.h"
 #include "Common/GameType.h"
 #include "Common/Snapshot.h"
+#include "GameClient/ParticleWind.h"
 #include "Common/SubsystemInterface.h"
 #include "GameClient/ClientRandomValue.h"
 #include "GameClient/ClientTime.h"
@@ -201,8 +202,8 @@ public:
 
 	Bool update(); ///< update this particle's behavior - return false if dead
 
-	void draw( Real timeScale ); ///< render update
-	void doWindMotion( Real timeScale ); ///< do wind motion (if present) from particle system
+	void draw( Real timeScale, const ParticleWindPass *wind ); ///< render update
+	void doWindMotion( Real timeScale, const ParticleWindPass &wind ); ///< do wind motion (if present) from particle system
 
 	void applyForce( const Coord3D *force );		///< add the given acceleration
 
