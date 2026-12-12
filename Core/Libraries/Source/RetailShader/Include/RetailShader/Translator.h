@@ -109,6 +109,7 @@ struct Constants
 		fixed.alphaTest[2] = static_cast<float>(static_cast<int32_t>(function));
 	}
 	std::vector<uint8_t> pack(const UniformLayout &layout) const;
+	void packInto(const UniformLayout &layout, std::vector<uint8_t> &bytes) const;
 };
 
 enum class SpirvWriter : uint8_t

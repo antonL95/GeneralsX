@@ -1,4 +1,5 @@
 #include "W3DDevice/GameClient/W3DLayerMeshDraw.h"
+#include "WW3D2/ArrayMemo.h"
 
 #include "W3DDevice/GameClient/HeightMap.h"
 #include "W3DDevice/GameClient/RetailEffectInput.h"
@@ -263,9 +264,9 @@ void Fill_Fixed_State(const DX8MeshDraw &draw, const DX8MeshDrawObserver &tracke
 	fixed.viewport[3] = float(tracked.viewport.Height);
 }
 
-std::optional<RetailShader::PassState> Decode_Pass(const RetailShader::FixedDrawState &fixed)
-{
 #define STATE(name) {name, Effect_Operation(#name)}
+const StateMapping &Pass_Mapping(std::size_t index)
+{
 	static const StateMapping mapping[] = {
 		STATE(D3DRS_ZENABLE), STATE(D3DRS_ZWRITEENABLE), STATE(D3DRS_ZFUNC), STATE(D3DRS_FILLMODE),
 		STATE(D3DRS_CULLMODE), STATE(D3DRS_SRCBLEND), STATE(D3DRS_DESTBLEND), STATE(D3DRS_ALPHABLENDENABLE),
@@ -273,10 +274,43 @@ std::optional<RetailShader::PassState> Decode_Pass(const RetailShader::FixedDraw
 		STATE(D3DRS_STENCILZFAIL), STATE(D3DRS_STENCILPASS), STATE(D3DRS_STENCILFUNC), STATE(D3DRS_STENCILREF),
 		STATE(D3DRS_STENCILMASK), STATE(D3DRS_STENCILWRITEMASK)
 	};
+	return mapping[index];
+}
 #undef STATE
-	RetailShader::PassRecord record;
-	for (const StateMapping &entry : mapping)
+constexpr std::size_t PassMappingCount = 18;
+
+const std::vector<RetailShader::FixedVertexElement> *Fvf_Elements(unsigned fvf, unsigned stride, std::string &error)
+{
+	struct Entry
 	{
+		std::optional<std::vector<RetailShader::FixedVertexElement>> elements;
+		std::uint32_t stride = 0;
+		std::string error;
+	};
+	static thread_local std::map<unsigned, Entry> entries;
+	auto found = entries.find(fvf);
+	if (found == entries.end())
+	{
+		Entry entry;
+		entry.elements = RetailShader::fvfElements(fvf, entry.stride, entry.error);
+		found = entries.emplace(fvf, std::move(entry)).first;
+	}
+	const Entry &entry = found->second;
+	if (!entry.elements || entry.stride != stride)
+	{
+		error = entry.error;
+		return nullptr;
+	}
+	error.clear();
+	return &*entry.elements;
+}
+
+std::optional<RetailShader::PassState> Decode_Pass_Uncached(const RetailShader::FixedDrawState &fixed)
+{
+	RetailShader::PassRecord record;
+	for (std::size_t index = 0; index < PassMappingCount; ++index)
+	{
+		const StateMapping &entry = Pass_Mapping(index);
 		if (entry.operation == RetailShader::effectStateCount)
 			return std::nullopt;
 		RetailShader::StateInput input;
@@ -287,7 +321,18 @@ std::optional<RetailShader::PassState> Decode_Pass(const RetailShader::FixedDraw
 	return std::move(record.state);
 }
 
-std::optional<Render::SamplerDesc> Decode_Sampler(const RetailShader::FixedDrawState &fixed, unsigned stage)
+std::optional<RetailShader::PassState> Decode_Pass(const RetailShader::FixedDrawState &fixed)
+{
+	static thread_local ArrayMemo<PassMappingCount, std::optional<RetailShader::PassState>> memo;
+	ArrayMemo<PassMappingCount, std::optional<RetailShader::PassState>>::Key key;
+	for (std::size_t index = 0; index < PassMappingCount; ++index)
+		key[index] = fixed.render[Pass_Mapping(index).state];
+	return memo.get(key, [&fixed] { return Decode_Pass_Uncached(fixed); });
+}
+
+constexpr std::size_t SamplerMappingCount = 10;
+
+const StateMapping *Sampler_Mapping()
 {
 	static const StateMapping mapping[] = {
 		{D3DTSS_ADDRESSU, Effect_Operation("AddressU")},
@@ -301,9 +346,16 @@ std::optional<Render::SamplerDesc> Decode_Sampler(const RetailShader::FixedDrawS
 		{D3DTSS_MAXMIPLEVEL, Effect_Operation("MaxMipLevel")},
 		{D3DTSS_MAXANISOTROPY, Effect_Operation("MaxAnisotropy")}
 	};
+	return mapping;
+}
+
+std::optional<Render::SamplerDesc> Decode_Sampler_Uncached(const RetailShader::FixedDrawState &fixed, unsigned stage)
+{
+	const StateMapping *mapping = Sampler_Mapping();
 	RetailShader::PassRecord record;
-	for (const StateMapping &entry : mapping)
+	for (std::size_t index = 0; index < SamplerMappingCount; ++index)
 	{
+		const StateMapping &entry = mapping[index];
 		if (entry.operation == RetailShader::effectStateCount)
 			return std::nullopt;
 		RetailShader::StateInput input;
@@ -314,6 +366,16 @@ std::optional<Render::SamplerDesc> Decode_Sampler(const RetailShader::FixedDrawS
 	std::vector<RetailPass::Issue> issues;
 	const Render::SamplerDesc sampler = RetailPass::samplerFor(record.samplers.front().second, {}, &issues);
 	return issues.empty() ? std::optional<Render::SamplerDesc>(sampler) : std::nullopt;
+}
+
+std::optional<Render::SamplerDesc> Decode_Sampler(const RetailShader::FixedDrawState &fixed, unsigned stage)
+{
+	static thread_local ArrayMemo<SamplerMappingCount, std::optional<Render::SamplerDesc>> memo;
+	ArrayMemo<SamplerMappingCount, std::optional<Render::SamplerDesc>>::Key key;
+	const StateMapping *mapping = Sampler_Mapping();
+	for (std::size_t index = 0; index < SamplerMappingCount; ++index)
+		key[index] = fixed.stage[stage][mapping[index].state];
+	return memo.get(key, [&fixed, stage] { return Decode_Sampler_Uncached(fixed, stage); });
 }
 
 RetailShader::TextureKind Fixed_Texture_Kind(Render::TextureKind kind)
@@ -331,7 +393,8 @@ Render::UniformBinding Pack_Uniforms(Render::Device &device, const RetailShader:
 	const RetailShader::Constants &constants)
 {
 	const auto layout = RetailShader::uniformLayout(interface);
-	const auto bytes = constants.pack(layout);
+	static thread_local std::vector<std::uint8_t> bytes;
+	constants.packInto(layout, bytes);
 	const auto size = static_cast<std::uint32_t>(bytes.size());
 	const auto allocation = device.Allocate_Transient(Render::BufferUsage::Uniform, size);
 	if (!allocation)
@@ -1410,8 +1473,10 @@ bool W3DLayerMeshDraw::Effect_Mesh_Draw(const RetailFX::LayerMeshDraw &draw)
 	Apply_Registers(vertexRegisters, vs);
 	Apply_Registers(pixelRegisters, ps);
 	ps.fixed = recipe->fixed;
-	const auto vertexUniforms = vs.pack(recipe->vertexLayout);
-	const auto pixelUniforms = ps.pack(recipe->pixelLayout);
+	auto &vertexUniforms = UniformScratch[0];
+	auto &pixelUniforms = UniformScratch[1];
+	vs.packInto(recipe->vertexLayout, vertexUniforms);
+	ps.packInto(recipe->pixelLayout, pixelUniforms);
 
 	const auto &textures = groupState.textures;
 
@@ -1427,7 +1492,10 @@ bool W3DLayerMeshDraw::Effect_Mesh_Draw(const RetailFX::LayerMeshDraw &draw)
 	{
 		if (!recipe->instancedTried && !held)
 			Create_Instanced_Effect(*recipe, draw);
-		std::vector<float> vertexInstance, pixelInstance;
+		auto &vertexInstance = InstanceScratch[0];
+		auto &pixelInstance = InstanceScratch[1];
+		vertexInstance.clear();
+		pixelInstance.clear();
 		const auto gather = [](const std::vector<unsigned> &slots, const RetailFX::Registers &registers,
 			std::vector<float> &values) {
 			for (const unsigned reg : slots)
@@ -1452,7 +1520,7 @@ bool W3DLayerMeshDraw::Effect_Mesh_Draw(const RetailFX::LayerMeshDraw &draw)
 		run.pixelInstance = pixelInstance;
 		if (PreparingEffectBatch)
 		{
-			Pair.push_back({run, vertexUniforms, pixelUniforms, std::move(vertexInstance), std::move(pixelInstance),
+			Pair.push_back({run, vertexUniforms, pixelUniforms, vertexInstance, pixelInstance,
 				draw.vertices, recipe, geometry, held, draw.defaultMesh});
 			return true;
 		}
@@ -1752,15 +1820,18 @@ bool W3DLayerMeshDraw::Mesh_Draw(const DX8MeshDraw &draw)
 		return Draw_Sorted_Effect(draw, *geometry, indexCount, stride);
 	}
 	std::string error;
-	std::uint32_t fixedStride = 0;
-	auto elements = RetailShader::fvfElements(fvf, fixedStride, error);
+	const auto *elements = Fvf_Elements(fvf, stride, error);
 	const auto layout = Cache.Fvf_Layout(fvf);
-	if (!elements || !layout || fixedStride != stride)
+	if (!elements || !layout)
 		return Refuse("vertex-layout", error);
 
-	RetailShader::FixedDrawState fixed;
+	static thread_local RetailShader::FixedDrawState fixed;
+	fixed.lights.clear();
+	fixed.points = false;
+	fixed.textures = {};
+	fixed.unboundTextures = 0;
 	Fill_Fixed_State(draw, *this, fixed);
-	fixed.elements = std::move(*elements);
+	fixed.elements = *elements;
 	if (!viewport.Width || !viewport.Height)
 		return Refuse("viewport");
 	if (!fixed.render[D3DRS_CLIPPING] || fixed.render[D3DRS_CLIPPLANEENABLE] || fixed.render[D3DRS_ZBIAS])
@@ -1827,8 +1898,10 @@ bool W3DLayerMeshDraw::Mesh_Draw(const DX8MeshDraw &draw)
 	RetailShader::ShaderLibrary::fixedConstants(fixed, false, vs, ps);
 	if (draw.skinRound && !strip && !draw.insertSnapshot && !PreparingEffectBatch && !Wants_Picture())
 	{
-		const auto vertexBytes = vs.pack(RetailShader::uniformLayout(vertexShader.shaderInterface));
-		const auto pixelBytes = ps.pack(RetailShader::uniformLayout(pixelShader.shaderInterface));
+		auto &vertexBytes = UniformScratch[0];
+		auto &pixelBytes = UniformScratch[1];
+		vs.packInto(RetailShader::uniformLayout(vertexShader.shaderInterface), vertexBytes);
+		ps.packInto(RetailShader::uniformLayout(pixelShader.shaderInterface), pixelBytes);
 		const FixedInstanced &instanced = Fixed_Instanced(pipeline, desc, fixed, fvf);
 		Render::MeshRunDraw run;
 		run.state.pipeline = pipeline;
@@ -1914,7 +1987,8 @@ bool W3DLayerMeshDraw::Append_Skin_Run(const DX8MeshDraw &draw, const Geometry &
 	const std::uint32_t base = draw.bindings.index_base_offset;
 	if (geometry.vertices.offset < base * stride)
 		return false;
-	std::vector<float> values;
+	auto &values = InstanceScratch[0];
+	values.clear();
 	for (const unsigned reg : instanced.registers)
 		values.insert(values.end(), vertexConstants.c[reg], vertexConstants.c[reg] + 4);
 	run.vertexInstanced = instanced.ranges;

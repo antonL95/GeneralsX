@@ -444,7 +444,8 @@ bool readPreshader(Words words, Program &program, size_t &remaining, bool standa
 	return !program.instructions.empty() && (!standalone || (words.size() == 1 && words.front() == 0x0000ffffu));
 }
 
-void applyBindings(const std::vector<Binding> &bindings, const SetBinding &setBinding, Registers &registers)
+template<class SetBindingFn>
+void applyBindings(const std::vector<Binding> &bindings, const SetBindingFn &setBinding, Registers &registers)
 {
 	for (const auto &binding : bindings)
 	{

@@ -121,6 +121,11 @@ const CacheEntry *ShaderLibrary::shaderFor(std::span<const uint32_t> tokens, con
 const CacheEntry *ShaderLibrary::fixedStage(uint64_t hash, bool pixel, const InstanceRegisters &instance,
 	const std::function<std::optional<Translation>(const Options &, std::string &)> &build, std::string &error)
 {
+	error.clear();
+	if (const auto *entry = lookup(fixedCacheKey(hash, pixel, m_writer, instance), error))
+		return entry;
+	if (!error.empty())
+		return nullptr;
 	return entryFor([&](SpirvWriter writer) { return fixedCacheKey(hash, pixel, writer, instance); },
 		pixel ? "fixed pixel key " : "fixed vertex key ", hash,
 		[&](SpirvWriter writer, std::string &failure) {

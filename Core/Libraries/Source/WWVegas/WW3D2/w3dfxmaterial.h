@@ -27,6 +27,13 @@ struct Material
 	std::map<std::string, Property, std::less<>> properties;
 
 	template<class T>
+	const T *find(std::string_view name) const
+	{
+		const auto property = properties.find(name);
+		return property != properties.end() ? std::get_if<T>(&property->second) : nullptr;
+	}
+
+	template<class T>
 	T get(std::string_view name, T fallback) const
 	{
 		auto property = properties.find(name);

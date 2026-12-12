@@ -890,7 +890,8 @@ bool NativePass::drawNormalMapped(void *handle, std::span<const NormalMappedVert
 	const auto submitLayer = [&] {
 		if (!observer)
 			return false;
-		std::vector<std::pair<std::uint32_t, std::uint32_t>> states(m_data->states.begin(), m_data->states.end());
+		static thread_local std::vector<std::pair<std::uint32_t, std::uint32_t>> states;
+		states.assign(m_data->states.begin(), m_data->states.end());
 		m_data->applyMeshState([&](D3DRENDERSTATETYPE type, DWORD value) {
 			if (type != D3DRS_SEPARATEALPHABLENDENABLE)
 				states.emplace_back(type, value);
