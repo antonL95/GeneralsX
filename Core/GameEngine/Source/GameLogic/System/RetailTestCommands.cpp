@@ -74,6 +74,7 @@
 #include "GameLogic/Module/AIUpdate.h"
 #include "GameLogic/Module/BodyModule.h"
 #include "GameLogic/Module/DozerAIUpdate.h"
+#include "GameLogic/Module/GrantUpgradeCreate.h"
 #include "GameLogic/Module/PhysicsUpdate.h"
 #include "GameLogic/Module/HordeContain.h"
 #include "GameLogic/Module/CrateCollide.h"
@@ -572,6 +573,8 @@ void spawnObject(const Command& command, unsigned int frame)
 		point = *anchor->getPosition();
 	Object* obj = TheThingFactory->newObject(what, player->getDefaultTeam());
 	obj->setPosition(&point);
+	if (!obj->testStatus(OBJECT_STATUS_UNDER_CONSTRUCTION))
+		GrantUpgradeCreate::completeInstantBuild(*obj);
 	std::fprintf(stderr, "TEST frame %u: spawn %s id=%u for %s commandSet=%s\n", frame, command.target.c_str(),
 		static_cast<unsigned>(obj->getID()), command.player.c_str(), obj->getCommandSetString().str());
 }
@@ -737,6 +740,8 @@ void createObject(const Command& command, unsigned int frame)
 	obj->setOrientation(angle * PI / 180.0f);
 	if (needsRetailSpawnFootprint(*obj))
 		TheAI->pathfinder()->addObjectToPathfindMap(obj);
+	if (!obj->testStatus(OBJECT_STATUS_UNDER_CONSTRUCTION))
+		GrantUpgradeCreate::completeInstantBuild(*obj);
 	std::fprintf(stderr, "TEST frame %u: create %s for %s id=%u at (%.1f, %.1f)\n", frame, command.target.c_str(),
 		command.player.c_str(), static_cast<unsigned>(obj->getID()), x, y);
 }
