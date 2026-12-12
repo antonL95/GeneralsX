@@ -46,6 +46,7 @@
 #include <cstring>
 #include <optional>
 #include <vector>
+#include "Common/RetailRegistryDump.h"
 
 namespace
 {
@@ -1611,4 +1612,14 @@ void AISpecialPowerUpdate::xfer(Xfer* xfer)
 void AISpecialPowerUpdate::loadPostProcess()
 {
 	UpdateModule::loadPostProcess();
+}
+
+namespace
+{
+using RetailRegistryDump::DecodedField;
+using RetailRegistryDump::parserAddress;
+using RetailRegistryDump::stored;
+
+const RetailRegistryDump::Registration kDumpAIType(parserAddress(parseSpecialPowerAIType), "int",
+	[](const unsigned char* field, const void* userData, const unsigned char* object) { return RetailRegistryDump::decodeWith(parserAddress(INI::parseInt), field, userData, object); });
 }

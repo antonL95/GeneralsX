@@ -100,6 +100,7 @@
 #include "GameClient/UiTest.h"
 
 #include "GameNetwork/GameInfo.h"
+#include "Common/RetailRegistryDump.h"
 
 
 // PUBLIC /////////////////////////////////////////////////////////////////////////////////////////
@@ -4451,4 +4452,52 @@ void CommandButton::parseStances( INI *ini, void *, void *store, const void * )
 			throw INI_INVALID_DATA;
 		stances.push_back( stance );
 	}
+}
+
+namespace
+{
+using RetailRegistryDump::DecodedField;
+using RetailRegistryDump::parserAddress;
+using RetailRegistryDump::stored;
+
+DecodedField dumpCommandName(GUICommandType command)
+{
+	for (Int i = 0; TheGuiCommandNames[i]; ++i)
+		if (i == command)
+			return { TheGuiCommandNames[i] };
+	return RetailRegistryDump::unresolvedEnum(command);
+}
+
+DecodedField dumpCommandObject(const CommandButton& button)
+{
+	return { RetailRegistryDump::nameOrNull(button.getThingTemplateName().str()) };
+}
+
+DecodedField dumpButtonImages(const CommandButton& button)
+{
+	return { RetailRegistryDump::joinedText(button.getStateImageNames(), [](const AsciiString& name) { return std::string(name.str()); }) };
+}
+
+DecodedField dumpLabels(const AsciiString& first, const CommandButton& button, const unsigned char* field)
+{
+	const bool isText = reinterpret_cast<const AsciiString*>(field) == &button.getTextLabel();
+	const AsciiString& second = isText ? button.getToggleTextLabel() : button.getToggleDescriptionLabel();
+	std::string text = first.str();
+	if (second.isNotEmpty())
+		text += std::string(";") + second.str();
+	return { text };
+}
+
+const RetailRegistryDump::Registration kDumpCommand(parserAddress(CommandButton::parseCommand), "enum:CommandType",
+	[](const unsigned char* field, const void*, const unsigned char*) { return dumpCommandName(stored<GUICommandType>(field)); });
+const RetailRegistryDump::Registration kDumpCommandObject(parserAddress(CommandButton::parseObject), "name_ref:Object",
+	[](const unsigned char*, const void*, const unsigned char* object) { return dumpCommandObject(*reinterpret_cast<const CommandButton*>(object)); });
+const RetailRegistryDump::Registration kDumpButtonImages(parserAddress(CommandButton::parseButtonImages), "list_of:astr",
+	[](const unsigned char*, const void*, const unsigned char* object) { return dumpButtonImages(*reinterpret_cast<const CommandButton*>(object)); });
+const RetailRegistryDump::Registration kDumpStances(parserAddress(CommandButton::parseStances), "bitflags:StanceType",
+	[](const unsigned char* field, const void*, const unsigned char*) { return DecodedField{ RetailRegistryDump::joinedText(stored<std::vector<Int>>(field), [](Int stance) { return std::string(AttributeModifierRules::stanceNames()[stance]); }, ' ') }; });
+const RetailRegistryDump::Registration kDumpNeededUpgrades(parserAddress(CommandButton::parseNeededUpgrades), "name_ref:Upgrade",
+	[](const unsigned char* field, const void*, const unsigned char*) { return DecodedField{ stored<std::vector<const UpgradeTemplate*>>(field).empty() ? std::string("<null>") : RetailRegistryDump::joinedText(stored<std::vector<const UpgradeTemplate*>>(field), [](const UpgradeTemplate* upgrade) { return std::string(upgrade->getUpgradeName().str()); }) }; });
+const RetailRegistryDump::Registration kDumpLabels(parserAddress(CommandButton::parseRetailLabels), "list_of:astr",
+	[](const unsigned char* field, const void*, const unsigned char* object) { return dumpLabels(stored<AsciiString>(field), *reinterpret_cast<const CommandButton*>(object), field); });
 }

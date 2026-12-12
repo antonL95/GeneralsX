@@ -412,6 +412,7 @@ public:
 	};
 
 	static void parseContactPointFlags(INI* ini, void* instance, void* store, const void* userData);
+	static void registerDumpParsers();
 
 	struct AutoResolveReference
 	{

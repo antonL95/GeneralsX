@@ -134,6 +134,7 @@ public:
 
 	GeometryType getGeomType() const { return m_type; }
 	Bool getIsSmall() const { return m_isSmall; }
+	Real getRawHeight() const { return m_height; }
 	Real getMajorRadius() const { return m_majorRadius; }	// x-axis
 	Real getMinorRadius() const { return m_minorRadius; }	// y-axis
 

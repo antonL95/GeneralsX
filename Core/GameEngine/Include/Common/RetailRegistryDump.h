@@ -86,14 +86,14 @@ struct DecodedField
 	const char* flags = "";
 };
 
-typedef DecodedField (*DecodeFn)(const unsigned char* field, const void* userData);
+typedef DecodedField (*DecodeFn)(const unsigned char* field, const void* userData, const unsigned char* object);
 
-DecodedField decodeIndexList(const unsigned char* field, const void* userData);
-DecodedField decodeByteIndexList(const unsigned char* field, const void* userData);
+DecodedField decodeIndexList(const unsigned char* field, const void* userData, const unsigned char* object);
+DecodedField decodeByteIndexList(const unsigned char* field, const void* userData, const unsigned char* object);
 DecodedField unresolvedEnum(int value);
 
 template <class Entry>
-DecodedField decodeLookupList(const unsigned char* field, const void* userData)
+DecodedField decodeLookupList(const unsigned char* field, const void* userData, const unsigned char*)
 {
 	int value;
 	std::memcpy(&value, field, sizeof value);
@@ -110,6 +110,65 @@ struct ParserInfo
 	DecodeFn decode;
 	bool skipped;
 };
+
+struct Registration
+{
+	Registration(const void* proc, const char* kind, DecodeFn decode, bool skipped = false);
+};
+
+const std::vector<ParserInfo>& registeredParsers();
+DecodedField decodeWith(const void* proc, const unsigned char* field, const void* userData, const unsigned char* object);
+
+template <class Function>
+const void* parserAddress(Function* function)
+{
+	return reinterpret_cast<const void*>(function);
+}
+
+std::string nameOrNull(const char* name);
+std::string soundText(const char* name);
+std::string animationText(const char* state, unsigned duration, unsigned triggerTime);
+std::string listText(const std::vector<std::string>& values, char separator);
+std::string rangeText(int low, int high);
+
+template <class Bits>
+std::string flagText(const Bits& bits, const char* const* names, std::size_t count)
+{
+	std::vector<std::string> set;
+	for (std::size_t i = 0; i < count && names[i]; ++i)
+		if (bits.test(static_cast<int>(i)))
+			set.push_back(names[i]);
+	std::size_t named = 0;
+	while (named < count && names[named])
+		++named;
+	if (named > 1 && set.size() == named)
+		return "*";
+	return listText(set, ' ');
+}
+
+struct FilterValues
+{
+	std::vector<std::string> rules;
+	std::vector<std::string> included;
+	std::vector<std::string> excluded;
+};
+
+std::string filterText(const FilterValues& filter);
+
+template <class T>
+const T& stored(const unsigned char* field)
+{
+	return *reinterpret_cast<const T*>(field);
+}
+
+template <class Items, class Text>
+std::string joinedText(const Items& items, Text text, char separator = ';')
+{
+	std::vector<std::string> values;
+	for (const auto& item : items)
+		values.push_back(text(item));
+	return listText(values, separator);
+}
 
 template <class Field>
 struct TableAt

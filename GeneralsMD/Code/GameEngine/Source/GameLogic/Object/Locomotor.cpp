@@ -59,6 +59,7 @@
 #include "GameLogic/Module/RotwkAbilityModules.h"
 #include "GameLogic/Module/SpecialAbilityUpdate.h"
 #include "GameLogic/Module/RetailSiegeContain.h"
+#include "Common/RetailRegistryDump.h"
 
 
 static const Real DONUT_TIME_DELAY_SECONDS=2.5f;
@@ -3996,4 +3997,22 @@ Bool LocomotorSet::canScaleWalls(const Object* obj) const
 		if (locomotor && (locomotor->getLegalSurfaces() & LOCOMOTORSURFACE_OBSTACLE) && locomotor->canScaleWalls(obj))
 			return TRUE;
 	return FALSE;
+}
+
+namespace
+{
+using RetailRegistryDump::DecodedField;
+using RetailRegistryDump::parserAddress;
+using RetailRegistryDump::stored;
+
+const RetailRegistryDump::Registration kDumpRotwk0(parserAddress(parseRotwkField<&INI::parseReal>), "custom:rotwk",
+	[](const unsigned char* field, const void* userData, const unsigned char* object) { return RetailRegistryDump::decodeWith(parserAddress(INI::parseReal), field, userData, object); });
+const RetailRegistryDump::Registration kDumpRotwk1(parserAddress(parseRotwkField<&INI::parseBool>), "custom:rotwk",
+	[](const unsigned char* field, const void* userData, const unsigned char* object) { return RetailRegistryDump::decodeWith(parserAddress(INI::parseBool), field, userData, object); });
+const RetailRegistryDump::Registration kDumpRotwk2(parserAddress(parseRotwkField<&INI::parseAngleReal>), "custom:rotwk",
+	[](const unsigned char* field, const void* userData, const unsigned char* object) { return RetailRegistryDump::decodeWith(parserAddress(INI::parseAngleReal), field, userData, object); });
+const RetailRegistryDump::Registration kDumpRotwk3(parserAddress(parseRotwkField<&INI::parsePercentToReal>), "custom:rotwk",
+	[](const unsigned char* field, const void* userData, const unsigned char* object) { return RetailRegistryDump::decodeWith(parserAddress(INI::parsePercentToReal), field, userData, object); });
+const RetailRegistryDump::Registration kDumpRotwk4(parserAddress(parseRotwkField<&INI::parseIndexList>), "custom:rotwk",
+	[](const unsigned char* field, const void* userData, const unsigned char* object) { return RetailRegistryDump::decodeWith(parserAddress(INI::parseIndexList), field, userData, object); });
 }

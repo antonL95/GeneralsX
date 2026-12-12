@@ -54,6 +54,7 @@
 #include "GameLogic/Module/PhysicsUpdate.h"
 #include "GameLogic/Module/RotwkParseOnlyModules.h"
 #include "GameLogic/Module/RotwkModifierModules.h"
+#include "Common/RetailRegistryDump.h"
 
 EMPTY_DTOR(DeflectSpecialPower)
 
@@ -2829,4 +2830,18 @@ void SplitHordeSpecialPower::applyPowerEffect(const Coord3D*)
 {
 	if (auto* horde = const_cast<HordeContain*>(HordeContain::get(getObject())))
 		horde->splitHorde();
+}
+
+namespace
+{
+using RetailRegistryDump::DecodedField;
+using RetailRegistryDump::parserAddress;
+using RetailRegistryDump::stored;
+
+const RetailRegistryDump::Registration kDumpQuery(parserAddress(AutoAbilityBehaviorModuleData::parseQuery), "custom:query",
+	[](const unsigned char* field, const void*, const unsigned char*) { return DecodedField{ RetailRegistryDump::joinedText(stored<std::vector<AutoAbilityQuery>>(field), [](const AutoAbilityQuery& query) { return std::to_string(query.m_count) + " " + RetailRegistryDump::decodeWith(parserAddress(SpecialPowerObjectFilter::parse), reinterpret_cast<const unsigned char*>(&query.m_filter), nullptr, nullptr).value; }) }; });
+const RetailRegistryDump::Registration kDumpStatusNames(parserAddress(AutoAbilityBehaviorModuleData::parseStatusNames), "bitflags:ObjectStatus",
+	[](const unsigned char* field, const void* userData, const unsigned char* object) { return RetailRegistryDump::decodeWith(parserAddress(ObjectStatusMaskType::parseFromINI), field, userData, object); });
+const RetailRegistryDump::Registration kDumpIdleSeconds(parserAddress(AutoAbilityBehaviorModuleData::parseIdleSeconds), "uint",
+	[](const unsigned char* field, const void* userData, const unsigned char* object) { return RetailRegistryDump::decodeWith(parserAddress(INI::parseUnsignedInt), field, userData, object); });
 }

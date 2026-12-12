@@ -13,6 +13,7 @@
 #include "GameClient/FXList.h"
 #include "GameLogic/Damage.h"
 #include "GameLogic/Object.h"
+#include "Common/RetailRegistryDump.h"
 
 AttributeModifierStore* TheAttributeModifierStore = nullptr;
 
@@ -269,4 +270,20 @@ void AttributeModifierStore::parseStanceTemplateDefinition(INI* ini)
 		}
 	}
 	TheAttributeModifierStore->m_stances.push_back(std::move(data));
+}
+
+namespace
+{
+using RetailRegistryDump::DecodedField;
+using RetailRegistryDump::parserAddress;
+using RetailRegistryDump::stored;
+
+const RetailRegistryDump::Registration kDumpCondition(parserAddress(parseCondition), "enum:ModelCondition",
+	[](const unsigned char* field, const void*, const unsigned char*) { return DecodedField{ stored<Int>(field) < 0 ? "" : ModelConditionFlags::getBitNames()[stored<Int>(field)] }; });
+const RetailRegistryDump::Registration kDumpFlag(parserAddress(parseFlag), "bool",
+	[](const unsigned char* field, const void*, const unsigned char*) { return DecodedField{ stored<bool>(field) ? "1" : "0" }; });
+const RetailRegistryDump::Registration kDumpDuration(parserAddress(parseDuration), "uint",
+	[](const unsigned char* field, const void*, const unsigned char*) { return DecodedField{ std::to_string(stored<unsigned>(field)) }; });
+const RetailRegistryDump::Registration kDumpCategory(parserAddress(parseCategory), "int",
+	[](const unsigned char* field, const void*, const unsigned char*) { return DecodedField{ std::to_string(stored<int>(field)) }; });
 }

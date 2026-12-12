@@ -89,16 +89,72 @@ DecodedField unresolvedEnum(int value)
 	return { std::to_string(value), "unresolved_enum" };
 }
 
-DecodedField decodeIndexList(const unsigned char* field, const void* userData)
+DecodedField decodeIndexList(const unsigned char* field, const void* userData, const unsigned char*)
 {
 	int value;
 	std::memcpy(&value, field, sizeof value);
 	return decodeIndex(value, userData);
 }
 
-DecodedField decodeByteIndexList(const unsigned char* field, const void* userData)
+DecodedField decodeByteIndexList(const unsigned char* field, const void* userData, const unsigned char*)
 {
 	return decodeIndex(*field, userData);
+}
+
+std::string listText(const std::vector<std::string>& values, char separator)
+{
+	return joined(values, separator);
+}
+
+std::string nameOrNull(const char* name)
+{
+	return name && *name ? name : "<null>";
+}
+
+std::string soundText(const char* name)
+{
+	return name && *name ? name : "NoSound";
+}
+
+std::string animationText(const char* state, unsigned duration, unsigned triggerTime)
+{
+	if (!state)
+		return {};
+	return std::string("AnimState:") + state + " AnimTime:" + std::to_string(duration) + " TriggerTime:" + std::to_string(triggerTime);
+}
+
+std::string rangeText(int low, int high)
+{
+	return std::to_string(low) + ".." + std::to_string(high);
+}
+
+std::string filterText(const FilterValues& filter)
+{
+	std::vector<std::string> tokens = filter.rules;
+	for (const std::string& name : filter.included)
+		tokens.push_back("+" + name);
+	for (const std::string& name : filter.excluded)
+		tokens.push_back("-" + name);
+	return joined(tokens, ' ');
+}
+
+namespace
+{
+std::vector<ParserInfo>& registrations()
+{
+	static std::vector<ParserInfo> parsers;
+	return parsers;
+}
+}
+
+Registration::Registration(const void* proc, const char* kind, DecodeFn decode, bool skipped)
+{
+	registrations().push_back({ proc, kind, decode, skipped });
+}
+
+const std::vector<ParserInfo>& registeredParsers()
+{
+	return registrations();
 }
 
 const char* environmentVariable()
@@ -248,7 +304,7 @@ void Writer::dumpSlots(const std::string& store, const std::string& entry, const
 		}
 		if (parser && parser->decode)
 		{
-			const DecodedField decoded = parser->decode(base + slot.offset, slot.userData);
+			const DecodedField decoded = parser->decode(base + slot.offset, slot.userData, base);
 			row(store, entry, path, slot.token, parser->kind, decoded.value, decoded.flags);
 			continue;
 		}

@@ -56,6 +56,7 @@
 #include "GameLogic/GameLogic.h"
 #include "GameLogic/Object.h"
 #include "GameLogic/Module/SubObjectsUpgrade.h"
+#include "Common/RetailRegistryDump.h"
 
 //-------------------------------------------------------------------------------------------------
 //-------------------------------------------------------------------------------------------------
@@ -261,4 +262,14 @@ void SubObjectsUpgrade::loadPostProcess()
 	// extend base class
 	UpgradeModule::loadPostProcess();
 
+}
+
+namespace
+{
+using RetailRegistryDump::DecodedField;
+using RetailRegistryDump::parserAddress;
+using RetailRegistryDump::stored;
+
+const RetailRegistryDump::Registration kDumpUpgradeTexture(parserAddress(parseUpgradeTexture), "list_of:astr",
+	[](const unsigned char* field, const void*, const unsigned char*) { return DecodedField{ RetailRegistryDump::joinedText(stored<std::vector<std::pair<AsciiString, AsciiString>>>(field), [](const std::pair<AsciiString, AsciiString>& pair) { return std::string(pair.first.str()) + " " + pair.second.str(); }) }; });
 }

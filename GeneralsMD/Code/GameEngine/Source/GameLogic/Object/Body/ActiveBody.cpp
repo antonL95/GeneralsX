@@ -73,6 +73,7 @@
 #include "GameLogic/Module/DieModule.h"
 #include "GameLogic/Module/PhysicsUpdate.h"
 #include "GameLogic/Module/RotwkModifierModules.h"
+#include "Common/RetailRegistryDump.h"
 
 
 
@@ -1998,4 +1999,14 @@ void ActiveBody::loadPostProcess()
 	if (!obj || !obj->testStatus(OBJECT_STATUS_BOOKENDING) || !hasBookendGeometry(*obj))
 		return;
 	GeometryUpgrade::refreshLuaBounds(*obj);
+}
+
+namespace
+{
+using RetailRegistryDump::DecodedField;
+using RetailRegistryDump::parserAddress;
+using RetailRegistryDump::stored;
+
+const RetailRegistryDump::Registration kDumpInitialHealth(parserAddress(parseInitialHealth), "real",
+	[](const unsigned char* field, const void* userData, const unsigned char* object) { return RetailRegistryDump::decodeWith(parserAddress(INI::parseReal), field, userData, object); });
 }

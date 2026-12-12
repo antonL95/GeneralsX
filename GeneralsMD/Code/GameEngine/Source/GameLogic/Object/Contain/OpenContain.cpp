@@ -67,6 +67,8 @@
 #include "GameLogic/TerrainLogic.h"
 #include "GameLogic/Weapon.h"
 #include "WWMath/wwmath.h"
+#include "Common/RetailRegistryDump.h"
+#include "Common/SpecialPowerINI.h"
 
 
 ///////////////////////////////////////////////////////////////////////////////////////////////////
@@ -2445,4 +2447,14 @@ void OpenContain::loadPostProcess()
 	m_xferContainIDList.clear();
 	m_restoringPassengerBones = FALSE;
 
+}
+
+namespace
+{
+using RetailRegistryDump::DecodedField;
+using RetailRegistryDump::parserAddress;
+using RetailRegistryDump::stored;
+
+const RetailRegistryDump::Registration kDumpPassengerFilter(parserAddress(OpenContainModuleData::parsePassengerFilter), "inline_struct:object_filter",
+	[](const unsigned char* field, const void* userData, const unsigned char* object) { return RetailRegistryDump::decodeWith(parserAddress(SpecialPowerObjectFilter::parse), field, userData, object); });
 }

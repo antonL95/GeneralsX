@@ -48,6 +48,7 @@
 #include "GameLogic/Object.h"
 #include "GameLogic/ObjectCreationList.h"
 #include "GameLogic/Weapon.h"
+#include "Common/RetailRegistryDump.h"
 
 //-------------------------------------------------------------------------------------------------
 InstantDeathBehaviorModuleData::InstantDeathBehaviorModuleData()
@@ -218,4 +219,28 @@ void InstantDeathBehavior::loadPostProcess()
 	// extend base class
 	DieModule::loadPostProcess();
 
+}
+
+namespace
+{
+using RetailRegistryDump::DecodedField;
+using RetailRegistryDump::parserAddress;
+
+const InstantDeathBehaviorModuleData& dumpedDeath(const unsigned char* object)
+{
+	return *reinterpret_cast<const InstantDeathBehaviorModuleData*>(object);
+}
+
+template <class Pointer>
+std::string dumpedReference(const Pointer& pointer, INIFieldParseProc parse)
+{
+	return RetailRegistryDump::decodeWith(parserAddress(parse), reinterpret_cast<const unsigned char*>(&pointer), nullptr, nullptr).value;
+}
+
+const RetailRegistryDump::Registration kDumpDeathFX(parserAddress(parseFX), "name_ref:FXList",
+	[](const unsigned char*, const void*, const unsigned char* object) { return DecodedField{ RetailRegistryDump::joinedText(dumpedDeath(object).m_fx, [](const auto& fx) { return dumpedReference(fx, INI::parseFXList); }) }; });
+const RetailRegistryDump::Registration kDumpDeathOCL(parserAddress(parseOCL), "name_ref:ObjectCreationList",
+	[](const unsigned char*, const void*, const unsigned char* object) { return DecodedField{ RetailRegistryDump::joinedText(dumpedDeath(object).m_ocls, [](const auto& ocl) { return dumpedReference(ocl, INI::parseObjectCreationList); }) }; });
+const RetailRegistryDump::Registration kDumpDeathWeapon(parserAddress(parseWeapon), "name_ref:Weapon",
+	[](const unsigned char*, const void*, const unsigned char* object) { return DecodedField{ RetailRegistryDump::joinedText(dumpedDeath(object).m_weapons, [](const WeaponTemplate* weapon) { return weapon ? std::string(weapon->getName().str()) : std::string(); }) }; });
 }

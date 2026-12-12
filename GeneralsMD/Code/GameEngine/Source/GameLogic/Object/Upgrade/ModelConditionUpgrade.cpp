@@ -36,6 +36,7 @@
 #include "Common/ModelState.h"
 #include "Common/SpecialPowerINI.h"
 #include "GameLogic/Object.h"
+#include "Common/RetailRegistryDump.h"
 
 namespace
 {
@@ -174,4 +175,14 @@ void ModelConditionUpgrade::loadPostProcess()
 	// extend base class
 	UpgradeModule::loadPostProcess();
 
+}
+
+namespace
+{
+using RetailRegistryDump::DecodedField;
+using RetailRegistryDump::parserAddress;
+using RetailRegistryDump::stored;
+
+const RetailRegistryDump::Registration kDumpRange(parserAddress(parseConditionRange), "bitflags:ModelCondition",
+	[](const unsigned char* field, const void* userData, const unsigned char* object) { return RetailRegistryDump::decodeWith(parserAddress(ModelConditionFlags::parseFromINI), field, userData, object); });
 }

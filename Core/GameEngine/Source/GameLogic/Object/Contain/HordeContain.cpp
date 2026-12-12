@@ -46,6 +46,7 @@
 #include <sstream>
 #include <string>
 #include <utility>
+#include "Common/RetailRegistryDump.h"
 
 Bool HordeContain::allowsBannerSpawn(const Object* horde)
 {
@@ -3182,4 +3183,14 @@ void BannerCarrierUpdate::playMorphFX(const Object* horde) const
 	Matrix3D transform = *horde->getTransformMatrix();
 	transform.Set_Translation(Vector3(center.x, center.y, center.z));
 	TheGameLogic->playFXPos(fx, &center, &transform);
+}
+
+namespace
+{
+using RetailRegistryDump::DecodedField;
+using RetailRegistryDump::parserAddress;
+using RetailRegistryDump::stored;
+
+const RetailRegistryDump::Registration kDumpSlots(parserAddress(HordeContainModuleData::parseSlots), "int",
+	[](const unsigned char*, const void*, const unsigned char* object) { return DecodedField{ std::to_string(reinterpret_cast<const HordeContainModuleData*>(object)->m_slotCapacity) }; });
 }

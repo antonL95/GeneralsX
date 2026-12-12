@@ -1608,6 +1608,12 @@ ObjectCreationListStore::~ObjectCreationListStore()
 }
 
 //-------------------------------------------------------------------------------------------------
+void ObjectCreationListStore::collectNames(std::map<const void*, std::string>& names) const
+{
+	for (const auto& entry : m_ocls)
+		names[&entry.second] = TheNameKeyGenerator->keyToName(entry.first).str();
+}
+
 const ObjectCreationList *ObjectCreationListStore::findObjectCreationList(const char* name) const
 {
 	if (stricmp(name, "None") == 0)

@@ -2153,6 +2153,12 @@ void FXListStore::reset()
 }
 
 //-------------------------------------------------------------------------------------------------
+void FXListStore::collectNames(std::map<const void*, std::string>& names) const
+{
+	for (const auto& entry : m_fxmap)
+		names[&entry.second] = TheNameKeyGenerator->keyToName(entry.first).str();
+}
+
 const FXList *FXListStore::findFXList(const char* name) const
 {
 	if (stricmp(name, "None") == 0)

@@ -40,6 +40,7 @@
 #include "GameLogic/CreateAHeroSystem.h"
 #include "GameLogic/ExperienceTracker.h"
 #include "Common/BitFlagsIO.h"
+#include "Common/RetailRegistryDump.h"
 
 
 // GLOBAL /////////////////////////////////////////////////////////////////////////////////////////
@@ -547,4 +548,14 @@ void SpecialPowerStore::reset()
 			++it;
 		}
 	}
+}
+
+namespace
+{
+using RetailRegistryDump::DecodedField;
+using RetailRegistryDump::parserAddress;
+using RetailRegistryDump::stored;
+
+const RetailRegistryDump::Registration kDumpRequiredSciences(parserAddress(parseRequiredSciences), "list_of:astr",
+	[](const unsigned char* field, const void* userData, const unsigned char* object) { return RetailRegistryDump::decodeWith(parserAddress(INI::parseScienceVector), field, userData, object); });
 }

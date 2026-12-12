@@ -249,6 +249,7 @@ public:
 		return nullptr if no such FXList exists.
 	*/
 	const FXList *findFXList( const char* name ) const;
+	void collectNames(std::map<const void*, std::string>& names) const;
 
 	static void parseFXListDefinition(INI* ini);
 

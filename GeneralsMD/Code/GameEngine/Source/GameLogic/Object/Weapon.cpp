@@ -85,6 +85,7 @@
 #include "GameLogic/Module/PhysicsUpdate.h"
 #include "GameLogic/Module/SpawnBehavior.h"
 #include "GameLogic/TerrainLogic.h"
+#include "Common/RetailRegistryDump.h"
 
 #define RATIONALIZE_ATTACK_RANGE
 #define ATTACK_RANGE_IS_2D
@@ -4102,3 +4103,48 @@ void WeaponBonusSet::appendBonuses(WeaponBonusConditionFlags flags, WeaponBonus&
 	}
 }
 
+namespace
+{
+using RetailRegistryDump::DecodedField;
+using RetailRegistryDump::parserAddress;
+using RetailRegistryDump::stored;
+
+template <class Source, class Text>
+DecodedField dumpVeterancyNames(const unsigned char* field, Text text)
+{
+	std::vector<std::string> names;
+	bool any = false;
+	for (Int level = LEVEL_FIRST; level <= LEVEL_LAST; ++level)
+	{
+		names.push_back(text(reinterpret_cast<const Source*>(field)[level]));
+		any = any || !names.back().empty();
+	}
+	return { any ? RetailRegistryDump::listText(names, ';') : std::string() };
+}
+
+DecodedField dumpVeterancyParticles(const unsigned char* field, const void*, const unsigned char*)
+{
+	return dumpVeterancyNames<const ParticleSystemTemplate*>(field, [](const ParticleSystemTemplate* system) { return system ? std::string(system->getName().str()) : std::string(); });
+}
+
+DecodedField dumpVeterancyEffects(const unsigned char* field, const void*, const unsigned char*)
+{
+	return dumpVeterancyNames<const FXList*>(field, [](const FXList* effect) {
+		if (!effect)
+			return std::string();
+		return RetailRegistryDump::decodeWith(parserAddress(INI::parseFXList), reinterpret_cast<const unsigned char*>(&effect), nullptr, nullptr).value;
+	});
+}
+
+DecodedField dumpVeterancyStrings(const unsigned char* field, const void*, const unsigned char*)
+{
+	return dumpVeterancyNames<AsciiString>(field, [](const AsciiString& name) { return std::string(name.str()); });
+}
+
+const RetailRegistryDump::Registration kDumpAllVetPSys(parserAddress(parseAllVetLevelsPSys), "name_ref:PSys", dumpVeterancyParticles);
+const RetailRegistryDump::Registration kDumpPerVetPSys(parserAddress(parsePerVetLevelPSys), "name_ref:PSys", dumpVeterancyParticles);
+const RetailRegistryDump::Registration kDumpAllVetFXList(parserAddress(parseAllVetLevelsFXList), "name_ref:FXList", dumpVeterancyEffects);
+const RetailRegistryDump::Registration kDumpPerVetFXList(parserAddress(parsePerVetLevelFXList), "name_ref:FXList", dumpVeterancyEffects);
+const RetailRegistryDump::Registration kDumpAllVetAsciiString(parserAddress(parseAllVetLevelsAsciiString), "name_ref:AsciiString", dumpVeterancyStrings);
+const RetailRegistryDump::Registration kDumpPerVetAsciiString(parserAddress(parsePerVetLevelAsciiString), "name_ref:AsciiString", dumpVeterancyStrings);
+}

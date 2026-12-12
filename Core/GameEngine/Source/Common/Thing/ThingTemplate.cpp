@@ -59,6 +59,7 @@
 #include "Common/RandomValue.h"
 #include "Common/Science.h"
 #include "Common/ThingTemplate.h"
+#include "Common/RetailRegistryDump.h"
 #include "Common/RetailAIKindOf.h"
 #include "Common/ThingFactory.h"
 #include "Common/ThingSort.h"
@@ -95,6 +96,27 @@ const Int USE_EXP_VALUE_FOR_SKILL_VALUE = -999;
 ///////////////////////////////////////////////////////////////////////////////////////////////////
 
 AudioEventRTS ThingTemplate::s_audioEventNoSound;
+
+static void parseEngagedStateTimeout(INI* ini, void*, void* store, const void*)
+{
+	INI::parseDurationUnsignedInt(ini, nullptr, store, nullptr);
+}
+
+static void parseMaxDistanceForEngaged(INI* ini, void*, void* store, const void*)
+{
+	INI::parseReal(ini, nullptr, store, nullptr);
+}
+
+static void parseShouldClearShotsOnIdle(INI* ini, void*, void* store, const void*)
+{
+	INI::parseBool(ini, nullptr, store, nullptr);
+}
+
+static void parseIgnoredInt(INI* ini, void*, void*, const void*)
+{
+	Int ignored;
+	INI::parseInt(ini, nullptr, &ignored, nullptr);
+}
 
 static void parseKindOfFromINI(INI* ini, void* instance, void *store, const void* userData)
 {
@@ -207,8 +229,8 @@ const FieldParse ThingTemplate::s_objectFieldParseTable[] =
 	{ "BuildTime",						INI::parseReal,											nullptr,		offsetof( ThingTemplate, m_buildTime ) },
 	{ "RefundValue",					INI::parseUnsignedShort,						nullptr,   offsetof( ThingTemplate, m_refundValue ) },
 	{ "BuildCompletion",			INI::parseByteSizedIndexList,				BuildCompletionNames,		offsetof( ThingTemplate, m_buildCompletion ) },
-	{ "EnergyProduction",			[](INI* ini, void*, void*, const void*) { Int ignored; INI::parseInt(ini, nullptr, &ignored, nullptr); },	nullptr, 0 },
-	{ "EnergyBonus",			[](INI* ini, void*, void*, const void*) { Int ignored; INI::parseInt(ini, nullptr, &ignored, nullptr); },	nullptr, 0 },
+	{ "EnergyProduction",			parseIgnoredInt,	nullptr, 0 },
+	{ "EnergyBonus",			parseIgnoredInt,	nullptr, 0 },
 	{ "IsForbidden",					INI::parseBool,											nullptr,		offsetof( ThingTemplate, m_isForbidden ) },
 	{ "IsPrerequisite",				INI::parseBool,											nullptr,		offsetof( ThingTemplate, m_isPrerequisite ) },
 	{ "DisplayColor",					INI::parseColorInt,									nullptr,		offsetof( ThingTemplate, m_displayColor ) },
@@ -340,9 +362,7 @@ const FieldParse ThingTemplate::s_objectFieldParseTable[] =
 	{ "DisplayNameStrategic", INI::parseAsciiString, nullptr, offsetof(ThingTemplate, m_rotwk.displayNameStrategic) },
 	{ "DisplayRangedDamage", INI::parseInt, nullptr, offsetof(ThingTemplate, m_rotwk.displayRangedDamage) },
 	{ "EmotionRange", INI::parseReal, nullptr, offsetof(ThingTemplate, m_rotwk.emotionRange) },
-	{ "EngagedStateTimeout", [](INI* ini, void*, void* store, const void*) {
-		INI::parseDurationUnsignedInt(ini, nullptr, store, nullptr);
-	}, nullptr, offsetof(ThingTemplate, m_rotwk.engagedStateTimeout) },
+	{ "EngagedStateTimeout", parseEngagedStateTimeout, nullptr, offsetof(ThingTemplate, m_rotwk.engagedStateTimeout) },
 	{ "EquivalentTo", INI::parseAsciiStringVector, nullptr, offsetof(ThingTemplate, m_rotwk.equivalentTo) },
 	{ "EvaEnemyObjectSightedAfterRespawnEvent", INI::parseAsciiString, nullptr, offsetof(ThingTemplate, m_rotwk.evaEnemyObjectSightedAfterRespawnEvent) },
 	{ "EvaEnemyObjectSightedEvent", INI::parseAsciiString, nullptr, offsetof(ThingTemplate, m_rotwk.evaEnemyObjectSightedEvent) },
@@ -387,9 +407,7 @@ const FieldParse ThingTemplate::s_objectFieldParseTable[] =
 	{ "LiveCameraOffset", INI::parseCoord3D, nullptr, offsetof(ThingTemplate, m_rotwk.liveCameraOffset) },
 	{ "LiveCameraPitch", INI::parseReal, nullptr, offsetof(ThingTemplate, m_rotwk.liveCameraPitch) },
 	{ "LocomotorSet", parseRotWKLocomotorSet, nullptr, offsetof(ThingTemplate, m_rotwk.locomotorSets) },
-	{ "MaxDistanceForEngaged", [](INI* ini, void*, void* store, const void*) {
-		INI::parseReal(ini, nullptr, store, nullptr);
-	}, nullptr, offsetof(ThingTemplate, m_rotwk.maxDistanceForEngaged) },
+	{ "MaxDistanceForEngaged", parseMaxDistanceForEngaged, nullptr, offsetof(ThingTemplate, m_rotwk.maxDistanceForEngaged) },
 	{ "MaxVisionBonusPercent", INI::parsePercentToReal, nullptr, offsetof(ThingTemplate, m_rotwk.maxVisionBonusPercent) },
 	{ "MinCrushVelocityPercent", INI::parsePercentToReal, nullptr, offsetof(ThingTemplate, m_rotwk.minCrushVelocityPercent) },
 	{ "MinVisionBonusPercent", INI::parsePercentToReal, nullptr, offsetof(ThingTemplate, m_rotwk.minVisionBonusPercent) },
@@ -412,9 +430,7 @@ const FieldParse ThingTemplate::s_objectFieldParseTable[] =
 	{ "ShadowOverrideLODVisibility", INI::parseBool, nullptr, offsetof(ThingTemplate, m_rotwk.shadowOverrideLODVisibility) },
 	{ "ShadowSunAngle", INI::parseReal, nullptr, offsetof(ThingTemplate, m_rotwk.shadowSunAngle) },
 	{ "ShockwaveResistance", INI::parseReal, nullptr, offsetof(ThingTemplate, m_rotwk.shockwaveResistance) },
-	{ "ShouldClearShotsOnIdle", [](INI* ini, void*, void* store, const void*) {
-		INI::parseBool(ini, nullptr, store, nullptr);
-	}, nullptr, offsetof(ThingTemplate, m_rotwk.shouldClearShotsOnIdle) },
+	{ "ShouldClearShotsOnIdle", parseShouldClearShotsOnIdle, nullptr, offsetof(ThingTemplate, m_rotwk.shouldClearShotsOnIdle) },
 	{ "ShowHealthInSelectionDecal", INI::parseBool, nullptr, offsetof(ThingTemplate, m_rotwk.showHealthInSelectionDecal) },
 	{ "SoundAmbientBattle", parseRotWKAudio, nullptr, offsetof(ThingTemplate, m_audioarray.m_audio[TTAUDIO_soundAmbientBattle]) },
 	{ "SoundCrushing", parseRotWKAudio, nullptr, offsetof(ThingTemplate, m_audioarray.m_audio[TTAUDIO_soundCrushing]) },
@@ -2056,3 +2072,129 @@ ModuleData* ModuleInfo::friend_getNthData(Int i)
 	return nullptr;
 }
 
+
+namespace
+{
+using RetailRegistryDump::DecodedField;
+
+std::string dumpNames(const std::vector<AsciiString>& names, char separator)
+{
+	std::vector<std::string> text;
+	for (const AsciiString& name : names)
+		text.push_back(name.str());
+	return RetailRegistryDump::listText(text, separator);
+}
+
+template <class T>
+const T& dumpStored(const unsigned char* field)
+{
+	return *reinterpret_cast<const T*>(field);
+}
+
+DecodedField dumpKindOf(const unsigned char* field, const void*, const unsigned char*)
+{
+	return { RetailRegistryDump::flagText(dumpStored<KindOfMaskType>(field), KindOfMaskType::getBitNames(), KINDOF_COUNT) };
+}
+
+DecodedField dumpUnsigned(const unsigned char* field, const void*, const unsigned char*)
+{
+	return { std::to_string(dumpStored<UnsignedInt>(field)) };
+}
+
+DecodedField dumpBool(const unsigned char* field, const void*, const unsigned char*)
+{
+	return { dumpStored<bool>(field) ? "1" : "0" };
+}
+
+DecodedField dumpSkipped(const unsigned char*, const void*, const unsigned char*)
+{
+	return { "" };
+}
+
+DecodedField dumpShort(const unsigned char* field, const void*, const unsigned char*)
+{
+	return { std::to_string(dumpStored<UnsignedShort>(field)) };
+}
+
+DecodedField dumpByte(const unsigned char* field, const void*, const unsigned char*)
+{
+	return { std::to_string(dumpStored<UnsignedByte>(field)) };
+}
+
+DecodedField dumpGeometrySize(const unsigned char* field, const void* userData, const unsigned char* object)
+{
+	return RetailRegistryDump::decodeWith(RetailRegistryDump::parserAddress(*static_cast<const INIFieldParseProc*>(userData)), field, nullptr, object);
+}
+
+DecodedField dumpBlock(const unsigned char* field, const void* userData, const unsigned char* object)
+{
+	std::vector<std::string> values;
+	for (const FieldParse* entry = static_cast<const FieldParse*>(userData); entry && entry->token; ++entry)
+		values.push_back(RetailRegistryDump::decodeWith(RetailRegistryDump::parserAddress(entry->parse), field + entry->offset, entry->userData, object).value);
+	if (userData == flammabilityFields && values.size() > 4 && values.back() == "0")
+		values.pop_back();
+	return { RetailRegistryDump::listText(values, ':') };
+}
+
+DecodedField dumpContactPoints(const unsigned char* field, const void*, const unsigned char*)
+{
+	std::vector<std::string> points;
+	for (const ThingTemplate::ContactPoint& point : dumpStored<std::vector<ThingTemplate::ContactPoint>>(field))
+		points.push_back(RetailRegistryDump::formatReal(point.position.x) + "," + RetailRegistryDump::formatReal(point.position.y) + "," + RetailRegistryDump::formatReal(point.position.z));
+	return { points.empty() ? std::string("0,0,0") : RetailRegistryDump::listText(points, ';') };
+}
+
+DecodedField dumpAutoResolve(const unsigned char* field, const void*, const unsigned char*)
+{
+	std::vector<AsciiString> names;
+	for (const ThingTemplate::AutoResolveReference& entry : dumpStored<std::vector<ThingTemplate::AutoResolveReference>>(field))
+		names.push_back(entry.name);
+	return { dumpNames(names, ';') };
+}
+
+DecodedField dumpOtherGeometry(const unsigned char* field, const void*, const unsigned char*)
+{
+	std::vector<std::string> entries;
+	for (const ThingTemplate::OtherGeometry& entry : dumpStored<std::vector<ThingTemplate::OtherGeometry>>(field))
+		entries.push_back(std::string(GeometryNames[entry.shape.getGeomType()]) + "," + RetailRegistryDump::formatReal(entry.shape.getMajorRadius()) + "," + RetailRegistryDump::formatReal(entry.offsetX));
+	return { RetailRegistryDump::listText(entries, ';') };
+}
+
+DecodedField dumpThreatBreakdown(const unsigned char* field, const void*, const unsigned char*)
+{
+	std::vector<std::string> entries;
+	for (const ThingTemplate::ThreatBreakdown& entry : dumpStored<std::vector<ThingTemplate::ThreatBreakdown>>(field))
+		entries.push_back(std::string(entry.tag.str()) + ":" + std::to_string(entry.aiKindOf));
+	return { RetailRegistryDump::listText(entries, ';') };
+}
+}
+
+void ThingTemplate::registerDumpParsers()
+{
+	using RetailRegistryDump::Registration;
+	using RetailRegistryDump::parserAddress;
+	static const Registration registrations[] = {
+		{ parserAddress(parseRotWKAudio), "astr:audio", [](const unsigned char* field, const void* userData, const unsigned char* object) { return RetailRegistryDump::decodeWith(parserAddress(INI::parseDynamicAudioEventRTS), field, userData, object); } },
+		{ parserAddress(parseKindOfFromINI), "bitflags:KindOf", dumpKindOf },
+		{ parserAddress(parseIgnoredInt), "int", dumpSkipped, true },
+		{ parserAddress(parseEngagedStateTimeout), "frames_from_ms", dumpUnsigned },
+		{ parserAddress(parseShouldClearShotsOnIdle), "bool", dumpBool },
+		{ parserAddress(parseMaxDistanceForEngaged), "real", [](const unsigned char* field, const void*, const unsigned char*) { return DecodedField{ RetailRegistryDump::formatReal(dumpStored<Real>(field)) }; } },
+		{ parserAddress(parseGeometrySize), "real:geometry", dumpGeometrySize },
+		{ parserAddress(parseGeometryDetail), "custom:geometry_detail", [](const unsigned char*, const void* userData, const unsigned char* object) {
+			const FieldParse& entry = *static_cast<const FieldParse*>(userData);
+			const ThingTemplate& self = *reinterpret_cast<const ThingTemplate*>(object);
+			const unsigned char* details = reinterpret_cast<const unsigned char*>(&self.m_rotwk.primaryGeometry);
+			return RetailRegistryDump::decodeWith(parserAddress(entry.parse), details + entry.offset, entry.userData, object);
+		} },
+		{ parserAddress(parsePrimaryGeometry), "enum:GeometryType", [](const unsigned char* field, const void* userData, const unsigned char* object) { return RetailRegistryDump::decodeWith(parserAddress(GeometryInfo::parseGeometryType), field, userData, object); } },
+		{ parserAddress(parseContactPoint), "list_of:coord3d", dumpContactPoints },
+		{ parserAddress(parseAutoResolve), "list_of:astr", dumpAutoResolve },
+		{ parserAddress(parseOtherGeometry), "list_of:geometry", dumpOtherGeometry },
+		{ parserAddress(parseThreatBreakdown), "list_of:astr", dumpThreatBreakdown },
+		{ parserAddress(parseRotWKBlock), "custom:block", dumpBlock },
+		{ parserAddress(parseCrushableLevel), "u8", dumpByte },
+		{ parserAddress(parseMaxSimultaneous), "uint", dumpShort },
+	};
+	static_cast<void>(registrations);
+}

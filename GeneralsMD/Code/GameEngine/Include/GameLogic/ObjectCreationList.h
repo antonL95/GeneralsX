@@ -210,6 +210,7 @@ public:
 		return nullptr if no such ObjectCreationList exists.
 	*/
 	const ObjectCreationList *findObjectCreationList(const char* name) const;
+	void collectNames(std::map<const void*, std::string>& names) const;
 
 	static void parseObjectCreationListDefinition(INI* ini);
 

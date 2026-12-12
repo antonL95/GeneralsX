@@ -346,6 +346,8 @@ public:
 	const AsciiString& getCursorName() const { return m_cursorName; }
 	const AsciiString& getInvalidCursorName() const { return m_invalidCursorName; }
 	const AsciiString& getTextLabel() const { return m_textLabel; }
+	const AsciiString& getToggleTextLabel() const { return m_toggleTextLabel; }
+	const AsciiString& getToggleDescriptionLabel() const { return m_toggleDescriptionLabel; }
 	const AsciiString& getDescriptionLabel() const { return m_descriptionLabel; }
 	const AsciiString& getLacksPrerequisiteLabel() const { return m_lacksPrerequisiteLabel; }
 	Bool showsProductionCount() const { return m_showProductionCount; }

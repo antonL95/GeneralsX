@@ -42,6 +42,7 @@
 #include "GameLogic/TerrainLogic.h"
 #include "GameLogic/Module/OCLSpecialPower.h"
 #include "GameLogic/Module/UnpauseSpecialPowerUpgrade.h"
+#include "Common/RetailRegistryDump.h"
 
 namespace
 {
@@ -371,4 +372,14 @@ void OCLSpecialPower::loadPostProcess()
 	// extend base class
 	SpecialPowerModule::loadPostProcess();
 
+}
+
+namespace
+{
+using RetailRegistryDump::DecodedField;
+using RetailRegistryDump::parserAddress;
+using RetailRegistryDump::stored;
+
+const RetailRegistryDump::Registration kDumpUpgradePair(parserAddress(parseOCLUpgradePair), "name_ref:ObjectCreationList",
+	[](const unsigned char* field, const void*, const unsigned char*) { return DecodedField{ stored<std::vector<OCLSpecialPowerModuleData::Upgrades>>(field).empty() ? std::string("<null>") : RetailRegistryDump::joinedText(stored<std::vector<OCLSpecialPowerModuleData::Upgrades>>(field), [](const OCLSpecialPowerModuleData::Upgrades& up) { return RetailRegistryDump::decodeWith(parserAddress(INI::parseObjectCreationList), reinterpret_cast<const unsigned char*>(&up.m_ocl), nullptr, nullptr).value; }) }; });
 }

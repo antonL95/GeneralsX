@@ -93,7 +93,9 @@ public:
 
 private:
 	static void parseInitialPayload(INI* ini, void* instance, void* store, const void* userData);
+public:
 	static void parseSlots(INI* ini, void* instance, void* store, const void* userData);
+private:
 	static void parseRankInfo(INI* ini, void* instance, void* store, const void* userData);
 	static void parseBannerCarrierPosition(INI* ini, void* instance, void* store, const void* userData);
 	static void parseSplitHorde(INI* ini, void* instance, void* store, const void* userData);

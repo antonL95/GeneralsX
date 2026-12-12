@@ -6,6 +6,7 @@
 #include <gtest/gtest.h>
 
 #include "Common/RetailRegistryDump.h"
+#include <bitset>
 
 namespace
 {
@@ -49,14 +50,14 @@ struct FakeComposite
 	FakeMux mux;
 };
 
-RetailRegistryDump::DecodedField decodeInt(const unsigned char* field, const void*)
+RetailRegistryDump::DecodedField decodeInt(const unsigned char* field, const void*, const unsigned char*)
 {
 	int value;
 	std::memcpy(&value, field, sizeof value);
 	return { std::to_string(value) };
 }
 
-RetailRegistryDump::DecodedField decodeReal(const unsigned char* field, const void*)
+RetailRegistryDump::DecodedField decodeReal(const unsigned char* field, const void*, const unsigned char*)
 {
 	float value;
 	std::memcpy(&value, field, sizeof value);
@@ -65,7 +66,7 @@ RetailRegistryDump::DecodedField decodeReal(const unsigned char* field, const vo
 	return { buffer };
 }
 
-RetailRegistryDump::DecodedField decodeBool(const unsigned char* field, const void*)
+RetailRegistryDump::DecodedField decodeBool(const unsigned char* field, const void*, const unsigned char*)
 {
 	return { *field ? "1" : "0" };
 }
@@ -398,4 +399,60 @@ TEST(RetailRegistryDump, WritesPrerequisitesOneLinePerEntryWithAlternativesAndSc
 	};
 	EXPECT_EQ("Object:Barracks;Object:Forge|Stable;Science:SCIENCE_A", RetailRegistryDump::prerequisiteText(prerequisites));
 	EXPECT_EQ("", RetailRegistryDump::prerequisiteText({}));
+}
+
+TEST(RetailRegistryDump, ObjectReferenceWritesTheNameOrNull)
+{
+	EXPECT_EQ("OCL_Sample", RetailRegistryDump::nameOrNull("OCL_Sample"));
+	EXPECT_EQ("<null>", RetailRegistryDump::nameOrNull(nullptr));
+	EXPECT_EQ("<null>", RetailRegistryDump::nameOrNull(""));
+}
+
+TEST(RetailRegistryDump, SoundWritesTheEventNameOrNoSound)
+{
+	EXPECT_EQ("EVA:Sample", RetailRegistryDump::soundText("EVA:Sample"));
+	EXPECT_EQ("NoSound", RetailRegistryDump::soundText(""));
+	EXPECT_EQ("NoSound", RetailRegistryDump::soundText(nullptr));
+}
+
+TEST(RetailRegistryDump, AnimationWritesStateTimeAndTriggerAndNothingWhenUnset)
+{
+	EXPECT_EQ("AnimState:DEATH_2 AnimTime:5000 TriggerTime:0", RetailRegistryDump::animationText("DEATH_2", 5000, 0));
+	EXPECT_EQ("", RetailRegistryDump::animationText(nullptr, 5000, 0));
+}
+
+TEST(RetailRegistryDump, FlagMaskWritesSetNamesInBitOrderAndAStarWhenAllAreSet)
+{
+	const char* const names[] = { "FIRST", "SECOND", "THIRD", nullptr };
+	std::bitset<3> bits;
+	EXPECT_EQ("", RetailRegistryDump::flagText(bits, names, 3));
+	bits.set(2);
+	bits.set(0);
+	EXPECT_EQ("FIRST THIRD", RetailRegistryDump::flagText(bits, names, 3));
+	bits.set(1);
+	EXPECT_EQ("*", RetailRegistryDump::flagText(bits, names, 3));
+}
+
+TEST(RetailRegistryDump, ObjectFilterWritesRulesThenIncludedThenExcludedNames)
+{
+	const RetailRegistryDump::FilterValues filter = { { "NONE", "SAME_PLAYER" }, { "CASTLE_KEEP" }, { "HERO" } };
+	EXPECT_EQ("NONE SAME_PLAYER +CASTLE_KEEP -HERO", RetailRegistryDump::filterText(filter));
+}
+
+TEST(RetailRegistryDump, RangeAndListTextUseTheOriginalSeparators)
+{
+	EXPECT_EQ("2..5", RetailRegistryDump::rangeText(2, 5));
+	EXPECT_EQ("a;b", RetailRegistryDump::listText({ "a", "b" }, ';'));
+}
+
+TEST(RetailRegistryDump, RegisteredParserDecodesWithItsObjectAtHand)
+{
+	const void* const proc = reinterpret_cast<const void*>(parseReal);
+	static const RetailRegistryDump::Registration registration(proc, "custom:test",
+		[](const unsigned char*, const void*, const unsigned char* object) { return RetailRegistryDump::DecodedField{ object ? "has object" : "no object" }; });
+	bool found = false;
+	for (const RetailRegistryDump::ParserInfo& parser : RetailRegistryDump::registeredParsers())
+		if (std::string(parser.kind) == "custom:test")
+			found = parser.proc == proc;
+	EXPECT_TRUE(found);
 }

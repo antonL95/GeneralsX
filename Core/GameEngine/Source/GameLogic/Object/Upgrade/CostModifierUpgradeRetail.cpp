@@ -8,6 +8,7 @@
 #include "Common/Upgrade.h"
 #include "GameLogic/Module/CostModifierUpgrade.h"
 #include "GameLogic/Object.h"
+#include "Common/RetailRegistryDump.h"
 
 namespace
 {
@@ -167,4 +168,14 @@ Bool CostModifierUpgrade::retailLabel(const Object& object, AsciiString& label, 
 		return TRUE;
 	}
 	return FALSE;
+}
+
+namespace
+{
+using RetailRegistryDump::DecodedField;
+using RetailRegistryDump::parserAddress;
+using RetailRegistryDump::stored;
+
+const RetailRegistryDump::Registration kDumpPercentage(parserAddress(CostModifierUpgradeModuleData::parsePercentage), "percent",
+	[](const unsigned char*, const void*, const unsigned char* object) { return DecodedField{ RetailRegistryDump::formatReal(reinterpret_cast<const CostModifierUpgradeModuleData*>(object)->m_percentage) }; });
 }

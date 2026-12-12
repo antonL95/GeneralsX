@@ -42,6 +42,7 @@
 #include <algorithm>
 #include <limits>
 #include <utility>
+#include "Common/RetailRegistryDump.h"
 
 namespace
 {
@@ -1816,4 +1817,30 @@ void AllowBannerSpawnUpgrade::upgradeImplementation()
 	for (Object* occupant : *occupants)
 		if (auto* horde = const_cast<HordeContain*>(HordeContain::get(occupant)))
 			horde->onRankAdvanced(occupant->getExperienceTracker()->getRank());
+}
+
+namespace
+{
+using RetailRegistryDump::DecodedField;
+using RetailRegistryDump::parserAddress;
+using RetailRegistryDump::stored;
+
+std::string dumpedCategories(UnsignedInt mask)
+{
+	std::vector<std::string> names;
+	const char* const* categories = AttributeModifierRules::categoryNames();
+	for (Int category = 0; categories[category]; ++category)
+		if (mask & AttributeModifierRules::categoryBit(category))
+			names.push_back(categories[category]);
+	return RetailRegistryDump::listText(names, ' ');
+}
+
+const RetailRegistryDump::Registration kDumpCategoryMask(parserAddress(parseCategoryMask), "bitflags:ModifierCategory",
+	[](const unsigned char* field, const void*, const unsigned char*) { return DecodedField{ dumpedCategories(stored<UnsignedInt>(field)) }; });
+const RetailRegistryDump::Registration kDumpAuraFilter(parserAddress(parseAuraFilter), "inline_struct:object_filter",
+	[](const unsigned char*, const void* userData, const unsigned char* object) { return RetailRegistryDump::decodeWith(parserAddress(SpecialPowerObjectFilter::parse), reinterpret_cast<const unsigned char*>(&reinterpret_cast<const AttributeModifierAuraUpdateModuleData*>(object)->m_objectFilter), userData, object); });
+const RetailRegistryDump::Registration kDumpAllowFilter(parserAddress(parseAllowFilter), "inline_struct:object_filter",
+	[](const unsigned char*, const void* userData, const unsigned char* object) { return RetailRegistryDump::decodeWith(parserAddress(SpecialPowerObjectFilter::parse), reinterpret_cast<const unsigned char*>(&reinterpret_cast<const PassiveAreaEffectBehaviorModuleData*>(object)->m_allowFilter), userData, object); });
+const RetailRegistryDump::Registration kDumpNameAppend(parserAddress(parseNameAppend), "list_of:astr",
+	[](const unsigned char* field, const void*, const unsigned char*) { return DecodedField{ RetailRegistryDump::joinedText(stored<std::vector<AsciiString>>(field), [](const AsciiString& name) { return std::string(name.str()); }) }; });
 }
