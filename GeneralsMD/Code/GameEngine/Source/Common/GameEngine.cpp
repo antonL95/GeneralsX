@@ -1408,13 +1408,15 @@ void endPacingIteration(double totalMs)
 		const unsigned long long meshDraws = stats.meshDraws.exchange(0);
 		const unsigned long long meshKeys = stats.meshKeys.exchange(0);
 		const unsigned long long allocations = stats.allocations.exchange(0);
+		const unsigned long long terrainNormals = stats.terrainNormals.exchange(0);
 		const unsigned long long frames = std::max<unsigned long long>(stats.frames.exchange(0), 1);
 		if (length > 0 && static_cast<size_t>(length) < sizeof(line))
-			snprintf(line + length, sizeof(line) - length, " sortpoly=%.0f/s sorts=%.1f/s treerebuild=%.1f/s treepush=%.1f/s treecull=%.1f/s mirror=%.1f/s mirrorskip=%.1f/s mirrorreuse=%.1f/s mirrorobj=%.0f/s legacydraws=%.1f/f submitted=%.1f/f drawcalls=%.1f/f merged=%.1f/f meshdraws=%.1f/f meshkeys=%.1f/f allocs=%.1f/f",
+			snprintf(line + length, sizeof(line) - length, " sortpoly=%.0f/s sorts=%.1f/s treerebuild=%.1f/s treepush=%.1f/s treecull=%.1f/s mirror=%.1f/s mirrorskip=%.1f/s mirrorreuse=%.1f/s mirrorobj=%.0f/s legacydraws=%.1f/f submitted=%.1f/f drawcalls=%.1f/f merged=%.1f/f meshdraws=%.1f/f meshkeys=%.1f/f allocs=%.1f/f normals=%.1f/f",
 				polygons / seconds, sorts / seconds, rebuilds / seconds, pushes / seconds, culls / seconds,
 				mirrors / seconds, mirrorSkips / seconds, mirrorReuses / seconds, mirrorObjects / seconds,
 				static_cast<double>(legacyDraws) / frames, static_cast<double>(runDraws) / frames, static_cast<double>(runCalls) / frames, static_cast<double>(runMerged) / frames,
-				static_cast<double>(meshDraws) / frames, static_cast<double>(meshKeys) / frames, static_cast<double>(allocations) / frames);
+				static_cast<double>(meshDraws) / frames, static_cast<double>(meshKeys) / frames, static_cast<double>(allocations) / frames,
+				static_cast<double>(terrainNormals) / frames);
 		fprintf(stderr, "%s\n", line);
 		fflush(stderr);
 	}

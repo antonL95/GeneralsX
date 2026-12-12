@@ -1,6 +1,7 @@
 #pragma once
 
 #include "Common/Snapshot.h"
+#include "GameLogic/TerrainSampleChanges.h"
 #include "Lib/BaseType.h"
 
 #include <vector>
@@ -26,6 +27,8 @@ public:
 	void setRawHeight(Int xIndex, Int yIndex, Int height);
 
 	Real getHeightMapHeight(Real x, Real y, Coord3D *normal) const;
+	UnsignedInt64 revision() const { return m_changes.revision(); }
+	Bool changedNear(Real x, Real y, UnsignedInt64 since) const;
 	Bool isClearLineOfSight(const Coord3D &pos, const Coord3D &posOther) const;
 	Real getMaxCellHeight(Real x, Real y) const;
 	Bool isCliffCell(Real x, Real y) const;
@@ -41,6 +44,7 @@ private:
 
 	std::vector<UnsignedShort> m_samples;
 	std::vector<UnsignedByte> m_cliffCells;
+	TerrainSampleChanges m_changes;
 	Int m_width = 0;
 	Int m_height = 0;
 	Int m_border = 0;
