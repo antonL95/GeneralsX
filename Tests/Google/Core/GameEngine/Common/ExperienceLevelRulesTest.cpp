@@ -50,3 +50,21 @@ TEST(ExperienceLevelRulesTest, ProgressUsesTheCurrentLevelAsItsOrigin)
 	EXPECT_FLOAT_EQ(ExperienceLevelRules::progress(175.0f, 50, 150), 1.0f);
 	EXPECT_FLOAT_EQ(ExperienceLevelRules::progress(75.0f, 50, 50), 1.0f);
 }
+
+TEST(ExperienceLevelRulesTest, CombineUnpauseRankTakesLowestPositiveRank)
+{
+	int rank = 0;
+	rank = ExperienceLevelRules::combineUnpauseRank(rank, 1);
+	rank = ExperienceLevelRules::combineUnpauseRank(rank, 5);
+	EXPECT_EQ(rank, 1);
+
+	int rankReversed = 0;
+	rankReversed = ExperienceLevelRules::combineUnpauseRank(rankReversed, 5);
+	rankReversed = ExperienceLevelRules::combineUnpauseRank(rankReversed, 1);
+	EXPECT_EQ(rankReversed, 1);
+
+	int rankWithNonLevel = 0;
+	rankWithNonLevel = ExperienceLevelRules::combineUnpauseRank(rankWithNonLevel, 5);
+	rankWithNonLevel = ExperienceLevelRules::combineUnpauseRank(rankWithNonLevel, 0);
+	EXPECT_EQ(rankWithNonLevel, 5);
+}

@@ -42,4 +42,11 @@ inline std::optional<std::size_t> firstLevel(const std::vector<Candidate>& level
 {
 	return nextLevel(levels, 0, multiplayer);
 }
+
+inline int combineUnpauseRank(int currentRank, int candidateRank)
+{
+	if (candidateRank <= 0)
+		return currentRank;
+	return currentRank > 0 ? std::min(currentRank, candidateRank) : candidateRank;
+}
 }

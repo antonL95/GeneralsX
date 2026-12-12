@@ -117,7 +117,9 @@ void interfaceReportCommand(const RetailTestCommands::Context& ctx)
 		{
 			const std::string buttonKey = key + ":" + std::to_string(report.entry + 1);
 			const GUICommandType type = report.command->getCommandType();
-			const bool enabled = report.availability == COMMAND_AVAILABLE || report.availability == COMMAND_ACTIVE;
+			const bool enabled = report.availability == COMMAND_AVAILABLE
+				|| report.availability == COMMAND_ACTIVE
+				|| report.availability == COMMAND_PASSIVE;
 			writeRow(out, sid, buttonKey, "button", report.command->getName().str());
 			writeRow(out, sid, buttonKey, "command", commandTypeName(type));
 			writeRow(out, sid, buttonKey, "enabled", enabled ? "enabled" : "disabled");

@@ -455,6 +455,7 @@ int rankForPower(const Object* obj, const SpecialPowerTemplate* power)
 		return 0;
 	const SpecialPowerModuleInterface* module = obj->getSpecialPowerModule(power);
 	Int required = module ? module->getRequiredRank() : 0;
+	Int unpauseRank = 0;
 	const NameKeyType unpause = NAMEKEY("UnpauseSpecialPowerUpgrade");
 	for (BehaviorModule** it = obj->getBehaviorModules(); *it; ++it)
 	{
@@ -480,9 +481,9 @@ int rankForPower(const Object* obj, const SpecialPowerTemplate* power)
 			else if (!fromUpgrades || rank < fromUpgrades)
 				fromUpgrades = rank;
 		}
-		required = std::max(required, fromUpgrades);
+		unpauseRank = ExperienceLevelRules::combineUnpauseRank(unpauseRank, fromUpgrades);
 	}
-	return required;
+	return std::max(required, unpauseRank);
 }
 
 int award(const Object* obj, int threshold)
