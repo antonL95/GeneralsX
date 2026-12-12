@@ -1,13 +1,15 @@
 #pragma once
 
-#include "WW3D2/RenderDevice.h"
+#include "W3DDevice/GameClient/RetailShadowLayerSpec.h"
+#include "WW3D2/RenderBonePalettes.h"
+#include "WW3D2/RenderStaticMeshes.h"
 
 #include <array>
-#include <cstddef>
-#include <span>
 #include <string>
+#include <unordered_map>
 #include <vector>
 
+class Matrix3D;
 class W3DLayerRenderCache;
 class W3DLayerTextures;
 
@@ -20,9 +22,10 @@ public:
 	W3DLayerShadows &operator=(const W3DLayerShadows &) = delete;
 
 	void Begin_Frame();
-	void Queue_Casters(std::span<const std::byte> vertices, std::span<const std::byte> indices,
-		Render::IndexFormat format, const void *cutout);
-	void Finish_Casters(unsigned size, const void *legacyTexture, const void *effectTexture);
+	void Queue_Caster(const MeshModelClass &model, const HTreeClass *tree, const Matrix3D &world, const void *cutout);
+	void Refuse_Dynamic_Caster();
+	void Finish_Casters(unsigned size, const RetailShadowLayer::ShadowProjection &projection,
+		const void *legacyTexture, const void *effectTexture);
 	void Draw_Casters(unsigned frame);
 	void Finish_Readback();
 	static std::string Audit_Path(unsigned frame, const char *pathKind);
@@ -30,30 +33,43 @@ public:
 private:
 	struct Batch
 	{
-		Render::VertexBufferBinding vertices;
-		Render::BufferId indices;
-		std::uint32_t indexOffset = 0;
-		Render::IndexFormat indexFormat = Render::IndexFormat::UInt16;
-		std::uint32_t indexCount = 0;
+		Render::StaticMesh mesh;
 		Render::TextureId cutout;
+		std::vector<RetailShadowLayer::ShadowInstance> instances;
+	};
+
+	struct BatchKey
+	{
+		std::uint32_t vertices;
+		const void *cutout;
+		bool operator==(const BatchKey &) const = default;
+	};
+
+	struct BatchHash
+	{
+		std::size_t operator()(const BatchKey &key) const;
 	};
 
 	bool Ensure_Targets();
-	bool Prepare_Program(bool cutout, std::string &error);
-	Render::TextureId Read_Receiver_Reference(const char *path);
+	bool Prepare_Program(bool skinned, bool cutout, std::string &error);
 	void Release_Targets();
 
 	Render::Device &Device;
 	W3DLayerTextures &Textures;
 	const W3DLayerRenderCache &Cache;
+	Render::StaticMeshes Meshes;
+	Render::BonePalettes Palettes;
 	std::vector<Batch> Batches;
+	std::unordered_map<BatchKey, std::size_t, BatchHash> BatchesByKey;
+	std::size_t ActiveBatches = 0;
+	std::uint32_t InstanceCount = 0;
+	RetailShadowLayer::ShadowProjection Projection;
 	std::array<const void *, 2> LegacyTextures{};
-	std::array<Render::PipelineId, 2> Pipelines{};
+	std::array<std::array<Render::PipelineId, 2>, 2> Pipelines{};
 	std::array<std::vector<std::uint8_t>, 2> PixelConstants;
 	std::vector<std::uint8_t> ReadbackPixels;
 	Render::TextureId Color;
 	Render::TextureId Depth;
-	Render::TextureId Reference;
 	Render::TextureId Registered;
 	Render::SamplerId CutoutSampler;
 	Render::ReadbackId Readback;
@@ -62,4 +78,5 @@ private:
 	unsigned TargetSize = 0;
 	unsigned PendingSize = 0;
 	unsigned Refusals = 0;
+	unsigned DynamicCasters = 0;
 };

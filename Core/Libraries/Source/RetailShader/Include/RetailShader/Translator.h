@@ -41,6 +41,10 @@ constexpr unsigned mslVertexInstanceBuffer = 2;
 constexpr unsigned mslPixelInstanceBuffer = 1;
 constexpr unsigned glslVertexInstanceBinding = 34;
 constexpr unsigned glslPixelInstanceBinding = 35;
+constexpr unsigned glslVertexStorageBinding = 36;
+constexpr unsigned glslStorageSlotCount = 2;
+constexpr unsigned glslPixelStorageBinding = glslVertexStorageBinding + glslStorageSlotCount;
+constexpr unsigned mslStorageBuffer = 3;
 constexpr uint32_t defaultInstanceBlockRegisters = 1024;
 
 enum class CompareFunction : int32_t

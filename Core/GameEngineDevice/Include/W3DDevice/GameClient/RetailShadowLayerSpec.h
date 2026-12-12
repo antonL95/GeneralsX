@@ -34,6 +34,21 @@ enum class TerrainShadowMapMode : std::uint8_t
 	Cutout
 };
 
+struct ShadowInstance
+{
+	std::uint32_t palette = 0;
+	std::uint32_t skinned = 0;
+	float world[12]{};
+};
+
+struct ShadowProjection
+{
+	float rows[3][4]{};
+	float texel[4]{};
+};
+
+static_assert(sizeof(ShadowInstance) == 56 && sizeof(ShadowProjection) == 64);
+
 enum class DecalBlend : std::uint8_t
 {
 	Multiplicative,
@@ -65,6 +80,7 @@ struct ScreenQuadVertex
 static_assert(sizeof(ScreenQuadVertex) == 20);
 
 bool Shadow_Caster_Layout(Render::VertexLayoutDesc &layout);
+Render::VertexLayoutDesc Static_Shadow_Caster_Layout(bool skinned, bool cutout);
 bool Terrain_Shadow_Receive_Layout(Render::VertexLayoutDesc &layout);
 bool Terrain_Scorch_Layout(Render::VertexLayoutDesc &layout);
 bool Decal_Layout(Render::VertexLayoutDesc &layout);

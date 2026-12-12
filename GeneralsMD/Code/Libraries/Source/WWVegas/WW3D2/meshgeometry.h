@@ -51,6 +51,9 @@
 #include "WW3D2/coltest.h"
 #include "WW3D2/inttest.h"
 
+#include <memory>
+
+struct StaticGeometryLifetime {};
 
 class AABoxClass;
 class OBBoxClass;
@@ -144,6 +147,14 @@ public:
 	const uint32 *				Get_Vertex_Shade_Index_Array(bool create = true)	{ return get_shade_indices(create); }
 	const uint16 *				Get_Vertex_Bone_Links()								{ return get_bone_links(false); }
 	const W3dBfme::Influence *	Peek_Second_Skin_Influences() const				{ return Vertex2 && SkinInfluences ? SkinInfluences->Get_Array() : nullptr; }
+	const Vector3 *Peek_Second_Skin_Positions() const { return Vertex2 ? Vertex2->Get_Array() : nullptr; }
+	const Vector3 *Peek_Second_Skin_Normals() const { return VertexNorm2 ? VertexNorm2->Get_Array() : nullptr; }
+	std::weak_ptr<const StaticGeometryLifetime> Static_Geometry_Lifetime() const
+	{
+		if (!StaticGeometry)
+			StaticGeometry = std::make_shared<const StaticGeometryLifetime>();
+		return StaticGeometry;
+	}
 	uint8 *						Get_Poly_Surface_Type_Array()						{ WWASSERT(PolySurfaceType); return PolySurfaceType->Get_Array(); }
 	uint8							Get_Poly_Surface_Type(int poly_index) const;
 
@@ -247,6 +258,7 @@ protected:
 	ShareBufferClass<W3dBfme::Influence> * SkinInfluences = nullptr;
 	ShareBufferClass<Vector3> * Vertex2 = nullptr;
 	ShareBufferClass<Vector3> * VertexNorm2 = nullptr;
+	mutable std::shared_ptr<const StaticGeometryLifetime> StaticGeometry;
 	ShareBufferClass<uint8> *							PolySurfaceType;
 
 	Vector3													BoundBoxMin;

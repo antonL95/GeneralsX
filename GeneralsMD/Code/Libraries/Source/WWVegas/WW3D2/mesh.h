@@ -69,7 +69,6 @@ struct VertexFormatXYZNDUV2;
 ** MeshClass -- Render3DObject for rendering meshes.
 */
 struct MeshPoseCache;
-struct ProjectionCache;
 
 struct MeshSkinWork
 {
@@ -167,8 +166,6 @@ public:
 	void								Get_Deformed_Vertices(Vector3 *dst_vert, Vector3 *dst_norm);
 	void								Get_Deformed_Vertices(Vector3 *dst_vert);
 	std::span<const Vector3>			Peek_Deformed_Positions();
-	std::uint64_t						Get_Pose_Revision() const;
-	ProjectionCache &					Projection_Cache();
 	struct DeformedPose
 	{
 		std::span<const Vector3> positions;
@@ -238,7 +235,6 @@ protected:
 	bool									Deform_Pose(bool need_normals);
 
 	std::unique_ptr<MeshPoseCache>	PoseCache;
-	std::unique_ptr<ProjectionCache>	Projection;
 	bool								NeedsSkinVertices = true;
 	bool								UsedSkinVertices = false;
 

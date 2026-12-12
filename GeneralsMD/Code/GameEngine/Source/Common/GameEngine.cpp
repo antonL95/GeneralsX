@@ -1427,9 +1427,13 @@ void endPacingIteration(double totalMs)
 				static_cast<double>(stats.poseJobs[slot].exchange(0)) / frames);
 		}
 		const size_t used = strlen(line);
-		snprintf(line + used, sizeof(line) - used, " skinvertsinline=%.0f/f skinvertsprepared=%.0f/f shadowverts=%.0f/f shadowreused=%.0f/f",
+		snprintf(line + used, sizeof(line) - used, " skinvertsinline=%.0f/f skinvertsprepared=%.0f/f shadow=%.2fms gpu=%.2fms shadowinstances=%.1f/f shadowdraws=%.1f/f shadowdynamic=%llu shadowrefused=%llu",
 			static_cast<double>(stats.verticesInline.exchange(0)) / frames, static_cast<double>(stats.verticesPrepared.exchange(0)) / frames,
-			static_cast<double>(stats.shadowCast.exchange(0)) / frames, static_cast<double>(stats.shadowReused.exchange(0)) / frames);
+			static_cast<double>(stats.shadowNanoseconds.exchange(0)) / 1e6 / frames,
+			stats.gpuMilliseconds.load(std::memory_order_relaxed), static_cast<double>(stats.shadowInstances.exchange(0)) / frames,
+			static_cast<double>(stats.shadowDraws.exchange(0)) / frames,
+			static_cast<unsigned long long>(stats.shadowDynamic.exchange(0)),
+			static_cast<unsigned long long>(stats.shadowRefusals.exchange(0)));
 		fprintf(stderr, "%s\n", line);
 		fflush(stderr);
 	}

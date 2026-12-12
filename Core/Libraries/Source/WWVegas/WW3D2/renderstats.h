@@ -30,8 +30,12 @@ struct RenderStats
 	std::array<std::atomic<std::uint64_t>, 8> poseJobs{};
 	std::atomic<std::uint64_t> verticesInline{0};
 	std::atomic<std::uint64_t> verticesPrepared{0};
-	std::atomic<std::uint64_t> shadowCast{0};
-	std::atomic<std::uint64_t> shadowReused{0};
+	std::atomic<std::uint64_t> shadowInstances{0};
+	std::atomic<std::uint64_t> shadowDraws{0};
+	std::atomic<std::uint64_t> shadowDynamic{0};
+	std::atomic<std::uint64_t> shadowRefusals{0};
+	std::atomic<std::uint64_t> shadowNanoseconds{0};
+	std::atomic<double> gpuMilliseconds{0};
 	std::atomic<std::uint64_t> allocations{0};
 	std::atomic<std::uint64_t> frames{0};
 	std::atomic<bool> keysEnabled{false};

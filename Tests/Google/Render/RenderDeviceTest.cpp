@@ -1,7 +1,11 @@
 #include "RenderDevice.h"
+#include "RenderSkinGeometry.h"
+#include "RenderStaticMeshes.h"
 #include "RenderStateSnapshot.h"
 #include "RetailPass.h"
+#include "RetailShader/HandWritten.h"
 #include "RetailShader/Spirv.h"
+#include "W3DDevice/GameClient/RetailShadowLayerSpec.h"
 
 #include <gtest/gtest.h>
 
@@ -142,6 +146,249 @@ void main() { gl_Position = vec4(position, 1.0); payload = color; }
 	desc.depthStencil.depthTest = false;
 	desc.depthStencil.depthWrite = false;
 	return desc;
+}
+
+std::vector<std::uint8_t> Draw_Storage_Test(Device &device, const char *vertex, std::uint32_t slot,
+	std::span<const float> data, std::uint32_t count, std::uint32_t firstInstance)
+{
+	constexpr const char *pixel = R"(#version 450
+layout(location=0) in vec4 color;
+layout(location=0) out vec4 target;
+void main() { target = color; }
+)";
+	std::string error;
+	PipelineDesc desc;
+	desc.vertexShader = Test_Shader(device, vertex, ShaderStage::Vertex, error);
+	desc.pixelShader = Test_Shader(device, pixel, ShaderStage::Pixel, error);
+	desc.targets.colorCount = 1;
+	desc.targets.color[0] = PixelFormat::BGRA8;
+	desc.raster.cull = CullMode::None;
+	desc.depthStencil.depthTest = desc.depthStencil.depthWrite = false;
+	const auto pipeline = device.Create_Pipeline(desc, &error);
+	EXPECT_TRUE(pipeline) << error;
+	if (!pipeline)
+		return {};
+
+	const auto target = Color_Target(device, PixelFormat::BGRA8, 8, 8);
+	device.Begin_Frame();
+	const auto alignment = device.Caps().storageAlignment;
+	const auto upload = device.Allocate_Transient(BufferUsage::Storage, alignment + data.size_bytes());
+	EXPECT_TRUE(upload);
+	if (!upload)
+		return {};
+	std::memset(upload.cpu, 0, alignment);
+	std::memcpy(static_cast<std::byte *>(upload.cpu) + alignment, data.data(), data.size_bytes());
+	PassDesc pass;
+	pass.colorCount = 1;
+	pass.color[0].texture = target;
+	pass.color[0].load = LoadAction::Clear;
+	device.Begin_Pass(pass);
+	device.Set_Pipeline(pipeline);
+	device.Set_Viewport({0, 0, 8, 8});
+	device.Set_Scissor({0, 0, 8, 8});
+	device.Set_Storage(ShaderStage::Vertex, slot, {upload.buffer, upload.offset + alignment,
+		static_cast<std::uint32_t>(data.size_bytes())});
+	device.Draw({6, 0, count, firstInstance});
+	device.End_Pass();
+	TextureRegion region;
+	region.width = region.height = 8;
+	const auto readback = device.Read_Texture(target, region);
+	device.End_Frame();
+	EXPECT_TRUE(readback);
+	EXPECT_TRUE(Wait(device, readback));
+	std::vector<std::uint8_t> pixels(8 * 8 * 4);
+	EXPECT_TRUE(device.Take_Readback(readback, pixels.data(), 8 * 4));
+	return pixels;
+}
+
+TEST(RenderDevice, StorageBufferFeedsTheVertexShader)
+{
+	auto device = Make_Device();
+	ASSERT_TRUE(device);
+	constexpr const char *vertex = R"(#version 450
+layout(std430,set=0,binding=36) readonly buffer Palettes { mat4 transform; } palettes;
+layout(location=0) out vec4 color;
+const vec2 corners[6] = vec2[6](vec2(-1,-1),vec2(0,-1),vec2(-1,1),vec2(-1,1),vec2(0,-1),vec2(0,1));
+void main() { gl_Position = palettes.transform * vec4(corners[gl_VertexIndex], 0, 1); color = vec4(1,0,0,1); }
+)";
+	const std::array<float, 16> translation{1,0,0,0, 0,1,0,0, 0,0,1,0, 1,0,0,1};
+	const auto pixels = Draw_Storage_Test(*device, vertex, PaletteStorageSlot, translation, 1, 0);
+	Expect_Pixel(pixels, 4 * 8 + 1, 0, 0, 0, 0);
+	Expect_Pixel(pixels, 4 * 8 + 6, 0, 0, 255, 255);
+}
+
+TEST(RenderDevice, FirstInstanceReachesTheInstanceIndex)
+{
+	auto device = Make_Device();
+	ASSERT_TRUE(device);
+	constexpr const char *vertex = R"(#version 450
+layout(std430,set=0,binding=37) readonly buffer Instances { vec4 records[]; } instances;
+layout(location=0) out vec4 color;
+const vec2 corners[6] = vec2[6](vec2(-1,-1),vec2(0,-1),vec2(-1,1),vec2(-1,1),vec2(0,-1),vec2(0,1));
+void main() {
+	vec4 record = instances.records[gl_InstanceIndex];
+	gl_Position = vec4(corners[gl_VertexIndex] + vec2(record.w, 0), 0, 1);
+	color = vec4(record.xyz, 1);
+}
+)";
+	const std::array<float, 20> records{0,0,1,0, 0,0,1,1, 0,0,1,0, 1,0,0,0, 0,1,0,1};
+	const auto pixels = Draw_Storage_Test(*device, vertex, InstanceStorageSlot, records, 2, 3);
+	Expect_Pixel(pixels, 4 * 8 + 1, 0, 0, 255, 255);
+	Expect_Pixel(pixels, 4 * 8 + 6, 0, 255, 0, 255);
+}
+
+TEST(RenderDevice, SkinnedCasterDepthMatchesTheProjectedCaster)
+{
+	auto device = Make_Device();
+	ASSERT_TRUE(device);
+	using namespace RetailShadowLayer;
+	constexpr unsigned size = 32;
+	constexpr const char *cpuVertex = R"(#version 450
+layout(location=0) in vec3 position;
+layout(location=0) out vec4 payload;
+void main() { gl_Position = vec4(position, 1); payload = vec4(position.z, 0, 0, 1); }
+)";
+	constexpr const char *depthPixel = R"(#version 450
+layout(location=0) in vec4 payload;
+layout(location=0) out float depth;
+void main() { depth = payload.x; }
+)";
+	std::string error;
+	RetailShader::Options options;
+	options.spirvWriter = RetailShader::SpirvWriter::Own;
+	const auto translated = RetailShader::shadowCasterVertex(true, false, error, options);
+	ASSERT_TRUE(translated) << error;
+	ShaderDesc shader;
+	shader.stage = ShaderStage::Vertex;
+	shader.spirv = translated->spirv.data();
+	shader.spirvWords = translated->spirv.size();
+	const auto gpuVertex = device->Create_Shader(shader, &error);
+	ASSERT_TRUE(gpuVertex) << error;
+
+	TargetFormats formats;
+	formats.color[0] = PixelFormat::R32Float;
+	formats.colorCount = 1;
+	formats.depth = device->Caps().depth24Stencil8 ? PixelFormat::Depth24Stencil8 : PixelFormat::Depth32FloatStencil8;
+	auto desc = Shadow_Caster_Pipeline(formats, TerrainShadowMapMode::Opaque);
+	desc.pixelShader = Test_Shader(*device, depthPixel, ShaderStage::Pixel, error);
+	ASSERT_TRUE(desc.pixelShader) << error;
+	desc.vertexShader = gpuVertex;
+	desc.vertexLayout = device->Create_Vertex_Layout(Static_Shadow_Caster_Layout(true, false));
+	const auto gpu = device->Create_Pipeline(desc, &error);
+	ASSERT_TRUE(gpu) << error;
+	desc.vertexShader = Test_Shader(*device, cpuVertex, ShaderStage::Vertex, error);
+	desc.vertexLayout = device->Create_Vertex_Layout(Static_Shadow_Caster_Layout(false, false));
+	const auto cpu = device->Create_Pipeline(desc, &error);
+	ASSERT_TRUE(cpu) << error;
+
+	const std::array<StaticMeshVertex, 4> vertices{{
+		{{0.18f, 0.20f, 0.22f}, {}}, {{0.62f, 0.19f, 0.32f}, {}},
+		{{0.19f, 0.73f, 0.35f}, {}}, {{0.59f, 0.68f, 0.45f}, {}}
+	}};
+	const std::array<std::uint16_t, 6> indices{0, 1, 2, 1, 3, 2};
+	constexpr std::array<float, 3> shift{0.12f, -0.09f, 0.17f};
+	const std::array<float, 24> bones{1,0,0,0, 0,1,0,0, 0,0,1,0,
+		1,0,0,shift[0], 0,1,0,shift[1], 0,0,1,shift[2]};
+	const std::array<float, 4> blend{0, 0.40f, 0, 1};
+	std::array<SkinVertex, 4> skins{};
+	auto projected = vertices;
+	for (std::size_t i = 0; i < vertices.size(); ++i)
+	{
+		skins[i].bones[1] = 1;
+		skins[i].weights[0] = 1 - blend[i];
+		skins[i].weights[1] = blend[i];
+		for (unsigned axis = 0; axis < 3; ++axis)
+		{
+			skins[i].position1[axis] = vertices[i].position[axis];
+			projected[i].position[axis] += shift[axis] * blend[i];
+		}
+		projected[i].position[0] = (projected[i].position[0] * size - 0.5f) * (2.0f / size) - 1.0f;
+		projected[i].position[1] = 1.0f - (projected[i].position[1] * size - 0.5f) * (2.0f / size);
+	}
+	const ShadowProjection projection{{{1,0,0,0}, {0,1,0,0}, {0,0,1,0}}, {1.0f / size}};
+	const ShadowInstance instance{0, 1, {}};
+	TextureDesc depthDesc;
+	depthDesc.width = depthDesc.height = size;
+	depthDesc.format = formats.depth;
+	depthDesc.usage = TextureUsage::DepthTarget;
+	const auto depth = device->Create_Texture(depthDesc);
+	const auto target = Color_Target(*device, PixelFormat::R32Float, size, size);
+	ASSERT_TRUE(depth);
+	ASSERT_TRUE(target);
+
+	device->Begin_Frame();
+	const auto upload = [&](BufferUsage usage, const auto &data) {
+		const auto result = device->Allocate_Transient(usage, sizeof(data));
+		EXPECT_TRUE(result);
+		if (result)
+			std::memcpy(result.cpu, &data, sizeof(data));
+		return result;
+	};
+	const auto vb = upload(BufferUsage::Vertex, vertices);
+	const auto sk = upload(BufferUsage::Vertex, skins);
+	const auto reference = upload(BufferUsage::Vertex, projected);
+	const auto ib = upload(BufferUsage::Index, indices);
+	const auto uniforms = upload(BufferUsage::Uniform, projection);
+	const auto records = upload(BufferUsage::Storage, instance);
+	const auto palettes = upload(BufferUsage::Storage, bones);
+
+	PassDesc pass;
+	pass.colorCount = 1;
+	pass.color[0].texture = target;
+	pass.color[0].load = LoadAction::Clear;
+	pass.color[0].clearColor[0] = 1;
+	pass.depth.texture = depth;
+	pass.depth.depthLoad = LoadAction::Clear;
+	TextureRegion region;
+	region.width = region.height = size;
+	const auto draw = [&](bool useGpu) {
+		device->Begin_Pass(pass);
+		device->Set_Pipeline(useGpu ? gpu : cpu);
+		device->Set_Viewport({0, 0, float(size), float(size)});
+		const VertexBufferBinding streams[]{{vb.buffer, vb.offset}, {sk.buffer, sk.offset}};
+		const VertexBufferBinding oracle{reference.buffer, reference.offset};
+		device->Set_Vertex_Buffers(0, useGpu ? streams : &oracle, useGpu ? 2 : 1);
+		if (useGpu)
+		{
+			device->Set_Uniforms(ShaderStage::Vertex, {uniforms.buffer, uniforms.offset, sizeof(projection)});
+			device->Set_Storage(ShaderStage::Vertex, PaletteStorageSlot, {palettes.buffer, palettes.offset, sizeof(bones)});
+			device->Set_Storage(ShaderStage::Vertex, InstanceStorageSlot, {records.buffer, records.offset, sizeof(instance)});
+		}
+		device->Set_Index_Buffer(ib.buffer, ib.offset, IndexFormat::UInt16);
+		EXPECT_TRUE(device->Try_Draw_Indexed({static_cast<std::uint32_t>(indices.size())}));
+		device->End_Pass();
+		return device->Read_Texture(target, region);
+	};
+	const auto expectedRead = draw(false);
+	const auto actualRead = draw(true);
+	device->End_Frame();
+	ASSERT_TRUE(Wait(*device, expectedRead));
+	ASSERT_TRUE(Wait(*device, actualRead));
+	std::array<float, size * size> expected, actual;
+	ASSERT_TRUE(device->Take_Readback(expectedRead, expected.data(), size * sizeof(float)));
+	ASSERT_TRUE(device->Take_Readback(actualRead, actual.data(), size * sizeof(float)));
+
+	unsigned commonPixels = 0;
+	for (unsigned y = 0; y < size; ++y)
+		for (unsigned x = 0; x < size; ++x)
+		{
+			const unsigned i = y * size + x;
+			if (expected[i] < 1 && actual[i] < 1)
+			{
+				++commonPixels;
+				EXPECT_NEAR(actual[i], expected[i], 1e-4);
+			}
+			else if (expected[i] != actual[i])
+			{
+				const auto &other = expected[i] == 1 ? expected : actual;
+				bool touches = false;
+				for (unsigned row = y > 0 ? y - 1 : 0; row <= std::min(y + 1, size - 1); ++row)
+					for (unsigned col = x > 0 ? x - 1 : 0; col <= std::min(x + 1, size - 1); ++col)
+						touches |= other[row * size + col] < 1;
+				EXPECT_TRUE(touches) << x << "," << y;
+			}
+		}
+	EXPECT_GT(commonPixels, 100u);
 }
 
 void Draw_Test_Vertices(Device &device, PipelineId pipeline, std::span<const TestVertex> vertices)
