@@ -59,6 +59,7 @@
 #include "W3DDevice/GameClient/W3DCustomScene.h"
 #include "W3DDevice/GameClient/W3DShroud.h"
 #include "WW3D2/camera.h"
+#include "WW3D2/renderstats.h"
 #include "WW3D2/dx8renderer.h"
 #include "WW3D2/sortingrenderer.h"
 #include "WW3D2/dx8wrapper.h"
@@ -593,7 +594,10 @@ void RTS3DScene::Visibility_Check(CameraClass * camera)
 				if (robj->Is_Force_Visible()) {
 					setDrawVisible(robj, TRUE);
 				} else {
-					setDrawVisible(robj, (snap->drawsInMirror && !camera->Cull_Sphere(robj->Get_Bounding_Sphere())) ? TRUE : FALSE);
+					const Bool mirrored = snap->drawsInMirror && !camera->Cull_Sphere(robj->Get_Bounding_Sphere());
+					if (mirrored)
+						RenderStats::add(RenderStats::instance().mirrorObjects);
+					setDrawVisible(robj, mirrored ? TRUE : FALSE);
 				}
 			}
 			else

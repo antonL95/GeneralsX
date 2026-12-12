@@ -1395,9 +1395,15 @@ void endPacingIteration(double totalMs)
 		const unsigned long long sorts = stats.sortCalls.exchange(0);
 		const unsigned long long rebuilds = stats.treeRebuilds.exchange(0);
 		const unsigned long long pushes = stats.treePushUpdates.exchange(0);
+		const unsigned long long culls = stats.treeCullPasses.exchange(0);
+		const unsigned long long mirrors = stats.waterMirrors.exchange(0);
+		const unsigned long long mirrorSkips = stats.waterMirrorSkips.exchange(0);
+		const unsigned long long mirrorReuses = stats.waterMirrorReuses.exchange(0);
+		const unsigned long long mirrorObjects = stats.mirrorObjects.exchange(0);
 		if (length > 0 && static_cast<size_t>(length) < sizeof(line))
-			snprintf(line + length, sizeof(line) - length, " sortpoly=%.0f/s sorts=%.1f/s treerebuild=%.1f/s treepush=%.1f/s",
-				polygons / seconds, sorts / seconds, rebuilds / seconds, pushes / seconds);
+			snprintf(line + length, sizeof(line) - length, " sortpoly=%.0f/s sorts=%.1f/s treerebuild=%.1f/s treepush=%.1f/s treecull=%.1f/s mirror=%.1f/s mirrorskip=%.1f/s mirrorreuse=%.1f/s mirrorobj=%.0f/s",
+				polygons / seconds, sorts / seconds, rebuilds / seconds, pushes / seconds, culls / seconds,
+				mirrors / seconds, mirrorSkips / seconds, mirrorReuses / seconds, mirrorObjects / seconds);
 		fprintf(stderr, "%s\n", line);
 		fflush(stderr);
 	}
