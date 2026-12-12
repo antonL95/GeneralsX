@@ -90,6 +90,7 @@ set(COREI_GOOGLETEST_SRC
     Libraries/WW3D2/PolygonSortOrderTest.cpp
     Libraries/WW3D2/TreeVisibilityTest.cpp
     Libraries/WW3D2/MeshSortRuleTest.cpp
+    Libraries/WW3D2/ReflectionAreaTest.cpp
     Libraries/WW3D2/MissingRenderObjectCacheTest.cpp
     Libraries/WW3D2/DynamicBufferLimitsTest.cpp
     Libraries/WW3D2/W3dNameCopyTest.cpp

@@ -40,6 +40,8 @@
 #include "W3DDevice/GameClient/W3DWaterTracks.h"
 #include "W3DDevice/GameClient/W3DAssetManager.h"
 #include "WW3D2/texture.h"
+#include "WW3D2/renderstats.h"
+#include "WW3D2/reflectionarea.h"
 #include "WW3D2/assetmgr.h"
 #include "WW3D2/rinfo.h"
 #include "WW3D2/camera.h"
@@ -1424,6 +1426,8 @@ void WaterRenderObjClass::loadSetting( Setting *setting, TimeOfDay timeOfDay )
 	*	textures need to be updated before we start rendering to the main screen
 	* render target because D3D doesn't multiple render targets. */
 //-------------------------------------------------------------------------------------------------
+static Bool gatherReflectionArea(CameraClass *cam, Real &level, ReflectionArea &area);
+
 void WaterRenderObjClass::updateRenderTargetTextures(CameraClass *cam)
 {
 	RT_ACCESS_READ("Water.state");
@@ -1459,21 +1463,32 @@ void WaterRenderObjClass::updateRenderTargetTextures(CameraClass *cam)
 	if (!cameraMoved && !m_reflectionReused && m_reflectionTextureValid && m_reflectionLevel == expectedLevel)
 	{
 		m_reflectionReused = TRUE;
+		RenderStats::add(RenderStats::instance().waterMirrorReuses);
 		return;
 	}
 	m_reflectionReused = FALSE;
 	m_reflectionCameraTransform = cam->Get_Transform();
 	m_retailReflectionSourceValid = false;
 
-	// One mirror a frame, so the first water area in view decides the plane.  A map whose visible
-	// water sits at two different heights reflects the second one at the first one's level.  The
-	// mirror only covers the part of the screen the water is drawn on: whatever stands outside that
-	// part of its frustum can never show in the water, and is culled before it costs a draw.
-	Bool waterInView = FALSE;
-	Bool waterBehindCamera = FALSE;
-	Vector2 areaMin(1.0f, 1.0f);
-	Vector2 areaMax(-1.0f, -1.0f);
-	for (PolygonTrigger *pTrig=PolygonTrigger::getFirstPolygonTrigger(); pTrig; pTrig = pTrig->getNext())
+	Real reflectionLevel = m_reflectionLevel;
+	ReflectionArea area;
+	if (!gatherReflectionArea(cam, reflectionLevel, area))
+	{
+		RenderStats::add(RenderStats::instance().waterMirrorSkips);
+		return;
+	}
+	m_reflectionLevel = reflectionLevel;
+	m_reflectionAreaMin.Set(area.minX, area.minY);
+	m_reflectionAreaMax.Set(area.maxX, area.maxY);
+
+	RenderStats::add(RenderStats::instance().waterMirrors);
+	renderMirror(cam, m_reflectionLevel);
+}
+
+static Bool gatherReflectionArea(CameraClass *cam, Real &level, ReflectionArea &area)
+{
+	Bool levelSet = FALSE;
+	for (PolygonTrigger *pTrig = PolygonTrigger::getFirstPolygonTrigger(); pTrig; pTrig = pTrig->getNext())
 	{
 		if (!pTrig->isWaterArea() || pTrig->getNumPoints() < 3)
 			continue;
@@ -1483,43 +1498,44 @@ void WaterRenderObjClass::updateRenderTargetTextures(CameraClass *cam)
 		if (cam->Cull_Sphere(SphereClass(Vector3(center.x, center.y, center.z), pTrig->getRadius())))
 			continue;
 
-		if (!waterInView)
-			m_reflectionLevel = (TheWaterTransparency)
-				? TheWaterTransparency->m_reflectionPlaneZ
-				: pTrig->getPoint(0)->z;
-		waterInView = TRUE;
-
+		Bool behindCamera = FALSE;
+		Vector2 low(1.0f, 1.0f);
+		Vector2 high(-1.0f, -1.0f);
 		for (Int pointIndex = 0; pointIndex < pTrig->getNumPoints(); ++pointIndex)
 		{
 			const ICoord3D *point = pTrig->getPoint(pointIndex);
 			Vector3 projected;
 			if (cam->Project(projected, Vector3(point->x, point->y, point->z)) == CameraClass::OUTSIDE_NEAR_CLIP)
 			{
-				waterBehindCamera = TRUE;
+				behindCamera = TRUE;
 				continue;
 			}
-			areaMin.X = WWMath::Min(areaMin.X, projected.X);
-			areaMin.Y = WWMath::Min(areaMin.Y, projected.Y);
-			areaMax.X = WWMath::Max(areaMax.X, projected.X);
-			areaMax.Y = WWMath::Max(areaMax.Y, projected.Y);
+			low.X = WWMath::Min(low.X, projected.X);
+			low.Y = WWMath::Min(low.Y, projected.Y);
+			high.X = WWMath::Max(high.X, projected.X);
+			high.Y = WWMath::Max(high.Y, projected.Y);
+		}
+
+		Bool contributes = FALSE;
+		if (behindCamera)
+		{
+			area.addFullScreen();
+			contributes = TRUE;
+		}
+		else
+		{
+			contributes = area.addProjected(low.X, low.Y, high.X, high.Y, WATER_REFLECTION_AREA_MARGIN);
+		}
+
+		if (contributes && !levelSet)
+		{
+			level = (TheWaterTransparency)
+				? TheWaterTransparency->m_reflectionPlaneZ
+				: pTrig->getPoint(0)->z;
+			levelSet = TRUE;
 		}
 	}
-
-	if (!waterInView)
-		return;
-
-	if (waterBehindCamera)
-	{	//a corner the camera cannot project says nothing about where the rest lands
-		areaMin.Set(-1.0f, -1.0f);
-		areaMax.Set(1.0f, 1.0f);
-	}
-
-	m_reflectionAreaMin.Set(WWMath::Max(areaMin.X - WATER_REFLECTION_AREA_MARGIN, -1.0f), WWMath::Max(areaMin.Y - WATER_REFLECTION_AREA_MARGIN, -1.0f));
-	m_reflectionAreaMax.Set(WWMath::Min(areaMax.X + WATER_REFLECTION_AREA_MARGIN, 1.0f), WWMath::Min(areaMax.Y + WATER_REFLECTION_AREA_MARGIN, 1.0f));
-	if (m_reflectionAreaMin.X >= m_reflectionAreaMax.X || m_reflectionAreaMin.Y >= m_reflectionAreaMax.Y)
-		return;	//every corner is off one side of the screen
-
-	renderMirror(cam, m_reflectionLevel);
+	return area.any;
 }
 
 static void prepareMirrorFrustumObjects(SceneClass *parentScene, const CameraClass *cam, Real level,
@@ -1602,61 +1618,13 @@ void WaterRenderObjClass::prepareReflectionObjects(CameraClass *cam)
 	if (!cameraMoved && !m_reflectionReused && m_reflectionTextureValid && m_reflectionLevel == expectedLevel)
 		return;
 
-	Bool waterInView = FALSE;
-	Bool waterBehindCamera = FALSE;
 	Real reflectionLevel = m_reflectionLevel;
-	Vector2 areaMin(1.0f, 1.0f);
-	Vector2 areaMax(-1.0f, -1.0f);
-	for (PolygonTrigger *pTrig = PolygonTrigger::getFirstPolygonTrigger(); pTrig; pTrig = pTrig->getNext())
-	{
-		if (!pTrig->isWaterArea() || pTrig->getNumPoints() < 3)
-			continue;
-
-		Coord3D center;
-		pTrig->getCenterPoint(&center);
-		if (cam->Cull_Sphere(SphereClass(Vector3(center.x, center.y, center.z), pTrig->getRadius())))
-			continue;
-
-		if (!waterInView)
-			reflectionLevel = (TheWaterTransparency)
-				? TheWaterTransparency->m_reflectionPlaneZ
-				: pTrig->getPoint(0)->z;
-		waterInView = TRUE;
-
-		for (Int pointIndex = 0; pointIndex < pTrig->getNumPoints(); ++pointIndex)
-		{
-			const ICoord3D *point = pTrig->getPoint(pointIndex);
-			Vector3 projected;
-			if (cam->Project(projected, Vector3(point->x, point->y, point->z)) == CameraClass::OUTSIDE_NEAR_CLIP)
-			{
-				waterBehindCamera = TRUE;
-				continue;
-			}
-			areaMin.X = WWMath::Min(areaMin.X, projected.X);
-			areaMin.Y = WWMath::Min(areaMin.Y, projected.Y);
-			areaMax.X = WWMath::Max(areaMax.X, projected.X);
-			areaMax.Y = WWMath::Max(areaMax.Y, projected.Y);
-		}
-	}
-
-	if (!waterInView)
+	ReflectionArea area;
+	if (!gatherReflectionArea(cam, reflectionLevel, area))
 		return;
 
-	if (waterBehindCamera)
-	{
-		areaMin.Set(-1.0f, -1.0f);
-		areaMax.Set(1.0f, 1.0f);
-	}
-
-	const Vector2 reflectionAreaMin(
-		WWMath::Max(areaMin.X - WATER_REFLECTION_AREA_MARGIN, -1.0f),
-		WWMath::Max(areaMin.Y - WATER_REFLECTION_AREA_MARGIN, -1.0f));
-	const Vector2 reflectionAreaMax(
-		WWMath::Min(areaMax.X + WATER_REFLECTION_AREA_MARGIN, 1.0f),
-		WWMath::Min(areaMax.Y + WATER_REFLECTION_AREA_MARGIN, 1.0f));
-	if (reflectionAreaMin.X >= reflectionAreaMax.X || reflectionAreaMin.Y >= reflectionAreaMax.Y)
-		return;
-
+	const Vector2 reflectionAreaMin(area.minX, area.minY);
+	const Vector2 reflectionAreaMax(area.maxX, area.maxY);
 	prepareMirrorFrustumObjects(m_parentScene, cam, reflectionLevel, reflectionAreaMin, reflectionAreaMax);
 }
 
