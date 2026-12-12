@@ -247,6 +247,7 @@ MeshClass & MeshClass::operator = (const MeshClass & that)
 		// just dont copy the decals or light environment
 		REF_PTR_RELEASE(DecalMesh);
 		LightEnvironment = nullptr;
+		RenderMember.reset();
 	}
 	return * this;
 }
@@ -846,6 +847,28 @@ int MeshClass::Get_Num_Polys() const
  * HISTORY:                                                                                    *
  *   12/10/98   GTH : Created.                                                                 *
  *=============================================================================================*/
+void MeshClass::Set_Lighting_Environment(LightEnvironmentClass *light)
+{
+	RenderMember.reset();
+	LightEnvironment = nullptr;
+	if (light)
+	{
+		m_localLightEnv = *light;
+		LightEnvironment = &m_localLightEnv;
+	}
+}
+
+void MeshClass::Set_Render_Member(const RenderInfoClass &info)
+{
+	if (info.meshMember && info.meshMember->source == info.light_environment)
+	{
+		RenderMember = info.meshMember;
+		LightEnvironment = &RenderMember->lighting;
+	}
+	else
+		Set_Lighting_Environment(info.light_environment);
+}
+
 void MeshClass::Render(RenderInfoClass & rinfo)
 {
 	WWPROFILE("Mesh::Render");
@@ -864,7 +887,7 @@ void MeshClass::Render(RenderInfoClass & rinfo)
 
 	if (WW3D::Are_Static_Sort_Lists_Enabled() && sort_level != SORT_LEVEL_NONE) {
 
-		Set_Lighting_Environment(rinfo.light_environment);
+		Set_Render_Member(rinfo);
 		//Add custom alpha
 		m_alphaOverride = rinfo.alphaOverride;
 		m_materialPassAlphaOverride = rinfo.materialPassAlphaOverride;
@@ -879,7 +902,6 @@ void MeshClass::Render(RenderInfoClass & rinfo)
 		** sorting system being flushed
 		*/
 //		if (WW3D::Are_Static_Sort_Lists_Enabled()) {
-//			Set_Lighting_Environment(rinfo.light_environment);
 //		}
 
 		const FrustumClass & frustum=rinfo.Camera.Get_Frustum();
@@ -901,7 +923,7 @@ void MeshClass::Render(RenderInfoClass & rinfo)
 			** Plug in lighting
 			*/
 			if (sort_level == SORT_LEVEL_NONE)	//sorting ones get their environment set above.
-			{	Set_Lighting_Environment(rinfo.light_environment);
+			{	Set_Render_Member(rinfo);
 
 				//Add custom alpha
 				m_alphaOverride = rinfo.alphaOverride;

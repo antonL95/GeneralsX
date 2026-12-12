@@ -607,6 +607,7 @@ void W3DLayerMeshDraw::Begin(const Render::TargetFormats &formats, unsigned fram
 {
 	Targets = formats;
 	Groups.Clear();
+	RetailFX::Clear_Member_Lighting();
 	MemberEffectRecipes.Clear();
 	MemberFixedRecipes.Clear();
 	MemberEffectDraws = MemberEffectFallbacks = MemberFixedDraws = 0;
@@ -659,9 +660,9 @@ void W3DLayerMeshDraw::End(unsigned frame)
 			"TEST skin-batch frame=%u pass=%s draws=%u runs=%u merged_draws=%u single=%u pairs=%u foreign=%u rollback_errors=%u recipes=%zu recipe_misses=%u\n",
 			frame, Reflection ? "reflection" : "main", runs.draws, runs.runs, runs.mergedDraws, runs.single, runs.pairs, runs.foreign,
 			runs.failed, Recipes.size(), RecipeMisses);
-		std::fprintf(stderr, "TEST mesh-recipes frame=%u pass=%s effect_builds=%zu effect_draws=%u effect_fallbacks=%u fixed_builds=%zu fixed_draws=%u\n",
+		std::fprintf(stderr, "TEST mesh-recipes frame=%u pass=%s effect_builds=%zu effect_draws=%u effect_fallbacks=%u fixed_builds=%zu fixed_draws=%u members_lit=%zu\n",
 			frame, Reflection ? "reflection" : "main", MemberEffectRecipes.Size(), MemberEffectDraws, MemberEffectFallbacks,
-			MemberFixedRecipes.Size(), MemberFixedDraws);
+			MemberFixedRecipes.Size(), MemberFixedDraws, RetailFX::Member_Lighting_Count());
 		if (SortedInstanceMembers)
 			std::fprintf(stderr, "TEST sorted-instances frame=%u pass=%s members=%u draws=%u\n",
 				frame, Reflection ? "reflection" : "main", SortedInstanceMembers, SortedInstanceDraws);
@@ -669,6 +670,7 @@ void W3DLayerMeshDraw::End(unsigned frame)
 			std::fprintf(stderr, "TEST skin-fallback frame=%u pass=%u reason=%s count=%u\n", frame, key.first, key.second, count);
 	}
 	SkinFallbacks.clear();
+	RetailFX::Clear_Member_Lighting();
 	SortedInstanceMembers = SortedInstanceDraws = 0;
 	RecipeMisses = 0;
 	Active = false;

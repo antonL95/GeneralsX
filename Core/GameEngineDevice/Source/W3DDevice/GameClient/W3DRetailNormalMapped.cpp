@@ -37,6 +37,7 @@
 #include <memory>
 #include <set>
 #include <tuple>
+#include <unordered_map>
 #include <unordered_set>
 
 namespace RetailFX
@@ -492,6 +493,11 @@ bool drawEffectPass(
 	std::shared_ptr<const NativePass::PreparedSortedDraw> *preparedSorted = nullptr,
 	const EffectInstanceSource *instances = nullptr)
 {
+	auto *layer = !sorted ? Layer_Mesh_Observer_For_Draw() : nullptr;
+	const bool replace = layer && layer->Replaces_Retail_Mesh();
+	const bool needsLegacyTransforms = !instances || !replace || layer->Wants_Legacy_Registers();
+	if (!normalMapped && !replace)
+		layer = nullptr;
 	const char *label = normalMapped ? "NormalMapped Default_M" : "DefaultW3D Default";
 	NativePass *pass = ensureRetailPass(device, normalMapped, label);
 	if (!pass)
@@ -522,14 +528,17 @@ bool drawEffectPass(
 		(shroud->getCellHeight() - shroud->getDrawOriginY()) * scaleV};
 
 	auto *device8 = DX8Wrapper::_Get_D3D_Device8();
-	D3DXMATRIX view, projection, inverseView;
-	if (viewOverride)
-		std::copy_n(&(*viewOverride)[0][0], 16, &view.m[0][0]);
-	else if (FAILED(device8->GetTransform(D3DTS_VIEW, &view)))
-		return false;
-	if (FAILED(device8->GetTransform(D3DTS_PROJECTION, &projection)) ||
-		!D3DXMatrixInverse(&inverseView, nullptr, &view))
-		return false;
+	D3DXMATRIX view{}, projection{}, inverseView{};
+	if (needsLegacyTransforms)
+	{
+		if (viewOverride)
+			std::copy_n(&(*viewOverride)[0][0], 16, &view.m[0][0]);
+		else if (FAILED(device8->GetTransform(D3DTS_VIEW, &view)))
+			return false;
+		if (FAILED(device8->GetTransform(D3DTS_PROJECTION, &projection)) ||
+			!D3DXMatrixInverse(&inverseView, nullptr, &view))
+			return false;
+	}
 
 	Register ambient{}, colorDiffuse{}, specular{}, emissive{};
 	if (!normalMapped && vertexMaterial)
@@ -553,9 +562,12 @@ bool drawEffectPass(
 	MeshEffectParams params;
 	for (unsigned i = 0; i < 4; ++i)
 		params.world[i] = {world[i][0], world[i][1], world[i][2], world[i][3]};
-	params.view = matrixRegisters(view);
-	params.projection = matrixRegisters(projection);
-	params.inverseView = matrixRegisters(inverseView);
+	if (needsLegacyTransforms)
+	{
+		params.view = matrixRegisters(view);
+		params.projection = matrixRegisters(projection);
+		params.inverseView = matrixRegisters(inverseView);
+	}
 	params.useShadows = useShadows;
 	if (useShadows)
 		params.worldToShadow = matrixRegisters(worldToShadow);
@@ -613,10 +625,6 @@ bool drawEffectPass(
 	};
 	const LayerTextures layerTextures{shadow, normalTexturePtr, diffuse, shroud->getShroudTexture(), cloudTexture};
 	std::optional<LayerMeshSource> layerSource;
-	auto *layer = !sorted ? Layer_Mesh_Observer_For_Draw() : nullptr;
-	const bool replace = layer && layer->Replaces_Retail_Mesh();
-	if (!normalMapped && !replace)
-		layer = nullptr;
 	if (layer)
 	{
 		layerSource = {heldDraw ? heldDraw->serial : 0, static_cast<unsigned>(meshPass), static_cast<unsigned>(materialId),
@@ -816,8 +824,59 @@ std::size_t drawSortedRetailMeshes(std::span<const SortedRetailEffectRun> runs)
 	return 0;
 }
 
+struct MemberLighting
+{
+	std::array<Register, 6> directional{};
+	std::array<Register, 3> point{{{}, {}, {1.0f, 0.0f, 0.0f, 0.0f}}};
+	Register ambient{};
+	bool havePoint = false;
+};
+
+struct CachedMemberLighting
+{
+	MemberLighting lighting;
+	RGBColor scale{};
+};
+
+thread_local std::unordered_map<std::shared_ptr<RenderMeshMember>, CachedMemberLighting> memberLights;
+
+MemberLighting meshLighting(const LightEnvironmentClass &lights, const RGBColor &weatherScale)
+{
+	MemberLighting result;
+	unsigned numDirectional = 0;
+	for (Int i = 0; i < lights.Get_Light_Count(); ++i)
+	{
+		if (lights.isPointLight(i))
+		{
+			if (!result.havePoint)
+			{
+				result.point[0] = fromVector(lights.getPointDiffuse(i));
+				result.point[1] = fromVector(lights.getPointCenter(i));
+				result.point[2][0] = std::max(lights.getPointOrad(i), 1.0f);
+				result.havePoint = true;
+			}
+		}
+		else if (numDirectional < result.directional.size() / 2)
+		{
+			auto diffuseLight = fromVector(lights.Get_Light_Diffuse(i));
+			diffuseLight[0] *= weatherScale.red;
+			diffuseLight[1] *= weatherScale.green;
+			diffuseLight[2] *= weatherScale.blue;
+			result.directional[numDirectional * 2] = diffuseLight;
+			result.directional[numDirectional * 2 + 1] = fromVector(lights.Get_Light_Direction(i));
+			++numDirectional;
+		}
+	}
+	result.ambient = fromVector(lights.Get_Equivalent_Ambient());
+	result.ambient[0] *= weatherScale.red;
+	result.ambient[1] *= weatherScale.green;
+	result.ambient[2] *= weatherScale.blue;
+	return result;
+}
+
 bool drawRetailMesh(MeshClass &mesh, TextureClass *diffuse, TextureClass *secondary,
-	VertexMaterialClass *vertexMaterial, const ShaderClass &shader, const Matrix4x4 &world, DX8PolygonRendererClass &renderer)
+	VertexMaterialClass *vertexMaterial, const ShaderClass &shader, const Matrix4x4 &world, DX8PolygonRendererClass &renderer,
+	bool instancesOnly)
 {
 	if (!TheTerrainRenderObject || !diffuse ||
 		ShaderClass::Is_Backface_Culling_Inverted() || isSkyboxMesh(mesh))
@@ -903,6 +962,8 @@ bool drawRetailMesh(MeshClass &mesh, TextureClass *diffuse, TextureClass *second
 		if (gpuInstances && useSorting)
 			gpuInstances->sortedBounds = &mesh.Get_Bounding_Sphere();
 	}
+	if (instancesOnly && !gpuInstances)
+		return false;
 	const bool shadowPass = normalMapped && !alphaBlend && material.technique == 2 && TheRetailTerrainShadow;
 	const auto target = layer && !gpuInstances && !useSorting && !shadowPass && skinned
 		? layer->Effect_Vertex_Target(geometry.vertices.size()) : std::span<NormalMappedVertex>{};
@@ -910,38 +971,25 @@ bool drawRetailMesh(MeshClass &mesh, TextureClass *diffuse, TextureClass *second
 	if (vertices.empty())
 		return false;
 
-	std::array<Register, 6> directional{};
-	std::array<Register, 3> point{{{}, {}, {1.0f, 0.0f, 0.0f, 0.0f}}};
-	unsigned numDirectional = 0;
+	const auto &sourceMember = mesh.Get_Render_Member();
 	const RGBColor weatherScale = SnowManager::drawSnapshot().cloudyLightScale;
-	bool havePoint = false;
-	for (Int i = 0; i < lights->Get_Light_Count(); ++i)
+	MemberLighting uncached;
+	const MemberLighting *lighting;
+	if (sourceMember && layer && layer->Replaces_Retail_Mesh())
 	{
-		if (lights->isPointLight(i))
-		{
-			if (!havePoint)
-			{
-				point[0] = fromVector(lights->getPointDiffuse(i));
-				point[1] = fromVector(lights->getPointCenter(i));
-				point[2][0] = std::max(lights->getPointOrad(i), 1.0f);
-				havePoint = true;
-			}
-		}
-		else if (numDirectional < directional.size() / 2)
-		{
-			auto diffuseLight = fromVector(lights->Get_Light_Diffuse(i));
-			diffuseLight[0] *= weatherScale.red;
-			diffuseLight[1] *= weatherScale.green;
-			diffuseLight[2] *= weatherScale.blue;
-			directional[numDirectional * 2] = diffuseLight;
-			directional[numDirectional * 2 + 1] = fromVector(lights->Get_Light_Direction(i));
-			++numDirectional;
-		}
+		auto [entry, inserted] = memberLights.try_emplace(sourceMember);
+		auto &cached = entry->second;
+		if (inserted || cached.scale.red != weatherScale.red || cached.scale.green != weatherScale.green ||
+			cached.scale.blue != weatherScale.blue)
+			cached = {meshLighting(*lights, weatherScale), weatherScale};
+		lighting = &cached.lighting;
 	}
-	auto ambientLight = fromVector(lights->Get_Equivalent_Ambient());
-	ambientLight[0] *= weatherScale.red;
-	ambientLight[1] *= weatherScale.green;
-	ambientLight[2] *= weatherScale.blue;
+	else
+	{
+		uncached = meshLighting(*lights, weatherScale);
+		lighting = &uncached;
+	}
+	const auto &[directional, point, ambientLight, havePoint] = *lighting;
 
 	const bool alphaTest = normalMapped ? material.get<bool>("AlphaTestEnable", false) :
 		shader.Get_Alpha_Test() != ShaderClass::ALPHATEST_DISABLE;
@@ -994,6 +1042,8 @@ bool drawRetailMesh(MeshClass &mesh, TextureClass *diffuse, TextureClass *second
 		nullptr,
 		instances);
 	};
+	if (instancesOnly)
+		return render(&*gpuInstances);
 	if (useSorting)
 	{
 		if (gpuInstances && render(&*gpuInstances))
@@ -1114,6 +1164,16 @@ bool drawRetailMesh(MeshClass &mesh, TextureClass *diffuse, TextureClass *second
 	return drawn;
 }
 
+}
+
+void Clear_Member_Lighting()
+{
+	memberLights.clear();
+}
+
+std::size_t Member_Lighting_Count()
+{
+	return memberLights.size();
 }
 
 void prepareRetailMeshPasses()

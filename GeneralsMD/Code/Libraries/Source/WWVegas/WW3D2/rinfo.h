@@ -48,9 +48,12 @@
 #include "WWMath/matrix3d.h"
 #include "WWMath/matrix4.h"
 
+#include <memory>
+
 
 class MaterialPassClass;
 class LightEnvironmentClass;
+struct RenderMeshMember;
 class VisRasterizerClass;
 class BWRenderClass;
 class TexProjectClass;
@@ -100,6 +103,7 @@ public:
 	float								materialPassEmissiveOverride;	////added for 'Generals' to allow variable emissive on additional render passes.-MW
 
 	LightEnvironmentClass*		light_environment;
+	std::shared_ptr<RenderMeshMember> meshMember;
 
 	TexProjectClass*				Texture_Projector;
 

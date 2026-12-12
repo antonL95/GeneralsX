@@ -46,6 +46,12 @@
 #include <memory>
 #include <span>
 
+struct RenderMeshMember
+{
+	LightEnvironmentClass lighting;
+	const LightEnvironmentClass *source;
+};
+
 class MeshBuilderClass;
 class HModelClass;
 class AuxMeshDataClass;
@@ -179,8 +185,10 @@ public:
 	static void						Note_Skin_Draw(MeshSkinRouteKind route, const MeshClass *mesh, size_t vertexBytes);
 	static void						Take_Skin_Routes(MeshSkinRoute (&routes)[MESH_SKIN_ROUTE_COUNT]);
 
-	void								Set_Lighting_Environment(LightEnvironmentClass * light_env) { if (light_env) {m_localLightEnv=*light_env;LightEnvironment = &m_localLightEnv;} else {LightEnvironment = nullptr;} }
-	LightEnvironmentClass *		Get_Lighting_Environment() { return LightEnvironment; }
+	void Set_Lighting_Environment(LightEnvironmentClass *light);
+	LightEnvironmentClass *Get_Lighting_Environment() { return LightEnvironment; }
+	const std::shared_ptr<RenderMeshMember> &Get_Render_Member() const { return RenderMember; }
+
 	float	Get_Alpha_Override() { return m_alphaOverride;}
 
 	void								Set_Next_Visible_Skin(MeshClass * next_visible) { NextVisibleSkin = next_visible; }
@@ -223,7 +231,9 @@ protected:
 	DecalMeshClass *				DecalMesh;
 	bool							HasSkinMaterialPass = false;
 
+	void Set_Render_Member(const RenderInfoClass &info);
 	LightEnvironmentClass *		LightEnvironment;		// cached pointer to the light environment for this mesh
+	std::shared_ptr<RenderMeshMember> RenderMember;
 	LightEnvironmentClass     m_localLightEnv;	//added for 'Generals'
 	float					m_alphaOverride;	//added for 'Generals' to allow variable alpha on meshes.
 	float					m_materialPassEmissiveOverride;	//added for 'Generals' to allow variable emissive on additional passes.

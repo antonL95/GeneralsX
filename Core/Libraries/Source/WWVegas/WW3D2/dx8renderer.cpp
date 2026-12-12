@@ -2043,26 +2043,6 @@ void DX8TextureCategoryClass::Render()
 		}
 
 
-		if (identity) {
-			SNAPSHOT_SAY(("Set_World_Identity"));
-			DX8Wrapper::Set_World_Identity();
-		}
-		else {
-			SNAPSHOT_SAY(("Set_World_Transform"));
-			DX8Wrapper::Set_Transform(D3DTS_WORLD,*world_transform);
-		}
-
-
-//--------------------------------------------------------------------
-		if (mesh->Get_ObjectScale() != 1.0f)
-			DX8Wrapper::Set_DX8_Render_State(D3DRS_NORMALIZENORMALS, TRUE);
-//--------------------------------------------------------------------
-		/*
-		** Render mesh using either sorting or immediate pipeline
-		*/
-		//(gth) this if statement's contents are not tabbed to avoid perforce merge problems...
-		if (!DX8RendererDebugger::Is_Enabled() || !mesh->Is_Disabled_By_Debugger()) {
-
 		const float animationOpacity = mesh->Get_Animation_Opacity();
 		const bool particle = mesh->Get_Particle_Tint() != 0;
 		const bool retailAdditiveFade = retailAdditiveMaterial && mesh->Is_Additive() && mesh->Get_Alpha_Override() != 1.0f;
@@ -2071,13 +2051,37 @@ void DX8TextureCategoryClass::Render()
 		const bool opacityOverride = animationOpacity != 1.0f || mesh->Get_Alpha_Override() != 1.0f;
 		const bool sorted = !particle && !retailAdditiveFade && animationOpacity == 1.0f &&
 			mesh->Peek_Model()->Get_Flag(MeshGeometryClass::SORT) && WW3D::Is_Sorting_Enabled();
+		const bool canDrawEffect = meshEffectDraw && !m_gForceMultiply && !particle && !materialOverride &&
+			(mesh->Peek_Model()->Has_Fx_Materials() || (!retailAdditiveFade && pass == 0));
+		const bool enabled = !DX8RendererDebugger::Is_Enabled() || !mesh->Is_Disabled_By_Debugger();
 		bool drawn = false;
-		if (meshEffectDraw && !m_gForceMultiply && !particle && !materialOverride &&
-			(mesh->Peek_Model()->Has_Fx_Materials() || (!retailAdditiveFade && pass == 0)))
+		if (enabled && canDrawEffect && mesh->Get_Render_Member() && DX8Wrapper::Native_World_Active())
+		{
+			Matrix4x4 queuedWorld(*world_transform);
+			if (identity)
+				queuedWorld.Make_Identity();
+			drawn = meshEffectDraw(*mesh, Peek_Texture(0), Peek_Texture(1), vmaterial, theShader, queuedWorld, *renderer, true);
+		}
+
+		if (!drawn && identity) {
+			SNAPSHOT_SAY(("Set_World_Identity"));
+			DX8Wrapper::Set_World_Identity();
+		}
+		else if (!drawn) {
+			SNAPSHOT_SAY(("Set_World_Transform"));
+			DX8Wrapper::Set_Transform(D3DTS_WORLD,*world_transform);
+		}
+
+		const bool normalize = !drawn && mesh->Get_ObjectScale() != 1.0f;
+		if (normalize)
+			DX8Wrapper::Set_DX8_Render_State(D3DRS_NORMALIZENORMALS, TRUE);
+		if (enabled)
+		{
+		if (!drawn && canDrawEffect)
 		{
 			Matrix4x4 queuedWorld;
 			DX8Wrapper::Get_Transform(D3DTS_WORLD, queuedWorld);
-			drawn = meshEffectDraw(*mesh, Peek_Texture(0), Peek_Texture(1), vmaterial, theShader, queuedWorld, *renderer);
+			drawn = meshEffectDraw(*mesh, Peek_Texture(0), Peek_Texture(1), vmaterial, theShader, queuedWorld, *renderer, false);
 		}
 		if (!drawn && !particle && !opacityOverride && !materialOverride && !m_gForceMultiply &&
 			!mesh->Has_Skin_Decal() && mesh->Peek_Model()->Get_Pass_Count() == 1 &&
@@ -2090,7 +2094,7 @@ void DX8TextureCategoryClass::Render()
 			mesh->Set_Used_Skin_Vertices(true);
 		if (!drawn && mesh->Get_Base_Vertex_Offset() == VERTEX_BUFFER_DEFERRED) {
 			mesh->Set_Needs_Skin_Vertices(true);
-			if (mesh->Get_ObjectScale() != 1.0f)
+			if (normalize)
 				DX8Wrapper::Set_DX8_Render_State(D3DRS_NORMALIZENORMALS, FALSE);
 			last_prt = prt;
 			prt = prt->Get_Next_Visible();
@@ -2169,7 +2173,7 @@ void DX8TextureCategoryClass::Render()
 				renderer->Render(mesh->Get_Base_Vertex_Offset());
 		}
 //--------------------------------------------------------------------
-		if (mesh->Get_ObjectScale() != 1.0f)
+		if (normalize)
 			DX8Wrapper::Set_DX8_Render_State(D3DRS_NORMALIZENORMALS, FALSE);
 //--------------------------------------------------------------------
 

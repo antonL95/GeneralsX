@@ -133,6 +133,8 @@
 #include "WWLib/chunkio.h"
 #include "predlod.h"
 #include "rinfo.h"
+#include "mesh.h"
+#include "WW3D2/dx8wrapper.h"
 #include <WWLib/win.h>
 #include "WWMath/sphere.h"
 #include "boxrobj.h"
@@ -2160,6 +2162,11 @@ void HLodClass::Render(RenderInfoClass & rinfo)
 		return;
 	}
 
+	const auto previousMember = rinfo.meshMember;
+	if (rinfo.light_environment && DX8Wrapper::Native_World_Active() &&
+		(!previousMember || previousMember->source != rinfo.light_environment))
+		rinfo.meshMember = std::make_shared<RenderMeshMember>(RenderMeshMember{*rinfo.light_environment, rinfo.light_environment});
+
 	Animatable3DObjClass::Render(rinfo);
 
 	for (i = 0; i < Lod[CurLod].Count(); i++) {
@@ -2177,6 +2184,7 @@ void HLodClass::Render(RenderInfoClass & rinfo)
 			AdditionalModels[i].Model->Render(rinfo);
 		}
 	}
+	rinfo.meshMember = previousMember;
 }
 
 
