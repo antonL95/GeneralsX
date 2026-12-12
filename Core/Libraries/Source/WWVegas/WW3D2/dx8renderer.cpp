@@ -1330,7 +1330,10 @@ void DX8SkinFVFCategoryContainer::Render()
 	unsigned int renderedVertexCount=0;
 
 	for (MeshClass *visible = VisibleSkinHead; visible; visible = visible->Peek_Next_Visible_Skin())
+	{
 		visible->Set_Used_Skin_Vertices(false);
+		visible->Set_Needs_Skin_Vertices(false);
+	}
 	bool deferredRound = false;
 	const bool mirrored = ShaderClass::Is_Backface_Culling_Inverted();
 	const auto roundVertexCount = [&](MeshClass *start, bool deferred) {
@@ -1342,7 +1345,7 @@ void DX8SkinFVFCategoryContainer::Render()
 				(offset != VERTEX_BUFFER_DEFERRED && offset != VERTEX_BUFFER_OVERFLOW)))
 				continue;
 			const bool faded = candidate->Get_Alpha_Override() != 1.0f || candidate->Get_Animation_Opacity() != 1.0f;
-			if (!deferred && !sorting && !mirrored && !faded && !candidate->Needs_Skin_Vertices())
+			if (!deferred && !sorting && !mirrored && !faded && !candidate->Has_Skin_Overlay())
 				continue;
 			total += candidate->Peek_Model()->Get_Vertex_Count();
 		}
@@ -1381,7 +1384,7 @@ void DX8SkinFVFCategoryContainer::Render()
 					continue;
 				}
 				const bool faded = mesh->Get_Alpha_Override() != 1.0f || mesh->Get_Animation_Opacity() != 1.0f;
-				if (!remainingMesh && !sorting && !mirrored && !faded && !mesh->Needs_Skin_Vertices())
+				if (!deferredRound && !remainingMesh && !sorting && !mirrored && !faded && !mesh->Has_Skin_Overlay())
 				{
 					mesh->Set_Base_Vertex_Offset(VERTEX_BUFFER_DEFERRED);
 					renderedVertexCount += mesh_vertex_count;
@@ -1510,9 +1513,6 @@ void DX8SkinFVFCategoryContainer::Render()
 			remainingMesh = VisibleSkinHead;
 		}
 	}
-
-	for (MeshClass *visible = VisibleSkinHead; visible && !mirrored; visible = visible->Peek_Next_Visible_Skin())
-		visible->Set_Needs_Skin_Vertices(visible->Used_Skin_Vertices());
 
 	//remove all the rendered data from queues
 	for (unsigned pass=0;pass<passes;++pass) {
@@ -2072,6 +2072,13 @@ void DX8TextureCategoryClass::Render()
 			DX8Wrapper::Get_Transform(D3DTS_WORLD, queuedWorld);
 			drawn = meshEffectDraw(*mesh, Peek_Texture(0), Peek_Texture(1), vmaterial, theShader, queuedWorld, *renderer);
 		}
+		if (!drawn && !sorted && !particle && !opacityOverride && !materialOverride && !m_gForceMultiply &&
+			!mesh->Has_Skin_Overlay() && mesh->Peek_Model()->Get_Pass_Count() == 1 &&
+			mesh->Peek_Model()->Get_Flag(MeshGeometryClass::SKIN))
+		{
+			drawn = DX8Wrapper::Observe_Skinned_Mesh(*mesh, *mesh->Peek_Model(), renderer->Is_Strip(),
+				renderer->Get_Index_Offset(), renderer->Get_Index_Count(), renderer->Get_Pass());
+		}
 		if (!drawn)
 			mesh->Set_Used_Skin_Vertices(true);
 		if (!drawn && mesh->Get_Base_Vertex_Offset() == VERTEX_BUFFER_DEFERRED) {
@@ -2487,19 +2494,6 @@ static void Render_FVF_Category_Container_List_Delayed_Passes(FVFCategoryList& l
 	}
 }
 
-static DX8MeshRendererClass::PosePrepare posePrepare = nullptr;
-
-void DX8MeshRendererClass::Set_Pose_Prepare(PosePrepare prepare)
-{
-	posePrepare = prepare;
-}
-
-void DX8SkinFVFCategoryContainer::Collect_Visible_Skins(std::vector<MeshClass *> &skins) const
-{
-	for (MeshClass *mesh = VisibleSkinHead; mesh; mesh = mesh->Peek_Next_Visible_Skin())
-		skins.push_back(mesh);
-}
-
 void DX8MeshRendererClass::Flush()
 {
 	int i;
@@ -2507,15 +2501,6 @@ void DX8MeshRendererClass::Flush()
 	WWPROFILE("DX8MeshRenderer::Flush");
 	if (!camera) return;
 	Log_Statistics_String(true);
-
-	if (posePrepare && texture_category_container_list_skin)
-	{
-		visible_skins.clear();
-		FVFCategoryListIterator skin_containers(texture_category_container_list_skin);
-		for (; !skin_containers.Is_Done(); skin_containers.Next())
-			skin_containers.Peek_Obj()->Collect_Visible_Skins(visible_skins);
-		posePrepare(visible_skins, true);
-	}
 
 	/*
 	** Render the FVF categories.  Note that it is critical that skins be

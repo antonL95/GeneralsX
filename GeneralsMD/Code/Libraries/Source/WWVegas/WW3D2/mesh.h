@@ -193,6 +193,7 @@ public:
 	bool								Needs_Skin_Vertices() const { return NeedsSkinVertices; }
 	void								Set_Used_Skin_Vertices(bool used) { UsedSkinVertices = used; }
 	bool								Used_Skin_Vertices() const { return UsedSkinVertices; }
+	bool								Has_Skin_Overlay() const { return HasSkinMaterialPass || DecalMesh; }
 
 	// Do old .w3d mesh files get fog turned on or off?
 	static bool						Legacy_Meshes_Fogged;
@@ -219,6 +220,7 @@ protected:
 
 	MeshModelClass *				Model;
 	DecalMeshClass *				DecalMesh;
+	bool							HasSkinMaterialPass = false;
 
 	LightEnvironmentClass *		LightEnvironment;		// cached pointer to the light environment for this mesh
 	LightEnvironmentClass     m_localLightEnv;	//added for 'Generals'

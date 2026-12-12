@@ -92,6 +92,7 @@ public:
 	unsigned							Get_Index_Count() const { return index_count; }
 	unsigned						Get_Pass()	{ return pass; }
 	std::shared_ptr<RetailFX::PackedMesh>& Effect_Mesh() { return effect_mesh; }
+	bool Is_Strip() const { return strip; }
 
 	MeshModelClass*				Get_Mesh_Model_Class() { return mmc; }
 	DX8TextureCategoryClass*	Get_Texture_Category() { return texture_category; }

@@ -3,7 +3,8 @@
 #include "W3DDevice/GameClient/RetailEffectDraw.h"
 #include "WW3D2/RenderDevice.h"
 #include "WW3D2/RenderMeshGroups.h"
-#include "WW3D2/RenderMeshRuns.h"
+#include "WW3D2/RenderBonePalettes.h"
+#include "WW3D2/RenderInstanceBatches.h"
 #include "WW3D2/dx8wrapper.h"
 
 #include <array>
@@ -30,7 +31,7 @@ class W3DLayerMeshDraw final : public DX8MeshDrawObserver, public RetailFX::Laye
 {
 public:
 	W3DLayerMeshDraw(Render::Device &device, W3DLayerBuffers &buffers, W3DLayerTextures &textures,
-		const W3DLayerRenderCache &cache, bool liveDefaultMesh, bool nativeWorld);
+		const W3DLayerRenderCache &cache, Render::BonePalettes &palettes, bool liveDefaultMesh, bool nativeWorld);
 	~W3DLayerMeshDraw();
 	void Begin(const Render::TargetFormats &formats, unsigned frame, bool reflection = false);
 	void End(unsigned frame);
@@ -48,9 +49,10 @@ public:
 	bool End_Effect_Batch(bool prepared) override;
 	bool Effect_Shadow_Ready(const void *texture) override;
 	bool Effect_Mesh_Draw(const RetailFX::LayerMeshDraw &draw) override;
+	void Skin_Fallback(unsigned pass, const char *reason) override;
 	std::span<RetailFX::NormalMappedVertex> Effect_Vertex_Target(std::size_t count) override;
 	bool Wants_Legacy_Registers() const override { return Wants_Picture(); }
-	void Flush_Mesh_Runs() override { Runs.Flush(); }
+	void Flush_Mesh_Runs() override;
 	bool Effect_Gpu_Particle_Draw(const RetailFX::LayerGpuParticleDraw &draw) override;
 	bool Wants_Sort_Snapshot() const override { return Active && Wants_Picture(); }
 	void Ensure_Sorted_Program_Loaded();
@@ -148,6 +150,7 @@ private:
 		const std::array<Render::TextureId, Render::MaxPixelTextures> &textures, unsigned maxAnisotropy);
 	void Create_Instanced_Effect(EffectRecipe &recipe, const RetailFX::LayerMeshDraw &draw);
 	bool Submit_Effect(PreparedEffect &prepared);
+	void Flush_Instances();
 	bool Refuse(const char *reason, const std::string &detail = {});
 	std::optional<Geometry> Resolve_Geometry(const DX8MeshDraw &draw, unsigned indexCount, unsigned stride);
 	void Record_Audit(const DX8MeshDraw &draw, const Geometry &geometry, unsigned indexCount, unsigned stride);
@@ -156,7 +159,8 @@ private:
 		Render::PipelineId pipeline, Render::UniformBinding vertexUniforms, Render::UniformBinding pixelUniforms,
 		std::uint8_t stencilReference);
 	const FixedInstanced &Fixed_Instanced(Render::PipelineId plain, const Render::PipelineDesc &desc,
-		const RetailShader::FixedDrawState &fixed, unsigned fvf);
+		const RetailShader::FixedDrawState &fixed, unsigned fvf, bool skinned = false);
+	const Render::StaticMesh *Fixed_Skin_Mesh(MeshModelClass &model);
 	bool Append_Skin_Run(const DX8MeshDraw &draw, const Geometry &geometry, unsigned indexCount, unsigned stride,
 		const FixedInstanced &instanced, Render::MeshRunDraw &run, const RetailShader::Constants &vertexConstants);
 	Render::ShaderId Shader(Render::ShaderStage stage, std::uint64_t key, const RetailShader::CacheEntry &source,
@@ -166,6 +170,7 @@ private:
 	W3DLayerBuffers &Buffers;
 	W3DLayerTextures &Textures;
 	const W3DLayerRenderCache &Cache;
+	Render::BonePalettes &Palettes;
 	const bool LiveDefaultMesh;
 	const bool NativeWorld;
 	Render::TargetFormats Targets;
@@ -173,6 +178,7 @@ private:
 	std::map<std::uint32_t, Render::VertexLayoutId> GpuParticleLayouts;
 	std::map<std::pair<Render::ShaderStage, std::uint64_t>, Render::ShaderId> Shaders;
 	std::map<std::string, unsigned> Refusals;
+	std::map<std::pair<unsigned, const char *>, unsigned> SkinFallbacks;
 	std::unique_ptr<SortedProgram> SortProgram;
 	Render::TextureId SortedWhite;
 	std::vector<AuditRow> AuditRows;
@@ -183,6 +189,11 @@ private:
 	Render::FirstSeenTable<std::vector<std::uint64_t>, EffectGroup, Render::WordHash> Groups;
 	ViewCache ViewRegisters;
 	Render::MeshRuns Runs;
+	Render::StaticMeshes SkinMeshes{Device};
+	Render::InstanceBatches Instances;
+	Render::InstanceBatches InstancePair;
+	std::map<std::weak_ptr<const StaticGeometryLifetime>,
+		std::pair<std::shared_ptr<const Render::SkinGeometry>, const Render::StaticMesh *>, std::owner_less<>> FixedSkinMeshes;
 	std::vector<PairDraw> Pair;
 	std::array<std::vector<std::uint8_t>, 2> UniformScratch;
 	std::array<std::vector<float>, 2> InstanceScratch;

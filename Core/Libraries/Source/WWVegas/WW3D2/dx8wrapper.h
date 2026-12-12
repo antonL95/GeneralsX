@@ -243,6 +243,7 @@ struct RenderStateStruct
 
 struct IDirect3DBaseTexture9;
 class MeshModelClass;
+class MeshClass;
 struct SortedRetailEffectData;
 
 struct DX8SortSnapshot
@@ -272,6 +273,7 @@ struct DX8MeshDraw
 	std::span<const Matrix4x4> textureTransforms = {};
 	bool pointParticles = false;
 	bool skinRound = false;
+	const MeshClass *gpuSkin = nullptr;
 };
 
 class DX8MeshDrawObserver
@@ -280,6 +282,7 @@ public:
 	DX8MeshDrawObserver();
 	virtual bool Mesh_Draw(const DX8MeshDraw &draw) = 0;
 	virtual void Live_Fixed_Mesh_Result(bool sorted, bool submitted) = 0;
+	virtual void Skin_Fallback(unsigned pass, const char *reason) = 0;
 	virtual bool Scene_Active() const = 0;
 	virtual bool Native_World_Active() const = 0;
 	virtual void Sorted_Default_Mesh_Result(bool submitted) = 0;
@@ -755,6 +758,8 @@ public:
 	static bool Observe_Sorted_Effect(const RenderStateStruct &state, const SortedRetailEffectData &effect,
 		unsigned firstIndex, unsigned polygonCount, unsigned minVertex, unsigned vertexCount,
 		const DX8SortSnapshot &insertSnapshot, bool replace = false);
+	static bool Observe_Skinned_Mesh(const MeshClass &skin, const MeshModelClass &model, bool strip,
+		unsigned firstIndex, unsigned indexCount, unsigned pass);
 	static void Draw_Mesh(const MeshModelClass &model, bool strip, unsigned firstIndex,
 		unsigned primitiveCount, unsigned short minVertex, unsigned short vertexCount,
 		std::source_location source = std::source_location::current())

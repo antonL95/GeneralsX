@@ -22,6 +22,7 @@ public:
 	W3DLayerShadows &operator=(const W3DLayerShadows &) = delete;
 
 	void Begin_Frame();
+	Render::BonePalettes &Palette_Cache() { return Palettes; }
 	void Queue_Caster(const MeshModelClass &model, const HTreeClass *tree, const Matrix3D &world, const void *cutout);
 	void Refuse_Dynamic_Caster();
 	void Finish_Casters(unsigned size, const RetailShadowLayer::ShadowProjection &projection,

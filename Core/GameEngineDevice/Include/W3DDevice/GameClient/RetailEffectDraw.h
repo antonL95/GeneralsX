@@ -13,13 +13,14 @@ struct SortedRetailEffectRange;
 namespace RetailShader { struct PassRecord; }
 
 class MeshClass;
+class HTreeClass;
+namespace Render { struct SkinGeometry; }
 
 namespace RetailFX
 {
 
 void installRetailMeshDraw();
 void removeRetailMeshDraw();
-void prepareSkinPoses(std::vector<MeshClass *> &skins, bool needNormals);
 
 struct WaterVertex
 {
@@ -95,6 +96,13 @@ struct LayerMeshSource
 	unsigned material = 0;
 	std::function<const void *(std::string_view)> texture;
 	const MeshEffectParams *params = nullptr;
+	const struct EffectSkinSource *skin = nullptr;
+};
+
+struct EffectSkinSource
+{
+	const HTreeClass *tree;
+	std::shared_ptr<const Render::SkinGeometry> geometry;
 };
 
 struct LayerMeshSampler
@@ -143,6 +151,7 @@ public:
 	virtual bool End_Effect_Batch(bool prepared) = 0;
 	virtual bool Effect_Shadow_Ready(const void *texture) = 0;
 	virtual bool Effect_Mesh_Draw(const LayerMeshDraw &draw) = 0;
+	virtual void Skin_Fallback(unsigned pass, const char *reason) = 0;
 	virtual std::span<NormalMappedVertex> Effect_Vertex_Target(std::size_t) { return {}; }
 	virtual bool Wants_Legacy_Registers() const { return false; }
 	virtual bool Effect_Gpu_Particle_Draw(const LayerGpuParticleDraw &) { return false; }
