@@ -654,6 +654,15 @@ bool MeshClass::Prepare_Pose(bool need_normals)
 	return Deform_Pose(need_normals);
 }
 
+MeshClass::DeformedPose MeshClass::Peek_Deformed_Pose()
+{
+	WWASSERT(Model->Get_Flag(MeshGeometryClass::SKIN));
+	SkinWorkTimer timer;
+	const auto &pose = Update_Pose_Cache(true);
+	timer.Stop(pose.Positions.size());
+	return {pose.Positions, pose.Normals};
+}
+
 const MeshPoseCache &MeshClass::Update_Pose_Cache(bool need_normals)
 {
 	if (Deform_Pose(need_normals))

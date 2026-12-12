@@ -166,6 +166,12 @@ public:
 	void								Get_Deformed_Vertices(Vector3 *dst_vert, Vector3 *dst_norm);
 	void								Get_Deformed_Vertices(Vector3 *dst_vert);
 	std::span<const Vector3>			Peek_Deformed_Positions();
+	struct DeformedPose
+	{
+		std::span<const Vector3> positions;
+		std::span<const Vector3> normals;
+	};
+	DeformedPose							Peek_Deformed_Pose();
 	bool									Prepare_Pose(bool need_normals);
 	static bool							Counting_Skin_Work();
 	static void						Count_Skin_Work(bool enabled);

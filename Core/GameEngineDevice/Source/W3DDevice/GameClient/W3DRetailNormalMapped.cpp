@@ -132,8 +132,6 @@ public:
 	std::unique_ptr<NativePass> composite;
 	std::set<std::tuple<std::string, unsigned, unsigned, bool, bool>> traced;
 	std::vector<NormalMappedVertex> posed;
-	std::vector<Vector3> positions;
-	std::vector<Vector3> normals;
 	std::array<bool, 2> initialized{};
 	std::array<bool, 2> reportedFailure{};
 	bool shadowsInitialized = false;
@@ -235,9 +233,7 @@ std::span<const NormalMappedVertex> poseMesh(MeshClass &mesh, const PackedMesh &
 		destination = runtime->posed;
 	}
 	std::copy(geometry.vertices.begin(), geometry.vertices.end(), destination.begin());
-	runtime->positions.resize(count);
-	runtime->normals.resize(count);
-	mesh.Get_Deformed_Vertices(runtime->positions.data(), runtime->normals.data());
+	const auto pose = mesh.Peek_Deformed_Pose();
 	const auto *influences = geometry.source.fx ? model.Peek_Second_Skin_Influences() : nullptr;
 	const auto *bindPose = influences ? &tree->Get_Bind_Pose() : nullptr;
 	for (size_t i = 0; i < count; ++i)
@@ -262,8 +258,8 @@ std::span<const NormalMappedVertex> poseMesh(MeshClass &mesh, const PackedMesh &
 			result[1] = direction.Y;
 			result[2] = direction.Z;
 		};
-		const auto &position = runtime->positions[i];
-		const auto &normal = runtime->normals[i];
+		const auto &position = pose.positions[i];
+		const auto &normal = pose.normals[i];
 		vertex.position[0] = position.X;
 		vertex.position[1] = position.Y;
 		vertex.position[2] = position.Z;
