@@ -7,6 +7,7 @@ add_executable(z_render_test
     RenderLayerParticlesTest.cpp
     RenderPipelineCacheTest.cpp
     RenderPipelineListTest.cpp
+    RenderSortBatchesTest.cpp
     SpikeLogTest.cpp
     RenderUniformLayoutTest.cpp
     ${render_test_dir}/RenderEffectLayoutsTest.cpp
@@ -22,6 +23,7 @@ add_executable(z_render_test
     ${render_dir}/RenderEffectLayouts.cpp
     ${render_dir}/RenderPipelineCache.cpp
     ${render_dir}/RenderPipelineList.cpp
+    ${render_dir}/RenderSortBatches.cpp
     ${PROJECT_SOURCE_DIR}/GeneralsMD/Code/Libraries/Source/WWVegas/WW3D2/renderspikelog.cpp
     ${render_dir}/RenderStateSnapshot.cpp
     ${render_dir}/RenderTextureConvert.cpp
