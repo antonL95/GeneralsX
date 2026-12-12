@@ -795,7 +795,7 @@ bool DX8Wrapper::Observe_Fixed_Mesh(DX8MeshDraw draw, bool programmableVertex)
 }
 
 bool DX8Wrapper::Observe_Skinned_Mesh(const MeshClass &skin, const MeshModelClass &model, bool strip,
-	unsigned firstIndex, unsigned indexCount, unsigned pass)
+	unsigned firstIndex, unsigned indexCount)
 {
 	if (!Native_World_Active() || indexCount < 3)
 		return false;
@@ -805,10 +805,7 @@ bool DX8Wrapper::Observe_Skinned_Mesh(const MeshClass &skin, const MeshModelClas
 		strip ? D3DPT_TRIANGLESTRIP : D3DPT_TRIANGLELIST, firstIndex + render_state.iba_offset, primitives, 0, 0,
 		Pixel_Shader != 0};
 	draw.gpuSkin = &skin;
-	const bool drawn = !draw.programmablePixel && Observe_Fixed_Mesh(draw, false);
-	if (!drawn)
-		MeshDrawObserver->Skin_Fallback(pass, "fixed");
-	return drawn;
+	return !draw.programmablePixel && Observe_Fixed_Mesh(draw, false);
 }
 
 void DX8Wrapper::Observe_Transient_Triangles(unsigned vertexCount, std::span<const std::byte> vertices,

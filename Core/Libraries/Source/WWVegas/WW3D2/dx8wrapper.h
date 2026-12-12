@@ -759,7 +759,12 @@ public:
 		unsigned firstIndex, unsigned polygonCount, unsigned minVertex, unsigned vertexCount,
 		const DX8SortSnapshot &insertSnapshot, bool replace = false);
 	static bool Observe_Skinned_Mesh(const MeshClass &skin, const MeshModelClass &model, bool strip,
-		unsigned firstIndex, unsigned indexCount, unsigned pass);
+		unsigned firstIndex, unsigned indexCount);
+	static void Note_Skin_Fallback(unsigned pass, const char *reason)
+	{
+		if (Native_World_Active())
+			MeshDrawObserver->Skin_Fallback(pass, reason);
+	}
 	static void Draw_Mesh(const MeshModelClass &model, bool strip, unsigned firstIndex,
 		unsigned primitiveCount, unsigned short minVertex, unsigned short vertexCount,
 		std::source_location source = std::source_location::current())

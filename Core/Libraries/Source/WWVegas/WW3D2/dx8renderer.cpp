@@ -326,7 +326,9 @@ void DX8FVFCategoryContainer::Render_Procedural_Material_Passes()
 			continue;
 		}
 
-		mpr->Peek_Mesh()->Render_Material_Pass(mpr->Peek_Material_Pass(),index_buffer);
+		if (mesh->Peek_Model()->Get_Flag(MeshGeometryClass::SKIN))
+			DX8Wrapper::Note_Skin_Fallback(0, "fixed-material-pass");
+		mesh->Render_Material_Pass(mpr->Peek_Material_Pass(),index_buffer);
 		MatPassTaskClass * next_mpr = mpr->Get_Next_Visible();
 
 		// remove from list, then delete
@@ -2077,7 +2079,7 @@ void DX8TextureCategoryClass::Render()
 			mesh->Peek_Model()->Get_Flag(MeshGeometryClass::SKIN))
 		{
 			drawn = DX8Wrapper::Observe_Skinned_Mesh(*mesh, *mesh->Peek_Model(), renderer->Is_Strip(),
-				renderer->Get_Index_Offset(), renderer->Get_Index_Count(), renderer->Get_Pass());
+				renderer->Get_Index_Offset(), renderer->Get_Index_Count());
 		}
 		if (!drawn)
 			mesh->Set_Used_Skin_Vertices(true);
@@ -2090,6 +2092,9 @@ void DX8TextureCategoryClass::Render()
 			renderTasksRemaining = true;
 			continue;
 		}
+		if (!drawn && mesh->Peek_Model()->Get_Flag(MeshGeometryClass::SKIN))
+			DX8Wrapper::Note_Skin_Fallback(renderer->Get_Pass(), sorted ? "fixed-sorted" :
+				mesh->Has_Skin_Overlay() ? "fixed-overlay" : "fixed-base");
 		if (!drawn && sorted) {
 			renderer->Render_Sorted(mesh->Get_Base_Vertex_Offset(),mesh->Get_Bounding_Sphere());
 		} else if (!drawn) {
