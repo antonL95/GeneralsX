@@ -343,6 +343,8 @@ public:  // height map info.
 	Int getDataSize() const { return m_dataSize; }
 	unsigned getHeightSampleBytes() const { return m_heightSampleBytes; }
 	Real getHeightScale() const { return m_heightScale; }
+	std::uint64_t getHeightRevision() const { return m_heightRevision; }
+	void markHeightSamplesChanged() { ++m_heightRevision; }
 	Int getTilePixelExtent() const { return m_tilePixelExtent; }
 	Real toWorldHeight(Real sample) const { return HeightMapSamples::toWorldHeight(sample, m_heightScale); }
 	std::vector<UnsignedInt> getBfmeLightingAudit() const;
@@ -458,8 +460,12 @@ public:  // Flat tile texture info.
 public:  // modify height value
 	void setRawHeight(Int xIndex, Int yIndex, Int height) {
 		Int ndx = (yIndex*m_width)+xIndex;
-		if ((ndx>=0) && (ndx<m_dataSize) && m_data)
-			m_data[ndx] = m_heightSampleBytes == 2 ? static_cast<UnsignedShort>(height) : static_cast<UnsignedByte>(height);
+		const UnsignedShort sample = m_heightSampleBytes == 2 ? static_cast<UnsignedShort>(height) : static_cast<UnsignedByte>(height);
+		if ((ndx>=0) && (ndx<m_dataSize) && m_data && m_data[ndx] != sample)
+		{
+			m_data[ndx] = sample;
+			markHeightSamplesChanged();
+		}
 	};
 public: // Read tile utilities. jba [7/9/2003]
 	// GeneralsX @feature mrkinglollipop 11/07/2026 Adds expectedTileCount/pIsLegacyGrid so the caller's
@@ -471,5 +477,8 @@ public: // Read tile utilities. jba [7/9/2003]
 
 protected:
 	void setCliffState(Int xIndex, Int yIndex, Bool state);
+
+private:
+	std::uint64_t m_heightRevision = 0;
 
 };

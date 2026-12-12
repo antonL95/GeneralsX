@@ -1492,6 +1492,7 @@ void W3DTerrainVisual::xfer( Xfer *xfer )
 		if (xfer->getXferMode() == XFER_LOAD)
     {
 			HeightMapSamples::decode(bytes, samples, sampleBytes);
+			m_logicHeightMap->markHeightSamplesChanged();
 			// Update the display height map.
 			m_terrainRenderObject->staticLightingChanged();
 		}

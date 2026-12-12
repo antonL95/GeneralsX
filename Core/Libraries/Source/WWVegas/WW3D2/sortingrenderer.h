@@ -91,6 +91,7 @@ class SortingRendererClass
 public:
 	static void Set_Effect_Draw(SortedEffectDraw draw);
 	static bool Insert_Mesh(const Render::InstanceDraw &draw, const SphereClass &bounds, const Render::ScissorRect &screen);
+	static void Insert_Instance(const Render::SortNode &node, void *context, void (*draw)(void *, std::uint32_t));
 	static void Ensure_Dynamic_Sorting_Capacity(unsigned vertexCount, unsigned indexCount);
 
 	static void Insert_Triangles(

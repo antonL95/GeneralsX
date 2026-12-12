@@ -345,6 +345,16 @@ struct SortedInstance
 	std::optional<std::uint32_t> palette;
 };
 
+struct SortedSystemDraw
+{
+	void *context;
+	void (*draw)(void *, std::uint32_t);
+	std::uint32_t payload;
+};
+
+constexpr std::uint32_t sortedSystemKey = UINT32_MAX;
+
+std::vector<SortedSystemDraw> sortedSystems;
 std::vector<SortedMeshState> sortedMeshStates;
 std::vector<SortedInstance> sortedInstances;
 std::vector<float> sortedRecords;
@@ -373,10 +383,8 @@ Render::InstanceDraw Sorted_Draw(std::uint32_t key, std::uint32_t payload)
 	return draw;
 }
 
-void Draw_Sorted_Meshes(std::span<const Render::SortNode> nodes)
+void Draw_Sorted_Mesh_Run(std::span<const Render::SortNode> nodes)
 {
-	if (nodes.empty() || !DX8Wrapper::_Is_Triangle_Draw_Enabled())
-		return;
 	static const bool strict = std::getenv("GENERALSX_TEST_STRICT_SORT_MESHES") != nullptr;
 	if (strict)
 	{
@@ -401,8 +409,30 @@ void Draw_Sorted_Meshes(std::span<const Render::SortNode> nodes)
 	}
 }
 
+void Draw_Sorted_Meshes(std::span<const Render::SortNode> nodes)
+{
+	if (!DX8Wrapper::_Is_Triangle_Draw_Enabled())
+		return;
+	std::size_t first = 0;
+	for (std::size_t i = 0; i <= nodes.size(); ++i)
+	{
+		if (i < nodes.size() && nodes[i].key != sortedSystemKey)
+			continue;
+		if (i > first)
+			Draw_Sorted_Mesh_Run(nodes.subspan(first, i - first));
+		if (i < nodes.size())
+		{
+			const auto &system = sortedSystems[nodes[i].payload];
+			DX8Wrapper::Flush_Mesh_Runs();
+			system.draw(system.context, system.payload);
+		}
+		first = i + 1;
+	}
+}
+
 void Clear_Sorted_Meshes()
 {
+	sortedSystems.clear();
 	sortedMeshStates.clear();
 	sortedInstances.clear();
 	sortedRecords.clear();
@@ -449,6 +479,15 @@ bool SortingRendererClass::Insert_Mesh(const Render::InstanceDraw &draw, const S
 
 	sortedMeshNodes.push_back({depth, key, screen, payload});
 	return true;
+}
+
+void SortingRendererClass::Insert_Instance(const Render::SortNode &node, void *context, void (*draw)(void *, std::uint32_t))
+{
+	auto systemNode = node;
+	systemNode.key = sortedSystemKey;
+	systemNode.payload = static_cast<std::uint32_t>(sortedSystems.size());
+	sortedSystems.push_back({context, draw, node.payload});
+	sortedMeshNodes.push_back(systemNode);
 }
 
 // ----------------------------------------------------------------------------

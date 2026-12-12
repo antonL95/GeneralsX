@@ -3,7 +3,9 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <cstddef>
 #include <cstdint>
+#include <span>
 #include <vector>
 
 namespace BillboardGroundClip
@@ -30,6 +32,7 @@ namespace BillboardGroundClip
 	constexpr float MinFadeHeight = 1.0f;
 	constexpr float MaxFadeHeight = 16.0f;
 	constexpr float FadeHeightFraction = 0.30f;
+	constexpr std::size_t MaxBandVertices = 8;
 
 	inline float computeFadeHeight(float verticalSpan)
 	{
@@ -83,31 +86,10 @@ namespace BillboardGroundClip
 		return outCount;
 	}
 
-	inline void appendPolygonFan(
-		const ClipVertex *poly,
-		int count,
-		bool rampAlpha,
-		float fadeHeight,
-		std::vector<ClipVertex> &outVerts,
-		std::vector<uint16_t> &outIndices)
+	inline ClipVertex applyGroundAlpha(ClipVertex vertex, bool rampAlpha, float inverseFade)
 	{
-		if (count < 3)
-			return;
-
-		const uint16_t baseIndex = static_cast<uint16_t>(outVerts.size());
-		const float invFade = fadeHeight > 1.0e-6f ? 1.0f / fadeHeight : 1.0f;
-		for (int i = 0; i < count; ++i)
-		{
-			ClipVertex v = poly[i];
-			v.alphaScale = rampAlpha ? std::clamp(v.clearance * invFade, 0.0f, 1.0f) : 1.0f;
-			outVerts.push_back(v);
-		}
-		for (int i = 1; i + 1 < count; ++i)
-		{
-			outIndices.push_back(baseIndex);
-			outIndices.push_back(static_cast<uint16_t>(baseIndex + i));
-			outIndices.push_back(static_cast<uint16_t>(baseIndex + i + 1));
-		}
+		vertex.alphaScale = rampAlpha ? std::clamp(vertex.clearance * inverseFade, 0.0f, 1.0f) : 1.0f;
+		return vertex;
 	}
 
 	inline void buildQuadCorners(
@@ -143,11 +125,11 @@ namespace BillboardGroundClip
 		}
 	}
 
-	inline void clipGroundBillboard(
+	template<typename Visitor>
+	inline void visitGroundBands(
 		std::array<ClipVertex, 4> &corners,
 		const std::array<float, 4> &groundHeights,
-		std::vector<ClipVertex> &outVerts,
-		std::vector<uint16_t> &outIndices)
+		Visitor &&visit)
 	{
 		float minH = corners[0].z - (groundHeights[0] + GroundClearanceBias);
 		float maxH = minH;
@@ -164,33 +146,56 @@ namespace BillboardGroundClip
 			return;
 
 		const float fadeHeight = computeFadeHeight(maxH - minH);
+		const float inverseFade = 1.0f / fadeHeight;
 		if (minH >= fadeHeight)
 		{
-			appendPolygonFan(corners.data(), 4, false, fadeHeight, outVerts, outIndices);
+			visit(std::span<const ClipVertex>(corners), false, inverseFade);
 			return;
 		}
 
-		std::array<ClipVertex, 8> aboveGround{};
+		std::array<ClipVertex, MaxBandVertices> aboveGround{};
 		const int aboveCount = clipPolygonHalfSpace(corners.data(), 4, aboveGround.data(), 0.0f, true);
 		if (aboveCount >= 3)
 		{
 			if (maxH > fadeHeight)
 			{
-				std::array<ClipVertex, 8> fadeBand{};
+				std::array<ClipVertex, MaxBandVertices> fadeBand{};
 				const int fadeCount = clipPolygonHalfSpace(aboveGround.data(), aboveCount, fadeBand.data(), fadeHeight, false);
-				appendPolygonFan(fadeBand.data(), fadeCount, true, fadeHeight, outVerts, outIndices);
+				if (fadeCount >= 3)
+					visit(std::span<const ClipVertex>(fadeBand).first(fadeCount), true, inverseFade);
 			}
 			else
 			{
-				appendPolygonFan(aboveGround.data(), aboveCount, true, fadeHeight, outVerts, outIndices);
+				visit(std::span<const ClipVertex>(aboveGround).first(aboveCount), true, inverseFade);
 			}
 		}
 
 		if (maxH > fadeHeight)
 		{
-			std::array<ClipVertex, 8> upperBand{};
+			std::array<ClipVertex, MaxBandVertices> upperBand{};
 			const int upperCount = clipPolygonHalfSpace(corners.data(), 4, upperBand.data(), fadeHeight, true);
-			appendPolygonFan(upperBand.data(), upperCount, false, fadeHeight, outVerts, outIndices);
+			if (upperCount >= 3)
+				visit(std::span<const ClipVertex>(upperBand).first(upperCount), false, inverseFade);
 		}
+	}
+
+	inline void clipGroundBillboard(
+		std::array<ClipVertex, 4> &corners,
+		const std::array<float, 4> &groundHeights,
+		std::vector<ClipVertex> &outVerts,
+		std::vector<uint16_t> &outIndices)
+	{
+		visitGroundBands(corners, groundHeights, [&](std::span<const ClipVertex> band, bool rampAlpha, float inverseFade)
+		{
+			const auto baseIndex = static_cast<uint16_t>(outVerts.size());
+			for (const ClipVertex &vertex : band)
+				outVerts.push_back(applyGroundAlpha(vertex, rampAlpha, inverseFade));
+			for (std::size_t i = 1; i + 1 < band.size(); ++i)
+			{
+				outIndices.push_back(baseIndex);
+				outIndices.push_back(static_cast<uint16_t>(baseIndex + i));
+				outIndices.push_back(static_cast<uint16_t>(baseIndex + i + 1));
+			}
+		});
 	}
 }
