@@ -1,5 +1,6 @@
 #pragma once
 
+#include "meshsortrule.h"
 #include "w3dfxmaterial.h"
 #include "WWLib/chunkio.h"
 #include "w3d_file.h"
@@ -219,7 +220,8 @@ bool MeshModelClass::install_fx_materials(MeshLoadContextClass * context)
 				}
 			}
 			if (pass == 0 && SortLevel == SORT_LEVEL_NONE &&
-					binding.shader.Get_Dst_Blend_Func() != ShaderClass::DSTBLEND_ZERO)
+					blendRequiresSortFlag(binding.shader.Get_Dst_Blend_Func() != ShaderClass::DSTBLEND_ZERO,
+						binding.shader.Get_Alpha_Test() != ShaderClass::ALPHATEST_DISABLE))
 				Set_Flag(SORT, true);
 		}
 

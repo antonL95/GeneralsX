@@ -10,6 +10,7 @@
 #include "W3DDevice/GameClient/W3DShaderManager.h"
 #include "W3DDevice/GameClient/W3DShroud.h"
 #include "WW3D2/assetmgr.h"
+#include "WW3D2/meshsortrule.h"
 #include "WW3D2/dx8fvf.h"
 #include "WW3D2/dx8indexbuffer.h"
 #include "WW3D2/dx8polygonrenderer.h"
@@ -757,7 +758,8 @@ bool drawRetailMesh(MeshClass &mesh, TextureClass *diffuse, TextureClass *second
 		: (shaderBlend || vertexOpacity < 1.0f || opacity < 1.0f);
 	const bool useSorting = !normalMapped && WW3D::Is_Sorting_Enabled() &&
 		model.Get_Sort_Level() == SORT_LEVEL_NONE &&
-		(model.Get_Flag(MeshGeometryClass::SORT) || (!mesh.Is_Additive() && alphaBlend));
+		retailMeshNeedsSorting({model.Get_Flag(MeshGeometryClass::SORT) != 0, mesh.Is_Additive(), alphaBlend, shaderBlend,
+			shader.Get_Alpha_Test() != ShaderClass::ALPHATEST_DISABLE, vertexOpacity < 1.0f || opacity < 1.0f});
 
 	auto *device = DX8Wrapper::Get_Effect_Device9();
 	if (!device)
