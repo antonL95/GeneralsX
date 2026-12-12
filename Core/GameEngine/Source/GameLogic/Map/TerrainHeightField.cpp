@@ -21,6 +21,7 @@ void TerrainHeightField::clear()
 	m_sampleBytes = 1;
 	m_maxHeight = 0.0f;
 	m_loadedFromSave = FALSE;
+	m_changes.resize(0, 0);
 }
 
 Bool TerrainHeightField::takeLoadedFromSave()
@@ -64,6 +65,7 @@ void TerrainHeightField::xfer(Xfer *xfer)
 			m_samples[i] = sample;
 		}
 		m_loadedFromSave = TRUE;
+		m_changes.markAll();
 	}
 }
 
@@ -80,6 +82,7 @@ void TerrainHeightField::assign(Int width, Int height, Int border, Real heightSc
 	m_heightScale = heightScale;
 	m_sampleBytes = sampleBytes;
 	m_cliffCells = std::move(cliffCells);
+	m_changes.resize(width, height);
 	setSamples(samples, sampleCount);
 
 	Int maxHt = 0;
@@ -100,9 +103,10 @@ void TerrainHeightField::setSamples(const UnsignedShort *samples, Int sampleCoun
 	if (samples == nullptr || sampleCount <= 0)
 	{
 		m_samples.clear();
+		m_changes.markAll();
 		return;
 	}
-	m_samples.assign(samples, samples + sampleCount);
+	m_changes.assign(m_samples, samples, static_cast<std::size_t>(sampleCount));
 }
 
 UnsignedShort TerrainHeightField::getHeight(Int xIndex, Int yIndex) const
@@ -117,7 +121,7 @@ void TerrainHeightField::setRawHeight(Int xIndex, Int yIndex, Int height)
 {
 	Int ndx = (yIndex * m_width) + xIndex;
 	if (ndx >= 0 && ndx < static_cast<Int>(m_samples.size()))
-		m_samples[ndx] = m_sampleBytes == 2 ? static_cast<UnsignedShort>(height) : static_cast<UnsignedByte>(height);
+		m_changes.set(m_samples, ndx, m_sampleBytes == 2 ? static_cast<UnsignedShort>(height) : static_cast<UnsignedByte>(height));
 }
 
 UnsignedShort TerrainHeightField::getClipHeight(Int x, Int y) const
@@ -249,6 +253,14 @@ Real TerrainHeightField::getHeightMapHeight(Real x, Real y, Coord3D *normal) con
 	}
 
 	return height;
+}
+
+Bool TerrainHeightField::changedNear(Real x, Real y, UnsignedInt64 since) const
+{
+	const Real MAP_XY_FACTOR_INV = 1.0f / MAP_XY_FACTOR;
+	const Int ix = fast_float2long_round(FAST_REAL_FLOOR(x * MAP_XY_FACTOR_INV)) + m_border;
+	const Int iy = fast_float2long_round(FAST_REAL_FLOOR(y * MAP_XY_FACTOR_INV)) + m_border;
+	return m_changes.changedSince(ix - 1, iy - 1, ix + 2, iy + 2, since);
 }
 
 Bool TerrainHeightField::isClearLineOfSight(const Coord3D &pos, const Coord3D &posOther) const

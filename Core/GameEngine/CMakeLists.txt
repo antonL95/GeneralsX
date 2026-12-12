@@ -507,6 +507,8 @@ set(GAMEENGINE_SRC
     Include/GameLogic/RetailProximityCluster.h
     Include/GameLogic/RetailTerrainFire.h
     Include/GameLogic/TerrainHeightField.h
+    Include/GameLogic/TerrainSampleChanges.h
+    Include/GameClient/TerrainNormalCache.h
     Include/GameLogic/TerrainLogic.h
     Include/GameLogic/TerrainWaterGrid.h
 #    Include/GameLogic/TurretAI.h

@@ -3,6 +3,7 @@
 #include "Common/GlobalData.h"
 #include "GameClient/GameClient.h"
 #include "GameClient/Snow.h"
+#include "GameClient/TerrainNormalCache.h"
 #include "GameLogic/TerrainLogic.h"
 #include "W3DDevice/GameClient/RetailEffectInput.h"
 #include "W3DDevice/GameClient/RetailTerrainShadow.h"
@@ -11,6 +12,7 @@
 #include "W3DDevice/GameClient/W3DShaderManager.h"
 #include "W3DDevice/GameClient/WorldHeightMap.h"
 #include "WW3D2/dx8wrapper.h"
+#include "WW3D2/renderstats.h"
 #include "WW3D2/texture.h"
 #include "d3dx8math.h"
 
@@ -140,6 +142,8 @@ public:
 	bool drewShadow = false;
 	bool failed = false;
 	TerrainLogic::RetailTaintSnapshot taint;
+	TerrainNormalCache<Coord3D> normals;
+	TerrainNormalCache<Coord3D> extraBlendNormals;
 };
 
 void HeightMapRenderObjClass::loadRetailTerrainPass(void *device)
@@ -291,8 +295,7 @@ bool HeightMapRenderObjClass::drawRetailTerrain(CameraClass &camera, bool &autho
 				const float wx = static_cast<float>(px[corner] - border) * MAP_XY_FACTOR;
 				const float wy = static_cast<float>(py[corner] - border) * MAP_XY_FACTOR;
 				const float z = m_map->toWorldHeight(heights[px[corner] + py[corner] * m_map->getXExtent()]);
-				Coord3D normal{0.0f, 0.0f, 1.0f};
-				TheTerrainLogic->getGroundHeight(wx, wy, &normal);
+				const Coord3D normal = runtime.extraBlendNormals.at(runtime.third.size(), wx, wy, TheTerrainLogic->heightField());
 				const uint32_t color = tintTerrainVertex((getStaticDiffuse(px[corner], py[corner]) & 0xffffffu) | (uint32_t(alpha[corner]) << 24), wx, wy);
 				runtime.third.push_back({{wx, wy, z}, {normal.x, normal.y, normal.z}, color, {u[corner], v[corner]},
 					encodeFill(color, normal, encodingScale)});
@@ -430,8 +433,7 @@ bool HeightMapRenderObjClass::drawRetailTerrain(CameraClass &camera, bool &autho
 					for (Int i = 0; i < 4; ++i)
 					{
 						const auto &input = quad[i];
-						Coord3D normal{0.0f, 0.0f, 1.0f};
-						TheTerrainLogic->getGroundHeight(input.x, input.y, &normal);
+						const Coord3D normal = runtime.normals.at(runtime.base.size(), input.x, input.y, TheTerrainLogic->heightField());
 						const auto color = tintTerrainVertex(static_cast<uint32_t>(input.diffuse), input.x, input.y);
 						const auto fill = shadowReady ? encodeFill(color, normal, 1.0f) : color;
 						RetailFX::TerrainVertex vertex{{input.x, input.y, input.z}, {normal.x, normal.y, normal.z},
@@ -452,6 +454,8 @@ bool HeightMapRenderObjClass::drawRetailTerrain(CameraClass &camera, bool &autho
 			block.blendEnd = runtime.blend.size();
 		}
 	}
+	RenderStats::instance().terrainNormals.fetch_add(runtime.normals.takeComputed() + runtime.extraBlendNormals.takeComputed(),
+		std::memory_order_relaxed);
 	const DWORD colorWrite = DX8Wrapper::Get_DX8_Render_State(D3DRS_COLORWRITEENABLE);
 	const DWORD zWrite = DX8Wrapper::Get_DX8_Render_State(D3DRS_ZWRITEENABLE);
 	const DWORD zFunc = DX8Wrapper::Get_DX8_Render_State(D3DRS_ZFUNC);
