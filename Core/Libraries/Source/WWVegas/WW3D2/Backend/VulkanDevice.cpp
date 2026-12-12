@@ -445,6 +445,8 @@ public:
 			Vk.features.samplerAnisotropy == VK_TRUE ? std::max<std::uint32_t>(1, std::uint32_t(Limits.maxSamplerAnisotropy)) : 1;
 		Capability.uniformAlignment =
 			std::max<std::uint32_t>(256, std::uint32_t(Limits.minUniformBufferOffsetAlignment));
+		Capability.storageAlignment =
+			std::max<std::uint32_t>(16, std::uint32_t(Limits.minStorageBufferOffsetAlignment));
 		Capability.maxInstanceUniformBytes = std::min<std::uint32_t>(Limits.maxUniformBufferRange, MaxInstanceUniformBytes);
 		std::uint32_t families = 0;
 		vkGetPhysicalDeviceQueueFamilyProperties(Vk.physical, &families, nullptr);
@@ -586,7 +588,7 @@ public:
 		BufferEntry entry;
 		if (!Make_Buffer(desc.bytes,
 				VK_BUFFER_USAGE_VERTEX_BUFFER_BIT | VK_BUFFER_USAGE_INDEX_BUFFER_BIT | VK_BUFFER_USAGE_UNIFORM_BUFFER_BIT |
-					VK_BUFFER_USAGE_TRANSFER_DST_BIT | VK_BUFFER_USAGE_TRANSFER_SRC_BIT,
+					VK_BUFFER_USAGE_STORAGE_BUFFER_BIT | VK_BUFFER_USAGE_TRANSFER_DST_BIT | VK_BUFFER_USAGE_TRANSFER_SRC_BIT,
 				VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT, 0, entry))
 			return {};
 		Name(VK_OBJECT_TYPE_BUFFER, std::uint64_t(entry.buffer), desc.label);
@@ -938,12 +940,14 @@ public:
 		Textures[BackbufferTextureValue] = std::move(entry);
 	}
 
-	TransientAllocation Allocate_Transient(BufferUsage, std::uint32_t bytes) override
+	TransientAllocation Allocate_Transient(BufferUsage usage, std::uint32_t bytes) override
 	{
-		if (!InFrame || bytes == 0)
+		const auto alignment = std::max(Capability.uniformAlignment, Capability.storageAlignment);
+		if (!InFrame || bytes == 0 || bytes > UINT32_MAX - (alignment - 1) ||
+			(usage == BufferUsage::Storage && bytes > Limits.maxStorageBufferRange))
 			return {};
 		FrameSlot &slot = Slots[FrameIndex % FramesInFlight];
-		const std::uint32_t size = Align(bytes, Capability.uniformAlignment);
+		const std::uint32_t size = Align(bytes, alignment);
 		while (slot.chunk < slot.chunks.size())
 		{
 			if (std::uint64_t(slot.offset) + size <= Buffers[slot.chunks[slot.chunk]].size)
@@ -956,7 +960,7 @@ public:
 			BufferEntry chunk;
 			if (!Make_Buffer(Transient_Chunk_Bytes(slot.chunks.size(), size),
 					VK_BUFFER_USAGE_VERTEX_BUFFER_BIT | VK_BUFFER_USAGE_INDEX_BUFFER_BIT | VK_BUFFER_USAGE_UNIFORM_BUFFER_BIT |
-						VK_BUFFER_USAGE_TRANSFER_SRC_BIT,
+						VK_BUFFER_USAGE_STORAGE_BUFFER_BIT | VK_BUFFER_USAGE_TRANSFER_SRC_BIT,
 					VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT,
 					VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT, chunk))
 				return {};
@@ -1158,6 +1162,14 @@ public:
 		if (!Rendering)
 			return;
 		BoundInstanceUniforms[stage == ShaderStage::Vertex ? 0 : 1] = binding;
+		DrawSetDirty = true;
+	}
+
+	void Set_Storage(ShaderStage stage, std::uint32_t slot, const StorageBinding &binding) override
+	{
+		if (!Rendering || slot >= StorageSlotCount)
+			return;
+		BoundStorage[(stage == ShaderStage::Vertex ? 0 : StorageSlotCount) + slot] = binding;
 		DrawSetDirty = true;
 	}
 
@@ -1741,8 +1753,9 @@ private:
 			const bool fresh = slot.drawPool == slot.drawPools.size();
 			if (fresh)
 			{
-				const std::array<VkDescriptorPoolSize, 2> sizes{
+				const std::array<VkDescriptorPoolSize, 3> sizes{
 					VkDescriptorPoolSize{VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER, DrawSetsPerPool * 4},
+					VkDescriptorPoolSize{VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, DrawSetsPerPool * 2 * StorageSlotCount},
 					VkDescriptorPoolSize{VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER,
 						DrawSetsPerPool * (VulkanShaders::VertexInstanceBinding - VulkanShaders::PixelTextureBinding)}};
 				VkDescriptorPoolCreateInfo info{VK_STRUCTURE_TYPE_DESCRIPTOR_POOL_CREATE_INFO};
@@ -1778,6 +1791,18 @@ private:
 		return {found->second.buffer, binding.offset, range};
 	}
 
+	VkDescriptorBufferInfo Storage_Info(const StorageBinding &binding) const
+	{
+		const auto found = Buffers.find(binding.buffer.value);
+		if (found == Buffers.end() || binding.offset % Capability.storageAlignment || binding.offset >= found->second.size)
+			return {};
+		const VkDeviceSize available = found->second.size - binding.offset;
+		const VkDeviceSize range = binding.bytes ? binding.bytes : available;
+		if (range > available || range > Limits.maxStorageBufferRange)
+			return {};
+		return {found->second.buffer, binding.offset, range};
+	}
+
 	VkDescriptorImageInfo Texture_Info(std::uint32_t binding, VulkanShaders::BindingKind kind)
 	{
 		const bool vertexSlot = binding >= VulkanShaders::VertexTextureBinding;
@@ -1802,6 +1827,15 @@ private:
 			return false;
 		if (!DrawSetDirty)
 			return true;
+		std::array<VkDescriptorBufferInfo, 2 * StorageSlotCount> storage{};
+		for (std::size_t slot = 0; slot < storage.size(); ++slot)
+		{
+			if (found->second.bindings[VulkanShaders::VertexStorageBinding + slot] != VulkanShaders::BindingKind::Storage)
+				continue;
+			storage[slot] = Storage_Info(BoundStorage[slot]);
+			if (storage[slot].buffer == VK_NULL_HANDLE)
+				return false;
+		}
 		VkDescriptorSet set = Allocate_Draw_Set();
 		if (set == VK_NULL_HANDLE)
 			return false;
@@ -1833,6 +1867,11 @@ private:
 				write.descriptorType = VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER;
 				write.pBufferInfo = &buffers[2 + stage];
 			}
+			else if (kind == VulkanShaders::BindingKind::Storage)
+			{
+				write.descriptorType = VK_DESCRIPTOR_TYPE_STORAGE_BUFFER;
+				write.pBufferInfo = &storage[binding - VulkanShaders::VertexStorageBinding];
+			}
 			else
 			{
 				images[binding] = Texture_Info(binding, kind);
@@ -1860,6 +1899,7 @@ private:
 		vkCmdSetBlendConstants(Commands, blendConstant);
 		BoundUniforms = {};
 		BoundInstanceUniforms = {};
+		BoundStorage = {};
 		BoundVertexTextures = {};
 		BoundPixelTextures = {};
 		DrawSetDirty = true;
@@ -2920,6 +2960,7 @@ private:
 	bool DrawSetDirty = true;
 	std::array<UniformBinding, 2> BoundUniforms{};
 	std::array<UniformBinding, 2> BoundInstanceUniforms{};
+	std::array<StorageBinding, 2 * StorageSlotCount> BoundStorage{};
 	std::array<TextureBinding, MaxVertexTextures> BoundVertexTextures{};
 	std::array<TextureBinding, MaxPixelTextures> BoundPixelTextures{};
 	std::vector<bool> LabelOnCommands;

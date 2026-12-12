@@ -144,6 +144,95 @@ void main() { gl_Position = vec4(position, 1.0); payload = color; }
 	return desc;
 }
 
+std::vector<std::uint8_t> Draw_Storage_Test(Device &device, const char *vertex, std::uint32_t slot,
+	std::span<const float> data, std::uint32_t count, std::uint32_t firstInstance)
+{
+	constexpr const char *pixel = R"(#version 450
+layout(location=0) in vec4 color;
+layout(location=0) out vec4 target;
+void main() { target = color; }
+)";
+	std::string error;
+	PipelineDesc desc;
+	desc.vertexShader = Test_Shader(device, vertex, ShaderStage::Vertex, error);
+	desc.pixelShader = Test_Shader(device, pixel, ShaderStage::Pixel, error);
+	desc.targets.colorCount = 1;
+	desc.targets.color[0] = PixelFormat::BGRA8;
+	desc.raster.cull = CullMode::None;
+	desc.depthStencil.depthTest = desc.depthStencil.depthWrite = false;
+	const auto pipeline = device.Create_Pipeline(desc, &error);
+	EXPECT_TRUE(pipeline) << error;
+	if (!pipeline)
+		return {};
+
+	const auto target = Color_Target(device, PixelFormat::BGRA8, 8, 8);
+	device.Begin_Frame();
+	const auto alignment = device.Caps().storageAlignment;
+	const auto upload = device.Allocate_Transient(BufferUsage::Storage, alignment + data.size_bytes());
+	EXPECT_TRUE(upload);
+	if (!upload)
+		return {};
+	std::memset(upload.cpu, 0, alignment);
+	std::memcpy(static_cast<std::byte *>(upload.cpu) + alignment, data.data(), data.size_bytes());
+	PassDesc pass;
+	pass.colorCount = 1;
+	pass.color[0].texture = target;
+	pass.color[0].load = LoadAction::Clear;
+	device.Begin_Pass(pass);
+	device.Set_Pipeline(pipeline);
+	device.Set_Viewport({0, 0, 8, 8});
+	device.Set_Scissor({0, 0, 8, 8});
+	device.Set_Storage(ShaderStage::Vertex, slot, {upload.buffer, upload.offset + alignment,
+		static_cast<std::uint32_t>(data.size_bytes())});
+	device.Draw({6, 0, count, firstInstance});
+	device.End_Pass();
+	TextureRegion region;
+	region.width = region.height = 8;
+	const auto readback = device.Read_Texture(target, region);
+	device.End_Frame();
+	EXPECT_TRUE(readback);
+	EXPECT_TRUE(Wait(device, readback));
+	std::vector<std::uint8_t> pixels(8 * 8 * 4);
+	EXPECT_TRUE(device.Take_Readback(readback, pixels.data(), 8 * 4));
+	return pixels;
+}
+
+TEST(RenderDevice, StorageBufferFeedsTheVertexShader)
+{
+	auto device = Make_Device();
+	ASSERT_TRUE(device);
+	constexpr const char *vertex = R"(#version 450
+layout(std430,set=0,binding=36) readonly buffer Palettes { mat4 transform; } palettes;
+layout(location=0) out vec4 color;
+const vec2 corners[6] = vec2[6](vec2(-1,-1),vec2(0,-1),vec2(-1,1),vec2(-1,1),vec2(0,-1),vec2(0,1));
+void main() { gl_Position = palettes.transform * vec4(corners[gl_VertexIndex], 0, 1); color = vec4(1,0,0,1); }
+)";
+	const std::array<float, 16> translation{1,0,0,0, 0,1,0,0, 0,0,1,0, 1,0,0,1};
+	const auto pixels = Draw_Storage_Test(*device, vertex, PaletteStorageSlot, translation, 1, 0);
+	Expect_Pixel(pixels, 4 * 8 + 1, 0, 0, 0, 0);
+	Expect_Pixel(pixels, 4 * 8 + 6, 0, 0, 255, 255);
+}
+
+TEST(RenderDevice, FirstInstanceReachesTheInstanceIndex)
+{
+	auto device = Make_Device();
+	ASSERT_TRUE(device);
+	constexpr const char *vertex = R"(#version 450
+layout(std430,set=0,binding=37) readonly buffer Instances { vec4 records[]; } instances;
+layout(location=0) out vec4 color;
+const vec2 corners[6] = vec2[6](vec2(-1,-1),vec2(0,-1),vec2(-1,1),vec2(-1,1),vec2(0,-1),vec2(0,1));
+void main() {
+	vec4 record = instances.records[gl_InstanceIndex];
+	gl_Position = vec4(corners[gl_VertexIndex] + vec2(record.w, 0), 0, 1);
+	color = vec4(record.xyz, 1);
+}
+)";
+	const std::array<float, 20> records{0,0,1,0, 0,0,1,1, 0,0,1,0, 1,0,0,0, 0,1,0,1};
+	const auto pixels = Draw_Storage_Test(*device, vertex, InstanceStorageSlot, records, 2, 3);
+	Expect_Pixel(pixels, 4 * 8 + 1, 0, 0, 255, 255);
+	Expect_Pixel(pixels, 4 * 8 + 6, 0, 255, 0, 255);
+}
+
 void Draw_Test_Vertices(Device &device, PipelineId pipeline, std::span<const TestVertex> vertices)
 {
 	const auto allocation = device.Allocate_Transient(BufferUsage::Vertex, static_cast<std::uint32_t>(vertices.size_bytes()));

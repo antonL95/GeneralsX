@@ -47,7 +47,8 @@ enum class BufferUsage : std::uint8_t
 {
 	Vertex,
 	Index,
-	Uniform
+	Uniform,
+	Storage
 };
 
 enum class IndexFormat : std::uint8_t
@@ -562,6 +563,17 @@ struct UniformBinding
 	std::uint32_t bytes = 0;
 };
 
+struct StorageBinding
+{
+	BufferId buffer;
+	std::uint32_t offset = 0;
+	std::uint32_t bytes = 0;
+};
+
+constexpr std::uint32_t StorageSlotCount = 2;
+constexpr std::uint32_t PaletteStorageSlot = 0;
+constexpr std::uint32_t InstanceStorageSlot = 1;
+
 struct DrawArguments
 {
 	std::uint32_t vertexCount = 0;
@@ -595,6 +607,7 @@ struct Capabilities
 	std::uint32_t maxAnisotropy = 1;
 	std::uint32_t sampleCountMask = 1;
 	std::uint32_t uniformAlignment = 256;
+	std::uint32_t storageAlignment = 16;
 	std::uint32_t maxInstanceUniformBytes = 0;
 };
 
@@ -745,6 +758,7 @@ public:
 	virtual void Set_Index_Buffer(BufferId buffer, std::uint32_t offset, IndexFormat format) = 0;
 	virtual void Set_Uniforms(ShaderStage stage, const UniformBinding &binding) = 0;
 	virtual void Set_Instance_Uniforms(ShaderStage stage, const UniformBinding &binding) = 0;
+	virtual void Set_Storage(ShaderStage stage, std::uint32_t slot, const StorageBinding &binding) = 0;
 	std::uint64_t Draw_Sequence() const { return DrawSequence; }
 	virtual bool Set_Textures(ShaderStage stage, std::uint32_t firstSlot, const TextureBinding *bindings, std::uint32_t count) = 0;
 
