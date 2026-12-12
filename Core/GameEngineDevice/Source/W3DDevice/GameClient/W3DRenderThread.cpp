@@ -2,6 +2,7 @@
 
 #include "WW3D2/dx8wrapper.h"
 #include "Common/PacingProbe.h"
+#include "WW3D2/renderstats.h"
 #include "WWLib/refcount.h"
 #include "WWLib/rtaccessrecorder.h"
 #include "WWLib/thread.h"
@@ -101,6 +102,7 @@ void W3DRenderThread::run()
 				const std::chrono::steady_clock::time_point start = std::chrono::steady_clock::now();
 				m_drawFrame();
 				samples.add(std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - start).count());
+				RenderStats::instance().endFrame();
 			}
 			else
 				m_drawFrame();

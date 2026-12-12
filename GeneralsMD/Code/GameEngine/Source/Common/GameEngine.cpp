@@ -1371,6 +1371,7 @@ void beginPacingProbe()
 	static PacingProbe probe;
 	s_pacingProbe = &probe;
 	PacingProbe::renderSamples().setEnabled(true);
+	RenderStats::instance().keysEnabled.store(true, std::memory_order_relaxed);
 	probe.begin(pacingNowMs() / 1000.0, SyncClock::Get_Sync_Time());
 }
 
@@ -1387,7 +1388,7 @@ void endPacingIteration(double totalMs)
 	if (s_pacingProbe->record(s_pacingIteration, pacingNowMs() / 1000.0, SyncClock::Get_Sync_Time()))
 	{
 		s_pacingProbe->setRender(PacingProbe::renderSamples().take());
-		char line[512];
+		char line[768];
 		int length = s_pacingProbe->format(line, sizeof(line));
 		RenderStats &stats = RenderStats::instance();
 		const double seconds = s_pacingProbe->last().wallSeconds > 0.0 ? s_pacingProbe->last().wallSeconds : 1.0;
@@ -1400,10 +1401,19 @@ void endPacingIteration(double totalMs)
 		const unsigned long long mirrorSkips = stats.waterMirrorSkips.exchange(0);
 		const unsigned long long mirrorReuses = stats.waterMirrorReuses.exchange(0);
 		const unsigned long long mirrorObjects = stats.mirrorObjects.exchange(0);
+		const unsigned long long legacyDraws = stats.legacyDraws.exchange(0);
+		const unsigned long long runDraws = stats.runDraws.exchange(0);
+		const unsigned long long runCalls = stats.runCalls.exchange(0);
+		const unsigned long long runMerged = stats.runMerged.exchange(0);
+		const unsigned long long meshDraws = stats.meshDraws.exchange(0);
+		const unsigned long long meshKeys = stats.meshKeys.exchange(0);
+		const unsigned long long frames = std::max<unsigned long long>(stats.frames.exchange(0), 1);
 		if (length > 0 && static_cast<size_t>(length) < sizeof(line))
-			snprintf(line + length, sizeof(line) - length, " sortpoly=%.0f/s sorts=%.1f/s treerebuild=%.1f/s treepush=%.1f/s treecull=%.1f/s mirror=%.1f/s mirrorskip=%.1f/s mirrorreuse=%.1f/s mirrorobj=%.0f/s",
+			snprintf(line + length, sizeof(line) - length, " sortpoly=%.0f/s sorts=%.1f/s treerebuild=%.1f/s treepush=%.1f/s treecull=%.1f/s mirror=%.1f/s mirrorskip=%.1f/s mirrorreuse=%.1f/s mirrorobj=%.0f/s legacydraws=%.1f/f submitted=%.1f/f drawcalls=%.1f/f merged=%.1f/f meshdraws=%.1f/f meshkeys=%.1f/f",
 				polygons / seconds, sorts / seconds, rebuilds / seconds, pushes / seconds, culls / seconds,
-				mirrors / seconds, mirrorSkips / seconds, mirrorReuses / seconds, mirrorObjects / seconds);
+				mirrors / seconds, mirrorSkips / seconds, mirrorReuses / seconds, mirrorObjects / seconds,
+				static_cast<double>(legacyDraws) / frames, static_cast<double>(runDraws) / frames, static_cast<double>(runCalls) / frames, static_cast<double>(runMerged) / frames,
+				static_cast<double>(meshDraws) / frames, static_cast<double>(meshKeys) / frames);
 		fprintf(stderr, "%s\n", line);
 		fflush(stderr);
 	}
