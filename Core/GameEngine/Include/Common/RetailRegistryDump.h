@@ -65,6 +65,10 @@ struct ExperienceLevelValues
 	float decalMinRadius = 0;
 	float decalMaxRadius = 0;
 	int decalMaxSelectedUnits = 0;
+	unsigned int decalColor = 0;
+	float decalRotationsPerMinute = 0.0f;
+	float decalSpiralAcceleration = 0.0f;
+	bool decalOnlyVisibleToOwningPlayer = true;
 };
 
 struct DecodedField

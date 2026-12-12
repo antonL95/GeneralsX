@@ -172,7 +172,7 @@ void Writer::experienceLevel(const ExperienceLevelValues& values)
 	if (!values.upgrades.empty())
 		field("", "Upgrades", "inline_struct:experience_level", joined(values.upgrades, ' '));
 	if (!values.levelUpFx.empty())
-		field("", "LevelUpFx", "unmapped", values.levelUpFx);
+		field("", "LevelUpFx", "fx_list", values.levelUpFx);
 	field("", "ModelConditionState", "bitflags:ModelCondition", joined(values.modelConditions, ' '));
 	flag("ShowLevelUpTint", values.showLevelUpTint);
 	field("", "LevelUpTintColor", "inline_struct:rgb_color", formatReal(values.tintColor[0]) + "," + formatReal(values.tintColor[1]) + "," + formatReal(values.tintColor[2]));
@@ -195,6 +195,12 @@ void Writer::experienceLevel(const ExperienceLevelValues& values)
 	real(decal, "MaxRadius", "real", values.decalMaxRadius);
 	real(decal, "MinRadius", "real", values.decalMinRadius);
 	integer(decal, "MaxSelectedUnits", "uint", values.decalMaxSelectedUnits);
+	char color[11];
+	std::snprintf(color, sizeof color, "0x%08X", values.decalColor);
+	field(decal, "Color", "raw32", color);
+	real(decal, "RotationsPerMinute", "real", values.decalRotationsPerMinute);
+	real(decal, "SpiralAcceleration", "real", values.decalSpiralAcceleration);
+	integer(decal, "OnlyVisibleToOwningPlayer", "bool", values.decalOnlyVisibleToOwningPlayer ? 1 : 0);
 }
 
 const ParserInfo* Writer::findParser(const void* proc) const

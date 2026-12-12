@@ -38,6 +38,10 @@ struct SelectionDecal
 	Real minRadius = 0.0f;
 	Real maxRadius = 0.0f;
 	Int maxSelectedUnits = 0;
+	Int color = 0;
+	Real rotationsPerMinute = 0.0f;
+	Real spiralAcceleration = 0.0f;
+	Bool onlyVisibleToOwningPlayer = TRUE;
 };
 
 void load();

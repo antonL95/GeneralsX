@@ -361,7 +361,7 @@ TEST(RetailRegistryDump, LocomotorSetWritesTheNameAndSpeedRowsOfTheOriginal)
 	std::fclose(file);
 }
 
-TEST(RetailRegistryDump, ExperienceLevelJoinsListsAndOmitsEmptyUpgradesAndEffects)
+TEST(RetailRegistryDump, ExperienceLevelJoinsListsAndOmitsEmptyUpgrades)
 {
 	std::FILE* file = std::tmpfile();
 	ASSERT_NE(file, nullptr);
@@ -371,6 +371,8 @@ TEST(RetailRegistryDump, ExperienceLevelJoinsListsAndOmitsEmptyUpgradesAndEffect
 	level.targetNames = { "A", "B" };
 	level.tintColor[0] = 1.0f;
 	level.decalOpacityMin = 0.8f;
+	level.levelUpFx = "FX:Level";
+	level.decalColor = 0xff0000ffu;
 	writer.experienceLevel(level);
 	const std::string text = dumpToString(writer, file);
 	EXPECT_NE(text.find("ExperienceLevel\tLevel1\t\tTargetNames\tlist_of:astr\tA;B\t"), std::string::npos);
@@ -379,6 +381,10 @@ TEST(RetailRegistryDump, ExperienceLevelJoinsListsAndOmitsEmptyUpgradesAndEffect
 	EXPECT_NE(text.find("ExperienceLevel\tLevel1\t\tLevelUpTintColor\tinline_struct:rgb_color\t1,0,0\t"), std::string::npos);
 	EXPECT_NE(text.find("ExperienceLevel\tLevel1\tsub:SelectionDecal:0\tOpacityMin\tpercent\t0.8\t"), std::string::npos);
 	EXPECT_EQ(text.find("\tUpgrades\t"), std::string::npos);
-	EXPECT_EQ(text.find("\tLevelUpFx\t"), std::string::npos);
+	EXPECT_NE(text.find("ExperienceLevel\tLevel1\t\tLevelUpFx\tfx_list\tFX:Level\t"), std::string::npos);
+	EXPECT_NE(text.find("ExperienceLevel\tLevel1\tsub:SelectionDecal:0\tColor\traw32\t0xFF0000FF\t"), std::string::npos);
+	EXPECT_NE(text.find("ExperienceLevel\tLevel1\tsub:SelectionDecal:0\tRotationsPerMinute\treal\t0\t"), std::string::npos);
+	EXPECT_NE(text.find("ExperienceLevel\tLevel1\tsub:SelectionDecal:0\tSpiralAcceleration\treal\t0\t"), std::string::npos);
+	EXPECT_NE(text.find("ExperienceLevel\tLevel1\tsub:SelectionDecal:0\tOnlyVisibleToOwningPlayer\tbool\t1\t"), std::string::npos);
 	std::fclose(file);
 }

@@ -95,6 +95,10 @@ void parseSelectionDecal(INI* ini, void*, void* store, const void*)
 		{ "MinRadius", INI::parseReal, nullptr, offsetof(SelectionDecal, minRadius) },
 		{ "MaxRadius", INI::parseReal, nullptr, offsetof(SelectionDecal, maxRadius) },
 		{ "MaxSelectedUnits", INI::parseInt, nullptr, offsetof(SelectionDecal, maxSelectedUnits) },
+		{ "Color", INI::parseColorInt, nullptr, offsetof(SelectionDecal, color) },
+		{ "RotationsPerMinute", INI::parseReal, nullptr, offsetof(SelectionDecal, rotationsPerMinute) },
+		{ "SpiralAcceleration", INI::parseReal, nullptr, offsetof(SelectionDecal, spiralAcceleration) },
+		{ "OnlyVisibleToOwningPlayer", INI::parseBool, nullptr, offsetof(SelectionDecal, onlyVisibleToOwningPlayer) },
 		{ nullptr, nullptr, nullptr, 0 }
 	};
 	ini->initFromINI(store, decalFields);
@@ -376,6 +380,10 @@ void dumpRegistry(RetailRegistryDump::Writer& writer)
 		values.decalMinRadius = decal.minRadius;
 		values.decalMaxRadius = decal.maxRadius;
 		values.decalMaxSelectedUnits = decal.maxSelectedUnits;
+		values.decalColor = static_cast<unsigned int>(decal.color);
+		values.decalRotationsPerMinute = decal.rotationsPerMinute;
+		values.decalSpiralAcceleration = decal.spiralAcceleration;
+		values.decalOnlyVisibleToOwningPlayer = decal.onlyVisibleToOwningPlayer;
 		writer.experienceLevel(values);
 	}
 }
