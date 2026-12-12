@@ -71,8 +71,6 @@
 bool DX8TextureCategoryClass::m_gForceMultiply = false; // Forces opaque materials to use the multiply blend - pseudo transparent effect.  jba.
 // ----------------------------------------------------------------------------
 
-static DynamicVectorClass<Vector3>				_TempVertexBuffer;
-static DynamicVectorClass<Vector3>				_TempNormalBuffer;
 
 static MultiListClass<MeshModelClass>			_RegisteredMeshList;
 static TextureCategoryList							texture_category_delete_list;
@@ -1407,18 +1405,15 @@ void DX8SkinFVFCategoryContainer::Render()
 		WWASSERT((vertex_offset+mesh_vertex_count)<=VisibleVertexCount);
 			DX8_RECORD_SKIN_RENDER(mesh->Get_Num_Polys(),mesh_vertex_count);
 
-				if (_TempVertexBuffer.Length() < mesh_vertex_count) _TempVertexBuffer.Resize(mesh_vertex_count);
-				if (_TempNormalBuffer.Length() < mesh_vertex_count) _TempNormalBuffer.Resize(mesh_vertex_count);
-
-				Vector3* loc=&(_TempVertexBuffer[0]);
-				Vector3* norm=&(_TempNormalBuffer[0]);
 				const Vector2* uv0=mmc->Get_UV_Array_By_Index(0);
 				const Vector2* uv1=mmc->Get_UV_Array_By_Index(1);
 				const unsigned* diffuse=mmc->Get_Color_Array(0,false);
 
 				VertexFormatXYZNDUV2* verts=dest_verts+vertex_offset;
 
-				mesh->Get_Deformed_Vertices(loc,norm);
+				const auto pose = mesh->Peek_Deformed_Pose();
+				const Vector3* loc=pose.positions.data();
+				const Vector3* norm=pose.normals.data();
 				MeshClass::Note_Skin_Draw(MESH_SKIN_ROUTE_DX8, mesh, mesh_vertex_count * sizeof(VertexFormatXYZNDUV2));
 
 				for (int v=0;v<mesh_vertex_count;++v) {
@@ -2227,8 +2222,7 @@ void DX8MeshRendererClass::Shutdown()
 	visible_decal_meshes = nullptr;
 	Invalidate(true);
 	Clear_Pending_Delete_Lists();
-	_TempVertexBuffer.Clear();	//free memory
-	_TempNormalBuffer.Clear();
+
 }
 
 // ----------------------------------------------------------------------------
