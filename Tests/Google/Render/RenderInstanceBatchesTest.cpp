@@ -16,16 +16,21 @@ struct Result
 
 struct BatchScene
 {
+	Program Make_Vertex(Route route, const std::vector<std::uint32_t> &tokens = VertexTokens)
+	{
+		RetailShader::Options options;
+		options.instance.skinned = true;
+		options.instance.floats.set(4).set(5).set(6);
+		options.instance.forwardIndex = true;
+		return scene.Create(tokens, options, route);
+	}
+
 	explicit BatchScene(Route route)
 	{
-		RetailShader::Options vertexOptions;
-		vertexOptions.instance.skinned = true;
-		vertexOptions.instance.floats.set(4).set(5).set(6);
-		vertexOptions.instance.forwardIndex = true;
 		RetailShader::Options pixelOptions;
 		pixelOptions.instance.storage = true;
 		pixelOptions.instance.floats.set(1);
-		vertex = scene.Create(VertexTokens, vertexOptions, route);
+		vertex = Make_Vertex(route);
 		pixel = scene.Create(PixelTokens, pixelOptions, route);
 		pipeline = scene.Pipeline(vertex, pixel);
 		const auto positions = Triangle();
@@ -141,11 +146,38 @@ TEST(RenderInstanceBatches, SkinnedOwnWriterMatchesTheGlslTwin)
 	EXPECT_EQ(own.counters.draws, 1u);
 	EXPECT_TRUE(Anything_Drawn(own.pixels, 2));
 	EXPECT_TRUE(Anything_Drawn(own.pixels, 10));
-	const std::size_t first = (Height - 2) * Width * 4 + 2 * 4;
-	const std::size_t second = (Height - 2) * Width * 4 + 10 * 4;
-	EXPECT_GT(own.pixels[first + 3], own.pixels[second + 3]);
-	EXPECT_NE(own.pixels[first + 2], own.pixels[second + 2]);
 	EXPECT_EQ(own.pixels, glsl.pixels);
+}
+
+TEST(RenderInstanceBatches, EachMemberKeepsItsColourTintAndOpacity)
+{
+	BatchScene fixture(Route::SpirvWriter);
+	fixture.scene.Begin();
+	fixture.Add(0);
+	fixture.Add(1);
+	const auto result = fixture.Finish();
+	const auto atColumn = [&](unsigned column) {
+		std::array<std::uint8_t, 4> color{};
+		for (unsigned y = 0; y < Height; ++y)
+		{
+			const std::size_t start = (y * Width + column) * 4;
+			if (result.pixels[start + 3] == 0)
+				continue;
+			std::copy_n(result.pixels.begin() + start, color.size(), color.begin());
+			break;
+		}
+		return color;
+	};
+	const auto first = atColumn(2);
+	const auto second = atColumn(10);
+	EXPECT_NEAR(first[0], 64, 1);
+	EXPECT_NEAR(first[1], 38, 1);
+	EXPECT_NEAR(first[2], 77, 1);
+	EXPECT_EQ(first[3], 255);
+	EXPECT_NEAR(second[0], 128, 1);
+	EXPECT_NEAR(second[1], 77, 1);
+	EXPECT_NEAR(second[2], 128, 1);
+	EXPECT_NEAR(second[3], 128, 1);
 }
 
 TEST(RenderInstanceBatches, TwoPassesOfASkinnedMeshHaveEqualDepth)
@@ -159,7 +191,10 @@ TEST(RenderInstanceBatches, TwoPassesOfASkinnedMeshHaveEqualDepth)
 	equal.depthWrite = false;
 	equal.depthCompare = CompareFunction::Equal;
 	const auto writer = fixture.scene.Pipeline(fixture.vertex, fixture.pixel, {false, write});
-	const auto reader = fixture.scene.Pipeline(fixture.vertex, fixture.pixel, {true, equal});
+	auto secondTokens = VertexTokens;
+	secondTokens.insert(secondTokens.end() - 1, {0x00000001, 0x800f0000, 0x80e40000});
+	const auto vertex = fixture.Make_Vertex(Route::SpirvWriter, secondTokens);
+	const auto reader = fixture.scene.Pipeline(vertex, fixture.pixel, {true, equal});
 	fixture.scene.Begin(true);
 	fixture.Add(0, {}, writer, true);
 	const auto once = fixture.Finish();
