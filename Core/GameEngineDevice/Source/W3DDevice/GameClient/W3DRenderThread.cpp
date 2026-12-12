@@ -2,6 +2,7 @@
 
 #include "WW3D2/dx8wrapper.h"
 #include "Common/PacingProbe.h"
+#include "Common/ThreadAllocationCount.h"
 #include "WW3D2/renderstats.h"
 #include "WWLib/refcount.h"
 #include "WWLib/rtaccessrecorder.h"
@@ -99,10 +100,11 @@ void W3DRenderThread::run()
 			RenderSamples &samples = PacingProbe::renderSamples();
 			if (samples.enabled())
 			{
+				const unsigned long long allocationsBefore = ThreadAllocationCount::value();
 				const std::chrono::steady_clock::time_point start = std::chrono::steady_clock::now();
 				m_drawFrame();
 				samples.add(std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - start).count());
-				RenderStats::instance().endFrame();
+				RenderStats::instance().endFrame(ThreadAllocationCount::value() - allocationsBefore);
 			}
 			else
 				m_drawFrame();

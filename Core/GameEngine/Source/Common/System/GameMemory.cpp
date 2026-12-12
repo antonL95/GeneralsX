@@ -53,6 +53,7 @@
 #include "GameLogic/LogicPhase.h"
 #include "Common/CriticalSection.h"
 #include "Common/Errors.h"
+#include "Common/ThreadAllocationCount.h"
 #include "Common/GlobalData.h"
 #include "Common/PerfTimer.h"
 #ifdef MEMORYPOOL_DEBUG
@@ -1655,6 +1656,7 @@ Int MemoryPool::freeBlob(MemoryPoolBlob* blob)
 void* MemoryPool::allocateBlockDoNotZeroImplementation(DECLARE_LITERALSTRING_ARG1)
 {
 	LogicPhase::requireHeap("pool allocate");
+	++ThreadAllocationCount::value();
 	ScopedCriticalSection scopedCriticalSection(TheMemoryPoolCriticalSection);
 
 	if (m_firstBlobWithFreeBlocks != nullptr && !m_firstBlobWithFreeBlocks->hasAnyFreeBlocks())
@@ -2197,6 +2199,7 @@ void DynamicMemoryAllocator::debugIgnoreLeaksForThisBlock(void* pBlockPtr)
 void *DynamicMemoryAllocator::allocateBytesDoNotZeroImplementation(Int numBytes DECLARE_LITERALSTRING_ARG2)
 {
 	LogicPhase::requireHeap("dynamic allocate");
+	++ThreadAllocationCount::value();
 	ScopedCriticalSection scopedCriticalSection(TheDmaCriticalSection);
 
 	void *result = nullptr;

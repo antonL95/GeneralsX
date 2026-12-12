@@ -22,6 +22,7 @@ struct RenderStats
 	std::atomic<std::uint64_t> runMerged{0};
 	std::atomic<std::uint64_t> meshDraws{0};
 	std::atomic<std::uint64_t> meshKeys{0};
+	std::atomic<std::uint64_t> allocations{0};
 	std::atomic<std::uint64_t> frames{0};
 	std::atomic<bool> keysEnabled{false};
 
@@ -32,8 +33,9 @@ struct RenderStats
 		m_frameKeys.insert(key);
 	}
 
-	void endFrame()
+	void endFrame(std::uint64_t frameAllocations = 0)
 	{
+		add(allocations, frameAllocations);
 		std::lock_guard<std::mutex> lock(m_keyMutex);
 		add(meshKeys, m_frameKeys.size());
 		add(frames);
