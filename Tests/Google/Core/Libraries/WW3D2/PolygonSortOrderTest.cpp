@@ -12,6 +12,8 @@ struct Poly
 	float z;
 	float group;
 	int id;
+	bool mesh = false;
+	unsigned idx = 0;
 };
 }
 
@@ -48,4 +50,20 @@ TEST(PolygonSortOrderTest, NanDepthBecomesFinite)
 {
 	EXPECT_EQ(finitePolygonDepth(std::nanf("")), 0.0f);
 	EXPECT_EQ(finitePolygonDepth(2.5f), 2.5f);
+}
+
+TEST(PolygonSortOrderTest, KeepsMeshPartsTogetherAtEqualSphereDepth)
+{
+	std::vector<Poly> polys{
+		{-6, -8, 0, true, 0},
+		{-10, -8, 1, true, 0},
+		{-12, -8, 2, true, 1},
+		{-8, -8, 3},
+		{-9, -9, 4},
+	};
+	sortPolygonsBackToFront(polys.begin(), polys.end());
+	std::vector<int> order;
+	for (const auto &poly : polys)
+		order.push_back(poly.id);
+	EXPECT_EQ(order, (std::vector<int>{4, 1, 0, 2, 3}));
 }
