@@ -445,27 +445,31 @@ bool readPreshader(Words words, Program &program, size_t &remaining, bool standa
 }
 
 template<class SetBindingFn>
+void applyBinding(const Binding &binding, const SetBindingFn &setBinding, Registers &registers)
+{
+	if (binding.bank == 3)
+		return;
+	if (binding.bank == 0)
+	{
+		auto values = std::span(registers.booleans).subspan(binding.first, binding.count);
+		std::transform(binding.defaults.begin(), binding.defaults.end(), values.begin(),
+			[](uint32_t value) { return value != 0; });
+		setBinding(binding, {}, values);
+	}
+	else
+	{
+		auto values = std::span(registers.floats).subspan(binding.first, binding.count);
+		for (size_t i = 0; i < binding.defaults.size(); ++i)
+			values[i / 4][i % 4] = std::bit_cast<float>(binding.defaults[i]);
+		setBinding(binding, values, {});
+	}
+}
+
+template<class SetBindingFn>
 void applyBindings(const std::vector<Binding> &bindings, const SetBindingFn &setBinding, Registers &registers)
 {
 	for (const auto &binding : bindings)
-	{
-		if (binding.bank == 3)
-			continue;
-		if (binding.bank == 0)
-		{
-			auto values = std::span(registers.booleans).subspan(binding.first, binding.count);
-			std::transform(binding.defaults.begin(), binding.defaults.end(), values.begin(),
-				[](uint32_t value) { return value != 0; });
-			setBinding(binding, {}, values);
-		}
-		else
-		{
-			auto values = std::span(registers.floats).subspan(binding.first, binding.count);
-			for (size_t i = 0; i < binding.defaults.size(); ++i)
-				values[i / 4][i % 4] = std::bit_cast<float>(binding.defaults[i]);
-			setBinding(binding, values, {});
-		}
-	}
+		applyBinding(binding, setBinding, registers);
 }
 
 double evaluate(unsigned operation, double a, double b, double c)
@@ -613,54 +617,85 @@ std::optional<Program> readStateProgram(std::span<const uint8_t> bytes)
 
 namespace
 {
+unsigned outputComponents(const Instruction &instruction)
+{
+	return instruction.operation == 0x500 ? 1 : instruction.components;
+}
+
+bool validInstruction(const Program &program, const Instruction &ins)
+{
+	for (unsigned j = 0; j < inputCount(ins.operation); ++j)
+	{
+		const auto [bank, offset] = ins.inputs[j];
+		const unsigned components = j == 0 && ins.scalar ? 1 : ins.components;
+		const auto size = bank == 1 ? program.literals.size() : 1024;
+		if (offset >= size || components > size - offset)
+			return false;
+	}
+	return ins.output.offset < 1024 && outputComponents(ins) <= 1024 - ins.output.offset;
+}
+
+bool evaluateInstruction(const Program &program, const Instruction &ins, const Registers &inputs,
+	const Registers &registers, const std::array<float, 1024> &temps, Register &result)
+{
+	const auto count = inputCount(ins.operation);
+	const auto dot = ins.operation == 0x500;
+	std::array<std::array<double, 4>, 3> inputsByComponent{};
+	std::array<double, 4> values{};
+	for (unsigned j = 0; j < count; ++j)
+	{
+		const auto [bank, offset] = ins.inputs[j];
+		const unsigned components = j == 0 && ins.scalar ? 1 : ins.components;
+		for (unsigned c = 0; c < ins.components; ++c)
+		{
+			const unsigned index = offset + (components == 1 ? 0 : c);
+			inputsByComponent[j][c] = bank == 1 ? program.literals[index] :
+				bank == 2 ? inputs.floats[index / 4][index % 4] :
+				bank == 4 ? registers.floats[index / 4][index % 4] : temps[index];
+		}
+	}
+	for (unsigned c = 0; c < ins.components; ++c)
+	{
+		if (dot)
+			values[0] += inputsByComponent[0][c] * inputsByComponent[1][c];
+		else
+			values[c] = evaluate(ins.operation, inputsByComponent[0][c], inputsByComponent[1][c], inputsByComponent[2][c]);
+	}
+	for (unsigned c = 0; c < outputComponents(ins); ++c)
+	{
+		result[c] = static_cast<float>(values[c]);
+		if (!std::isfinite(result[c]))
+			return false;
+	}
+	return true;
+}
+
+void storeInstruction(const Instruction &ins, const Register &result, Registers &registers, std::array<float, 1024> &temps)
+{
+	const auto [bank, offset] = ins.output;
+	for (unsigned c = 0; c < outputComponents(ins); ++c)
+	{
+		const unsigned i = offset + c;
+		(bank == 4 ? registers.floats[i / 4][i % 4] : temps[i]) = result[c];
+	}
+}
+
 bool runPreshader(const Program &program, const Registers &inputs, Registers &registers)
 {
+	if (program.instructions.empty())
+		return true;
 	std::array<float, 1024> temps;
 	std::fill_n(temps.begin(), std::min<std::size_t>(program.tempWords, temps.size()), 0.0f);
 	for (const auto &ins : program.instructions)
 	{
-		const auto count = inputCount(ins.operation);
-		const auto dot = ins.operation == 0x500;
-		std::array<std::array<double, 4>, 3> inputsByComponent{};
-		std::array<double, 4> values{};
-		for (unsigned j = 0; j < count; ++j)
-		{
-			const auto [bank, offset] = ins.inputs[j];
-			const unsigned components = j == 0 && ins.scalar ? 1 : ins.components;
-			const auto size = bank == 1 ? program.literals.size() : temps.size();
-			if (offset >= size || components > size - offset)
-				return false;
-			for (unsigned c = 0; c < ins.components; ++c)
-			{
-				const unsigned index = offset + (components == 1 ? 0 : c);
-				const double value = bank == 1 ? program.literals[index] :
-					bank == 2 ? inputs.floats[index / 4][index % 4] :
-					bank == 4 ? registers.floats[index / 4][index % 4] : temps[index];
-				inputsByComponent[j][c] = value;
-			}
-		}
-		for (unsigned c = 0; c < ins.components; ++c)
-		{
-			if (dot)
-				values[0] += inputsByComponent[0][c] * inputsByComponent[1][c];
-			else
-				values[c] = evaluate(ins.operation, inputsByComponent[0][c], inputsByComponent[1][c], inputsByComponent[2][c]);
-		}
-		const auto [bank, offset] = ins.output;
-		const auto components = dot ? 1 : ins.components;
-		if (offset >= temps.size() || components > temps.size() - offset)
+		Register result;
+		if (!validInstruction(program, ins) || !evaluateInstruction(program, ins, inputs, registers, temps, result))
 			return false;
-		for (unsigned c = 0; c < components; ++c)
-		{
-			const auto index = offset + c;
-			const auto value = static_cast<float>(values[c]);
-			if (!std::isfinite(value))
-				return false;
-			(bank == 4 ? registers.floats[index / 4][index % 4] : temps[index]) = value;
-		}
+		storeInstruction(ins, result, registers, temps);
 	}
 	return true;
 }
+
 }
 
 bool fillRegisters(const Program &program, const SetBinding &setBinding, Registers &registers)
@@ -863,6 +898,169 @@ bool fillRegisters(const Program &program, const ParamPlan &plan, const MeshEffe
 	applyPlan(program.bindings, plan.bindings, params, registers);
 	applyPlan(program.inputs, plan.inputs, params, inputs);
 	return runPreshader(program, inputs, registers);
+}
+
+std::optional<RegisterRecipe> RegisterRecipe::Build(const Program &program, const ParamPlan &plan, const MeshEffectParams &shared)
+{
+	if (plan.bindings.size() != program.bindings.size() || plan.inputs.size() != program.inputs.size())
+		return std::nullopt;
+	RegisterRecipe recipe;
+	recipe.program = &program;
+	recipe.registerExtent = plan.registerExtent;
+	recipe.inputExtent = plan.inputExtent;
+	const auto prepareBindings = [&](const std::vector<Binding> &bindings, const std::vector<ParamId> &parameters,
+		Registers &base, std::vector<BindingEntry> &member, std::bitset<1024> &memberWords) {
+		std::bitset<256> covered, varying;
+		for (std::size_t i = 0; i < bindings.size(); ++i)
+		{
+			const auto &binding = bindings[i];
+			if (binding.bank == 0 || binding.bank == 3)
+				continue;
+			const bool dynamic = instancedParam(parameters[i]);
+			for (unsigned r = binding.first; r < binding.first + binding.count; ++r)
+			{
+				if (covered[r] && (dynamic || varying[r]))
+					return false;
+				covered.set(r);
+				varying.set(r, dynamic);
+			}
+		}
+		for (std::size_t i = 0; i < bindings.size(); ++i)
+		{
+			const auto &binding = bindings[i];
+			const auto parameter = parameters[i];
+			if (binding.bank != 0 && binding.bank != 3 && instancedParam(parameter))
+			{
+				member.push_back({&binding, parameter});
+				for (unsigned word = 4 * binding.first; word < 4 * (binding.first + binding.count); ++word)
+					memberWords.set(word);
+			}
+			else
+				applyBinding(binding, [&](const Binding &entry, std::span<Register> values, std::span<int>) {
+					writeParameter(parameter, entry, shared, values);
+				}, base);
+		}
+		return true;
+	};
+
+	std::bitset<1024> memberInputs, memberOutputs, memberTemps;
+	if (!prepareBindings(program.bindings, plan.bindings, recipe.base, recipe.memberBindings, memberOutputs) ||
+		!prepareBindings(program.inputs, plan.inputs, recipe.inputs, recipe.memberInputs, memberInputs))
+		return std::nullopt;
+
+	Registers sharedOutputs = recipe.base;
+	const auto boundMemberOutputs = memberOutputs;
+	bool overwritesMemberBinding = false;
+	std::array<float, 1024> temps{};
+	for (const auto &ins : program.instructions)
+	{
+		if (!validInstruction(program, ins))
+			return std::nullopt;
+		bool dynamic = false;
+		for (unsigned j = 0; j < inputCount(ins.operation); ++j)
+		{
+			const auto [bank, offset] = ins.inputs[j];
+			if (bank == 1)
+				continue;
+			const auto &words = bank == 2 ? memberInputs : bank == 4 ? memberOutputs : memberTemps;
+			const unsigned first = offset;
+			const unsigned end = first + (j == 0 && ins.scalar ? 1 : ins.components);
+			if (bank == 2)
+				recipe.inputExtent = std::max(recipe.inputExtent, (end + 3) / 4);
+			if (bank == 4)
+				recipe.registerExtent = std::max(recipe.registerExtent, (end + 3) / 4);
+			for (unsigned word = first; word < end; ++word)
+				dynamic |= words[word];
+		}
+		auto &words = ins.output.bank == 4 ? memberOutputs : memberTemps;
+		for (unsigned c = 0; c < outputComponents(ins); ++c)
+		{
+			const auto offset = ins.output.offset + c;
+			words.set(offset, dynamic);
+			if (ins.output.bank == 4 && boundMemberOutputs[offset])
+				overwritesMemberBinding = true;
+		}
+		if (dynamic)
+		{
+			recipe.instructions.push_back({&ins, std::nullopt});
+			++recipe.memberInstructions;
+		}
+		else
+		{
+			Register result{};
+			if (!evaluateInstruction(program, ins, recipe.inputs, sharedOutputs, temps, result))
+				return std::nullopt;
+			storeInstruction(ins, result, sharedOutputs, temps);
+			recipe.instructions.push_back({&ins, result});
+		}
+	}
+	for (unsigned word = 0; word < memberOutputs.size(); ++word)
+		if (memberOutputs[word])
+			recipe.memberRegisters.set(word / 4);
+	if (!recipe.memberInstructions && !overwritesMemberBinding)
+	{
+		for (const auto &entry : recipe.instructions)
+		{
+			if (entry.instruction->output.bank != 4)
+				continue;
+			const auto offset = entry.instruction->output.offset;
+			for (unsigned c = 0; c < outputComponents(*entry.instruction); ++c)
+				recipe.base.floats[(offset + c) / 4][(offset + c) % 4] = (*entry.shared)[c];
+		}
+		recipe.instructions.clear();
+	}
+	return recipe;
+}
+
+Registers RegisterRecipe::Shared_Registers() const
+{
+	Registers registers = base;
+	for (const auto &entry : instructions)
+	{
+		const auto &ins = *entry.instruction;
+		if (entry.shared && ins.output.bank == 4)
+			for (unsigned c = 0; c < outputComponents(ins); ++c)
+			{
+				const unsigned word = ins.output.offset + c;
+				registers.floats[word / 4][word % 4] = (*entry.shared)[c];
+			}
+	}
+	return registers;
+}
+
+bool RegisterRecipe::Pack(const MeshEffectParams &member, Registers &registers) const
+{
+	const auto apply = [&](const std::vector<BindingEntry> &bindings, Registers &target) {
+		for (const auto &entry : bindings)
+			applyBinding(*entry.binding, [&](const Binding &binding, std::span<Register> values, std::span<int>) {
+				writeParameter(entry.parameter, binding, member, values);
+			}, target);
+	};
+	std::copy_n(base.floats.begin(), registerExtent, registers.floats.begin());
+	registers.booleans = base.booleans;
+	apply(memberBindings, registers);
+	if (instructions.empty())
+		return true;
+
+	static thread_local Registers memberValues;
+	std::copy_n(inputs.floats.begin(), inputExtent, memberValues.floats.begin());
+	apply(memberInputs, memberValues);
+	std::array<float, 1024> temps;
+	std::fill_n(temps.begin(), std::min<std::size_t>(program->tempWords, temps.size()), 0.0f);
+	for (const auto &entry : instructions)
+	{
+		const auto &ins = *entry.instruction;
+		if (entry.shared)
+			storeInstruction(ins, *entry.shared, registers, temps);
+		else
+		{
+			Register result;
+			if (!evaluateInstruction(*program, ins, memberValues, registers, temps, result))
+				return false;
+			storeInstruction(ins, result, registers, temps);
+		}
+	}
+	return true;
 }
 
 }

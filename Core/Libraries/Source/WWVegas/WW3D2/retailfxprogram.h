@@ -163,4 +163,33 @@ void writeBinding(const Binding &binding, const MeshEffectParams &params, std::s
 std::bitset<256> instancedRegisters(const Program &program, const ParamPlan &plan);
 bool fillRegisters(const Program &program, const ParamPlan &plan, const MeshEffectParams &params, Registers &registers);
 
+class RegisterRecipe
+{
+public:
+	static std::optional<RegisterRecipe> Build(const Program &program, const ParamPlan &plan, const MeshEffectParams &shared);
+	bool Pack(const MeshEffectParams &member, Registers &registers) const;
+	Registers Shared_Registers() const;
+	const std::bitset<256> &Member_Registers() const { return memberRegisters; }
+	unsigned Member_Instructions() const { return memberInstructions; }
+
+private:
+	struct BindingEntry
+	{
+		const Binding *binding;
+		ParamId parameter;
+	};
+	struct InstructionEntry
+	{
+		const Instruction *instruction;
+		std::optional<Register> shared;
+	};
+
+	const Program *program = nullptr;
+	Registers base, inputs;
+	std::bitset<256> memberRegisters;
+	unsigned registerExtent = 0, inputExtent = 0, memberInstructions = 0;
+	std::vector<BindingEntry> memberBindings, memberInputs;
+	std::vector<InstructionEntry> instructions;
+};
+
 }

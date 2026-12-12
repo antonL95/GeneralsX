@@ -491,6 +491,7 @@ static_assert(Render::SnapshotMaxAnisotropy == D3DTSS_MAXANISOTROPY);
 unsigned DX8Wrapper::RenderStates[Render::SnapshotRenderStates];
 unsigned DX8Wrapper::TextureStageStates[MAX_TEXTURE_STAGES][Render::SnapshotStageStates];
 Render::StateBlock DX8Wrapper::TrackedSnapshotState;
+std::uint64_t DX8Wrapper::MeshGroupStateVersion = 0;
 Render::StateSnapshots			DX8Wrapper::StateSnapshotTable;
 std::uint32_t						DX8Wrapper::CurrentStateSnapshot = Render::NoSnapshot;
 std::uint32_t DX8Wrapper::StateSnapshotGeneration = 0;
@@ -880,6 +881,8 @@ void DX8Wrapper::Track_State_Snapshot(std::size_t slot, unsigned value, bool ski
 	if (!skipHash)
 		StateSnapshotTable.Changed(slot, previous, value);
 	TrackedSnapshotState.Set(slot, value);
+	if (slot != Render::Render_State_Slot(D3DRS_AMBIENT))
+		MeshGroupStateVersion = TrackedSnapshotState.Version();
 }
 
 void DX8Wrapper::Draw_List_Label(const char *label)
@@ -1226,6 +1229,7 @@ void DX8Wrapper::Invalidate_Cached_Render_States(SnapshotInvalidation snapshot)
 	{
 		const bool deviceReset = snapshot == SnapshotInvalidation::DeviceReset;
 		StateSnapshotTable.Discard_Live(TrackedSnapshotState, deviceReset);
+		MeshGroupStateVersion = TrackedSnapshotState.Version();
 		if (deviceReset)
 			++StateSnapshotGeneration;
 	}

@@ -184,6 +184,7 @@ set(GAMEENGINEDEVICE_SRC
     Source/W3DDevice/GameClient/RetailEffectCapture.cpp
     Source/W3DDevice/GameClient/RetailShaderDump.cpp
     Source/W3DDevice/GameClient/RetailEffectDraw.cpp
+    Source/W3DDevice/GameClient/RetailMeshRecipe.cpp
     Source/W3DDevice/GameClient/W3DRetailTerrain.cpp
     Source/W3DDevice/GameClient/W3DRetailNormalMapped.cpp
     Source/W3DDevice/GameClient/RetailShadowLayerSpec.cpp
