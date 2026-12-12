@@ -1,6 +1,9 @@
 #include "RenderInstanceScene.h"
 
 #include "RenderSkinGeometry.h"
+#include "RenderSortBatches.h"
+
+#include <random>
 
 namespace
 {
@@ -213,6 +216,96 @@ TEST(RenderInstanceBatches, TwoPassesOfASkinnedMeshHaveEqualDepth)
 	}
 	EXPECT_GT(covered, 0u);
 	EXPECT_EQ(twice.counters.draws, 3u);
+}
+
+TEST(RenderSortBatchesDevice, JoinedPictureEqualsTheStrictPicture)
+{
+	Scene scene;
+	const auto createShader = [&](const char *source, ShaderStage stage) {
+		std::string error;
+		const auto words = RetailShader::spirvFromGlsl(source, stage == ShaderStage::Pixel, error);
+		EXPECT_TRUE(words) << error;
+		if (!words)
+			return Program{};
+		ShaderDesc desc;
+		desc.stage = stage;
+		desc.spirv = words->data();
+		desc.spirvWords = words->size();
+		const auto shader = scene.device->Create_Shader(desc, &error);
+		EXPECT_TRUE(shader) << error;
+		return Program{shader, {}};
+	};
+	const auto vertex = createShader(R"(#version 450
+layout(location = 0) in vec3 point;
+layout(location = 0) out vec4 tint;
+layout(std430, set = 0, binding = 37) readonly buffer InstanceRecords { vec4 records[]; };
+void main() {
+	vec4 rectangle = records[2 * gl_InstanceIndex];
+	gl_Position = vec4(rectangle.xy + point.xy * rectangle.zw, 0.25, 1.0);
+	tint = records[2 * gl_InstanceIndex + 1];
+}
+)", ShaderStage::Vertex);
+	const auto pixel = createShader(R"(#version 450
+layout(location = 0) in vec4 tint;
+layout(location = 0) out vec4 color;
+void main() { color = tint; }
+)", ShaderStage::Pixel);
+	ASSERT_TRUE(vertex.shader);
+	ASSERT_TRUE(pixel.shader);
+	const auto pipeline = scene.Pipeline(vertex, pixel, {false, {}, true});
+	ASSERT_TRUE(pipeline);
+	const std::array<Position, 4> corners{{{0, 0, 0}, {1, 0, 0}, {1, 1, 0}, {0, 1, 0}}};
+	const std::array<std::uint16_t, 6> indices{0, 1, 2, 0, 2, 3};
+	StaticMesh geometry;
+	geometry.vertices = scene.device->Create_Buffer({BufferUsage::Vertex, sizeof(corners), corners.data()});
+	geometry.indices = scene.device->Create_Buffer({BufferUsage::Index, sizeof(indices), indices.data()});
+	geometry.indexCount = indices.size();
+	const std::array<StaticMesh, 5> meshes{geometry, geometry, geometry, geometry, geometry};
+
+	std::mt19937 random(3517);
+	std::array<std::array<float, 8>, 200> records;
+	std::array<SortNode, records.size()> nodes;
+	for (std::uint32_t i = 0; i < nodes.size(); ++i)
+	{
+		const auto width = static_cast<std::uint32_t>(1 + random() % 5);
+		const auto height = static_cast<std::uint32_t>(1 + random() % 3);
+		const auto x = static_cast<std::int32_t>(random() % (Width - width + 1));
+		const auto y = static_cast<std::int32_t>(random() % (Height - height + 1));
+		nodes[i] = {float(i), static_cast<std::uint32_t>(random() % meshes.size()), {x, y, width, height}, i};
+		records[i] = {2.0f * x / Width - 1.0f, 1.0f - 2.0f * y / Height,
+			2.0f * width / Width, -2.0f * height / Height, float(random() % 101) / 100.0f,
+			float(random() % 101) / 100.0f, float(random() % 101) / 100.0f, 0.4f};
+	}
+
+	const auto draw = [&](std::span<const SortBatch> queue) {
+		InstanceBatches batches;
+		scene.Begin();
+		for (const auto &batch : queue)
+		{
+			for (const auto payload : batch.payloads)
+			{
+				InstanceDraw instance;
+				instance.state.pipeline = pipeline;
+				instance.state.viewport = {0, 0, float(Width), float(Height)};
+				instance.mesh = &meshes[batch.key];
+				instance.indexCount = geometry.indexCount;
+				instance.vertexInstance = records[payload];
+				EXPECT_TRUE(batches.Append(instance));
+			}
+			EXPECT_TRUE(batches.Flush(*scene.device, {}));
+		}
+		return Result{batches.Counters(), scene.End()};
+	};
+	std::vector<SortBatch> strict;
+	for (const auto &node : nodes)
+		strict.push_back({node.key, {node.payload}});
+	const auto reference = draw(strict);
+	const auto joined = draw(Join_Sorted(nodes, Width, Height));
+	EXPECT_EQ(reference.counters.draws, nodes.size());
+	EXPECT_EQ(joined.counters.instances, nodes.size());
+	EXPECT_LT(joined.counters.draws, reference.counters.draws);
+	EXPECT_EQ(joined.pixels, reference.pixels);
+	EXPECT_TRUE(Anything_Drawn(joined.pixels, Width / 2));
 }
 
 }
