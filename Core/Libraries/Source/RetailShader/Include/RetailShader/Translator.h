@@ -44,6 +44,10 @@ constexpr unsigned glslPixelInstanceBinding = 35;
 constexpr unsigned glslVertexStorageBinding = 36;
 constexpr unsigned glslStorageSlotCount = 2;
 constexpr unsigned glslPixelStorageBinding = glslVertexStorageBinding + glslStorageSlotCount;
+constexpr unsigned glslPaletteBinding = glslVertexStorageBinding;
+constexpr unsigned instanceStorageBinding(bool pixel) { return (pixel ? glslPixelStorageBinding : glslVertexStorageBinding) + 1; }
+constexpr unsigned skinFirstLocation = 10;
+constexpr unsigned skinLocationCount = 6;
 constexpr unsigned mslStorageBuffer = 3;
 constexpr uint32_t defaultInstanceBlockRegisters = 1024;
 
@@ -137,8 +141,10 @@ struct InstanceRegisters
 	std::bitset<floatConstantCount> floats;
 	uint32_t blockRegisters = defaultInstanceBlockRegisters;
 	bool forwardIndex = false;
+	bool skinned = false;
+	bool storage = false;
 
-	bool requested() const { return floats.any() || forwardIndex; }
+	bool requested() const { return floats.any() || forwardIndex || skinned; }
 };
 
 struct Options
@@ -190,11 +196,15 @@ struct Interface
 	std::bitset<floatConstantCount> instanceRegisters;
 	uint32_t instanceSlots = 0;
 	bool instanceIndex = false;
+	bool skinned = false;
+	bool instanceStorage = false;
 	std::string instanceRefusal;
+
+	uint32_t instanceRecordSlots() const { return instanceSlots + skinned; }
 
 	uint32_t instanceSlot(uint32_t reg) const
 	{
-		return static_cast<uint32_t>((instanceRegisters << (floatConstantCount - reg)).count());
+		return static_cast<uint32_t>((instanceRegisters << (floatConstantCount - reg)).count()) + skinned;
 	}
 
 	std::vector<std::pair<uint32_t, uint32_t>> instanceRanges() const

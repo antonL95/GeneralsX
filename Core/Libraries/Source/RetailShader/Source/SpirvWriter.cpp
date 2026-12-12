@@ -196,14 +196,19 @@ private:
 		if (!m_interface.instanceIndex)
 			return;
 		const bool input = m_shader.pixel;
-		const Id type = input ? m_uint : m_vec4;
-		const StorageClass storage = StorageClass::Input;
-		m_instanceInput = m_module.globalVariable(m_module.typePointer(storage, type), storage);
-		m_module.decorate(m_instanceInput, Decoration::Location,
-			{input ? instanceVaryingLocation : instanceIndexLocation});
-		if (input)
-			m_module.decorate(m_instanceInput, Decoration::Flat);
-		m_interfaceIds.push_back(m_instanceInput);
+		if (!input && m_interface.instanceStorage)
+			m_instanceInput = instanceInput(m_interfaceIds);
+		else
+		{
+			const Id type = input ? m_uint : m_vec4;
+			const StorageClass storage = StorageClass::Input;
+			m_instanceInput = m_module.globalVariable(m_module.typePointer(storage, type), storage);
+			m_module.decorate(m_instanceInput, Decoration::Location,
+				{input ? instanceVaryingLocation : instanceIndexLocation});
+			if (input)
+				m_module.decorate(m_instanceInput, Decoration::Flat);
+			m_interfaceIds.push_back(m_instanceInput);
+		}
 		if (!input && m_options.instance.forwardIndex)
 		{
 			m_instanceOutput =
@@ -212,21 +217,23 @@ private:
 			m_module.decorate(m_instanceOutput, Decoration::Flat);
 			m_interfaceIds.push_back(m_instanceOutput);
 		}
-		if (m_interface.instanceSlots)
-			instanceBlock(m_shader.pixel, m_options.instance.blockRegisters);
+		if (m_interface.instanceRecordSlots())
+			instanceBlock(m_shader.pixel, m_options.instance.blockRegisters, m_interface.instanceStorage);
+		if (m_interface.skinned)
+			skinInterface(m_interfaceIds);
+	}
+
+	Id readInstance()
+	{
+		return m_shader.pixel || m_interface.instanceStorage ? load(m_instanceInput, m_uint) :
+			m_module.op(Op::ConvertFToU, m_uint, {component(load(m_instanceInput, m_vec4), 0)});
 	}
 
 	void loadInstance()
 	{
 		if (!m_instanceInput)
 			return;
-		if (m_shader.pixel)
-		{
-			m_instanceIndex = load(m_instanceInput, m_uint);
-			return;
-		}
-		m_instanceIndex =
-			m_module.op(Op::ConvertFToU, m_uint, {component(load(m_instanceInput, m_vec4), 0)});
+		m_instanceIndex = readInstance();
 		if (m_instanceOutput)
 			store(m_instanceOutput, m_instanceIndex);
 	}
@@ -290,7 +297,15 @@ private:
 	void vertexLocals()
 	{
 		for (const auto &[reg, id] : m_inputIds)
-			m_inputCopies[reg] = localVec4(load(id, m_vec4));
+		{
+			Id input = load(id, m_vec4);
+			if (m_interface.skinned)
+			{
+				const auto &slot = m_inputs.at(reg);
+				input = skinInput(input, slot.usage, slot.index, m_instanceIndex, m_interface.instanceRecordSlots());
+			}
+			m_inputCopies[reg] = localVec4(input);
+		}
 		const Id zero4 = splatConstant(0.0f);
 		for (unsigned i = 0; i < m_temps; ++i)
 			m_tempIds.push_back(localVec4(zero4));
@@ -388,9 +403,8 @@ private:
 		m_module.label(taken);
 		const Id offset = m_module.op(Op::IAdd, m_int,
 			{index, intConstant(static_cast<int32_t>(m_interface.instanceSlot(first)) - static_cast<int32_t>(first))});
-		const Id instance =
-			m_module.op(Op::ConvertFToU, m_uint, {component(load(m_instanceInput, m_vec4), 0)});
-		const Id start = m_module.op(Op::IMul, m_uint, {instance, m_module.constantUint(m_interface.instanceSlots)});
+		const Id instance = readInstance();
+		const Id start = m_module.op(Op::IMul, m_uint, {instance, m_module.constantUint(m_interface.instanceRecordSlots())});
 		const Id element = m_module.op(Op::IAdd, m_uint, {start, m_module.op(Op::Bitcast, m_uint, {offset})});
 		m_module.opVoid(Op::ReturnValue,
 			{load(m_module.op(Op::AccessChain, m_uniformVec4, {m_instance, intConstant(0), element}), m_vec4)});
@@ -416,7 +430,7 @@ private:
 				if (def != m_floatDefs.end())
 					value = literal(def->second);
 				else if (index < floatConstantCount && m_interface.instanceRegisters.test(index))
-					value = instanceRegister(m_instanceIndex, m_interface.instanceSlots, m_interface.instanceSlot(index));
+					value = instanceRegister(m_instanceIndex, m_interface.instanceRecordSlots(), m_interface.instanceSlot(index));
 				else
 					value = uniformRegister(m_memberC, intConstant(static_cast<int32_t>(index)));
 				if (legacyPixel())

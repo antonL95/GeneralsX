@@ -178,10 +178,12 @@ private:
 				"#define CONSTANTS int unusedConstants\n#define PASS_CONSTANTS 0\n"
 				"#define dfdx_ dFdx\n#define dfdy_ dFdy\n#define float4_cast(x) vec4(x)\n") +
 			Glsl::uniformBlock(m_shader.pixel, m_interface.floatConstantsUsed, m_interface.intConstantsUsed, clipPlanes());
-		if (m_interface.instanceSlots)
-			result += Glsl::instanceBlock(m_shader.pixel, m_options.instance.blockRegisters);
+		if (m_interface.instanceRecordSlots())
+			result += Glsl::instanceBlock(m_shader.pixel, m_options.instance.blockRegisters, m_interface.instanceStorage);
 		if (m_interface.instanceIndex && !m_shader.pixel)
 			result += "uint gx_instance;\n";
+		if (m_interface.skinned)
+			result += Glsl::skinInputs() + Glsl::skinFunction(m_interface.instanceRecordSlots());
 		result +=
 			"float d_mul1(float a, float b) { return (a == 0.0 || b == 0.0) ? 0.0 : a * b; }\n"
 			"float4 d_mul(float4 a, float4 b) { return float4(d_mul1(a.x, b.x), d_mul1(a.y, b.y), d_mul1(a.z, b.z),"
@@ -225,7 +227,7 @@ private:
 			{
 				const int offset = static_cast<int>(m_interface.instanceSlot(first)) - static_cast<int>(first);
 				result += "\tif (i >= " + text(first) + " && i <= " + text(last) + ") return I.regs[gx_instance * " +
-					text(m_interface.instanceSlots) + "u + uint(i + " + std::to_string(offset) + ")];\n";
+					text(m_interface.instanceRecordSlots()) + "u + uint(i + " + std::to_string(offset) + ")];\n";
 			}
 			result += "\treturn U.c[i];\n}\n";
 		}
@@ -357,7 +359,7 @@ private:
 		const std::string position = positionValue();
 		const std::string fix = "\tfloat4 p = " + position + ";\n";
 		std::string result = vertexInputs();
-		if (m_interface.instanceIndex)
+		if (m_interface.instanceIndex && !m_interface.instanceStorage)
 			result += "layout(location = " + text(instanceIndexLocation) + ") in vec4 in_v" + text(instanceIndexLocation) +
 				";\n";
 		if (m_interface.instanceIndex && m_options.instance.forwardIndex)
@@ -368,10 +370,15 @@ private:
 		for (const auto &[location, value] : outputs)
 			result += "layout(location = " + text(location) + ") out vec4 out_l" + text(location) + ";\n";
 		result += "void main()\n{\n";
-		for (const auto &[reg, slot] : m_inputs)
-			result += "\tvec4 v" + text(reg) + " = in_v" + text(reg) + ";\n";
 		if (m_interface.instanceIndex)
-			result += "\tgx_instance = uint(in_v" + text(instanceIndexLocation) + ".x);\n";
+			result += m_interface.instanceStorage ? "\tgx_instance = uint(gl_InstanceIndex);\n" :
+				"\tgx_instance = uint(in_v" + text(instanceIndexLocation) + ".x);\n";
+		for (const auto &[reg, slot] : m_inputs)
+		{
+			const std::string input = "in_v" + text(reg);
+			result += "\tvec4 v" + text(reg) + " = " +
+				(m_interface.skinned ? Glsl::skinInput(input, slot.usage, slot.index) : input) + ";\n";
+		}
 		if (m_interface.instanceIndex && m_options.instance.forwardIndex)
 			result += "\tout_instance = gx_instance;\n";
 		result += declarations() + body + fix + "\tgl_Position = p;\n";
@@ -479,7 +486,7 @@ private:
 				const auto def = m_floatDefs.find(index);
 				std::string value = def != m_floatDefs.end() ? literal4(def->second) :
 					index < floatConstantCount && m_interface.instanceRegisters.test(index) ?
-						"I.regs[gx_instance * " + text(m_interface.instanceSlots) + "u + " +
+						"I.regs[gx_instance * " + text(m_interface.instanceRecordSlots()) + "u + " +
 							text(m_interface.instanceSlot(index)) + "u]" :
 						"U.c[" + n + "]";
 				if (legacyPixel())

@@ -28,6 +28,7 @@ enum class Op : uint16_t
 	TypeImage = 25,
 	TypeSampledImage = 27,
 	TypeArray = 28,
+	TypeRuntimeArray = 29,
 	TypeStruct = 30,
 	TypePointer = 32,
 	TypeFunction = 33,
@@ -129,10 +130,12 @@ enum class StorageClass : uint32_t
 enum class Decoration : uint32_t
 {
 	Block = 2,
+	BufferBlock = 3,
 	ArrayStride = 6,
 	BuiltIn = 11,
 	Flat = 14,
 	Invariant = 18,
+	NonWritable = 24,
 	Location = 30,
 	Binding = 33,
 	DescriptorSet = 34,
@@ -148,7 +151,8 @@ enum class BuiltIn : uint32_t
 	FragCoord = 15,
 	FrontFacing = 17,
 	FragDepth = 22,
-	VertexIndex = 42
+	VertexIndex = 42,
+	InstanceIndex = 43
 };
 
 enum class Dim : uint32_t
@@ -198,6 +202,7 @@ public:
 	Id typeFloat();
 	Id typeVector(Id component, uint32_t count);
 	Id typeArray(Id element, uint32_t length);
+	Id typeRuntimeArray(Id element);
 	Id typeStruct(const std::vector<Id> &members);
 	Id typePointer(StorageClass storage, Id pointee);
 	Id typeFunction(Id result, const std::vector<Id> &parameters);

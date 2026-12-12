@@ -16,7 +16,7 @@
 namespace RetailShader
 {
 
-constexpr uint32_t translatorVersion = 4;
+constexpr uint32_t translatorVersion = 5;
 constexpr std::uintmax_t cacheFileLimit = 64u << 20;
 
 enum class SaveResult

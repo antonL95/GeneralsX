@@ -19,11 +19,56 @@ std::string uniformBlock(bool pixel, uint32_t floatRegisters, uint32_t intRegist
 		(clipPlanes ? " vec4 clipPlanes[" + std::to_string(clipPlaneSlots) + "];" : std::string()) + " } U;\n";
 }
 
-std::string instanceBlock(bool pixel, uint32_t registers)
+std::string instanceBlock(bool pixel, uint32_t registers, bool storage)
 {
+	if (storage)
+		return "layout(std430, set = 0, binding = " + std::to_string(instanceStorageBinding(pixel)) +
+			") readonly buffer Instances { vec4 regs[]; } I;\n";
 	return "layout(std140, set = 0, binding = " +
 		std::to_string(pixel ? glslPixelInstanceBinding : glslVertexInstanceBinding) + ") uniform Instances { vec4 regs[" +
 		std::to_string(registers) + "]; } I;\n";
+}
+
+std::string skinInputs()
+{
+	std::string source;
+	for (unsigned i = 0; i < skinLocationCount; ++i)
+		source += "layout(location = " + std::to_string(skinFirstLocation + i) + ") in vec4 gx_skin_" + std::to_string(i) + ";\n";
+	return source;
+}
+
+std::string skinFunction(uint32_t recordSlots)
+{
+	return "layout(std430, set = 0, binding = " + std::to_string(glslPaletteBinding) +
+		") readonly buffer BonePalette { vec4 rows[]; } gx_bones;\n"
+		"vec3 gx_transform(uint bone, vec4 v) {\n"
+		"  uint row = bone * 3u;\n"
+		"  return vec3(dot(gx_bones.rows[row], v), dot(gx_bones.rows[row + 1u], v), dot(gx_bones.rows[row + 2u], v));\n"
+		"}\n"
+		"vec4 gx_skin(vec4 a, vec3 b, bool point) {\n"
+		"  uint palette = floatBitsToUint(I.regs[gx_instance * " + std::to_string(recordSlots) + "u].x);\n"
+		"  float w = point ? 1.0 : 0.0;\n"
+		"  vec3 p = gx_transform(palette + uint(gx_skin_4.x), vec4(a.xyz, w));\n"
+		"  if (gx_skin_5.y != 0.0) {\n"
+		"    p = p * gx_skin_5.x + gx_transform(palette + uint(gx_skin_4.y), vec4(b, w)) * gx_skin_5.y;\n"
+		"    if (!point && dot(p, p) > 0.0) p = normalize(p);\n"
+		"  }\n"
+		"  return vec4(p, a.w);\n"
+		"}\n";
+}
+
+std::string skinInput(const std::string &value, uint32_t usage, uint32_t usageIndex)
+{
+	if (usageIndex != 0)
+		return value;
+	switch (usage)
+	{
+		case UsagePosition: return "gx_skin(" + value + ", gx_skin_0.xyz, true)";
+		case UsageNormal: return "gx_skin(" + value + ", gx_skin_1.xyz, false)";
+		case UsageTangent: return "gx_skin(" + value + ", gx_skin_2.xyz, false)";
+		case UsageBinormal: return "gx_skin(" + value + ", gx_skin_3.xyz, false)";
+		default: return value;
+	}
 }
 
 std::string clipDistanceOutput()

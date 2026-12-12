@@ -113,19 +113,102 @@ protected:
 		m_uniformVec4 = m_module.typePointer(StorageClass::Uniform, m_vec4);
 	}
 
-	void instanceBlock(bool pixel, uint32_t registers)
+	Id vectorBlock(uint32_t binding, uint32_t registers, bool storage)
 	{
-		const Id type = m_module.typeArray(m_vec4, registers);
+		const Id type = storage ? m_module.typeRuntimeArray(m_vec4) : m_module.typeArray(m_vec4, registers);
 		if (m_strided.insert(type).second)
 			m_module.decorate(type, Decoration::ArrayStride, {uniformRegisterBytes});
 		const Id block = m_module.typeStruct({type});
-		m_module.decorate(block, Decoration::Block);
+		m_module.decorate(block, storage ? Decoration::BufferBlock : Decoration::Block);
 		m_module.memberDecorate(block, 0, Decoration::Offset, {0});
-		m_instance = m_module.globalVariable(m_module.typePointer(StorageClass::Uniform, block), StorageClass::Uniform);
-		m_module.decorate(m_instance, Decoration::DescriptorSet, {0});
-		m_module.decorate(m_instance, Decoration::Binding,
-			{pixel ? glslPixelInstanceBinding : glslVertexInstanceBinding});
+		if (storage)
+			m_module.memberDecorate(block, 0, Decoration::NonWritable);
+		const Id buffer = m_module.globalVariable(m_module.typePointer(StorageClass::Uniform, block), StorageClass::Uniform);
+		m_module.decorate(buffer, Decoration::DescriptorSet, {0});
+		m_module.decorate(buffer, Decoration::Binding, {binding});
 		m_uniformVec4 = m_module.typePointer(StorageClass::Uniform, m_vec4);
+		return buffer;
+	}
+
+	void instanceBlock(bool pixel, uint32_t registers, bool storage = false)
+	{
+		const uint32_t binding = storage ? instanceStorageBinding(pixel) :
+			pixel ? glslPixelInstanceBinding : glslVertexInstanceBinding;
+		m_instance = vectorBlock(binding, registers, storage);
+	}
+
+	Id instanceInput(std::vector<Id> &interfaceIds)
+	{
+		const Id input = m_module.globalVariable(m_module.typePointer(StorageClass::Input, m_uint), StorageClass::Input);
+		m_module.decorate(input, Decoration::BuiltIn, {static_cast<uint32_t>(BuiltIn::InstanceIndex)});
+		interfaceIds.push_back(input);
+		return input;
+	}
+
+	void skinInterface(std::vector<Id> &interfaceIds)
+	{
+		const Id pointer = m_module.typePointer(StorageClass::Input, m_vec4);
+		for (unsigned i = 0; i < m_skinInputs.size(); ++i)
+		{
+			const Id input = m_module.globalVariable(pointer, StorageClass::Input);
+			m_module.decorate(input, Decoration::Location, {skinFirstLocation + i});
+			m_skinInputs[i] = input;
+			interfaceIds.push_back(input);
+		}
+		m_palette = vectorBlock(glslPaletteBinding, 0, true);
+	}
+
+	Id skinInput(Id input, uint32_t usage, uint32_t index, Id instance, uint32_t slots)
+	{
+		if (index != 0)
+			return input;
+		unsigned secondary;
+		switch (usage)
+		{
+			case UsagePosition: secondary = 0; break;
+			case UsageNormal: secondary = 1; break;
+			case UsageTangent: secondary = 2; break;
+			case UsageBinormal: secondary = 3; break;
+			default: return input;
+		}
+
+		const bool point = usage == UsagePosition;
+		const Id palette = m_module.op(Op::Bitcast, m_uint, {component(instanceRegister(instance, slots, 0), 0)});
+		const Id bones = load(m_skinInputs[4], m_vec4);
+		const Id weights = load(m_skinInputs[5], m_vec4);
+		const Id weight1 = component(weights, 1);
+		const Id value0 = skinTransform(input, palette, component(bones, 0), point);
+		const Id value1 = skinTransform(load(m_skinInputs[secondary], m_vec4), palette, component(bones, 1), point);
+		const Id weighted0 = m_module.op(Op::VectorTimesScalar, m_vec4, {value0, component(weights, 0)});
+		const Id weighted1 = m_module.op(Op::VectorTimesScalar, m_vec4, {value1, weight1});
+		Id blended = m_module.op(Op::FAdd, m_vec4, {weighted0, weighted1});
+		if (!point)
+		{
+			const Id lengthSquared = m_module.op(Op::Dot, m_float, {blended, blended});
+			const Id positive = m_module.op(Op::FOrdGreaterThan, m_bool, {lengthSquared, floatConstant(0)});
+			const Id length = m_module.op(Op::Select, m_float, {positive, lengthSquared, floatConstant(1)});
+			const Id inverse = ext(Glsl450::InverseSqrt, m_float, {length});
+			blended = m_module.op(Op::VectorTimesScalar, m_vec4, {blended, inverse});
+		}
+		const Id blend = m_module.op(Op::FUnordNotEqual, m_bool, {weight1, floatConstant(0)});
+		const Id mask = m_module.op(Op::CompositeConstruct, m_bvec4, {blend, blend, blend, blend});
+		const Id result = m_module.op(Op::Select, m_vec4, {mask, blended, value0});
+		return m_module.op(Op::CompositeInsert, m_vec4, {component(input, 3), result, 3});
+	}
+
+	Id skinTransform(Id value, Id palette, Id boneNumber, bool point)
+	{
+		const Id bone = m_module.op(Op::IAdd, m_uint, {palette, m_module.op(Op::ConvertFToU, m_uint, {boneNumber})});
+		const Id start = m_module.op(Op::IMul, m_uint, {bone, m_module.constantUint(3)});
+		const Id input = m_module.op(Op::CompositeInsert, m_vec4, {floatConstant(point ? 1 : 0), value, 3});
+		std::array<Id, 3> axis{};
+		for (unsigned i = 0; i < axis.size(); ++i)
+		{
+			const Id index = m_module.op(Op::IAdd, m_uint, {start, m_module.constantUint(i)});
+			const Id row = load(m_module.op(Op::AccessChain, m_uniformVec4, {m_palette, intConstant(0), index}), m_vec4);
+			axis[i] = m_module.op(Op::Dot, m_float, {row, input});
+		}
+		return vec4(axis[0], axis[1], axis[2], floatConstant(0));
 	}
 
 	Id instanceRegister(Id instance, uint32_t slots, uint32_t slot)
@@ -282,6 +365,8 @@ protected:
 	Id m_functionVec4 = 0, m_functionFloat = 0, m_functionIvec4 = 0, m_uniformVec4 = 0;
 	Id m_uniform = 0;
 	Id m_instance = 0;
+	Id m_palette = 0;
+	std::array<Id, skinLocationCount> m_skinInputs{};
 	uint32_t m_memberC = 0, m_memberI = 0, m_memberB = 0, m_memberFixed = 0;
 	uint32_t m_memberBumpMatrix = 0, m_memberBumpLuminance = 0, m_memberClip = 0;
 	std::set<Id> m_strided;
