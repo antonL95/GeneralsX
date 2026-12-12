@@ -11,6 +11,11 @@ class SpecialPowerTemplate;
 class AsciiString;
 class Xfer;
 
+namespace RetailRegistryDump
+{
+class Writer;
+}
+
 namespace ExperienceLevelStore
 {
 struct PendingLevel
@@ -58,4 +63,5 @@ void resetMapScalars();
 Bool scalarsOverridden();
 void xferPendingLevels(Xfer* xfer);
 const SelectionDecal* findSelectionDecal(const Object& object);
+void dumpRegistry(RetailRegistryDump::Writer& writer);
 }

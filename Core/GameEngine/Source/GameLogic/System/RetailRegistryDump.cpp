@@ -1,6 +1,8 @@
 #include "Common/RetailRegistryDump.h"
 
 #include <algorithm>
+#include <cmath>
+#include <cstdio>
 #include <cstdlib>
 #include <unordered_map>
 
@@ -26,6 +28,35 @@ DecodedField decodeIndex(int value, const void* userData)
 				return { names[index] };
 	return unresolvedEnum(value);
 }
+
+std::string joined(const std::vector<std::string>& names, char separator)
+{
+	std::string text;
+	for (const std::string& name : names)
+	{
+		if (!text.empty())
+			text += separator;
+		text += name;
+	}
+	return text;
+}
+}
+
+std::string formatReal(double value)
+{
+	if (value == 0.0)
+		return "0";
+	const double rounded = std::round(value * 1e6) / 1e6;
+	if (std::fabs(rounded - std::round(rounded)) < 1e-6)
+		return std::to_string(static_cast<long long>(std::llround(rounded)));
+	char buffer[64];
+	std::snprintf(buffer, sizeof buffer, "%.6f", rounded);
+	std::string text = buffer;
+	while (!text.empty() && text.back() == '0')
+		text.pop_back();
+	if (!text.empty() && text.back() == '.')
+		text.pop_back();
+	return text;
 }
 
 DecodedField unresolvedEnum(int value)
@@ -108,6 +139,62 @@ void Writer::scriptTemplate(const std::string& store, const std::string& interna
 	row(store, internalName, "", "UIName", "astr", uiName, "");
 	row(store, internalName, "", "UIName2", "astr", uiName2, "");
 	row(store, internalName, "", "HelpText", "astr", helpText, "");
+}
+
+void Writer::locomotorSet(const std::string& entry, const std::string& pathPrefix, const LocomotorSetValues& values)
+{
+	const std::string path = (pathPrefix.empty() ? std::string() : pathPrefix + ":") + "locomotor:" + values.set;
+	row("Object", entry, path, "Locomotor", "astr", values.locomotor, "");
+	row("Object", entry, path, "Speed", "real", formatReal(values.speed), "");
+}
+
+void Writer::experienceLevel(const ExperienceLevelValues& values)
+{
+	const std::string decal = "sub:SelectionDecal:0";
+	const auto field = [this, &values](const std::string& path, const char* name, const char* kind, const std::string& value) {
+		row("ExperienceLevel", values.name, path, name, kind, value, "");
+	};
+	const auto integer = [&field](const std::string& path, const char* name, const char* kind, int value) {
+		field(path, name, kind, std::to_string(value));
+	};
+	const auto real = [&field](const std::string& path, const char* name, const char* kind, float value) {
+		field(path, name, kind, formatReal(value));
+	};
+	const auto flag = [&integer](const char* name, bool value) {
+		integer("", name, "bool", value ? 1 : 0);
+	};
+	integer("", "RequiredExperience", "int", values.requiredExperience);
+	integer("", "ExperienceAward", "int", values.experienceAward);
+	integer("", "ExperienceAwardOwnGuysDie", "int", values.experienceAwardOwnGuysDie);
+	field("", "TargetNames", "list_of:astr", joined(values.targetNames, ';'));
+	field("", "AttributeModifiers", "list_of:astr", joined(values.attributeModifiers, ';'));
+	field("", "LevelUpOCL", "name_ref:ObjectCreationList", values.levelUpOcl.empty() ? "<null>" : values.levelUpOcl);
+	if (!values.upgrades.empty())
+		field("", "Upgrades", "inline_struct:experience_level", joined(values.upgrades, ' '));
+	if (!values.levelUpFx.empty())
+		field("", "LevelUpFx", "unmapped", values.levelUpFx);
+	field("", "ModelConditionState", "bitflags:ModelCondition", joined(values.modelConditions, ' '));
+	flag("ShowLevelUpTint", values.showLevelUpTint);
+	field("", "LevelUpTintColor", "inline_struct:rgb_color", formatReal(values.tintColor[0]) + "," + formatReal(values.tintColor[1]) + "," + formatReal(values.tintColor[2]));
+	integer("", "LevelUpTintPreColorTime", "int", values.tintPreColorTime);
+	integer("", "LevelUpTintPostColorTime", "int", values.tintPostColorTime);
+	integer("", "LevelUpTintSustainColorTime", "int", values.tintSustainColorTime);
+	real("", "LevelUpTintFrequency", "real", values.tintFrequency);
+	real("", "LevelUpTintAmplitude", "real", values.tintAmplitude);
+	integer("", "Rank", "int", values.rank);
+	flag("InformUpdateModule", values.informUpdateModule);
+	field("", "EmotionType", "enum:EmotionType", values.emotionType.empty() ? "-1" : values.emotionType);
+	flag("SinglePlayerOnly", values.singlePlayerOnly);
+	flag("MultiPlayerOnly", values.multiPlayerOnly);
+	field(decal, "Texture", "astr", values.decalTexture);
+	field(decal, "Texture2", "astr", values.decalTexture2);
+	field(decal, "Style", "bitflags:user", values.decalStyle);
+	real(decal, "OpacityMin", "percent", values.decalOpacityMin);
+	real(decal, "OpacityMax", "percent", values.decalOpacityMax);
+	real(decal, "OpacityThrobTime", "real", values.decalOpacityThrobTime);
+	real(decal, "MaxRadius", "real", values.decalMaxRadius);
+	real(decal, "MinRadius", "real", values.decalMinRadius);
+	integer(decal, "MaxSelectedUnits", "uint", values.decalMaxSelectedUnits);
 }
 
 const ParserInfo* Writer::findParser(const void* proc) const

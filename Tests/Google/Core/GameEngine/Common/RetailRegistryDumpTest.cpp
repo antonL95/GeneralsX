@@ -344,3 +344,41 @@ TEST(RetailRegistryDump, ScriptTemplateWritesTheFourNameRowsOfTheOriginal)
 	EXPECT_EQ(writer.rows(), 4u);
 	std::fclose(file);
 }
+
+TEST(RetailRegistryDump, LocomotorSetWritesTheNameAndSpeedRowsOfTheOriginal)
+{
+	std::FILE* file = std::tmpfile();
+	ASSERT_NE(file, nullptr);
+	RetailRegistryDump::Writer writer(file, kParsers, sizeof kParsers / sizeof kParsers[0]);
+	writer.locomotorSet("Soldier", "", { "SET_NORMAL", "FootLocomotor", 45.5f });
+	writer.locomotorSet("Soldier", "override:0", { "SET_PANIC", "RunLocomotor", 60.0f });
+	const std::string expected =
+		"Object\tSoldier\tlocomotor:SET_NORMAL\tLocomotor\tastr\tFootLocomotor\tours\t\t\n"
+		"Object\tSoldier\tlocomotor:SET_NORMAL\tSpeed\treal\t45.5\tours\t\t\n"
+		"Object\tSoldier\toverride:0:locomotor:SET_PANIC\tLocomotor\tastr\tRunLocomotor\tours\t\t\n"
+		"Object\tSoldier\toverride:0:locomotor:SET_PANIC\tSpeed\treal\t60\tours\t\t\n";
+	EXPECT_EQ(dumpToString(writer, file), expected);
+	std::fclose(file);
+}
+
+TEST(RetailRegistryDump, ExperienceLevelJoinsListsAndOmitsEmptyUpgradesAndEffects)
+{
+	std::FILE* file = std::tmpfile();
+	ASSERT_NE(file, nullptr);
+	RetailRegistryDump::Writer writer(file, kParsers, sizeof kParsers / sizeof kParsers[0]);
+	RetailRegistryDump::ExperienceLevelValues level;
+	level.name = "Level1";
+	level.targetNames = { "A", "B" };
+	level.tintColor[0] = 1.0f;
+	level.decalOpacityMin = 0.8f;
+	writer.experienceLevel(level);
+	const std::string text = dumpToString(writer, file);
+	EXPECT_NE(text.find("ExperienceLevel\tLevel1\t\tTargetNames\tlist_of:astr\tA;B\t"), std::string::npos);
+	EXPECT_NE(text.find("ExperienceLevel\tLevel1\t\tLevelUpOCL\tname_ref:ObjectCreationList\t<null>\t"), std::string::npos);
+	EXPECT_NE(text.find("ExperienceLevel\tLevel1\t\tEmotionType\tenum:EmotionType\t-1\t"), std::string::npos);
+	EXPECT_NE(text.find("ExperienceLevel\tLevel1\t\tLevelUpTintColor\tinline_struct:rgb_color\t1,0,0\t"), std::string::npos);
+	EXPECT_NE(text.find("ExperienceLevel\tLevel1\tsub:SelectionDecal:0\tOpacityMin\tpercent\t0.8\t"), std::string::npos);
+	EXPECT_EQ(text.find("\tUpgrades\t"), std::string::npos);
+	EXPECT_EQ(text.find("\tLevelUpFx\t"), std::string::npos);
+	std::fclose(file);
+}

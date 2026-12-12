@@ -23,6 +23,50 @@ void noteModuleFieldProc(const void* data, const void* proc);
 const void* moduleFieldProc(const void* data);
 void writeRegistryDump(const char* path);
 
+std::string formatReal(double value);
+
+struct LocomotorSetValues
+{
+	std::string set;
+	std::string locomotor;
+	float speed = 0;
+};
+
+struct ExperienceLevelValues
+{
+	std::string name;
+	std::vector<std::string> targetNames;
+	std::vector<std::string> upgrades;
+	std::vector<std::string> attributeModifiers;
+	std::vector<std::string> modelConditions;
+	std::string levelUpFx;
+	std::string levelUpOcl;
+	std::string emotionType;
+	int requiredExperience = 0;
+	int experienceAward = 0;
+	int experienceAwardOwnGuysDie = 0;
+	int rank = 0;
+	int tintPreColorTime = 0;
+	int tintPostColorTime = 0;
+	int tintSustainColorTime = 0;
+	float tintFrequency = 0;
+	float tintAmplitude = 0;
+	float tintColor[3] = { 0, 0, 0 };
+	bool showLevelUpTint = false;
+	bool informUpdateModule = false;
+	bool singlePlayerOnly = false;
+	bool multiPlayerOnly = false;
+	std::string decalTexture;
+	std::string decalTexture2;
+	std::string decalStyle;
+	float decalOpacityMin = 0;
+	float decalOpacityMax = 0;
+	float decalOpacityThrobTime = 0;
+	float decalMinRadius = 0;
+	float decalMaxRadius = 0;
+	int decalMaxSelectedUnits = 0;
+};
+
 struct DecodedField
 {
 	std::string value;
@@ -71,6 +115,8 @@ public:
 	void writeHeader();
 	void row(const std::string& store, const std::string& entry, const std::string& path, const std::string& field, const std::string& kind, const std::string& value, const std::string& flags);
 	void scriptTemplate(const std::string& store, const std::string& internalName, const std::string& uiName, const std::string& uiName2, const std::string& helpText);
+	void locomotorSet(const std::string& entry, const std::string& pathPrefix, const LocomotorSetValues& values);
+	void experienceLevel(const ExperienceLevelValues& values);
 	std::size_t rows() const { return m_rows; }
 
 	template <class Field>

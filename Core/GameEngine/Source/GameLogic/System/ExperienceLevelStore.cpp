@@ -9,6 +9,7 @@
 #include <cstdlib>
 #include <string>
 #include <unordered_map>
+#include <unordered_set>
 #include <utility>
 #include <vector>
 
@@ -17,6 +18,7 @@
 #include "Common/GlobalData.h"
 #include "Common/LatchRestore.h"
 #include "Common/ModelState.h"
+#include "Common/RetailRegistryDump.h"
 #include "Common/Player.h"
 #include "Common/PlayerList.h"
 #include "Common/RetailINIStartup.h"
@@ -322,6 +324,60 @@ void parseDefinition(INI* ini)
 		s_levels[index] = std::move(level);
 	s_indexed = FALSE;
 	s_levelsModified = TRUE;
+}
+
+void dumpRegistry(RetailRegistryDump::Writer& writer)
+{
+	const auto strings = [](const std::vector<AsciiString>& names) {
+		std::vector<std::string> out;
+		for (const AsciiString& name : names)
+			out.push_back(name.str());
+		return out;
+	};
+	std::unordered_set<std::string> written;
+	for (const Level& level : s_levels)
+	{
+		if (!written.insert(level.name.str()).second)
+			continue;
+		RetailRegistryDump::ExperienceLevelValues values;
+		values.name = level.name.str();
+		values.targetNames = strings(level.targetNames);
+		values.upgrades = strings(level.upgrades);
+		values.attributeModifiers = strings(level.attributeModifiers);
+		for (Int bit = 0; bit < level.conditions.size(); ++bit)
+			if (level.conditions.test(bit))
+				values.modelConditions.push_back(ModelConditionFlags::getBitNames()[bit]);
+		values.levelUpFx = level.levelUpFx.str();
+		values.levelUpOcl = level.levelUpOcl.str();
+		values.emotionType = level.emotionType.str();
+		values.requiredExperience = level.requiredExperience;
+		values.experienceAward = level.experienceAward;
+		values.experienceAwardOwnGuysDie = level.experienceAwardOwnGuysDie;
+		values.rank = level.rank;
+		values.tintPreColorTime = level.levelUpTintPreColorTime;
+		values.tintPostColorTime = level.levelUpTintPostColorTime;
+		values.tintSustainColorTime = level.levelUpTintSustainColorTime;
+		values.tintFrequency = level.levelUpTintFrequency;
+		values.tintAmplitude = level.levelUpTintAmplitude;
+		values.tintColor[0] = level.levelUpTintColor.red;
+		values.tintColor[1] = level.levelUpTintColor.green;
+		values.tintColor[2] = level.levelUpTintColor.blue;
+		values.showLevelUpTint = level.showLevelUpTint;
+		values.informUpdateModule = level.informUpdateModule;
+		values.singlePlayerOnly = level.singlePlayerOnly;
+		values.multiPlayerOnly = level.multiPlayerOnly;
+		const SelectionDecal& decal = level.selectionDecal;
+		values.decalTexture = decal.texture.str();
+		values.decalTexture2 = decal.texture2.str();
+		values.decalStyle = decal.style.str();
+		values.decalOpacityMin = decal.opacityMin;
+		values.decalOpacityMax = decal.opacityMax;
+		values.decalOpacityThrobTime = decal.opacityThrobTime;
+		values.decalMinRadius = decal.minRadius;
+		values.decalMaxRadius = decal.maxRadius;
+		values.decalMaxSelectedUnits = decal.maxSelectedUnits;
+		writer.experienceLevel(values);
+	}
 }
 
 void parseScalarTable(INI* ini)

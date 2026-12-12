@@ -13,6 +13,7 @@
 #include "Common/Upgrade.h"
 #include "GameClient/ControlBar.h"
 #include "GameLogic/CrateSystem.h"
+#include "GameLogic/ExperienceLevelStore.h"
 #include "GameLogic/Locomotor.h"
 #include "GameLogic/ScriptEngine.h"
 #include "GameLogic/Scripts.h"
@@ -20,7 +21,6 @@
 #include "Lib/RGBColor.h"
 
 #include <algorithm>
-#include <cmath>
 #include <cstdio>
 #include <cstring>
 #include <map>
@@ -38,23 +38,6 @@ T load(const unsigned char* field)
 	T value;
 	std::memcpy(&value, field, sizeof value);
 	return value;
-}
-
-std::string formatReal(double value)
-{
-	if (value == 0.0)
-		return "0";
-	const double rounded = std::round(value * 1e6) / 1e6;
-	if (std::fabs(rounded - std::round(rounded)) < 1e-6)
-		return std::to_string(static_cast<long long>(std::llround(rounded)));
-	char buffer[64];
-	std::snprintf(buffer, sizeof buffer, "%.6f", rounded);
-	std::string text = buffer;
-	while (!text.empty() && text.back() == '0')
-		text.pop_back();
-	if (!text.empty() && text.back() == '.')
-		text.pop_back();
-	return text;
 }
 
 DecodedField decodeReal(const unsigned char* field, const void*) { return { formatReal(load<float>(field)) }; }
@@ -232,6 +215,18 @@ void dumpModules(Writer& writer, const std::string& store, const std::string& en
 	}
 }
 
+void dumpLocomotorSets(Writer& writer, const std::string& entry, const std::string& prefix, const ThingTemplate& object)
+{
+	for (const ThingTemplate::RotWKLocomotorSet& set : object.getRotWKObjectData().locomotorSets)
+	{
+		if (set.setType < 0)
+			continue;
+		AsciiString condition = set.condition;
+		condition.toUpper();
+		writer.locomotorSet(entry, prefix, { condition.str(), set.locomotor.str(), set.speed });
+	}
+}
+
 void dumpObjects(Writer& writer)
 {
 	std::vector<const ThingTemplate*> templates;
@@ -250,6 +245,7 @@ void dumpObjects(Writer& writer)
 		{
 			const std::string prefix = index < 0 ? std::string() : "override:" + std::to_string(index);
 			writer.dumpChain("Object", name, prefix, singleTable(t->getFieldParse()), t, sizeof(ThingTemplate));
+			dumpLocomotorSets(writer, name, prefix, *t);
 			const std::string modulePrefix = prefix.empty() ? prefix : prefix + "/";
 			dumpModules(writer, "Object", name, modulePrefix, t->getBehaviorModuleInfo(), found, missing);
 			dumpModules(writer, "Object", name, modulePrefix, t->getDrawModuleInfo(), found, missing);
@@ -463,6 +459,7 @@ void writeRegistryDump(const char* path)
 	dumpWeapons(writer);
 	dumpUpgrades(writer);
 	dumpLocomotors(writer);
+	ExperienceLevelStore::dumpRegistry(writer);
 	dumpSpecialPowers(writer);
 	dumpCrates(writer);
 	dumpCommands(writer);
