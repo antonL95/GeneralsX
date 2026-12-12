@@ -242,6 +242,8 @@ public:
 	std::uint64_t motionBirth() const { return m_motionBirth; }
 	const ParticleMotion::State &motionSeed() const { return m_motionSeed; }
 	void startGpuMotion(std::uint32_t slot, std::uint32_t generation, std::uint64_t birth);
+	bool integratesMotion() const;
+	UnsignedInt motionSeedFrame() const { return m_motionSeedFrame; }
 
 protected:
 
@@ -283,6 +285,7 @@ protected:
 	Coord3D m_gpuSpawnVelocity{};
 	ParticleMotion::State m_motionSeed;
 	std::uint64_t m_motionBirth = 0;
+	UnsignedInt m_motionSeedFrame = 0;
 	std::uint32_t m_motionSlot = ParticleMotion::noSlot;
 	Real m_gpuSeed = 0.0f;
 	Real m_angleXY = 0.0f;
@@ -895,6 +898,7 @@ public:
 	std::uint64_t motionFirst() const { return m_motionFirst; }
 	std::span<const ParticleMotion::Step> motionSteps() const { return m_motionSteps; }
 	void discardMotionSteps(std::uint64_t cursor);
+	ParticleMotion::Estimate estimateMotion(Particle &particle) const;
 
 	ObjectID getAttachedObject() { return m_attachedToObjectID; }
 	DrawableID getAttachedDrawable() { return m_attachedToDrawableID; }
@@ -917,6 +921,7 @@ protected:
 	};
 
 	std::vector<ParticleMotion::Step> m_motionSteps;
+	ParticleMotion::Step m_motionDraw;
 	std::uint64_t m_motionFirst = 0;
 	ParticleMotion::Refusal m_motionRefusal = ParticleMotion::Refusal::Backend;
 	bool m_motionDecided = false;
@@ -1133,6 +1138,7 @@ protected:
 	Int m_localPlayerIndex;	///<used to tell particle systems which particles can be skipped due to player shroud status
 	ClientTime::FrameSplitter m_frameSplitter;
 	virtual bool captureMotion(std::span<ParticleMotion::State> states) { return states.empty(); }
+	void printMotionState(const char *label, std::span<const ParticleMotion::State> states);
 	std::vector<ParticleMotion::State> m_savedMotion;
 	std::vector<std::uint32_t> m_freeMotionSlots;
 	std::uint32_t m_nextMotionSlot = 0;

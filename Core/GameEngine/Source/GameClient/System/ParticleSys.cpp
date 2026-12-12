@@ -449,11 +449,18 @@ void Particle::startGpuMotion(std::uint32_t slot, std::uint32_t generation, std:
 {
 	m_motionSlot = slot;
 	m_motionBirth = birth;
+	m_motionSeedFrame = TheParticleSystemManager->getClientFrame();
 	m_motionSeed.positionSize = {m_pos.x, m_pos.y, m_pos.z, m_size};
 	m_motionSeed.velocityRate = {m_vel.x, m_vel.y, m_vel.z, m_sizeRate};
 	m_motionSeed.factors = {m_velDamping, m_sizeRateDamping, m_windRandomness,
 		reduceParticleTurbulencePhase(static_cast<float>(m_personality))};
 	m_motionSeed.identity = {generation, m_createTimestamp, 0, 0};
+}
+
+bool Particle::integratesMotion() const
+{
+	static const bool shadow = std::getenv("GENERALSX_TEST_PARTICLE_MOTION_SHADOW") != nullptr;
+	return shadow || m_motionSlot == ParticleMotion::noSlot;
 }
 
 // ------------------------------------------------------------------------------------------------
@@ -472,7 +479,7 @@ Bool Particle::update()
 	// steps without changing the result.
 
 	// integrate acceleration into velocity
-	if (m_motionSlot == ParticleMotion::noSlot)
+	if (integratesMotion())
 	{
 		m_vel.x += m_accel.x;
 		m_vel.y += m_accel.y;
@@ -577,7 +584,7 @@ Bool Particle::update()
 // ------------------------------------------------------------------------------------------------
 void Particle::draw(Real timeScale, const ParticleWindPass *wind)
 {
-	if (m_motionSlot == ParticleMotion::noSlot)
+	if (integratesMotion())
 	{
 		const Coord3D *driftVel = m_system->getDriftVelocity();
 		m_pos.x += (m_vel.x + driftVel->x) * timeScale;
@@ -781,6 +788,7 @@ void Particle::xfer( Xfer *xfer )
 		{
 			state.identity[0] = m_motionSeed.identity[0];
 			m_motionSeed = state;
+			m_motionSeedFrame = TheParticleSystemManager->getClientFrame();
 		}
 	}
 
@@ -1606,7 +1614,6 @@ void ParticleSystem::attachToDrawable( const Drawable *draw )
 
 void ParticleSystem::attachToDrawable(DrawableID id)
 {
-	m_motionWasAttached |= id != INVALID_DRAWABLE_ID;
 	m_attachedToDrawableID = id;
 	if (id != INVALID_DRAWABLE_ID)
 	{
@@ -1625,7 +1632,6 @@ void ParticleSystem::attachToObject( const Object *obj )
 
 void ParticleSystem::attachToObject(ObjectID id)
 {
-	m_motionWasAttached |= id != INVALID_ID;
 	m_retailAttachmentBone.clear();
 	m_attachedToObjectID = id;
 	if (id != INVALID_ID)
@@ -2423,7 +2429,7 @@ Bool ParticleSystem::update( Int localPlayerIndex  )
 	{
 
 		// apply 'gravity' force
-		if (m_gravity != 0.0f && p->motionSlot() == ParticleMotion::noSlot)
+		if (m_gravity != 0.0f && p->integratesMotion())
 		{
 			Coord3D force;
 			force.x = 0.0f;
@@ -2698,8 +2704,9 @@ void ParticleSystem::draw(Real timeScale)
 	if (usesGpuMotion() && m_systemParticlesHead)
 	{
 		const auto &drift = *getDriftVelocity();
-		m_motionSteps.push_back(ParticleMotion::Step::draw(timeScale, drift.x, drift.y, drift.z, wind,
-			m_template->getTurbulenceAmplitude(), m_template->getTurbulenceFrequency()));
+		m_motionDraw = ParticleMotion::Step::draw(timeScale, drift.x, drift.y, drift.z, wind,
+			m_template->getTurbulenceAmplitude(), m_template->getTurbulenceFrequency());
+		m_motionSteps.push_back(m_motionDraw);
 	}
 
 	Particle *p = m_systemParticlesHead;
@@ -2877,20 +2884,25 @@ void ParticleSystem::addParticle( Particle *particleToAdd )
 
 	if (!m_motionDecided)
 	{
-		const bool billboard = m_particleAlignment == PARTICLE_ALIGNMENT_BILLBOARD;
 		const bool attached = m_motionWasAttached || m_masterSystem || m_slaveSystem || m_controlParticle ||
-			m_attachedToObjectID != INVALID_ID || m_attachedToDrawableID != INVALID_DRAWABLE_ID ||
 			m_attachedSystemName.isNotEmpty() || m_slaveSystemName.isNotEmpty();
 		const bool positionReader = m_isParticleUpTowardsEmitter || (m_template && m_template->isSwirly());
 		m_motionRefusal = ParticleMotion::classify({
 			TheParticleSystemManager->supportsGpuMotion(), attached, positionReader, m_template && m_template->movesOnGpu(),
-			m_priority == AREA_EFFECT && isFieldParticle(), billboard && m_shaderType != ALPHA_TEST
+			m_priority == AREA_EFFECT && isFieldParticle()
 		});
 		m_motionDecided = true;
 	}
 	if (usesGpuMotion())
 		particleToAdd->startGpuMotion(TheParticleSystemManager->allocateMotionSlot(),
 			TheParticleSystemManager->nextMotionGeneration(), motionCursor());
+}
+
+ParticleMotion::Estimate ParticleSystem::estimateMotion(Particle &particle) const
+{
+	const auto frames = TheParticleSystemManager->getClientFrame() - particle.motionSeedFrame();
+	return ParticleMotion::estimate(particle.motionSeed(), m_motionDraw, m_gravity, static_cast<float>(frames),
+		particle.getSize());
 }
 
 void ParticleSystem::discardMotionSteps(std::uint64_t cursor)
@@ -4139,6 +4151,7 @@ void ParticleSystemManager::xfer( Xfer *xfer )
 				m_savedMotion.resize(m_nextMotionSlot);
 				if (!captureMotion(m_savedMotion))
 					throw SC_INVALID_DATA;
+				printMotionState("saved", m_savedMotion);
 			}
 			auto cursor = m_frameSplitter.state();
 			Bool complete = cursor.complete;
@@ -4256,11 +4269,38 @@ void ParticleSystemManager::loadPostProcess()
 	if (m_resumeMotionCursor)
 	{
 		m_resumeMotionCursor = false;
+		std::vector<ParticleMotion::State> loaded(m_nextMotionSlot);
+		if (std::getenv("GENERALSX_TEST_PARTICLE_MOTION_STATE") && !captureMotion(loaded))
+			std::fprintf(stderr, "TEST particle-state capture failed after load\n");
+		else
+			printMotionState("loaded", loaded);
 		return;
 	}
 	m_frameSplitter.reset();
 	m_stepClientFrame = TheGameClient->getFrame() * static_cast<UnsignedInt>(ClientTime::FRAMES_PER_LOGIC_STEP);
 	m_clientFrame = m_stepClientFrame;
+}
+
+void ParticleSystemManager::printMotionState(const char *label, std::span<const ParticleMotion::State> states)
+{
+	if (!std::getenv("GENERALSX_TEST_PARTICLE_MOTION_STATE"))
+		return;
+	for (auto *system : m_allParticleSystemList)
+	{
+		if (!system || !system->isSaveable() || !system->usesGpuMotion())
+			continue;
+		unsigned index = 0;
+		for (auto *particle = system->getFirstParticle(); particle; particle = particle->m_systemNext, ++index)
+		{
+			const auto &state = states[particle->motionSlot()];
+			std::fprintf(stderr, "TEST particle-state %s system=%u particle=%u position=%a,%a,%a size=%a "
+				"velocity=%a,%a,%a rate=%a factors=%a,%a,%a,%a created=%u\n", label,
+				static_cast<unsigned>(system->getSystemID()), index, state.positionSize[0], state.positionSize[1],
+				state.positionSize[2], state.positionSize[3], state.velocityRate[0], state.velocityRate[1],
+				state.velocityRate[2], state.velocityRate[3], state.factors[0], state.factors[1], state.factors[2],
+				state.factors[3], state.identity[1]);
+		}
+	}
 }
 
 std::uint32_t ParticleSystemManager::allocateMotionSlot()

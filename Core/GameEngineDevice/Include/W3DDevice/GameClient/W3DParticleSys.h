@@ -64,6 +64,7 @@ public:
 
 private:
 	void prepareMotion();
+	void compareShadowMotion();
 	bool captureMotion(std::span<ParticleMotion::State> states) override;
 	Bool finishedBatch(ParticleSystemInfo::ParticleShaderType shaderType, ParticleSystemInfo::ParticleAlignmentType alignment, const RefCountPtr<TextureClass>& texture);
 	void initializeBatch(ParticleSystemInfo::ParticleShaderType shaderType, ParticleSystemInfo::ParticleAlignmentType alignment, const RefCountPtr<TextureClass>& texture);
@@ -86,6 +87,8 @@ private:
 	std::unordered_map<ParticleSystemID, std::uint64_t> m_motionApplied;
 	std::unordered_map<ParticleSystemID, std::uint64_t> m_motionNext;
 	std::uint32_t m_motionLiveSlots = 0;
+	std::unordered_map<ParticleSystemID, Coord3D> m_motionEmitters;
+	UnsignedInt m_motionCompared = 0;
 	void *m_gpuEffectDevice = nullptr;
 	std::set<std::string> m_preparedModels;
 	std::set<std::string> m_preparedTextures;

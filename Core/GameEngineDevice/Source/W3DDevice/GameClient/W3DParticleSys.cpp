@@ -29,7 +29,10 @@
 #include "Common/GlobalData.h"
 #include "Common/MapObject.h"
 #include "GameClient/Color.h"
+#include "GameClient/Drawable.h"
 #include "GameClient/GameClient.h"
+#include "GameLogic/GameLogic.h"
+#include "GameLogic/Object.h"
 #include "GameClient/TerrainVisual.h"
 #include "W3DDevice/GameClient/LayerParticles.h"
 #include "W3DDevice/GameClient/LayerParticleMotion.h"
@@ -133,6 +136,8 @@ struct CpuParticleSystemSnapshot
 	std::uint32_t spriteCount = 0;
 	Vector3 spriteMin;
 	Vector3 spriteMax;
+	Vector3 depthMin;
+	Vector3 depthMax;
 	float minSpriteSize = 0.0f;
 	float maxSpriteSize = 0.0f;
 };
@@ -223,7 +228,8 @@ const ShaderClass *spritePreset(ParticleSystemInfo::ParticleShaderType blend)
 	return nullptr;
 }
 
-void addSprite(ParticleRenderSnapshot &snapshot, CpuParticleSystemSnapshot &system, Particle &particle)
+void addSprite(ParticleRenderSnapshot &snapshot, CpuParticleSystemSnapshot &system, const ParticleSystem &source,
+	Particle &particle)
 {
 	const auto &colour = *particle.getColor();
 	const float size = particle.getSize();
@@ -232,26 +238,32 @@ void addSprite(ParticleRenderSnapshot &snapshot, CpuParticleSystemSnapshot &syst
 	const auto position = slot == ParticleMotion::noSlot ? *particle.getPosition() : Coord3D{};
 	auto record = Render::Pack_Particle_Record({position.x, position.y, position.z}, size, angle,
 		{colour.red, colour.green, colour.blue, particle.getAlpha()});
+	Vector3 center(position.x, position.y, position.z);
+	float margin = 0.0f;
 	if (slot != ParticleMotion::noSlot)
 	{
 		record.motionSlot = slot + 1;
-		snapshot.sprites.push_back(record);
-		++system.spriteCount;
-		return;
+		const auto estimate = source.estimateMotion(particle);
+		center.Set(estimate.position[0], estimate.position[1], estimate.position[2]);
+		margin = estimate.margin;
 	}
 	snapshot.sprites.push_back(record);
-	const Vector3 center(position.x, position.y, position.z);
+	const Vector3 reach(margin, margin, margin);
 	if (system.spriteCount++ == 0)
 	{
-		system.spriteMin = system.spriteMax = center;
+		system.spriteMin = center - reach;
+		system.spriteMax = center + reach;
+		system.depthMin = system.depthMax = center;
 		system.minSpriteSize = system.maxSpriteSize = size;
 	}
 	else
 	{
 		for (int axis = 0; axis < 3; ++axis)
 		{
-			system.spriteMin[axis] = std::min(system.spriteMin[axis], center[axis]);
-			system.spriteMax[axis] = std::max(system.spriteMax[axis], center[axis]);
+			system.spriteMin[axis] = std::min(system.spriteMin[axis], center[axis] - margin);
+			system.spriteMax[axis] = std::max(system.spriteMax[axis], center[axis] + margin);
+			system.depthMin[axis] = std::min(system.depthMin[axis], center[axis]);
+			system.depthMax[axis] = std::max(system.depthMax[axis], center[axis]);
 		}
 		system.minSpriteSize = std::min(system.minSpriteSize, size);
 		system.maxSpriteSize = std::max(system.maxSpriteSize, size);
@@ -401,7 +413,7 @@ bool prepareSpriteBatches(W3DLayerFrame &frame, Render::LayerParticles &particle
 		}
 		if (desc.sorted)
 		{
-			const Vector3 center = (system.spriteMin + system.spriteMax) * 0.5f;
+			const Vector3 center = (system.depthMin + system.depthMax) * 0.5f;
 			desc.depth = Render::Particle_View_Depth(view, {center.X, center.Y, center.Z});
 			desc.screen = spriteScreenBounds(system, view, viewport, scissor, flat);
 		}
@@ -568,6 +580,8 @@ void W3DParticleSystemManager::reset()
 	m_motionSteps.clear();
 	m_motionLiveSlots = 0;
 	m_motionPrepared = false;
+	m_motionEmitters.clear();
+	m_motionCompared = 0;
 }
 
 void W3DParticleSystemManager::setMotionLayer(W3DLayerFrame *layer)
@@ -628,8 +642,8 @@ void W3DParticleSystemManager::prepareMotion()
 	}
 	static const bool trace = std::getenv("GENERALSX_TEST_PARTICLE_MOTION") != nullptr;
 	if (trace)
-		std::fprintf(stderr, "TEST particle-motion frame=%u gpu=%u backend=%u attachment=%u reader=%u draw=%u field=%u sort=%u\n",
-			getClientFrame(), counts[0], counts[1], counts[2], counts[3], counts[4], counts[5], counts[6]);
+		std::fprintf(stderr, "TEST particle-motion frame=%u gpu=%u backend=%u attachment=%u reader=%u draw=%u field=%u\n",
+			getClientFrame(), counts[0], counts[1], counts[2], counts[3], counts[4], counts[5]);
 }
 
 bool W3DParticleSystemManager::dispatchMotion()
@@ -651,6 +665,53 @@ bool W3DParticleSystemManager::dispatchMotion()
 	return true;
 }
 
+void W3DParticleSystemManager::compareShadowMotion()
+{
+	static const bool shadow = std::getenv("GENERALSX_TEST_PARTICLE_MOTION_SHADOW") != nullptr;
+	if (!shadow || !m_motionAvailable || m_motionLayer->Frame_Open() || getClientFrame() == m_motionCompared)
+		return;
+	m_motionCompared = getClientFrame();
+	std::vector<ParticleMotion::State> states(m_nextMotionSlot);
+	if (!captureMotion(states))
+	{
+		std::fprintf(stderr, "TEST particle-shadow capture failed\n");
+		return;
+	}
+	for (auto *system : m_allParticleSystemList)
+	{
+		if (!system || !system->usesGpuMotion() || !system->getFirstParticle())
+			continue;
+		const Coord3D *emitter = nullptr;
+		if (const auto *object = TheGameLogic->findObjectByID(system->getAttachedObject()))
+			emitter = object->getPosition();
+		else if (const auto *drawable = TheGameClient->findDrawableByID(system->getAttachedDrawable()))
+			emitter = drawable->getPosition();
+		float emitterTravel = 0.0f;
+		if (emitter)
+		{
+			const auto first = m_motionEmitters.try_emplace(system->getSystemID(), *emitter).first->second;
+			emitterTravel = std::hypot(emitter->x - first.x, emitter->y - first.y, emitter->z - first.z);
+		}
+		unsigned particles = 0;
+		unsigned oldest = 0;
+		float error = 0.0f;
+		float path = 0.0f;
+		for (auto *particle = system->getFirstParticle(); particle; particle = particle->m_systemNext)
+		{
+			const auto &gpu = states[particle->motionSlot()].positionSize;
+			const auto &cpu = *particle->getPosition();
+			const auto &seed = particle->motionSeed().positionSize;
+			error = std::max(error, std::hypot(gpu[0] - cpu.x, gpu[1] - cpu.y, gpu[2] - cpu.z));
+			path = std::max(path, std::hypot(cpu.x - seed[0], cpu.y - seed[1], cpu.z - seed[2]));
+			oldest = std::max(oldest, particle->getElapsedFrames());
+			++particles;
+		}
+		std::fprintf(stderr, "TEST particle-shadow frame=%u system=%u template=%s attached=%d emitterTravel=%f particles=%u "
+			"oldest=%u error=%f path=%f\n", getClientFrame(), static_cast<unsigned>(system->getSystemID()),
+			system->getTemplate()->getName().str(), emitter != nullptr, emitterTravel, particles, oldest, error, path);
+	}
+}
+
 bool W3DParticleSystemManager::captureMotion(std::span<ParticleMotion::State> states)
 {
 	if (!m_motionAvailable || m_motionLayer->Frame_Open())
@@ -668,6 +729,7 @@ void W3DParticleSystemManager::prepareDraw()
 {
 	RT_ACCESS_READ("Particles.list");
 	RT_ACCESS_WRITE("Particles.snapshot");
+	compareShadowMotion();
 	prepareMotion();
 	if (!m_renderSnapshot)
 		m_renderSnapshot = std::make_unique<ParticleRenderSnapshot>();
@@ -862,7 +924,7 @@ void W3DParticleSystemManager::prepareDraw()
 		{
 			cpu.firstSprite = static_cast<std::uint32_t>(m_renderSnapshot->sprites.size());
 			for (Particle *p = system->getFirstParticle(); p; p = p->m_systemNext)
-				addSprite(*m_renderSnapshot, cpu, *p);
+				addSprite(*m_renderSnapshot, cpu, *system, *p);
 			groundFadedSprites |= cpu.shaderType == ParticleSystemInfo::ALPHA &&
 				cpu.alignment == ParticleSystemInfo::PARTICLE_ALIGNMENT_BILLBOARD;
 			m_renderSnapshot->cpuSystems.push_back(std::move(cpu));

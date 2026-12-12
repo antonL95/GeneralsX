@@ -88,10 +88,49 @@ TEST(ParticleWind, TurbulencePhaseReductionKeepsTheOffset)
 TEST(ParticleWind, ReadersOnTheCpuKeepCpuMotion)
 {
 	using namespace ParticleMotion;
-	EXPECT_EQ(classify({true, false, false, true, false, false}), Refusal::None);
-	EXPECT_EQ(classify({true, true, false, true, false, false}), Refusal::Attachment);
-	EXPECT_EQ(classify({true, false, true, true, false, false}), Refusal::PositionReader);
-	EXPECT_EQ(classify({true, false, false, false, false, false}), Refusal::DrawType);
-	EXPECT_EQ(classify({true, false, false, true, true, false}), Refusal::FieldAdmission);
-	EXPECT_EQ(classify({true, false, false, true, false, true}), Refusal::SortedDraw);
+	EXPECT_EQ(classify({true, false, false, true, false}), Refusal::None);
+	EXPECT_EQ(classify({true, true, false, true, false}), Refusal::Attachment);
+	EXPECT_EQ(classify({true, false, true, true, false}), Refusal::PositionReader);
+	EXPECT_EQ(classify({true, false, false, false, false}), Refusal::DrawType);
+	EXPECT_EQ(classify({true, false, false, true, true}), Refusal::FieldAdmission);
+}
+
+TEST(ParticleWind, SortBoundsHoldTheMovedParticle)
+{
+	for (const float drag : {0.9f, 0.97f, 1.0f, 1.01f})
+		for (const bool windy : {false, true})
+		{
+			ParticleMotion::State seed;
+			seed.positionSize = {10.0f, -4.0f, 3.0f, 2.0f};
+			seed.velocityRate = {0.5f, -0.25f, 1.2f, 0.05f};
+			seed.factors = {drag, 0.98f, 1.5f, 2.0f};
+			const ParticleWindPass wind{0.0f, 0.0f, 0.0f, 0.8f, 0.6f, 50.0f, 400.0f, 0.25f};
+			const auto draw = ParticleMotion::Step::draw(1.0f, 0.05f, 0.03f, -0.02f, windy ? &wind : nullptr, 0.1f, 0.7f);
+			constexpr float gravity = -0.027f;
+			auto state = seed;
+			for (int frame = 1; frame <= 90; ++frame)
+			{
+				auto &[x, y, z, size] = state.positionSize;
+				state.velocityRate[2] += gravity;
+				for (unsigned axis = 0; axis < 3; ++axis)
+				{
+					state.velocityRate[axis] *= drag;
+					state.positionSize[axis] += state.velocityRate[axis] + draw.driftScale[axis];
+				}
+				float force = 0.0f;
+				if (windy && particleWindForce(wind, x, y, z, seed.factors[2], 1.0f, force))
+				{
+					x += wind.cosAngle * force;
+					y += wind.sinAngle * force;
+					const float phase = seed.factors[3] + z * 0.7f;
+					x += (std::cos(phase) + std::sin(phase)) * 0.1f * size;
+				}
+				state.velocityRate[3] *= seed.factors[1];
+				size += state.velocityRate[3];
+				const auto bounds = ParticleMotion::estimate(seed, draw, gravity, static_cast<float>(frame), size);
+				for (unsigned axis = 0; axis < 3; ++axis)
+					ASSERT_NEAR(state.positionSize[axis], bounds.position[axis], windy ? bounds.margin : 0.01f)
+						<< "drag " << drag << " frame " << frame << " axis " << axis;
+			}
+		}
 }

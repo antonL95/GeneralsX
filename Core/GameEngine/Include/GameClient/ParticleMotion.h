@@ -2,7 +2,9 @@
 
 #include "GameClient/ParticleWind.h"
 
+#include <algorithm>
 #include <array>
+#include <cmath>
 #include <cstdint>
 
 namespace ParticleMotion
@@ -18,7 +20,6 @@ enum class Refusal : std::uint8_t
 	PositionReader,
 	DrawType,
 	FieldAdmission,
-	SortedDraw,
 	Count
 };
 
@@ -29,7 +30,6 @@ struct Eligibility
 	bool positionReader;
 	bool ordinarySprite;
 	bool fieldAdmission;
-	bool sorted;
 };
 
 constexpr Refusal classify(const Eligibility &input)
@@ -44,8 +44,6 @@ constexpr Refusal classify(const Eligibility &input)
 		return Refusal::DrawType;
 	if (input.fieldAdmission)
 		return Refusal::FieldAdmission;
-	if (input.sorted)
-		return Refusal::SortedDraw;
 	return Refusal::None;
 }
 
@@ -94,6 +92,48 @@ struct alignas(16) Invocation
 	std::array<std::uint32_t, 4> range{};
 	State seed;
 };
+
+struct Estimate
+{
+	std::array<float, 3> position;
+	float margin;
+};
+
+inline Estimate estimate(const State &seed, const Step &draw, float gravity, float frames, float size)
+{
+	const double drag = seed.factors[0];
+	double travel = frames;
+	double fall = frames * (frames + 1.0) * 0.5;
+	if (std::abs(1.0 - drag) > 1e-4)
+	{
+		travel = drag * (1.0 - std::pow(drag, static_cast<double>(frames))) / (1.0 - drag);
+		fall = drag * (frames - travel) / (1.0 - drag);
+	}
+	Estimate result{};
+	for (unsigned axis = 0; axis < 3; ++axis)
+		result.position[axis] = static_cast<float>(seed.positionSize[axis] + seed.velocityRate[axis] * travel +
+			static_cast<double>(draw.driftScale[axis]) * frames);
+	result.position[2] += static_cast<float>(gravity * fall);
+	const auto &[x, y, z, unused] = seed.velocityRate;
+	const auto &drift = draw.driftScale;
+	result.margin = std::sqrt(x * x + y * y + z * z) + std::sqrt(drift[0] * drift[0] + drift[1] * drift[1] + drift[2] * drift[2]) +
+		std::abs(gravity) * frames;
+	if (draw.flags[1] == 0)
+		return result;
+	const auto &direction = draw.directionStrengthDistance;
+	const ParticleWindPass wind{draw.originGravity[0], draw.originGravity[1], draw.originGravity[2], direction[0], direction[1],
+		direction[3], draw.limits[0], direction[2]};
+	float force = 0.0f;
+	if (particleWindForce(wind, result.position[0], result.position[1], result.position[2], seed.factors[2], frames, force))
+	{
+		result.position[0] += wind.cosAngle * force;
+		result.position[1] += wind.sinAngle * force;
+	}
+	constexpr float turbulencePeak = 1.4142135623730951f;
+	result.margin += frames * (2.0f * std::abs(wind.strength * seed.factors[2]) +
+		turbulencePeak * std::abs(draw.limits[1]) * std::max(std::abs(size), std::abs(seed.positionSize[3])));
+	return result;
+}
 
 static_assert(sizeof(State) == 64);
 static_assert(sizeof(Step) == 80);
