@@ -21,7 +21,8 @@ public:
 	explicit BonePalettes(Device &device) : Layer(device) {}
 	void Begin_Frame(std::uint64_t frame);
 	std::optional<std::uint32_t> Add(const HTreeClass &tree);
-	std::optional<std::uint32_t> Add(const void *tree, std::span<const BoneRows> rows);
+	std::optional<std::uint32_t> Find(const void *tree, std::uint64_t revision) const;
+	std::optional<std::uint32_t> Add(const void *tree, std::uint64_t revision, std::span<const BoneRows> rows);
 	StorageBinding Binding() const;
 	std::span<const BoneRows> Rows() const { return Poses; }
 
@@ -30,6 +31,7 @@ private:
 	{
 		std::uint32_t first;
 		std::size_t count;
+		std::uint64_t revision;
 	};
 
 	Device &Layer;

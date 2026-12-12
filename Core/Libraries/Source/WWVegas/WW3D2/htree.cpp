@@ -51,6 +51,7 @@
  * - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - */
 
 
+#include <atomic>
 #include "htree.h"
 
 #include <cmath>
@@ -64,6 +65,12 @@
 #include "hrawanim.h"
 #include "motchan.h"
 #include "ww3d.h"
+
+void HTreeClass::Mark_Posed()
+{
+	static std::atomic<std::uint64_t> revisions{0};
+	PoseRevision = revisions.fetch_add(1, std::memory_order_relaxed) + 1;
+}
 
 /***********************************************************************************************
  * HTreeClass::HTreeClass -- constructor                                                       *
@@ -82,10 +89,12 @@ HTreeClass::HTreeClass() :
 	Pivot(nullptr),
 	ScaleFactor(1.0f)
 {
+	Mark_Posed();
 }
 
 void HTreeClass::Init_Default()
 {
+	Mark_Posed();
 	Free ();
 
 	NumPivots = 1;
@@ -143,6 +152,7 @@ HTreeClass::HTreeClass(const HTreeClass & src) :
 	Pivot(nullptr),
 	ScaleFactor(1.0f)
 {
+	Mark_Posed();
 	memcpy(&Name,&src.Name,sizeof(Name));
 
 	NumPivots = src.NumPivots;
@@ -177,6 +187,7 @@ HTreeClass::HTreeClass(const HTreeClass & src) :
  *=============================================================================================*/
 int HTreeClass::Load_W3D(ChunkLoadClass & cload)
 {
+	Mark_Posed();
 	Free();
 
 	/*
@@ -553,6 +564,7 @@ bool HTreeClass::Simple_Evaluate_Pivot
  *=============================================================================================*/
 void HTreeClass::Base_Update(const Matrix3D & root)
 {
+	Mark_Posed();
 	PivotClass *pivot;
 
 	Pivot[0].Transform = root;
@@ -586,6 +598,7 @@ void HTreeClass::Base_Update(const Matrix3D & root)
  *=============================================================================================*/
 void HTreeClass::Anim_Update(const Matrix3D & root,HAnimClass * motion,float frame)
 {
+	Mark_Posed();
 	PivotClass *pivot;
 	Matrix3D mtx;
 
@@ -638,6 +651,7 @@ void HTreeClass::Anim_Update(const Matrix3D & root,HAnimClass * motion,float fra
 For use by 'Generals' -MW*/
 void HTreeClass::Anim_Update_Without_Interpolation(const Matrix3D & root,HRawAnimClass * motion,float frame)
 {
+	Mark_Posed();
 	if (WW3D::Get_Step_Frame_Time() == 0 && (int)motion->Get_Frame_Rate() == WWSyncPerSecond)
 	{
 		// TheSuperHackers @tweak Keep the animation frame step in sync with the ww3d frame step if they can align.
@@ -746,6 +760,7 @@ void HTreeClass::Blend_Update
 	float									percentage		// 0.0 = motion0.  1.0 = motion1
 )
 {
+	Mark_Posed();
 	PivotClass *pivot;
 	Matrix3D mtx;
 
@@ -818,6 +833,7 @@ void HTreeClass::Combo_Update
 	HAnimComboClass *anim
 )
 {
+	Mark_Posed();
 	PivotClass *pivot;
 	Matrix3D mtx;
 

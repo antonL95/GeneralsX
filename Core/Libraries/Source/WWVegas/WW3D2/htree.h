@@ -37,6 +37,7 @@
 
 #pragma once
 
+#include <cstdint>
 #include "WWLib/always.h"
 #include "pivot.h"
 #include "WWMath/quat.h"
@@ -88,6 +89,7 @@ public:
 
 	WWINLINE const char *		Get_Name()								const { return Name; }
 	WWINLINE int					Num_Pivots()							const { return NumPivots; }
+	std::uint64_t					Pose_Revision()						const { return PoseRevision; }
 	int					Get_Bone_Index(const char * name)	const;
 	const char *		Get_Bone_Name(int boneid)				const;
 	int					Get_Parent_Index(int bone_indx)		const;
@@ -170,9 +172,11 @@ private:
 	int					NumPivots;
 	PivotClass *		Pivot;
 	float					ScaleFactor;
+	std::uint64_t		PoseRevision;
 	mutable BindPose	CachedBindPose;
 
 	void					Free();
+	void					Mark_Posed();
 	bool					read_pivots(ChunkLoadClass & cload,bool pre30);
 
 	friend class MeshClass;
