@@ -293,6 +293,29 @@ TEST(RetailFxTest, EvaluatesParticlePreshaderComparisons)
 	EXPECT_EQ(output.floats[0], (RetailFX::Register{2.0f, 3.0f, 1.0f, 0.0f}));
 }
 
+TEST(RetailFxTest, ClearsOnlyTheTemporariesAPreshaderUses)
+{
+	const uint32_t words[] = {
+		0xfffe0200, 0x0008fffe, 0x42415443, 28, 0, 0xfffe0200, 0, 0, 0, 0,
+		0x0022fffe, 0x53455250, 0x46580201,
+		0x0006fffe, 0x54494c43, 2, 0, 0x40000000, 0, 0x40080000,
+		0x0018fffe, 0x434c5846, 2,
+		0xa0000001, 2, 0, 1, 0, 0, 1, 1, 0, 7, 5,
+		0xa0000001, 2, 0, 7, 5, 0, 1, 0, 0, 4, 0,
+		0x0000ffff
+	};
+	auto program = RetailFX::readProgram(encodeWords(words), true);
+	ASSERT_TRUE(program);
+	EXPECT_EQ(program->tempWords, 6u);
+	RetailFX::Registers narrow;
+	ASSERT_TRUE(RetailFX::fillRegisters(*program, [](const auto &, auto, auto) {}, narrow));
+	program->tempWords = 1024;
+	RetailFX::Registers wide;
+	ASSERT_TRUE(RetailFX::fillRegisters(*program, [](const auto &, auto, auto) {}, wide));
+	EXPECT_EQ(narrow.floats, wide.floats);
+	EXPECT_EQ(narrow.floats[0][0], 2.0f);
+}
+
 TEST(RetailFxTest, RequiresALiteralBoundForVertexRepeat)
 {
 	std::vector<uint32_t> words = {

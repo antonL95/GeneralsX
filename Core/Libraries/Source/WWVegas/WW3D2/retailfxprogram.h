@@ -68,6 +68,7 @@ struct Program
 	std::vector<Binding> inputs;
 	std::vector<double> literals;
 	std::vector<Instruction> instructions;
+	unsigned tempWords = 1024;
 };
 
 using SetBinding = std::function<void(const Binding &, std::span<Register>, std::span<int>)>;

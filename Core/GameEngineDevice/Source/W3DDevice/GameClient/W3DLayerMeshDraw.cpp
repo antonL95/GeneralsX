@@ -11,6 +11,7 @@
 #include "W3DDevice/GameClient/W3DShroud.h"
 #include "W3DDevice/GameClient/W3DWater.h"
 #include "WW3D2/RenderEffectLayouts.h"
+#include "WW3D2/RenderMeshGroups.h"
 #include "WW3D2/dx8caps.h"
 #include "WW3D2/dx8indexbuffer.h"
 #include "WW3D2/dx8vertexbuffer.h"
@@ -516,6 +517,8 @@ W3DLayerMeshDraw::~W3DLayerMeshDraw()
 void W3DLayerMeshDraw::Begin(const Render::TargetFormats &formats, unsigned frame, bool reflection)
 {
 	Targets = formats;
+	Groups.Clear();
+	ViewRegisters.valid = false;
 	Frame = frame;
 	Reflection = reflection;
 	Active = true;
@@ -1293,6 +1296,26 @@ void W3DLayerMeshDraw::Create_Instanced_Effect(EffectRecipe &recipe, const Retai
 	slots(pixelInterface, recipe.pixelSlots, recipe.pixelRanges);
 }
 
+bool W3DLayerMeshDraw::View_Cache_Current()
+{
+	if (ViewRegisters.valid && std::memcmp(&ViewRegisters.sourceView, &view[0][0], sizeof(ViewRegisters.sourceView)) == 0 &&
+		std::memcmp(&ViewRegisters.sourceProjection, &projection[0][0], sizeof(ViewRegisters.sourceProjection)) == 0)
+		return true;
+	ViewRegisters.valid = false;
+	std::memcpy(&ViewRegisters.sourceView, &view[0][0], sizeof(ViewRegisters.sourceView));
+	std::memcpy(&ViewRegisters.sourceProjection, &projection[0][0], sizeof(ViewRegisters.sourceProjection));
+	D3DXMATRIX viewMatrix, projectionMatrix, inverseView;
+	std::memcpy(&viewMatrix, &view[0][0], sizeof(viewMatrix));
+	std::memcpy(&projectionMatrix, &projection[0][0], sizeof(projectionMatrix));
+	if (!D3DXMatrixInverse(&inverseView, nullptr, &viewMatrix))
+		return false;
+	ViewRegisters.view = RetailFX::matrixRegisters(viewMatrix);
+	ViewRegisters.projection = RetailFX::matrixRegisters(projectionMatrix);
+	ViewRegisters.inverseView = RetailFX::matrixRegisters(inverseView);
+	ViewRegisters.valid = true;
+	return true;
+}
+
 bool W3DLayerMeshDraw::Effect_Mesh_Draw(const RetailFX::LayerMeshDraw &draw)
 {
 	if (!Active)
@@ -1304,23 +1327,8 @@ bool W3DLayerMeshDraw::Effect_Mesh_Draw(const RetailFX::LayerMeshDraw &draw)
 		draw.indices.size_bytes() > std::numeric_limits<std::uint32_t>::max())
 		return Refuse("normalmapped-geometry");
 
-	RetailShader::FixedDrawState fixed;
-	fixed.render = Default_Render_States();
 	const auto &inherited = DX8Wrapper::Tracked_State();
-	for (unsigned i = 0; i < Render::SnapshotRenderStates; ++i)
-		if (const auto value = inherited.Value(Render::Render_State_Slot(i)))
-			fixed.render[i] = *value;
-	const auto fog = RetailFX::fogBindings(fixed.render[D3DRS_FOGENABLE], fixed.render[D3DRS_FOGCOLOR],
-		fixed.render[D3DRS_FOGSTART], fixed.render[D3DRS_FOGEND]);
-	for (const auto &[slot, value] : draw.states)
-	{
-		if (slot >= fixed.render.size())
-			return Refuse("normalmapped-render-state");
-		fixed.render[slot] = value;
-	}
-
 	std::array<Render::TextureId, Render::MaxPixelTextures> textureIds{};
-	unsigned maxAnisotropy = 1;
 	for (const auto &sampler : draw.samplers)
 	{
 		if (sampler.slot >= textureIds.size())
@@ -1328,12 +1336,56 @@ bool W3DLayerMeshDraw::Effect_Mesh_Draw(const RetailFX::LayerMeshDraw &draw)
 		textureIds[sampler.slot] = sampler.white ? SortedWhite : Textures.Bind(sampler.texture);
 		if (!textureIds[sampler.slot])
 			return Refuse("normalmapped-texture-source");
-		maxAnisotropy = std::max(maxAnisotropy,
-			static_cast<unsigned>(inherited.Value(Render::Stage_State_Slot(sampler.slot, D3DTSS_MAXANISOTROPY)).value_or(1)));
 	}
-	EffectRecipe *recipe = Effect_Recipe(draw, fixed, textureIds, maxAnisotropy);
-	if (!recipe)
-		return false;
+	GroupKey.clear();
+	GroupKey.push_back(reinterpret_cast<std::uintptr_t>(&draw.vertex));
+	GroupKey.push_back(reinterpret_cast<std::uintptr_t>(&draw.pixel));
+	GroupKey.push_back(draw.defaultMesh);
+	GroupKey.push_back(inherited.Version());
+	GroupKey.push_back(draw.states.size());
+	for (const auto &[slot, value] : draw.states)
+		GroupKey.push_back((std::uint64_t(slot) << 32) | value);
+	for (const auto &sampler : draw.samplers)
+	{
+		GroupKey.push_back((std::uint64_t(sampler.slot) << 1) | sampler.white);
+		GroupKey.push_back(textureIds[sampler.slot].value);
+		GroupKey.push_back(sampler.states.size());
+		for (const auto &[state, value] : sampler.states)
+			GroupKey.push_back((std::uint64_t(state) << 32) | value);
+	}
+	auto *group = Groups.Find(GroupKey);
+	if (!group)
+	{
+		RetailShader::FixedDrawState fixed;
+		fixed.render = Default_Render_States();
+		for (unsigned i = 0; i < Render::SnapshotRenderStates; ++i)
+			if (const auto value = inherited.Value(Render::Render_State_Slot(i)))
+				fixed.render[i] = *value;
+		EffectGroup state;
+		state.fog = RetailFX::fogBindings(fixed.render[D3DRS_FOGENABLE], fixed.render[D3DRS_FOGCOLOR],
+			fixed.render[D3DRS_FOGSTART], fixed.render[D3DRS_FOGEND]);
+		for (const auto &[slot, value] : draw.states)
+		{
+			if (slot >= fixed.render.size())
+				return Refuse("normalmapped-render-state");
+			fixed.render[slot] = value;
+		}
+
+		unsigned maxAnisotropy = 1;
+		for (const auto &sampler : draw.samplers)
+			maxAnisotropy = std::max(maxAnisotropy,
+				static_cast<unsigned>(inherited.Value(Render::Stage_State_Slot(sampler.slot, D3DTSS_MAXANISOTROPY)).value_or(1)));
+		state.recipe = Effect_Recipe(draw, fixed, textureIds, maxAnisotropy);
+		if (!state.recipe)
+			return false;
+		for (unsigned slot = 0; slot < state.textures.size(); ++slot)
+			if (state.recipe->sampled[slot])
+				state.textures[slot] = {textureIds[slot], state.recipe->samplers[slot]};
+		group = &Groups.Insert(GroupKey, std::move(state));
+	}
+	const EffectGroup &groupState = group->state;
+	EffectRecipe *recipe = groupState.recipe;
+	const auto &fog = groupState.fog;
 	if (RenderStats::instance().keysEnabled.load(std::memory_order_relaxed))
 	{
 		std::uint64_t key = RenderStats::combine(0, reinterpret_cast<std::uintptr_t>(recipe));
@@ -1343,15 +1395,12 @@ bool W3DLayerMeshDraw::Effect_Mesh_Draw(const RetailFX::LayerMeshDraw &draw)
 		RenderStats::instance().noteMeshDraw(key);
 	}
 
-	D3DXMATRIX viewMatrix, projectionMatrix, inverseView;
-	std::memcpy(&viewMatrix, &view[0][0], sizeof(viewMatrix));
-	std::memcpy(&projectionMatrix, &projection[0][0], sizeof(projectionMatrix));
-	if (!D3DXMatrixInverse(&inverseView, nullptr, &viewMatrix))
+	if (!View_Cache_Current())
 		return Refuse("normalmapped-view");
 	RetailFX::MeshEffectParams params = *draw.source.params;
-	params.view = RetailFX::matrixRegisters(viewMatrix);
-	params.projection = RetailFX::matrixRegisters(projectionMatrix);
-	params.inverseView = RetailFX::matrixRegisters(inverseView);
+	params.view = ViewRegisters.view;
+	params.projection = ViewRegisters.projection;
+	params.inverseView = ViewRegisters.inverseView;
 	std::copy(fog.begin(), fog.end(), params.fog.begin());
 	RetailFX::Registers vertexRegisters, pixelRegisters;
 	if (!RetailFX::fillRegisters(draw.vertex, recipe->vertexPlan, params, vertexRegisters) ||
@@ -1364,10 +1413,7 @@ bool W3DLayerMeshDraw::Effect_Mesh_Draw(const RetailFX::LayerMeshDraw &draw)
 	const auto vertexUniforms = vs.pack(recipe->vertexLayout);
 	const auto pixelUniforms = ps.pack(recipe->pixelLayout);
 
-	std::array<Render::TextureBinding, Render::MaxPixelTextures> textures{};
-	for (unsigned slot = 0; slot < textures.size(); ++slot)
-		if (recipe->sampled[slot])
-			textures[slot] = {textureIds[slot], recipe->samplers[slot]};
+	const auto &textures = groupState.textures;
 
 	Geometry geometry;
 	if (draw.source.heldSerial)
