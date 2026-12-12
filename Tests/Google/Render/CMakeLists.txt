@@ -4,6 +4,7 @@ add_executable(z_render_test
     FrameMathTest.cpp
     RenderMemoryPoolsTest.cpp
     RenderNativeResourcesTest.cpp
+    RenderLayerParticlesTest.cpp
     RenderPipelineCacheTest.cpp
     RenderPipelineListTest.cpp
     SpikeLogTest.cpp
@@ -16,6 +17,7 @@ add_executable(z_render_test
     ${render_test_dir}/RenderVertexElementsTest.cpp
     ${render_dir}/FrameMath.cpp
     ${render_dir}/NativeResources.cpp
+    ${PROJECT_SOURCE_DIR}/Core/GameEngineDevice/Source/W3DDevice/GameClient/LayerParticleGeometry.cpp
     ${render_dir}/Backend/RenderMemoryPools.cpp
     ${render_dir}/RenderEffectLayouts.cpp
     ${render_dir}/RenderPipelineCache.cpp
@@ -32,6 +34,7 @@ target_include_directories(z_render_test PRIVATE ${render_dir}
     ${PROJECT_SOURCE_DIR}/GeneralsMD/Code/Libraries/Source/WWVegas/WW3D2
     ${render_dir}/../WWLib
     ${PROJECT_SOURCE_DIR}/Core/Libraries/Source/WWVegas
+    ${PROJECT_SOURCE_DIR}/Core/GameEngine/Include
     ${PROJECT_SOURCE_DIR}/Core/GameEngineDevice/Include)
 target_link_libraries(z_render_test PRIVATE GTest::gtest_main)
 if(APPLE)
