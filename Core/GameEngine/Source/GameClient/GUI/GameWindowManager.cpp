@@ -1719,7 +1719,6 @@ GameWindow *GameWindowManager::gogoMessageBox(Int x, Int y, Int width, Int heigh
 	tempName.concat("ButtonOk");
 	buttonOkID = TheNameKeyGenerator->nameToKey( tempName );
 	GameWindow *buttonOk = winGetWindowFromId(parent, buttonOkID);
-	buttonOk->winGetPosition(&buttonX[0], &buttonY[0]);
 
 	tempName = menuName;
 	tempName.concat("ButtonYes");
@@ -1730,13 +1729,22 @@ GameWindow *GameWindowManager::gogoMessageBox(Int x, Int y, Int width, Int heigh
 	tempName.concat("ButtonNo");
 	NameKeyType buttonNoID = TheNameKeyGenerator->nameToKey(tempName);
 	GameWindow *buttonNo = winGetWindowFromId(parent, buttonNoID);
-	buttonNo->winGetPosition(&buttonX[1], &buttonY[1]);
 
 	//and buttonCancel in the third
 	tempName = menuName;
 	tempName.concat("ButtonCancel");
 	NameKeyType buttonCancelID = TheNameKeyGenerator->nameToKey( tempName );
 	GameWindow *buttonCancel = winGetWindowFromId(parent, buttonCancelID);
+
+	if (!parent || !buttonOk || !buttonYes || !buttonNo || !buttonCancel)
+	{
+		std::fprintf(stderr, "Message box layout is unavailable\n");
+		if (trueParent)
+			winDestroy(trueParent);
+		return nullptr;
+	}
+	buttonOk->winGetPosition(&buttonX[0], &buttonY[0]);
+	buttonNo->winGetPosition(&buttonX[1], &buttonY[1]);
 	buttonCancel->winGetPosition(&buttonX[2], &buttonY[2]);
 
 	//we shouldn't have button OK and Yes on the same dialog

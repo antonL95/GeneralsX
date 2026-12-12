@@ -71,7 +71,10 @@ void stepMotion(inout State state, Step step)
 			position.xy += step.directionStrengthDistance.xy * force;
 			if (step.limits.y > 0.0)
 			{
-				precise float phase = state.factors.w + position.z * step.limits.z;
+				precise float unreduced = state.factors.w + position.z * step.limits.z;
+				float turns = round(unreduced * 0.15915494309189535);
+				precise float high = fma(-turns, 6.28318548202514648, unreduced);
+				precise float phase = fma(-turns, -1.74845553e-7, high);
 				position.x += (cos(phase) + sin(phase)) * step.limits.y * state.positionSize.w * scale;
 			}
 		}

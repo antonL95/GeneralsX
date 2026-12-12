@@ -60,7 +60,7 @@ TEST(RenderLayerParticleDevice, GpuMotionFollowsTheCpuMotion)
 		const float dt = static_cast<float>(frame % 5 + 2) / 8.0f;
 		const ParticleWindPass wind{0.25f, float(frame) * 0.04f, 0.0f, 0.8f, 0.6f, 4.0f, 60.0f, 0.25f};
 		constexpr std::array<float, 3> drift{0.05f, 0.03f, -0.02f};
-		constexpr float amplitude = 0.1f, frequency = 0.7f;
+		constexpr float amplitude = 0.1f, frequency = 50.0f;
 		steps.push_back(ParticleMotion::Step::tick(frame, gravity));
 		steps.push_back(ParticleMotion::Step::draw(dt, drift[0], drift[1], drift[2], &wind, amplitude, frequency));
 		for (unsigned index = 0; index < expected.size(); ++index)

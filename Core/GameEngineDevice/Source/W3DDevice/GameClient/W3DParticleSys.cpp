@@ -696,6 +696,9 @@ void W3DParticleSystemManager::compareShadowMotion()
 		unsigned oldest = 0;
 		float error = 0.0f;
 		float path = 0.0f;
+		unsigned outside = 0;
+		constexpr float huge = std::numeric_limits<float>::max();
+		Vector3 trueMin(huge, huge, huge), trueMax(-huge, -huge, -huge), sortMin = trueMin, sortMax = trueMax;
 		for (auto *particle = system->getFirstParticle(); particle; particle = particle->m_systemNext)
 		{
 			const auto &gpu = states[particle->motionSlot()].positionSize;
@@ -704,11 +707,24 @@ void W3DParticleSystemManager::compareShadowMotion()
 			error = std::max(error, std::hypot(gpu[0] - cpu.x, gpu[1] - cpu.y, gpu[2] - cpu.z));
 			path = std::max(path, std::hypot(cpu.x - seed[0], cpu.y - seed[1], cpu.z - seed[2]));
 			oldest = std::max(oldest, particle->getElapsedFrames());
+			const auto estimate = system->estimateMotion(*particle);
+			const float position[] = {cpu.x, cpu.y, cpu.z};
+			bool held = true;
+			for (int axis = 0; axis < 3; ++axis)
+			{
+				held &= std::abs(position[axis] - estimate.position[axis]) <= estimate.margin + 0.01f;
+				trueMin[axis] = std::min(trueMin[axis], position[axis]);
+				trueMax[axis] = std::max(trueMax[axis], position[axis]);
+				sortMin[axis] = std::min(sortMin[axis], estimate.position[axis]);
+				sortMax[axis] = std::max(sortMax[axis], estimate.position[axis]);
+			}
+			outside += !held;
 			++particles;
 		}
 		std::fprintf(stderr, "TEST particle-shadow frame=%u system=%u template=%s attached=%d emitterTravel=%f particles=%u "
-			"oldest=%u error=%f path=%f\n", getClientFrame(), static_cast<unsigned>(system->getSystemID()),
-			system->getTemplate()->getName().str(), emitter != nullptr, emitterTravel, particles, oldest, error, path);
+			"oldest=%u error=%f path=%f center=%f outside=%u\n", getClientFrame(), static_cast<unsigned>(system->getSystemID()),
+			system->getTemplate()->getName().str(), emitter != nullptr, emitterTravel, particles, oldest, error, path,
+			((trueMin + trueMax - sortMin - sortMax) * 0.5f).Length(), outside);
 	}
 }
 

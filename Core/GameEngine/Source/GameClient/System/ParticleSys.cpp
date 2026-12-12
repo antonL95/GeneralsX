@@ -449,11 +449,10 @@ void Particle::startGpuMotion(std::uint32_t slot, std::uint32_t generation, std:
 {
 	m_motionSlot = slot;
 	m_motionBirth = birth;
-	m_motionSeedFrame = TheParticleSystemManager->getClientFrame();
+	m_motionSeedFrame = TheParticleSystemManager->getClientFrame() - 1;
 	m_motionSeed.positionSize = {m_pos.x, m_pos.y, m_pos.z, m_size};
 	m_motionSeed.velocityRate = {m_vel.x, m_vel.y, m_vel.z, m_sizeRate};
-	m_motionSeed.factors = {m_velDamping, m_sizeRateDamping, m_windRandomness,
-		reduceParticleTurbulencePhase(static_cast<float>(m_personality))};
+	m_motionSeed.factors = {m_velDamping, m_sizeRateDamping, m_windRandomness, static_cast<float>(m_personality)};
 	m_motionSeed.identity = {generation, m_createTimestamp, 0, 0};
 }
 
