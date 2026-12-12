@@ -16,6 +16,16 @@ TEST(RenderStats, DistinctKeysAreCountedPerFrame)
 	EXPECT_EQ(stats.frames.load(), 2u);
 }
 
+TEST(RenderStats, AllocationsAreSummedOverFrames)
+{
+	RenderStats stats;
+	stats.endFrame(7);
+	stats.endFrame(5);
+	stats.endFrame();
+	EXPECT_EQ(stats.allocations.load(), 12u);
+	EXPECT_EQ(stats.frames.load(), 3u);
+}
+
 TEST(RenderStats, CombineDependsOnOrderAndValue)
 {
 	EXPECT_NE(RenderStats::combine(RenderStats::combine(0, 1), 2), RenderStats::combine(RenderStats::combine(0, 2), 1));
