@@ -40,6 +40,7 @@
 
 #include "sortingrenderer.h"
 #include "renderstats.h"
+#include "polygonsortorder.h"
 #include "dx8vertexbuffer.h"
 #include "dx8indexbuffer.h"
 #include "dx8wrapper.h"
@@ -80,16 +81,6 @@ struct TempIndexStruct
 	float z;
 	float group;
 };
-
-inline bool sortsBefore(const TempIndexStruct &l, const TempIndexStruct &r)
-{
-	return l.group < r.group || (l.group == r.group && l.z < r.z);
-}
-
-inline float finiteDepth(float z)
-{
-	return z == z ? z : 0.0f;
-}
 
 // ----------------------------------------------------------------------------
 
@@ -467,7 +458,7 @@ void SortingRendererClass::Flush_Sorting_Pool()
 					tis_ptr->tri.j = idx2 + vertex_array_offset;
 					tis_ptr->tri.k = idx3 + vertex_array_offset;
 					tis_ptr->idx = node_id;
-					tis_ptr->z = finiteDepth((v1->z + v2->z + v3->z)/3.0f);
+					tis_ptr->z = finitePolygonDepth((v1->z + v2->z + v3->z)/3.0f);
 					tis_ptr->group = tis_ptr->z;
 					DEBUG_ASSERTCRASH((! _isnan(tis_ptr->z) && _finite(tis_ptr->z)), ("Triangle has invalid center"));
 				}
@@ -489,7 +480,7 @@ void SortingRendererClass::Flush_Sorting_Pool()
 					tis_ptr->tri.j = idx2 + vertex_array_offset;
 					tis_ptr->tri.k = idx3 + vertex_array_offset;
 					tis_ptr->idx = node_id;
-					tis_ptr->z = finiteDepth((mtx[0][2]*(v1->x + v2->x + v3->x) +
+					tis_ptr->z = finitePolygonDepth((mtx[0][2]*(v1->x + v2->x + v3->x) +
 												mtx[1][2]*(v1->y + v2->y + v3->y) +
 												mtx[2][2]*(v1->z + v2->z + v3->z))/3.0f + mtx[3][2]);
 					tis_ptr->group = tis_ptr->z;
@@ -516,7 +507,7 @@ void SortingRendererClass::Flush_Sorting_Pool()
 
 	RenderStats::add(RenderStats::instance().sortCalls);
 	RenderStats::add(RenderStats::instance().sortedPolygons, overlapping_polygon_count);
-	std::stable_sort(tis, tis + overlapping_polygon_count, sortsBefore);
+	sortPolygonsBackToFront(tis, tis + overlapping_polygon_count);
 	const bool captureEffects = std::getenv("GENERALSX_CAPTURE_RETAIL_DRAW") != nullptr;
 	const bool batchEffects = !captureEffects && std::getenv("GENERALSX_TRACE_RETAIL_EFFECTS") == nullptr;
 	std::vector<std::uint32_t> captureIndices;
