@@ -2458,7 +2458,10 @@ Bool AIUpdateInterface::steerInFormation()
 		return TRUE;
 	}
 
-	obj->setModelConditionState(MODELCONDITION_MOVING);
+	if (goal.anchorStoppedShort && goal.error < ARRIVED_DISTANCE)
+		obj->clearModelConditionState(MODELCONDITION_MOVING);
+	else
+		obj->setModelConditionState(MODELCONDITION_MOVING);
 	if (goal.backing)
 		m_curLocomotor->locoUpdate_moveTowardsFormationSlot(obj, goal.position, goal.distance, goal.speed, TRUE, goal.backingSource);
 	else if (m_curLocomotor->getAppearance() == LOCO_LEGS_TWO)
