@@ -16,13 +16,13 @@
 namespace RetailShader
 {
 
-std::optional<std::vector<uint32_t>> spirvFromGlsl(const std::string &glsl, bool pixel, std::string &error)
+static std::optional<std::vector<uint32_t>> compileGlsl(const std::string &glsl, const char *suffix, std::string &error)
 {
 	static std::atomic<uint64_t> counter{0};
 	const uint64_t id = ++counter;
 	const std::filesystem::path dir = std::filesystem::temp_directory_path();
 	const std::string stem = "gx-test-glsl-" + std::to_string(id);
-	const std::filesystem::path src = dir / (stem + (pixel ? ".frag" : ".vert"));
+	const std::filesystem::path src = dir / (stem + suffix);
 	const std::filesystem::path out = dir / (stem + ".spv");
 	const std::filesystem::path log = dir / (stem + ".log");
 	{
@@ -69,6 +69,16 @@ std::optional<std::vector<uint32_t>> spirvFromGlsl(const std::string &glsl, bool
 	reader.close();
 	std::filesystem::remove(out, ec);
 	return words;
+}
+
+std::optional<std::vector<uint32_t>> spirvFromGlsl(const std::string &glsl, bool pixel, std::string &error)
+{
+	return compileGlsl(glsl, pixel ? ".frag" : ".vert", error);
+}
+
+std::optional<std::vector<uint32_t>> spirvComputeFromGlsl(const std::string &glsl, std::string &error)
+{
+	return compileGlsl(glsl, ".comp", error);
 }
 
 }

@@ -4,6 +4,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <memory>
+#include <span>
 #include <string>
 
 namespace Render
@@ -141,7 +142,8 @@ enum class BorderColor : std::uint8_t
 enum class ShaderStage : std::uint8_t
 {
 	Vertex,
-	Pixel
+	Pixel,
+	Compute
 };
 
 enum class AttributeFormat : std::uint8_t
@@ -573,6 +575,8 @@ struct StorageBinding
 constexpr std::uint32_t StorageSlotCount = 2;
 constexpr std::uint32_t PaletteStorageSlot = 0;
 constexpr std::uint32_t InstanceStorageSlot = 1;
+constexpr std::uint32_t ComputeStorageSlotCount = 3;
+constexpr std::uint32_t ComputeThreadsPerGroup = 64;
 
 struct DrawArguments
 {
@@ -735,6 +739,9 @@ public:
 
 	virtual VertexLayoutId Create_Vertex_Layout(const VertexLayoutDesc &desc) = 0;
 	virtual PipelineId Create_Pipeline(const PipelineDesc &desc, std::string *error) = 0;
+	virtual PipelineId Create_Compute_Pipeline(ShaderId shader, std::string *error) = 0;
+	virtual void Dispatch(PipelineId pipeline, std::span<const StorageBinding> storage,
+		const UniformBinding &uniforms, std::uint32_t groups) = 0;
 	virtual std::uint32_t Pipeline_Cache_Size() const = 0;
 
 	virtual void Begin_Frame() = 0;
@@ -768,6 +775,7 @@ public:
 
 	virtual void Copy_Texture(TextureId source, const TextureRegion &sourceRegion, TextureId destination,
 		const TextureRegion &destinationRegion) = 0;
+	virtual bool Copy_Buffer(BufferId source, BufferId destination, std::uint32_t bytes) = 0;
 	virtual ReadbackId Read_Texture(TextureId texture, const TextureRegion &region) = 0;
 	virtual ReadbackId Read_Buffer(BufferId, std::uint32_t, std::uint32_t) { return {}; }
 	virtual bool Readback_Ready(ReadbackId readback) const = 0;

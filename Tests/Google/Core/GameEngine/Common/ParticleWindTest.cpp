@@ -4,7 +4,7 @@
 #include <cstdint>
 #include <cstring>
 
-#include "GameClient/ParticleWind.h"
+#include "GameClient/ParticleMotion.h"
 
 namespace
 {
@@ -73,4 +73,25 @@ TEST(ParticleWind, ForceMatchesThePerParticleFormulaBitForBit)
 		}
 	}
 	EXPECT_GT(applied, 1000);
+}
+
+TEST(ParticleWind, TurbulencePhaseReductionKeepsTheOffset)
+{
+	for (int index = -100000; index <= 100000; ++index)
+	{
+		const float phase = index * 0.99997f;
+		const float reduced = reduceParticleTurbulencePhase(phase);
+		ASSERT_NEAR(std::cos(phase) + std::sin(phase), std::cos(reduced) + std::sin(reduced), 1e-4f);
+	}
+}
+
+TEST(ParticleWind, ReadersOnTheCpuKeepCpuMotion)
+{
+	using namespace ParticleMotion;
+	EXPECT_EQ(classify({true, false, false, true, false, false}), Refusal::None);
+	EXPECT_EQ(classify({true, true, false, true, false, false}), Refusal::Attachment);
+	EXPECT_EQ(classify({true, false, true, true, false, false}), Refusal::PositionReader);
+	EXPECT_EQ(classify({true, false, false, false, false, false}), Refusal::DrawType);
+	EXPECT_EQ(classify({true, false, false, true, true, false}), Refusal::FieldAdmission);
+	EXPECT_EQ(classify({true, false, false, true, false, true}), Refusal::SortedDraw);
 }

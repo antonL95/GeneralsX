@@ -20,6 +20,12 @@
 #include <span>
 #include <thread>
 #include <vector>
+#include <functional>
+
+namespace RetailShader
+{
+std::optional<std::vector<uint32_t>> spirvComputeFromGlsl(const std::string &glsl, std::string &error);
+}
 
 #if !defined(RENDER_TEST_BACKEND)
 #define RENDER_TEST_BACKEND Metal
@@ -149,7 +155,8 @@ void main() { gl_Position = vec4(position, 1.0); payload = color; }
 }
 
 std::vector<std::uint8_t> Draw_Storage_Test(Device &device, const char *vertex, std::uint32_t slot,
-	std::span<const float> data, std::uint32_t count, std::uint32_t firstInstance)
+	std::span<const float> data, std::uint32_t count, std::uint32_t firstInstance,
+	const std::function<void(const StorageBinding &)> &beforeDraw = {})
 {
 	constexpr const char *pixel = R"(#version 450
 layout(location=0) in vec4 color;
@@ -178,6 +185,9 @@ void main() { target = color; }
 		return {};
 	std::memset(upload.cpu, 0, alignment);
 	std::memcpy(static_cast<std::byte *>(upload.cpu) + alignment, data.data(), data.size_bytes());
+	const StorageBinding binding{upload.buffer, upload.offset + alignment, static_cast<std::uint32_t>(data.size_bytes())};
+	if (beforeDraw)
+		beforeDraw(binding);
 	PassDesc pass;
 	pass.colorCount = 1;
 	pass.color[0].texture = target;
@@ -186,8 +196,7 @@ void main() { target = color; }
 	device.Set_Pipeline(pipeline);
 	device.Set_Viewport({0, 0, 8, 8});
 	device.Set_Scissor({0, 0, 8, 8});
-	device.Set_Storage(ShaderStage::Vertex, slot, {upload.buffer, upload.offset + alignment,
-		static_cast<std::uint32_t>(data.size_bytes())});
+	device.Set_Storage(ShaderStage::Vertex, slot, binding);
 	device.Draw({6, 0, count, firstInstance});
 	device.End_Pass();
 	TextureRegion region;
@@ -215,6 +224,47 @@ void main() { gl_Position = palettes.transform * vec4(corners[gl_VertexIndex], 0
 	const auto pixels = Draw_Storage_Test(*device, vertex, PaletteStorageSlot, translation, 1, 0);
 	Expect_Pixel(pixels, 4 * 8 + 1, 0, 0, 0, 0);
 	Expect_Pixel(pixels, 4 * 8 + 6, 0, 0, 255, 255);
+}
+
+TEST(RenderDevice, ComputeWritesAreSeenByTheNextDraw)
+{
+	auto device = Make_Device();
+	ASSERT_TRUE(device);
+	constexpr const char *compute = R"(#version 450
+layout(local_size_x=64) in;
+layout(std140,set=0,binding=0) uniform Step { vec4 delta; } step;
+layout(std430,set=0,binding=1) buffer Records { vec4 value; } records;
+void main() { if (gl_GlobalInvocationID.x == 0) records.value += step.delta; }
+)";
+	constexpr const char *vertex = R"(#version 450
+layout(std430,set=0,binding=37) readonly buffer Records { vec4 value; } records;
+layout(location=0) out vec4 color;
+const vec2 corners[6] = vec2[6](vec2(-1,-1),vec2(1,-1),vec2(-1,1),vec2(-1,1),vec2(1,-1),vec2(1,1));
+void main() { gl_Position = vec4(corners[gl_VertexIndex], 0, 1); color = records.value; }
+)";
+	std::string error;
+	const auto words = RetailShader::spirvComputeFromGlsl(compute, error);
+	ASSERT_TRUE(words) << error;
+	ShaderDesc shader;
+	shader.stage = ShaderStage::Compute;
+	shader.spirv = words->data();
+	shader.spirvWords = words->size();
+	const auto id = device->Create_Shader(shader, &error);
+	ASSERT_TRUE(id) << error;
+	const auto pipeline = device->Create_Compute_Pipeline(id, &error);
+	ASSERT_TRUE(pipeline) << error;
+	device->Release_Shader(id);
+	const std::array<float, 4> initial{0, 0, 0, 1}, delta{0.5f, 0, 0, 0};
+	const auto pixels = Draw_Storage_Test(*device, vertex, InstanceStorageSlot, initial, 1, 0,
+		[&](const StorageBinding &binding) {
+			const auto uniform = device->Allocate_Transient(BufferUsage::Uniform, sizeof(delta));
+			ASSERT_TRUE(uniform);
+			std::memcpy(uniform.cpu, delta.data(), sizeof(delta));
+			const UniformBinding step{uniform.buffer, uniform.offset, sizeof(delta)};
+			device->Dispatch(pipeline, std::span(&binding, 1), step, 1);
+			device->Dispatch(pipeline, std::span(&binding, 1), step, 1);
+		});
+	Expect_Pixel(pixels, 4 * 8 + 4, 0, 0, 255, 255);
 }
 
 TEST(RenderDevice, FirstInstanceReachesTheInstanceIndex)

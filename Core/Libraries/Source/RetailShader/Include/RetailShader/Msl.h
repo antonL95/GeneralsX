@@ -21,6 +21,7 @@ struct MslOptions
 {
 	bool pixel = false;
 	std::vector<MslResource> resources;
+	bool compute = false;
 };
 
 struct MslShader

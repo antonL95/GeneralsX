@@ -1,0 +1,94 @@
+#version 450
+layout(local_size_x = 64) in;
+
+struct State
+{
+	vec4 positionSize;
+	vec4 velocityRate;
+	vec4 factors;
+	uvec4 identity;
+};
+
+struct Invocation
+{
+	uvec4 range;
+	State seed;
+};
+
+struct Step
+{
+	vec4 driftScale;
+	vec4 originGravity;
+	vec4 directionStrengthDistance;
+	vec4 limits;
+	uvec4 flags;
+};
+
+layout(set = 0, binding = 0, std140) uniform Work
+{
+	uint count;
+} work;
+
+layout(set = 0, binding = 1, std430) buffer Motion
+{
+	State states[];
+};
+
+layout(set = 0, binding = 2, std430) readonly buffer Invocations
+{
+	Invocation invocations[];
+};
+
+layout(set = 0, binding = 3, std430) readonly buffer Steps
+{
+	Step steps[];
+};
+
+void stepMotion(inout State state, Step step)
+{
+	if (step.flags.x != 0u)
+	{
+		precise vec3 velocity = (state.velocityRate.xyz + vec3(0, 0, step.originGravity.w)) * state.factors.x;
+		state.velocityRate.xyz = velocity;
+		if (step.flags.z != state.identity.y)
+			state.velocityRate.w *= state.factors.y;
+		return;
+	}
+	float scale = step.driftScale.w;
+	if (scale == 0.0)
+		return;
+	precise vec3 position = state.positionSize.xyz + (state.velocityRate.xyz + step.driftScale.xyz) * scale;
+	if (step.flags.y != 0u)
+	{
+		precise vec3 delta = position - step.originGravity.xyz;
+		float distanceToOrigin = sqrt(delta.x * delta.x + delta.y * delta.y + delta.z * delta.z);
+		if (distanceToOrigin < step.limits.x)
+		{
+			precise float force = step.directionStrengthDistance.z * state.factors.z * scale;
+			float fullDistance = step.directionStrengthDistance.w;
+			if (distanceToOrigin > fullDistance)
+				force *= 1.0 - (distanceToOrigin - fullDistance) / (step.limits.x - fullDistance);
+			position.xy += step.directionStrengthDistance.xy * force;
+			if (step.limits.y > 0.0)
+			{
+				precise float phase = state.factors.w + position.z * step.limits.z;
+				position.x += (cos(phase) + sin(phase)) * step.limits.y * state.positionSize.w * scale;
+			}
+		}
+	}
+	state.positionSize.xyz = position;
+	precise float size = state.positionSize.w + state.velocityRate.w * scale;
+	state.positionSize.w = size;
+}
+
+void main()
+{
+	uint index = gl_GlobalInvocationID.x;
+	if (index >= work.count)
+		return;
+	Invocation invocation = invocations[index];
+	State state = invocation.range.w != 0u ? invocation.seed : states[invocation.range.x];
+	for (uint step = 0u; step < invocation.range.z; ++step)
+		stepMotion(state, steps[invocation.range.y + step]);
+	states[invocation.range.x] = state;
+}

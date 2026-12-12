@@ -242,10 +242,18 @@ bool makeShader(id<MTLDevice> device, const ShaderDesc &desc, Shader &shader, st
 		fail(error, "shader without SPIR-V");
 		return false;
 	}
-	const bool pixel = desc.stage == ShaderStage::Pixel;
+	RetailShader::MslOptions contract;
+	if (desc.stage == ShaderStage::Compute)
+	{
+		contract.compute = true;
+		for (std::uint32_t binding = 0; binding <= ComputeStorageSlotCount; ++binding)
+			contract.resources.push_back({0, binding, binding, false});
+	}
+	else
+		contract = RetailShader::mslContract(desc.stage == ShaderStage::Pixel, desc.textureSlotMask);
 	std::string message;
 	const auto msl = RetailShader::mslFromSpirv(std::span<const std::uint32_t>(desc.spirv, desc.spirvWords),
-		RetailShader::mslContract(pixel, desc.textureSlotMask), message);
+		contract, message);
 	if (!msl)
 	{
 		fail(error, "SPIR-V to MSL: " + message);
