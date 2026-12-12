@@ -1897,8 +1897,9 @@ bool W3DLayerMeshDraw::Mesh_Draw(const DX8MeshDraw &draw)
 	if (!pipeline)
 		return Refuse("pipeline", error);
 
-	RetailShader::Constants vs;
-	RetailShader::Constants ps;
+	static thread_local RetailShader::Constants vs;
+	static thread_local RetailShader::Constants ps;
+	vs.reset();
 	RetailShader::ShaderLibrary::fixedConstants(fixed, false, vs, ps);
 	if (draw.skinRound && !strip && !draw.insertSnapshot && !PreparingEffectBatch && !Wants_Picture())
 	{
