@@ -74,3 +74,15 @@ TEST(W3dFxMaterialTest, ReadsVertexStreamsWithoutChangingTheStoredCoordinates)
 	EXPECT_EQ(tangent, (std::vector<Float3>{{1, 2, 3}}));
 	EXPECT_FALSE(readVectors(Bytes{0, 0, 128, 63, 0, 0, 0, 64}, 1, tangent));
 }
+
+TEST(W3dFxMaterialTest, FindReturnsTheStoredPropertyWithoutCopyingIt)
+{
+	W3dFx::Material material;
+	material.properties["NormalMap"] = std::string("a_texture_name_longer_than_small_strings.dds");
+	material.properties["Shine"] = 2.0f;
+	const auto *name = material.find<std::string>("NormalMap");
+	ASSERT_NE(name, nullptr);
+	EXPECT_EQ(name, &std::get<std::string>(material.properties.find("NormalMap")->second));
+	EXPECT_EQ(material.find<std::string>("Shine"), nullptr);
+	EXPECT_EQ(material.find<std::string>("Missing"), nullptr);
+}

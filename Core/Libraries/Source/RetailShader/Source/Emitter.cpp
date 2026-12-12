@@ -65,12 +65,18 @@ UniformLayout uniformLayout(const Interface &shaderInterface)
 
 std::vector<uint8_t> Constants::pack(const UniformLayout &layout) const
 {
-	std::vector<uint8_t> bytes(layout.bytes(), 0);
+	std::vector<uint8_t> bytes;
+	packInto(layout, bytes);
+	return bytes;
+}
+
+void Constants::packInto(const UniformLayout &layout, std::vector<uint8_t> &bytes) const
+{
+	bytes.assign(layout.bytes(), 0);
 	std::memcpy(bytes.data(), c, std::min<size_t>(layout.floatRegisters, floatConstantCount) * uniformRegisterBytes);
 	std::memcpy(bytes.data() + layout.intOffset(), i, std::min<size_t>(layout.intRegisters, intConstantCount) * uniformRegisterBytes);
 	std::memcpy(bytes.data() + layout.boolOffset(), &boolMask, sizeof(boolMask));
 	std::memcpy(bytes.data() + layout.fixedOffset(), &fixed, sizeof(fixed));
-	return bytes;
 }
 
 uint32_t varyingLocation(uint32_t usage, uint32_t index)

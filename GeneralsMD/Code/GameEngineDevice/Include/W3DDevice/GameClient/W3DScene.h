@@ -99,6 +99,7 @@ public:
 	void addDynamicLight(W3DDynamicLight * obj);
 	void removeDynamicLight(W3DDynamicLight * obj);
 	RefRenderObjListIterator *createLightsIterator();
+	RefRenderObjListClass *getLightList() { return &LightList; }
 	void destroyLightsIterator(RefRenderObjListIterator * it);
 	RefRenderObjListClass *getDynamicLights() {return &m_dynamicLightList;};
 	W3DDynamicLight *getADynamicLight();

@@ -1218,7 +1218,8 @@ Render::UniformBinding W3DLayerTerrainDraw::Pack_Constants(const RetailShader::I
 	const RetailShader::Constants &constants)
 {
 	const auto layout = RetailShader::uniformLayout(shaderInterface);
-	const auto bytes = constants.pack(layout);
+	static thread_local std::vector<std::uint8_t> bytes;
+	constants.packInto(layout, bytes);
 	const auto size = static_cast<std::uint32_t>(bytes.size());
 	const Render::TransientAllocation allocation = Layer.Allocate_Transient(Render::BufferUsage::Uniform, size);
 	if (!allocation)

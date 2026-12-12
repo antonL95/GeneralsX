@@ -184,6 +184,8 @@ private:
 	ViewCache ViewRegisters;
 	Render::MeshRuns Runs;
 	std::vector<PairDraw> Pair;
+	std::array<std::vector<std::uint8_t>, 2> UniformScratch;
+	std::array<std::vector<float>, 2> InstanceScratch;
 	std::unordered_map<std::uint64_t, FixedInstanced> FixedRuns;
 	unsigned RecipeMisses = 0;
 	unsigned AuditFrame = 0;

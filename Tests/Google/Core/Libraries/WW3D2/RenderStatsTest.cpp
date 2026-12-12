@@ -16,6 +16,22 @@ TEST(RenderStats, DistinctKeysAreCountedPerFrame)
 	EXPECT_EQ(stats.frames.load(), 2u);
 }
 
+TEST(RenderStats, KeysSurviveGrowthAndZeroIsAKey)
+{
+	RenderStats stats;
+	for (int round = 0; round < 2; ++round)
+	{
+		for (std::uint64_t key = 0; key < 5000; ++key)
+		{
+			stats.noteMeshDraw(key);
+			stats.noteMeshDraw(key * 7919u);
+		}
+		stats.endFrame();
+	}
+	EXPECT_EQ(stats.meshKeys.load(), 2u * 9999u);
+	EXPECT_EQ(stats.meshDraws.load(), 4u * 5000u);
+}
+
 TEST(RenderStats, AllocationsAreSummedOverFrames)
 {
 	RenderStats stats;

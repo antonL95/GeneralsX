@@ -500,12 +500,21 @@ bool drawEffectPass(
 	const auto setBinding = [&](const Binding &binding, std::span<Register> floats, std::span<int>) {
 		writeBinding(binding, params, floats);
 	};
-	const auto getTexture = [&](std::string_view name) -> void * {
-		if (name == "NormalMap") return normal;
-		if (name == "DiffuseTexture" || name == "Texture_0") return base;
-		if (name == "ShroudTexture") return mask;
-		if (name == "CloudTexture") return cloud;
-		if (name == "ShadowMap") return shadow;
+	struct NativeTextures
+	{
+		void *normal;
+		void *base;
+		void *mask;
+		void *cloud;
+		void *shadow;
+	};
+	const NativeTextures natives{normal, base, mask, cloud, shadow};
+	const auto getTexture = [natives = &natives](std::string_view name) -> void * {
+		if (name == "NormalMap") return natives->normal;
+		if (name == "DiffuseTexture" || name == "Texture_0") return natives->base;
+		if (name == "ShroudTexture") return natives->mask;
+		if (name == "CloudTexture") return natives->cloud;
+		if (name == "ShadowMap") return natives->shadow;
 		return nullptr;
 	};
 	if (preparedSorted)
@@ -515,6 +524,15 @@ bool drawEffectPass(
 		return *preparedSorted != nullptr;
 	}
 
+	struct LayerTextures
+	{
+		void *shadow;
+		TextureClass *normal;
+		TextureClass *diffuse;
+		TextureClass *shroud;
+		TextureClass *cloud;
+	};
+	const LayerTextures layerTextures{shadow, normalTexturePtr, diffuse, shroud->getShroudTexture(), cloudTexture};
 	std::optional<LayerMeshSource> layerSource;
 	auto *layer = !sorted ? Layer_Mesh_Observer_For_Draw() : nullptr;
 	const bool replace = layer && layer->Replaces_Retail_Mesh();
@@ -523,13 +541,13 @@ bool drawEffectPass(
 	if (layer)
 	{
 		layerSource = {heldDraw ? heldDraw->serial : 0, static_cast<unsigned>(meshPass), static_cast<unsigned>(materialId),
-			[&](std::string_view name) -> const void * {
+			[layerTextures = &layerTextures](std::string_view name) -> const void * {
 				if (name == "ShadowMap")
-					return shadow;
-				const auto *texture = name == "NormalMap" ? normalTexturePtr :
-					name == "DiffuseTexture" || name == "Texture_0" ? diffuse :
-					name == "ShroudTexture" ? shroud->getShroudTexture() :
-					name == "CloudTexture" ? cloudTexture : nullptr;
+					return layerTextures->shadow;
+				const auto *texture = name == "NormalMap" ? layerTextures->normal :
+					name == "DiffuseTexture" || name == "Texture_0" ? layerTextures->diffuse :
+					name == "ShroudTexture" ? layerTextures->shroud :
+					name == "CloudTexture" ? layerTextures->cloud : nullptr;
 				return texture ? texture->Peek_D3D_Base_Texture() : nullptr;
 			}, &params};
 	}
@@ -745,7 +763,9 @@ bool drawRetailMesh(MeshClass &mesh, TextureClass *diffuse, TextureClass *second
 
 	static const W3dFx::Material noFx{};
 	const auto &material = normalMapped ? fx->materials[*materialId] : noFx;
-	const auto normalName = material.get<std::string>("NormalMap", {});
+	static const std::string noNormalName;
+	const auto *normalNameFound = material.find<std::string>("NormalMap");
+	const std::string &normalName = normalNameFound ? *normalNameFound : noNormalName;
 	const auto diffuseColor = material.get<W3dFx::Float4>("DiffuseColor", {1.0f, 1.0f, 1.0f, 1.0f});
 	if (normalMapped && (normalName.empty() || stricmp(normalName.c_str(), "None") == 0))
 		return false;

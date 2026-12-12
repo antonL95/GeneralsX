@@ -1,9 +1,10 @@
 #pragma once
 
+#include <algorithm>
 #include <atomic>
 #include <cstdint>
 #include <mutex>
-#include <unordered_set>
+#include <vector>
 
 struct RenderStats
 {
@@ -30,16 +31,18 @@ struct RenderStats
 	{
 		add(meshDraws);
 		std::lock_guard<std::mutex> lock(m_keyMutex);
-		m_frameKeys.insert(key);
+		insertKey(key);
 	}
 
 	void endFrame(std::uint64_t frameAllocations = 0)
 	{
 		add(allocations, frameAllocations);
 		std::lock_guard<std::mutex> lock(m_keyMutex);
-		add(meshKeys, m_frameKeys.size());
+		add(meshKeys, m_keyCount);
 		add(frames);
-		m_frameKeys.clear();
+		std::fill(m_slots.begin(), m_slots.end(), 0);
+		m_keyCount = 0;
+		m_zeroSeen = false;
 	}
 
 	static std::uint64_t combine(std::uint64_t seed, std::uint64_t value)
@@ -60,5 +63,48 @@ struct RenderStats
 
 private:
 	std::mutex m_keyMutex;
-	std::unordered_set<std::uint64_t> m_frameKeys;
+	std::vector<std::uint64_t> m_slots = std::vector<std::uint64_t>(1024, 0);
+	std::size_t m_keyCount = 0;
+	bool m_zeroSeen = false;
+
+	void insertKey(std::uint64_t key)
+	{
+		if (key == 0)
+		{
+			if (!m_zeroSeen)
+				++m_keyCount;
+			m_zeroSeen = true;
+			return;
+		}
+		if ((m_keyCount + 1) * 2 > m_slots.size())
+			grow();
+		const std::size_t mask = m_slots.size() - 1;
+		for (std::size_t index = static_cast<std::size_t>(key * 0x9e3779b97f4a7c15ull >> 32) & mask;; index = (index + 1) & mask)
+		{
+			if (m_slots[index] == key)
+				return;
+			if (m_slots[index] == 0)
+			{
+				m_slots[index] = key;
+				++m_keyCount;
+				return;
+			}
+		}
+	}
+
+	void grow()
+	{
+		std::vector<std::uint64_t> old(m_slots.size() * 2, 0);
+		old.swap(m_slots);
+		const std::size_t mask = m_slots.size() - 1;
+		for (const std::uint64_t key : old)
+		{
+			if (key == 0)
+				continue;
+			std::size_t index = static_cast<std::size_t>(key * 0x9e3779b97f4a7c15ull >> 32) & mask;
+			while (m_slots[index] != 0)
+				index = (index + 1) & mask;
+			m_slots[index] = key;
+		}
+	}
 };
