@@ -1,6 +1,7 @@
 #pragma once
 
 #include "WW3D2/dx8wrapper.h"
+#include "WW3D2/projectioncache.h"
 
 #include <cstddef>
 #include <cstdint>
@@ -66,6 +67,8 @@ private:
 
 	bool prepare(Int size);
 	void castObject(RenderObjClass &object);
+	ProjectionKey projectionKey(MeshClass &mesh, const Matrix3D &transform,
+		const Vector3 *geometry, const Vector2 *uv, bool skin) const;
 	void projectMesh(const Vector3 *geometry, const Vector2 *uv, const Matrix3D &transform,
 		Int vertices, bool skin, CasterVertex *dest) const;
 	CasterBatch &cutoutBatch(IDirect3DTexture8 *texture);

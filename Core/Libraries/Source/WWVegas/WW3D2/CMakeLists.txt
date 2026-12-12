@@ -214,6 +214,7 @@ set(WW3D2_SRC
     renderobjectrecycler.cpp
     renderobjectrecycler.h
     rendobj.cpp
+    projectioncache.h
     rendobj.h
     #rinfo.cpp
     #rinfo.h
