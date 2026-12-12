@@ -777,6 +777,7 @@ public:
 
 	Int getPrereqCount() const { return m_prereqInfo.size(); }
 	const ProductionPrerequisite *getNthPrereq(Int i) const { return &m_prereqInfo[i]; }
+	static INIFieldParseProc prerequisitesParseProc() { return parsePrerequisites; }
 
 	/**
 		return the BuildFacilityTemplate, if any.

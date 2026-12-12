@@ -96,6 +96,11 @@ public:
 
 	Int getAllPossibleBuildFacilityTemplates(const ThingTemplate* tmpls[], Int maxtmpls) const;
 
+	Int getUnitCount() const { return static_cast<Int>(m_prereqUnits.size()); }
+	AsciiString getUnitName(Int index) const;
+	Bool isUnitOrWithPrevious(Int index) const { return (m_prereqUnits[index].flags & UNIT_OR_WITH_PREV) != 0; }
+	const ScienceVec& getSciences() const { return m_prereqSciences; }
+
 private:
 
 	enum

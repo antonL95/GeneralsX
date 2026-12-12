@@ -32,6 +32,15 @@ struct LocomotorSetValues
 	float speed = 0;
 };
 
+struct PrerequisiteValues
+{
+	std::vector<std::string> units;
+	std::vector<bool> unitOrWithPrevious;
+	std::vector<std::string> sciences;
+};
+
+std::string prerequisiteText(const std::vector<PrerequisiteValues>& prerequisites);
+
 struct ExperienceLevelValues
 {
 	std::string name;

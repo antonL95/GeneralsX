@@ -100,6 +100,12 @@ void ProductionPrerequisite::resolveNames()
 }
 
 //-----------------------------------------------------------------------------
+AsciiString ProductionPrerequisite::getUnitName(Int index) const
+{
+	const PrereqUnitRec& record = m_prereqUnits[index];
+	return record.unit ? record.unit->getName() : record.name;
+}
+
 Int ProductionPrerequisite::calcNumPrereqUnitsOwned(const Player *player, Int counts[MAX_PREREQ]) const
 {
 	const ThingTemplate *tmpls[MAX_PREREQ];

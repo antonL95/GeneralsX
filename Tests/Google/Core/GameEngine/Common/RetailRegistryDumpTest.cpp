@@ -388,3 +388,14 @@ TEST(RetailRegistryDump, ExperienceLevelJoinsListsAndOmitsEmptyUpgrades)
 	EXPECT_NE(text.find("ExperienceLevel\tLevel1\tsub:SelectionDecal:0\tOnlyVisibleToOwningPlayer\tbool\t1\t"), std::string::npos);
 	std::fclose(file);
 }
+
+TEST(RetailRegistryDump, WritesPrerequisitesOneLinePerEntryWithAlternativesAndSciences)
+{
+	const std::vector<RetailRegistryDump::PrerequisiteValues> prerequisites = {
+		{ { "Barracks" }, { false }, {} },
+		{ { "Forge", "Stable" }, { false, true }, {} },
+		{ {}, {}, { "SCIENCE_A" } },
+	};
+	EXPECT_EQ("Object:Barracks;Object:Forge|Stable;Science:SCIENCE_A", RetailRegistryDump::prerequisiteText(prerequisites));
+	EXPECT_EQ("", RetailRegistryDump::prerequisiteText({}));
+}

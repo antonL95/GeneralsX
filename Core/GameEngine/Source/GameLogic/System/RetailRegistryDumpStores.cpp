@@ -115,6 +115,26 @@ DecodedField decodeScienceVector(const unsigned char* field, const void*)
 	return { std::move(text) };
 }
 
+DecodedField decodePrerequisites(const unsigned char* field, const void*)
+{
+	const ThingTemplate& object = *reinterpret_cast<const ThingTemplate*>(field);
+	std::vector<PrerequisiteValues> prerequisites(object.getPrereqCount());
+	for (Int i = 0; i < object.getPrereqCount(); ++i)
+	{
+		const ProductionPrerequisite& source = *object.getNthPrereq(i);
+		for (Int unit = 0; unit < source.getUnitCount(); ++unit)
+		{
+			prerequisites[i].units.push_back(source.getUnitName(unit).str());
+			prerequisites[i].unitOrWithPrevious.push_back(source.isUnitOrWithPrevious(unit));
+		}
+		if (!TheScienceStore)
+			continue;
+		for (ScienceType science : source.getSciences())
+			prerequisites[i].sciences.push_back(TheScienceStore->getInternalNameForScience(science).str());
+	}
+	return { prerequisiteText(prerequisites) };
+}
+
 DecodedField decodeScience(const unsigned char* field, const void*)
 {
 	const ScienceType science = load<ScienceType>(field);
@@ -168,6 +188,7 @@ const std::vector<ParserInfo>& parsers()
 		{ proc(INI::parseUpgradeTemplate), "name_ref:Upgrade", decodeUpgradeRef, false },
 		{ proc(INI::parseSpecialPowerTemplate), "name_ref:SpecialPower", decodeSpecialPowerRef, false },
 		{ proc(INI::parseScience), "name_ref:Science", decodeScience, false },
+		{ proc(ThingTemplate::prerequisitesParseProc()), "inline_struct:prerequisites", decodePrerequisites, false },
 		{ proc(INI::parseCoord3D), "inline_struct:coord3d", decodeCoord3D, false },
 		{ proc(INI::parseCoord2D), "inline_struct:coord2d", decodeCoord2D, false },
 		{ proc(INI::parseICoord2D), "inline_struct:icoord2d", decodeICoord2D, false },

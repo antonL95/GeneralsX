@@ -42,6 +42,31 @@ std::string joined(const std::vector<std::string>& names, char separator)
 }
 }
 
+std::string prerequisiteText(const std::vector<PrerequisiteValues>& prerequisites)
+{
+	std::string text;
+	const auto add = [&text](const std::string& line) {
+		if (!text.empty())
+			text += ';';
+		text += line;
+	};
+	for (const PrerequisiteValues& prerequisite : prerequisites)
+	{
+		std::string units;
+		for (std::size_t i = 0; i < prerequisite.units.size(); ++i)
+		{
+			if (i)
+				units += prerequisite.unitOrWithPrevious[i] ? '|' : '&';
+			units += prerequisite.units[i];
+		}
+		if (!units.empty())
+			add("Object:" + units);
+		for (const std::string& science : prerequisite.sciences)
+			add("Science:" + science);
+	}
+	return text;
+}
+
 std::string formatReal(double value)
 {
 	if (value == 0.0)
