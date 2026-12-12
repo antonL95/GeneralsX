@@ -509,6 +509,7 @@ set(GAMEENGINE_SRC
     Include/GameLogic/TerrainHeightField.h
     Include/GameLogic/TerrainSampleChanges.h
     Include/GameClient/TerrainNormalCache.h
+    Include/Common/PosePrepass.h
     Include/GameLogic/TerrainLogic.h
     Include/GameLogic/TerrainWaterGrid.h
 #    Include/GameLogic/TurretAI.h

@@ -166,6 +166,8 @@ public:
 	void								Get_Deformed_Vertices(Vector3 *dst_vert, Vector3 *dst_norm);
 	void								Get_Deformed_Vertices(Vector3 *dst_vert);
 	std::span<const Vector3>			Peek_Deformed_Positions();
+	bool									Prepare_Pose(bool need_normals);
+	static bool							Counting_Skin_Work();
 	static void						Count_Skin_Work(bool enabled);
 	static MeshSkinWork				Take_Skin_Work();
 	static void						Note_Skin_Draw(MeshSkinRouteKind route, const MeshClass *mesh, size_t vertexBytes);
@@ -224,6 +226,7 @@ protected:
 	bool								IsDisabledByDebugger;
 
 	const MeshPoseCache &			Update_Pose_Cache(bool need_normals);
+	bool									Deform_Pose(bool need_normals);
 
 	std::unique_ptr<MeshPoseCache>	PoseCache;
 	bool								NeedsSkinVertices = true;

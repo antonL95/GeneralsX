@@ -1,5 +1,6 @@
 #include "W3DDevice/GameClient/RetailEffectInput.h"
 
+#include "Common/PosePrepass.h"
 #include "Common/ThingTemplate.h"
 #include "GameClient/Drawable.h"
 #include "GameClient/DrawableInfo.h"
@@ -21,6 +22,7 @@
 #include "WW3D2/lightenvironment.h"
 #include "WW3D2/mesh.h"
 #include "WW3D2/meshmdl.h"
+#include "WW3D2/renderstats.h"
 #include "WW3D2/shader.h"
 #include "WW3D2/sortingrenderer.h"
 #include "WW3D2/vertmaterial.h"
@@ -1015,16 +1017,31 @@ void prepareRetailMeshPasses()
 	ensureRetailShadowPasses(device);
 }
 
+void prepareSkinPoses(std::vector<MeshClass *> &skins, bool needNormals)
+{
+	if (MeshClass::Counting_Skin_Work())
+		return;
+	std::erase_if(skins, [](MeshClass *mesh) {
+		auto *model = mesh->Peek_Model();
+		return !model || !model->Get_Flag(MeshGeometryClass::SKIN);
+	});
+	for (MeshClass *mesh : skins)
+		mesh->Peek_Model()->Get_Vertex_Normal_Array();
+	RenderStats::instance().posesPrepared.fetch_add(preparePoses(TheClientJobs(), skins, needNormals), std::memory_order_relaxed);
+}
+
 void installRetailMeshDraw()
 {
 	DX8TextureCategoryClass::Set_Effect_Draw(drawRetailMesh);
 	SortingRendererClass::Set_Effect_Draw(drawSortedRetailMeshes);
+	DX8MeshRendererClass::Set_Pose_Prepare(prepareSkinPoses);
 }
 
 void removeRetailMeshDraw()
 {
 	DX8TextureCategoryClass::Set_Effect_Draw(nullptr);
 	SortingRendererClass::Set_Effect_Draw(nullptr);
+	DX8MeshRendererClass::Set_Pose_Prepare(nullptr);
 	runtime.reset();
 }
 

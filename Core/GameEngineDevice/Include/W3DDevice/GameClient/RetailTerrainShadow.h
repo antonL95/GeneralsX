@@ -100,6 +100,8 @@ private:
 	Vector3 m_ray;
 	CasterBatch m_opaque;
 	std::vector<CutoutBatch> m_cutouts;
+	std::vector<RenderObjClass *> m_casterObjects;
+	std::vector<MeshClass *> m_casterSkins;
 	std::size_t m_activeCutouts = 0;
 	W3DLayerShadows *m_layerCasters = nullptr;
 };

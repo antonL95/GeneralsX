@@ -7,15 +7,19 @@
 #include <memory>
 #include <span>
 #include <utility>
+#include <vector>
 
 struct SortedRetailEffectRange;
 namespace RetailShader { struct PassRecord; }
+
+class MeshClass;
 
 namespace RetailFX
 {
 
 void installRetailMeshDraw();
 void removeRetailMeshDraw();
+void prepareSkinPoses(std::vector<MeshClass *> &skins, bool needNormals);
 
 struct WaterVertex
 {
