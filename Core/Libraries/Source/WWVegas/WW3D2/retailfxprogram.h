@@ -1,5 +1,7 @@
 #pragma once
 
+#include "RetailShader/TokenHash.h"
+
 #include <array>
 #include <bitset>
 #include <cstdint>
@@ -59,6 +61,7 @@ struct RegisterRange
 struct Program
 {
 	std::vector<uint32_t> tokens;
+	RetailShader::TokenHashes hashes;
 	RegisterRange floatReads;
 	RegisterRange booleanReads;
 	std::vector<Binding> bindings;

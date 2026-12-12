@@ -1,5 +1,7 @@
 #pragma once
 
+#include "RetailShader/TokenHash.h"
+
 #include <array>
 #include <cstdint>
 #include <optional>
@@ -127,6 +129,5 @@ std::optional<Shader> decode(std::span<const uint32_t> tokens, std::string &erro
 std::vector<uint32_t> tokensFromBytes(std::span<const uint8_t> bytes);
 const char *opcodeName(uint32_t opcode);
 std::string disassemble(const Shader &shader);
-uint64_t bytecodeHash(std::span<const uint32_t> tokens);
 
 }

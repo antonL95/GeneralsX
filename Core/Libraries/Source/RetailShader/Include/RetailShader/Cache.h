@@ -1,5 +1,6 @@
 #pragma once
 
+#include "RetailShader/TokenHash.h"
 #include "RetailShader/Translator.h"
 
 #include <compare>
@@ -42,6 +43,7 @@ struct CacheEntry
 	CacheKey key;
 };
 
+CacheKey cacheKey(std::span<const uint32_t> tokens, const TokenHashes &hashes, const Options &options);
 CacheKey cacheKey(std::span<const uint32_t> tokens, const Options &options);
 std::string cacheFileName();
 size_t removeStaleCaches(const std::filesystem::path &folder);
