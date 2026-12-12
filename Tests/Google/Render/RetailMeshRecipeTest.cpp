@@ -149,4 +149,59 @@ TEST(RetailMeshRecipe, OneRecipePerGroupPerFrame)
 	}
 }
 
+TEST(RetailMeshRecipe, RecordEqualsTheFullFixedPath)
+{
+	using namespace RetailShader;
+	FixedDrawState group;
+	for (unsigned i = 0; i < 4; ++i)
+	{
+		group.view[i][i] = group.world[i][i] = group.projection[i][i] = 1.0f;
+		for (auto &texture : group.texture)
+			texture[i][i] = 1.0f;
+	}
+	group.viewport[2] = 640.0f;
+	group.viewport[3] = 480.0f;
+	group.lights.resize(1);
+	group.lights[0].type = 1;
+	group.lights[0].direction[2] = -1.0f;
+	const UniformLayout vertexLayout{FixedRegister::vertexCount}, pixelLayout{FixedRegister::pixelCount};
+	const auto varying = fixedInstanceRegisters(group);
+	std::vector<unsigned> slots;
+	for (unsigned reg = 0; reg < varying.size(); ++reg)
+		if (varying[reg])
+			slots.push_back(reg);
+
+	for (unsigned frame = 0; frame < 2; ++frame)
+	{
+		group.texture[0][3][0] = 0.25f * frame;
+		FixedMeshRecipe recipe(group, vertexLayout, pixelLayout, slots);
+		for (unsigned n = 0; n < 28; ++n)
+		{
+			auto member = group;
+			member.world[3][0] = float(n);
+			member.world[0][0] = n % 2 ? 1.0f : 0.0f;
+			member.material[0][0] = n % 2 ? 0.75f : 0.25f;
+			member.material[0][3] = float(n) / 32.0f;
+			member.lights[0].position[0] = float(n) * 0.5f;
+			member.lights[0].diffuse[1] = float(n) / 32.0f;
+			member.render[139] = 0x00101010u + n;
+			Constants vs, ps;
+			fixedVertexConstants(member, vs);
+			fixedPixelConstants(member, ps);
+			std::vector<float> expected;
+			for (const unsigned reg : slots)
+			{
+				expected.insert(expected.end(), std::begin(vs.c[reg]), std::end(vs.c[reg]));
+				std::fill(std::begin(vs.c[reg]), std::end(vs.c[reg]), 0.0f);
+			}
+			std::vector<float> packed;
+			recipe.Pack(member, packed);
+			ASSERT_EQ(packed.size(), expected.size());
+			EXPECT_EQ(std::memcmp(packed.data(), expected.data(), packed.size() * sizeof(float)), 0);
+			EXPECT_TRUE(std::ranges::equal(recipe.Vertex_Uniforms(), vs.pack(vertexLayout)));
+			EXPECT_TRUE(std::ranges::equal(recipe.Pixel_Uniforms(), ps.pack(pixelLayout)));
+		}
+	}
+}
+
 }

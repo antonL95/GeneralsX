@@ -362,18 +362,15 @@ std::bitset<floatConstantCount> fixedInstanceRegisters(const FixedDrawState &sta
 	return registers;
 }
 
-void fixedVertexConstants(const FixedDrawState &state, Constants &constants)
+void fixedVertexMemberConstants(const FixedDrawState &state, Constants &constants)
 {
 	float worldView[4][4];
 	multiply(state.world, state.view, worldView);
 	setTransposed(constants, FixedRegister::worldView, worldView);
-	setTransposed(constants, FixedRegister::projection, state.projection);
 	float normal[3][3] = {};
 	if (inverse3(worldView, normal))
 		for (unsigned row = 0; row < 3; ++row)
 			setRegister(constants, FixedRegister::normalMatrix + row, normal[row][0], normal[row][1], normal[row][2], 0.0f);
-	setRegister(constants, FixedRegister::viewport, state.viewport[0], state.viewport[1],
-		state.viewport[2] != 0.0f ? 2.0f / state.viewport[2] : 0.0f, state.viewport[3] != 0.0f ? 2.0f / state.viewport[3] : 0.0f);
 	setRegister(constants, FixedRegister::materialDiffuse, state.material[0]);
 	setRegister(constants, FixedRegister::materialAmbient, state.material[1]);
 	setRegister(constants, FixedRegister::materialSpecular, state.material[2]);
@@ -382,12 +379,6 @@ void fixedVertexConstants(const FixedDrawState &state, Constants &constants)
 	float ambient[4];
 	color(state.render[Render::ambient], ambient);
 	setRegister(constants, FixedRegister::globalAmbient, ambient);
-	setRegister(constants, FixedRegister::pointSize, bits(state.render[Render::pointSize]), bits(state.render[Render::pointSizeMin]),
-		bits(state.render[Render::pointSizeMax]), 0.0f);
-	setRegister(constants, FixedRegister::pointScale, bits(state.render[Render::pointScaleA]),
-		bits(state.render[Render::pointScaleB]), bits(state.render[Render::pointScaleC]), state.viewport[3]);
-	for (uint32_t stage = 0; stage < fixedStageCount; ++stage)
-		setTransposed(constants, FixedRegister::textureMatrix + 4 * stage, state.texture[stage]);
 	for (size_t index = 0; index < state.lights.size() && index < fixedLightCount; ++index)
 	{
 		const auto &light = state.lights[index];
@@ -411,6 +402,20 @@ void fixedVertexConstants(const FixedDrawState &state, Constants &constants)
 			light.attenuation[2]);
 		setRegister(constants, base + FixedLight::spot, light.falloff, std::cos(light.theta * 0.5f), std::cos(light.phi * 0.5f), 0.0f);
 	}
+}
+
+void fixedVertexConstants(const FixedDrawState &state, Constants &constants)
+{
+	fixedVertexMemberConstants(state, constants);
+	setTransposed(constants, FixedRegister::projection, state.projection);
+	setRegister(constants, FixedRegister::viewport, state.viewport[0], state.viewport[1],
+		state.viewport[2] != 0.0f ? 2.0f / state.viewport[2] : 0.0f, state.viewport[3] != 0.0f ? 2.0f / state.viewport[3] : 0.0f);
+	setRegister(constants, FixedRegister::pointSize, bits(state.render[Render::pointSize]), bits(state.render[Render::pointSizeMin]),
+		bits(state.render[Render::pointSizeMax]), 0.0f);
+	setRegister(constants, FixedRegister::pointScale, bits(state.render[Render::pointScaleA]),
+		bits(state.render[Render::pointScaleB]), bits(state.render[Render::pointScaleC]), state.viewport[3]);
+	for (uint32_t stage = 0; stage < fixedStageCount; ++stage)
+		setTransposed(constants, FixedRegister::textureMatrix + 4 * stage, state.texture[stage]);
 	float mode = 0.0f;
 	if (state.render[Render::fogEnable] && !state.render[Render::fogTableMode] && state.render[Render::fogVertexMode])
 		mode = float(state.render[Render::fogVertexMode] + 1);

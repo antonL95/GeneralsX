@@ -56,4 +56,29 @@ bool RetailMeshRecipe::Pack(const MeshEffectParams &member, std::span<std::vecto
 {
 	return vertex.Pack(member, records[0]) && pixel.Pack(member, records[1]);
 }
+FixedMeshRecipe::FixedMeshRecipe(const RetailShader::FixedDrawState &state, const RetailShader::UniformLayout &vertexLayout,
+	const RetailShader::UniformLayout &pixelLayout, std::span<const unsigned> slots)
+	: memberSlots(slots.begin(), slots.end())
+{
+	RetailShader::Constants vertex, pixel;
+	RetailShader::fixedVertexConstants(state, vertex);
+	RetailShader::fixedPixelConstants(state, pixel);
+	for (const unsigned reg : memberSlots)
+		std::fill(std::begin(vertex.c[reg]), std::end(vertex.c[reg]), 0.0f);
+	vertex.packInto(vertexLayout, vertexUniforms);
+	pixel.packInto(pixelLayout, pixelUniforms);
+}
+
+void FixedMeshRecipe::Pack(const RetailShader::FixedDrawState &member, std::vector<float> &record) const
+{
+	static thread_local RetailShader::Constants vertex;
+	for (unsigned row = 0; row < 3; ++row)
+		std::fill(std::begin(vertex.c[RetailShader::FixedRegister::normalMatrix + row]),
+			std::end(vertex.c[RetailShader::FixedRegister::normalMatrix + row]), 0.0f);
+	RetailShader::fixedVertexMemberConstants(member, vertex);
+	record.clear();
+	for (const unsigned reg : memberSlots)
+		record.insert(record.end(), std::begin(vertex.c[reg]), std::end(vertex.c[reg]));
+}
+
 }

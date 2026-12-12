@@ -750,6 +750,7 @@ public:
 	static void Observe_Transient_Triangles(unsigned vertexCount, std::span<const std::byte> vertices,
 		std::span<const std::uint16_t> indices, unsigned textureStage, const Matrix4x4 *textureTransform);
 	static const Render::StateBlock &Tracked_State() { return TrackedSnapshotState; }
+	static std::uint64_t Mesh_Group_State_Version() { return MeshGroupStateVersion; }
 	static DX8SortSnapshot Capture_Sort_Insert();
 	static const Render::StateBlock *Find_Sort_Insert(DX8SortSnapshot snapshot);
 	static void Draw_Sorted_Triangles(unsigned short startIndex, unsigned short polygonCount,
@@ -1034,6 +1035,7 @@ protected:
 	static unsigned RenderStates[Render::SnapshotRenderStates];
 	static unsigned TextureStageStates[MAX_TEXTURE_STAGES][Render::SnapshotStageStates];
 	static Render::StateBlock			TrackedSnapshotState;
+	static std::uint64_t MeshGroupStateVersion;
 	static Render::StateSnapshots		StateSnapshotTable;
 	static std::uint32_t				CurrentStateSnapshot;
 	static std::uint32_t				StateSnapshotGeneration;

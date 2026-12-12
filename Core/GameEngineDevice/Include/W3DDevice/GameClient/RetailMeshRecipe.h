@@ -1,7 +1,7 @@
 #pragma once
 
 #include "WW3D2/retailfxprogram.h"
-#include "RetailShader/Translator.h"
+#include "RetailShader/FixedDraw.h"
 
 #include <optional>
 #include <span>
@@ -43,4 +43,18 @@ private:
 		: vertex(std::move(vertexStage)), pixel(std::move(pixelStage)) {}
 	Stage vertex, pixel;
 };
+class FixedMeshRecipe
+{
+public:
+	FixedMeshRecipe(const RetailShader::FixedDrawState &state, const RetailShader::UniformLayout &vertexLayout,
+		const RetailShader::UniformLayout &pixelLayout, std::span<const unsigned> slots);
+	void Pack(const RetailShader::FixedDrawState &member, std::vector<float> &record) const;
+	std::span<const std::uint8_t> Vertex_Uniforms() const { return vertexUniforms; }
+	std::span<const std::uint8_t> Pixel_Uniforms() const { return pixelUniforms; }
+
+private:
+	std::vector<unsigned> memberSlots;
+	std::vector<std::uint8_t> vertexUniforms, pixelUniforms;
+};
+
 }

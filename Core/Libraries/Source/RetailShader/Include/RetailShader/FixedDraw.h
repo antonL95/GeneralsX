@@ -72,6 +72,7 @@ std::optional<FixedVertexKey> fixedVertexKey(const FixedDrawState &state, bool p
 std::optional<FixedPixelKey> fixedPixelKey(const FixedDrawState &state, std::string &error);
 std::bitset<floatConstantCount> fixedInstanceRegisters(const FixedDrawState &state);
 void fixedVertexConstants(const FixedDrawState &state, Constants &constants);
+void fixedVertexMemberConstants(const FixedDrawState &state, Constants &constants);
 void fixedPixelConstants(const FixedDrawState &state, Constants &constants);
 
 }
