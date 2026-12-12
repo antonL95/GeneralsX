@@ -28,6 +28,8 @@ struct RenderStats
 	std::atomic<std::uint64_t> posesInline{0};
 	std::atomic<std::uint64_t> posesPrepared{0};
 	std::array<std::atomic<std::uint64_t>, 8> poseJobs{};
+	std::atomic<std::uint64_t> verticesInline{0};
+	std::atomic<std::uint64_t> verticesPrepared{0};
 	std::atomic<std::uint64_t> allocations{0};
 	std::atomic<std::uint64_t> frames{0};
 	std::atomic<bool> keysEnabled{false};

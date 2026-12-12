@@ -110,6 +110,132 @@ namespace
 
 constexpr auto normalMappedEffect = "shaders/compiled/normalmapped.fxo";
 
+struct PreparedSkin
+{
+	MeshClass *mesh;
+	const PackedMesh *geometry;
+	std::uint64_t generation;
+	std::size_t offset;
+};
+
+std::vector<PreparedSkin> preparedSkins;
+std::vector<std::size_t> preparedSkinMeshes;
+std::vector<NormalMappedVertex> preparedSkinVertices;
+
+const HTreeClass *skinTree(const MeshClass &mesh, const MeshModelClass &model, std::size_t count)
+{
+	const auto *container = mesh.Get_Container();
+	const auto *tree = container ? container->Get_HTree() : nullptr;
+	const auto *links = const_cast<MeshModelClass &>(model).Get_Vertex_Bone_Links();
+	if (!tree || !links || std::any_of(links, links + count, [tree](auto bone) { return bone >= tree->Num_Pivots(); }))
+		return nullptr;
+	return tree;
+}
+
+void composeSkin(MeshClass &mesh, const HTreeClass &tree, const PackedMesh &geometry,
+	std::span<NormalMappedVertex> destination)
+{
+	auto &model = *mesh.Peek_Model();
+	const auto *links = model.Get_Vertex_Bone_Links();
+	std::copy(geometry.vertices.begin(), geometry.vertices.end(), destination.begin());
+	const auto pose = mesh.Peek_Deformed_Pose();
+	const auto *influences = geometry.source.fx ? model.Peek_Second_Skin_Influences() : nullptr;
+	const auto *bindPose = influences ? &tree.Get_Bind_Pose() : nullptr;
+	for (size_t i = 0; i < destination.size(); ++i)
+	{
+		const auto bone = links[i];
+		const auto &transform = tree.Get_Transform(bone);
+		auto &vertex = destination[i];
+		const auto rotateBasis = [&](const float (&axis)[3], float (&result)[3]) {
+			const Vector3 local(axis[0], axis[1], axis[2]);
+			auto direction = transform.Rotate_Vector(local);
+			if (influences && influences[i].Weight1 && influences[i].Bone1 < tree.Num_Pivots())
+			{
+				const auto &influence = influences[i];
+				const auto second = influence.Bone1;
+				const auto bindDirection = bindPose->Transforms[bone].Rotate_Vector(local);
+				const auto secondLocal = bindPose->Inverses[second].Rotate_Vector(bindDirection);
+				direction = direction * (influence.Weight0 / 100.0f) +
+					tree.Get_Transform(second).Rotate_Vector(secondLocal) * (influence.Weight1 / 100.0f);
+				direction.Normalize();
+			}
+			result[0] = direction.X;
+			result[1] = direction.Y;
+			result[2] = direction.Z;
+		};
+		const auto &position = pose.positions[i];
+		const auto &normal = pose.normals[i];
+		vertex.position[0] = position.X;
+		vertex.position[1] = position.Y;
+		vertex.position[2] = position.Z;
+		vertex.normal[0] = normal.X;
+		vertex.normal[1] = normal.Y;
+		vertex.normal[2] = normal.Z;
+		if (geometry.source.fx)
+		{
+			rotateBasis(geometry.vertices[i].tangent, vertex.tangent);
+			rotateBasis(geometry.vertices[i].bitangent, vertex.bitangent);
+		}
+	}
+}
+
+std::span<const NormalMappedVertex> preparedSkin(const MeshClass &mesh, const PackedMesh &geometry)
+{
+	auto found = std::ranges::lower_bound(preparedSkins, &mesh, std::less<const MeshClass *>(), &PreparedSkin::mesh);
+	for (; found != preparedSkins.end() && found->mesh == &mesh; ++found)
+		if (found->geometry == &geometry && found->generation == geometry.generation)
+			return {preparedSkinVertices.data() + found->offset, geometry.vertices.size()};
+	return {};
+}
+
+void composePreparedSkins(std::size_t first, std::size_t last)
+{
+	for (std::size_t i = first; i < last; ++i)
+	{
+		auto &skin = preparedSkins[i];
+		const auto count = skin.geometry->vertices.size();
+		const auto *tree = skinTree(*skin.mesh, *skin.mesh->Peek_Model(), count);
+		if (tree)
+			composeSkin(*skin.mesh, *tree, *skin.geometry, {preparedSkinVertices.data() + skin.offset, count});
+		else
+			skin.generation = 0;
+	}
+}
+
+void prepareSkinVertices(const std::vector<MeshClass *> &skins)
+{
+	std::size_t total = 0;
+	preparedSkinMeshes.clear();
+	for (MeshClass *mesh : skins)
+	{
+		auto *model = mesh->Peek_Model();
+		const auto count = static_cast<std::size_t>(model->Get_Vertex_Count());
+		const auto first = preparedSkins.size();
+		DX8PolygonRendererListIterator renderers(&model->Peek_Polygon_Renderers());
+		for (; !renderers.Is_Done(); renderers.Next())
+		{
+			const auto *geometry = renderers.Peek_Obj()->Effect_Mesh().get();
+			if (!geometry || geometry->vertices.size() != count)
+				continue;
+			preparedSkins.push_back({mesh, geometry, geometry->generation, total});
+			total += count;
+		}
+		if (preparedSkins.size() == first)
+			continue;
+		preparedSkinMeshes.push_back(first);
+		const auto *container = model->Peek_Second_Skin_Influences() ? mesh->Get_Container() : nullptr;
+		if (container && container->Get_HTree())
+			container->Get_HTree()->Get_Bind_Pose();
+	}
+	preparedSkinVertices.resize(total);
+	TheClientJobs().parallelFor(preparedSkinMeshes.size(), 4, [](std::size_t begin, std::size_t end) {
+		for (std::size_t mesh = begin; mesh < end; ++mesh)
+			composePreparedSkins(preparedSkinMeshes[mesh],
+				mesh + 1 < preparedSkinMeshes.size() ? preparedSkinMeshes[mesh + 1] : preparedSkins.size());
+	});
+	RenderStats::instance().verticesPrepared.fetch_add(total, std::memory_order_relaxed);
+}
+
 class NormalMappedRuntime : public DX8_CleanupHook
 {
 public:
@@ -220,11 +346,12 @@ std::span<const NormalMappedVertex> poseMesh(MeshClass &mesh, const PackedMesh &
 	if (!model.Get_Flag(MeshGeometryClass::SKIN))
 		return geometry.vertices;
 
-	const auto *container = mesh.Get_Container();
-	const auto *tree = container ? container->Get_HTree() : nullptr;
-	const auto *links = model.Get_Vertex_Bone_Links();
 	const auto count = geometry.vertices.size();
-	if (!tree || !links || std::any_of(links, links + count, [tree](auto bone) { return bone >= tree->Num_Pivots(); }))
+	const auto prepared = preparedSkin(mesh, geometry);
+	if (!prepared.empty() && destination.size() != count)
+		return prepared;
+	const auto *tree = prepared.empty() ? skinTree(mesh, model, count) : nullptr;
+	if (prepared.empty() && !tree)
 		return {};
 
 	if (destination.size() != count)
@@ -232,45 +359,12 @@ std::span<const NormalMappedVertex> poseMesh(MeshClass &mesh, const PackedMesh &
 		runtime->posed.resize(count);
 		destination = runtime->posed;
 	}
-	std::copy(geometry.vertices.begin(), geometry.vertices.end(), destination.begin());
-	const auto pose = mesh.Peek_Deformed_Pose();
-	const auto *influences = geometry.source.fx ? model.Peek_Second_Skin_Influences() : nullptr;
-	const auto *bindPose = influences ? &tree->Get_Bind_Pose() : nullptr;
-	for (size_t i = 0; i < count; ++i)
+	if (!prepared.empty())
+		std::copy(prepared.begin(), prepared.end(), destination.begin());
+	else
 	{
-		const auto bone = links[i];
-		const auto &transform = tree->Get_Transform(bone);
-		auto &vertex = destination[i];
-		const auto rotateBasis = [&](const float (&axis)[3], float (&result)[3]) {
-			const Vector3 local(axis[0], axis[1], axis[2]);
-			auto direction = transform.Rotate_Vector(local);
-			if (influences && influences[i].Weight1 && influences[i].Bone1 < tree->Num_Pivots())
-			{
-				const auto &influence = influences[i];
-				const auto second = influence.Bone1;
-				const auto bindDirection = bindPose->Transforms[bone].Rotate_Vector(local);
-				const auto secondLocal = bindPose->Inverses[second].Rotate_Vector(bindDirection);
-				direction = direction * (influence.Weight0 / 100.0f) +
-					tree->Get_Transform(second).Rotate_Vector(secondLocal) * (influence.Weight1 / 100.0f);
-				direction.Normalize();
-			}
-			result[0] = direction.X;
-			result[1] = direction.Y;
-			result[2] = direction.Z;
-		};
-		const auto &position = pose.positions[i];
-		const auto &normal = pose.normals[i];
-		vertex.position[0] = position.X;
-		vertex.position[1] = position.Y;
-		vertex.position[2] = position.Z;
-		vertex.normal[0] = normal.X;
-		vertex.normal[1] = normal.Y;
-		vertex.normal[2] = normal.Z;
-		if (geometry.source.fx)
-		{
-			rotateBasis(geometry.vertices[i].tangent, vertex.tangent);
-			rotateBasis(geometry.vertices[i].bitangent, vertex.bitangent);
-		}
+		RenderStats::instance().verticesInline.fetch_add(count, std::memory_order_relaxed);
+		composeSkin(mesh, *tree, geometry, destination);
 	}
 	return destination;
 }
@@ -1015,6 +1109,7 @@ void prepareRetailMeshPasses()
 
 void prepareSkinPoses(std::vector<MeshClass *> &skins, bool needNormals)
 {
+	preparedSkins.clear();
 	if (MeshClass::Counting_Skin_Work())
 		return;
 	std::erase_if(skins, [](MeshClass *mesh) {
@@ -1024,6 +1119,8 @@ void prepareSkinPoses(std::vector<MeshClass *> &skins, bool needNormals)
 	for (MeshClass *mesh : skins)
 		mesh->Peek_Model()->Get_Vertex_Normal_Array();
 	RenderStats::instance().posesPrepared.fetch_add(preparePoses(TheClientJobs(), skins, needNormals, RenderStats::instance().poseJobs), std::memory_order_relaxed);
+	if (needNormals)
+		prepareSkinVertices(skins);
 }
 
 void installRetailMeshDraw()
