@@ -2,6 +2,7 @@
 
 #include "RetailShader/TokenHash.h"
 
+#include <algorithm>
 #include <array>
 #include <bitset>
 #include <cstdint>
@@ -106,6 +107,27 @@ struct ParamPlan
 {
 	std::vector<ParamId> bindings;
 	std::vector<ParamId> inputs;
+	unsigned registerExtent = 256;
+	unsigned inputExtent = 256;
+};
+
+inline void clearRegisters(Registers &registers, unsigned floatExtent)
+{
+	std::fill_n(registers.floats.begin(), std::min<std::size_t>(floatExtent, registers.floats.size()), Register{});
+	registers.booleans.fill(0);
+}
+
+class ClearedRegisters
+{
+public:
+	ClearedRegisters(Registers &registers, unsigned floatExtent) : m_registers(registers), m_extent(floatExtent) {}
+	~ClearedRegisters() { clearRegisters(m_registers, m_extent); }
+	ClearedRegisters(const ClearedRegisters &) = delete;
+	ClearedRegisters &operator=(const ClearedRegisters &) = delete;
+
+private:
+	Registers &m_registers;
+	unsigned m_extent;
 };
 
 struct MeshEffectParams

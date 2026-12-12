@@ -1,5 +1,6 @@
 #include "W3DDevice/GameClient/W3DLayerMeshDraw.h"
 #include "WW3D2/ArrayMemo.h"
+#include "RetailShader/PackRegisters.h"
 
 #include "W3DDevice/GameClient/HeightMap.h"
 #include "W3DDevice/GameClient/RetailEffectInput.h"
@@ -1465,18 +1466,21 @@ bool W3DLayerMeshDraw::Effect_Mesh_Draw(const RetailFX::LayerMeshDraw &draw)
 	params.projection = ViewRegisters.projection;
 	params.inverseView = ViewRegisters.inverseView;
 	std::copy(fog.begin(), fog.end(), params.fog.begin());
-	RetailFX::Registers vertexRegisters, pixelRegisters;
+	static thread_local RetailFX::Registers vertexScratch, pixelScratch;
+	RetailFX::Registers &vertexRegisters = vertexScratch;
+	RetailFX::Registers &pixelRegisters = pixelScratch;
+	const RetailFX::ClearedRegisters clearVertex(vertexRegisters, recipe->vertexPlan.registerExtent);
+	const RetailFX::ClearedRegisters clearPixel(pixelRegisters, recipe->pixelPlan.registerExtent);
 	if (!RetailFX::fillRegisters(draw.vertex, recipe->vertexPlan, params, vertexRegisters) ||
 		!RetailFX::fillRegisters(draw.pixel, recipe->pixelPlan, params, pixelRegisters))
 		return Refuse("normalmapped-registers");
-	RetailShader::Constants vs, ps;
-	Apply_Registers(vertexRegisters, vs);
-	Apply_Registers(pixelRegisters, ps);
-	ps.fixed = recipe->fixed;
 	auto &vertexUniforms = UniformScratch[0];
 	auto &pixelUniforms = UniformScratch[1];
-	vs.packInto(recipe->vertexLayout, vertexUniforms);
-	ps.packInto(recipe->pixelLayout, pixelUniforms);
+	static const RetailShader::FixedState noFixedState;
+	RetailShader::packRegistersInto(recipe->vertexLayout, reinterpret_cast<const float (*)[4]>(vertexRegisters.floats.data()),
+		vertexRegisters.booleans.data(), noFixedState, vertexUniforms);
+	RetailShader::packRegistersInto(recipe->pixelLayout, reinterpret_cast<const float (*)[4]>(pixelRegisters.floats.data()),
+		pixelRegisters.booleans.data(), recipe->fixed, pixelUniforms);
 
 	const auto &textures = groupState.textures;
 

@@ -800,6 +800,18 @@ void writeBinding(const Binding &binding, const MeshEffectParams &params, std::s
 	writeParameter(paramIdFor(binding.name), binding, params, values);
 }
 
+namespace
+{
+unsigned bindingExtent(const std::vector<Binding> &bindings)
+{
+	unsigned extent = 0;
+	for (const Binding &binding : bindings)
+		if (binding.bank != 0 && binding.bank != 3)
+			extent = std::max(extent, binding.first + binding.count);
+	return std::min<unsigned>(extent, 256);
+}
+}
+
 ParamPlan planFor(const Program &program)
 {
 	ParamPlan plan;
@@ -807,6 +819,16 @@ ParamPlan planFor(const Program &program)
 		plan.bindings.push_back(paramIdFor(binding.name));
 	for (const Binding &binding : program.inputs)
 		plan.inputs.push_back(paramIdFor(binding.name));
+	plan.registerExtent = bindingExtent(program.bindings);
+	plan.inputExtent = bindingExtent(program.inputs);
+	for (const Instruction &instruction : program.instructions)
+	{
+		const auto [bank, offset] = instruction.output;
+		if (bank != 4)
+			continue;
+		const unsigned components = instruction.operation == 0x500 ? 1 : instruction.components;
+		plan.registerExtent = std::max(plan.registerExtent, std::min<unsigned>((offset + components + 3) / 4, 256));
+	}
 	return plan;
 }
 
@@ -836,7 +858,8 @@ bool fillRegisters(const Program &program, const ParamPlan &plan, const MeshEffe
 {
 	if (plan.bindings.size() != program.bindings.size() || plan.inputs.size() != program.inputs.size())
 		return false;
-	Registers inputs;
+	static thread_local Registers inputs;
+	const ClearedRegisters cleared(inputs, plan.inputExtent);
 	applyPlan(program.bindings, plan.bindings, params, registers);
 	applyPlan(program.inputs, plan.inputs, params, inputs);
 	return runPreshader(program, inputs, registers);
