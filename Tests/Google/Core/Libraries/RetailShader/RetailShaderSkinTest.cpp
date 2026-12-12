@@ -1,10 +1,17 @@
 #include "RetailShader/FixedFunction.h"
 #include "RetailShader/SpirvBuilder.h"
 #include "RetailShader/Translator.h"
+#include "WW3D2/retailfx.h"
+#include "WW3D2/retailfxprogram.h"
 
 #include <gtest/gtest.h>
 
 #include <array>
+#include <cstdio>
+#include <cstdlib>
+#include <filesystem>
+#include <fstream>
+#include <iterator>
 
 namespace
 {
@@ -90,6 +97,49 @@ TEST(RetailShaderSkin, FixedFunctionUsesTheSamePaletteAndSkinStream)
 	EXPECT_NE(shader->text.find("vec4 position = gx_skin("), std::string::npos);
 	EXPECT_NE(shader->text.find("vec4 gx_normal = gx_skin("), std::string::npos);
 	EXPECT_NE(shader->text.find("binding = 36"), std::string::npos);
+}
+
+TEST(RetailShaderSkin, ShippedMeshProgramsHaveFreeSkinInputs)
+{
+	const char *folder = std::getenv("GENERALSX_TEST_EFFECTS_DIR");
+	if (!folder)
+		GTEST_SKIP() << "GENERALSX_TEST_EFFECTS_DIR is not set";
+	const std::array files{
+		std::pair{"shaders_compiled_defaultw3d.fxo", 41u},
+		std::pair{"shaders_compiled_normalmapped.fxo", 9u},
+	};
+	Options options;
+	options.instance.skinned = true;
+	for (const auto &[name, expectedPrograms] : files)
+	{
+		std::ifstream file(std::filesystem::path(folder) / name, std::ios::binary);
+		ASSERT_TRUE(file) << name;
+		const std::vector<std::uint8_t> bytes{std::istreambuf_iterator<char>(file), std::istreambuf_iterator<char>()};
+		std::string error;
+		const auto effect = RetailFX::parse(bytes, error);
+		ASSERT_TRUE(effect) << name << ' ' << error;
+		unsigned programs = 0;
+		unsigned refused = 0;
+		const auto inspect = [&](const std::vector<std::uint8_t> &blob) {
+			const auto program = RetailFX::readProgram(blob, true);
+			if (!program)
+				return;
+			++programs;
+			const auto shader = translate(program->tokens, options, error);
+			if (!shader || !shader->shaderInterface.instanceRefusal.empty())
+				++refused;
+		};
+		for (const auto &blob : effect->objects)
+			inspect(blob);
+		for (const auto &technique : effect->techniques)
+			for (const auto &pass : technique.passes)
+				for (const auto &state : pass.states)
+					if (state.resourceUsage == RetailFX::ResourceUsage::Program)
+						inspect(state.resource);
+		std::printf("%s vertex programs=%u skin refusals=%u\n", name, programs, refused);
+		EXPECT_EQ(programs, expectedPrograms) << name;
+		EXPECT_EQ(refused, 0u) << name;
+	}
 }
 
 }
