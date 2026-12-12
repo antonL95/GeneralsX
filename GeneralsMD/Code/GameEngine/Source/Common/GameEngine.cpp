@@ -106,6 +106,7 @@
 #include "GameLogic/Weapon.h"
 #include "GameLogic/GameLogic.h"
 #include "GameLogic/RetailTestCommands.h"
+#include "GameLogic/RetailTestSwitches.h"
 #include "GameLogic/RetailSkirmishProbe.h"
 #include <algorithm>
 #include <stdexcept>
@@ -431,6 +432,7 @@ GameEngine::GameEngine()
 //-------------------------------------------------------------------------------------------------
 GameEngine::~GameEngine()
 {
+	RetailTestSwitches::verifyFramePacerDuringShutdown(TheFramePacer != nullptr);
 	if (TheDisplay)
 		TheDisplay->quiesceRenderThread();
 
