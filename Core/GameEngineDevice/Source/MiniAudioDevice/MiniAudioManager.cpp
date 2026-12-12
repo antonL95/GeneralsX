@@ -136,16 +136,12 @@ Bool preloadSamplesOff()
 
 std::shared_ptr<const AudioPcm> decodeCached(const AsciiString& filename, Bool cacheable)
 {
-	if (cacheable && !preloadSamplesOff())
-		if (auto hit = g_sampleCache.find(filename.str()))
-			return hit;
-	Render::Note_Creation("snd", filename.str());
-	auto pcm = std::make_shared<AudioPcm>();
-	if (!decodeAudioPcm(filename, *pcm))
-		return nullptr;
-	if (cacheable && !preloadSamplesOff())
-		g_sampleCache.insert(filename.str(), pcm);
-	return pcm;
+	const Bool useCache = cacheable && !preloadSamplesOff();
+	return decodeThroughCache(g_sampleCache, filename.str(), useCache, [&](AudioPcm& pcm)
+	{
+		Render::Note_Creation("snd", filename.str());
+		return decodeAudioPcm(filename, pcm);
+	});
 }
 
 Bool decodeAudioPcm(const AsciiString& filename, AudioPcm& pcm)
@@ -256,12 +252,13 @@ public:
 private:
 	Bool load(const AsciiString& filename, std::vector<uint8_t>& into)
 	{
-		AudioPcm clip;
-		if (!decodeAudioPcm(filename, clip))
+		const auto holder = decodeCached(filename, TRUE);
+		if (!holder)
 			return FALSE;
+		const AudioPcm& clip = *holder;
 		if (clip.format == m_format && clip.rate == m_rate && clip.channels == m_channels)
 		{
-			into = std::move(clip.bytes);
+			into = clip.bytes;
 			return TRUE;
 		}
 		const auto frames = ma_convert_frames(nullptr, 0, m_format, m_channels, m_rate,
@@ -478,7 +475,7 @@ void MiniAudioManager::postProcessLoad()
 void MiniAudioManager::preloadAudioEvent(const AudioEventRTS& event)
 {
 	const AudioEventInfo* info = event.getAudioEventInfo();
-	if (!info || info->m_soundType != AT_SoundEffect || (info->m_control & AC_LOOP) || info->m_sounds.empty())
+	if (!info || info->m_soundType != AT_SoundEffect || info->m_sounds.empty())
 		return;
 	AudioEventRTS copy(event);
 	for (Int i = 0; i < static_cast<Int>(info->m_sounds.size()); ++i)
@@ -756,7 +753,7 @@ void MiniAudioManager::playAudioEvent(AudioRequest *req)
 		return;
 	}
 
-	const Bool cacheable = info->m_soundType == AT_SoundEffect && !(info->m_control & AC_LOOP);
+	const Bool cacheable = info->m_soundType == AT_SoundEffect;
 	const std::shared_ptr<const AudioPcm> pcmHolder = decodeCached(fileToPlay, cacheable);
 	if (!pcmHolder) {
 		if (m_headlessVirtualPlayback) {

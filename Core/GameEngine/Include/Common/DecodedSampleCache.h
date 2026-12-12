@@ -41,3 +41,17 @@ private:
 	std::unordered_map<std::string, std::shared_ptr<const Pcm>> m_entries;
 	std::size_t m_bytes = 0;
 };
+
+template <typename Pcm, typename Decode>
+std::shared_ptr<const Pcm> decodeThroughCache(DecodedSampleCache<Pcm> &cache, const std::string &file, bool cacheable, Decode &&decode)
+{
+	if (cacheable)
+		if (auto hit = cache.find(file))
+			return hit;
+	auto pcm = std::make_shared<Pcm>();
+	if (!decode(*pcm))
+		return nullptr;
+	if (cacheable)
+		cache.insert(file, pcm);
+	return pcm;
+}
