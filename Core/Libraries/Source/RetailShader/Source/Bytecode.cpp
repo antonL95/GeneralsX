@@ -234,18 +234,6 @@ std::vector<uint32_t> tokensFromBytes(std::span<const uint8_t> bytes)
 	return tokens;
 }
 
-uint64_t bytecodeHash(std::span<const uint32_t> tokens)
-{
-	uint64_t hash = 0xcbf29ce484222325ull;
-	for (const uint32_t token : tokens)
-		for (unsigned i = 0; i < 4; ++i)
-		{
-			hash ^= (token >> (i * 8)) & 0xffu;
-			hash *= 0x100000001b3ull;
-		}
-	return hash;
-}
-
 const char *opcodeName(uint32_t opcode)
 {
 	switch (opcode)

@@ -580,6 +580,7 @@ std::optional<Program> readProgram(std::span<const uint8_t> bytes, bool vertex)
 		floatReads[i] = floatReads[i] && !floatLiterals[i];
 	program.floatReads = coveringRange(floatReads);
 	program.booleanReads = coveringRange(program.bindings, 0);
+	program.hashes = RetailShader::tokenHashes(program.tokens);
 	return program;
 }
 

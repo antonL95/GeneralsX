@@ -867,8 +867,8 @@ bool W3DLayerMeshDraw::Draw_Sorted_Effect(const DX8MeshDraw &draw, const Geometr
 	const auto options = RetailPass::optionsFor(state, stages, true);
 	std::string error;
 	auto *library = W3DShaderLibrary::Get();
-	const auto *vertex = library ? library->shaderFor(program.vertex.tokens, {}, error) : nullptr;
-	const auto *pixel = vertex ? library->shaderFor(program.pixel.tokens, options, error) : nullptr;
+	const auto *vertex = library ? library->shaderFor(program.vertex.tokens, program.vertex.hashes, {}, error) : nullptr;
+	const auto *pixel = vertex ? library->shaderFor(program.pixel.tokens, program.pixel.hashes, options, error) : nullptr;
 	if (!vertex || !pixel)
 		return Refuse("sorted-effect-shader", error);
 	if (!program.layout)
@@ -891,8 +891,8 @@ bool W3DLayerMeshDraw::Draw_Sorted_Effect(const DX8MeshDraw &draw, const Geometr
 		return Refuse("sorted-effect-layout-or-viewport");
 
 	Render::PipelineDesc base;
-	base.vertexShader = Shader(Render::ShaderStage::Vertex, RetailShader::bytecodeHash(program.vertex.tokens), *vertex, error);
-	base.pixelShader = Shader(Render::ShaderStage::Pixel, RetailShader::bytecodeHash(program.pixel.tokens), *pixel, error);
+	base.vertexShader = Shader(Render::ShaderStage::Vertex, program.vertex.hashes.bytecode, *vertex, error);
+	base.pixelShader = Shader(Render::ShaderStage::Pixel, program.pixel.hashes.bytecode, *pixel, error);
 	if (!base.vertexShader || !base.pixelShader)
 		return Refuse("sorted-effect-shader", error);
 	base.vertexLayout = program.layout;
@@ -1078,8 +1078,8 @@ W3DLayerMeshDraw::EffectRecipe *W3DLayerMeshDraw::Effect_Recipe(const RetailFX::
 	const RetailShader::FixedDrawState &fixed, const std::array<Render::TextureId, Render::MaxPixelTextures> &textures,
 	unsigned maxAnisotropy)
 {
-	const auto vertexHash = RetailShader::bytecodeHash(draw.vertex.tokens);
-	const auto pixelHash = RetailShader::bytecodeHash(draw.pixel.tokens);
+	const auto vertexHash = draw.vertex.hashes.bytecode;
+	const auto pixelHash = draw.pixel.hashes.bytecode;
 	RecipeKey.clear();
 	const auto add = [&](std::uint64_t value) {
 		RecipeKey.push_back(static_cast<std::uint32_t>(value));
@@ -1172,8 +1172,8 @@ W3DLayerMeshDraw::EffectRecipe *W3DLayerMeshDraw::Effect_Recipe(const RetailFX::
 
 	std::string error;
 	auto *library = W3DShaderLibrary::Get();
-	const auto *vertex = library ? library->shaderFor(draw.vertex.tokens, {}, error) : nullptr;
-	const auto *pixel = vertex ? library->shaderFor(draw.pixel.tokens, RetailPass::optionsFor(pass.state, recipe->bound, true), error) : nullptr;
+	const auto *vertex = library ? library->shaderFor(draw.vertex.tokens, draw.vertex.hashes, {}, error) : nullptr;
+	const auto *pixel = vertex ? library->shaderFor(draw.pixel.tokens, draw.pixel.hashes, RetailPass::optionsFor(pass.state, recipe->bound, true), error) : nullptr;
 	if (!vertex || !pixel)
 		return refuse("normalmapped-shader", error);
 	Render::PipelineDesc base;
@@ -1229,12 +1229,12 @@ void W3DLayerMeshDraw::Create_Instanced_Effect(EffectRecipe &recipe, const Retai
 	RetailShader::Options pixelOptions = RetailPass::optionsFor(recipe.state, recipe.bound, true);
 	pixelOptions.instance.floats = RetailFX::instancedRegisters(draw.pixel, recipe.pixelPlan);
 	std::string error;
-	const auto *pixel = library->shaderFor(draw.pixel.tokens, pixelOptions, error);
+	const auto *pixel = library->shaderFor(draw.pixel.tokens, draw.pixel.hashes, pixelOptions, error);
 	if (!pixel)
 		return static_cast<void>(Refuse("normalmapped-instanced-shader", error));
 	const auto &pixelInterface = pixel->translation.shaderInterface;
 	vertexOptions.instance.forwardIndex = pixelInterface.instanceSlots != 0;
-	const auto *vertex = library->shaderFor(draw.vertex.tokens, vertexOptions, error);
+	const auto *vertex = library->shaderFor(draw.vertex.tokens, draw.vertex.hashes, vertexOptions, error);
 	if (!vertex)
 		return static_cast<void>(Refuse("normalmapped-instanced-shader", error));
 	const auto &vertexInterface = vertex->translation.shaderInterface;
@@ -1582,12 +1582,12 @@ bool W3DLayerMeshDraw::Effect_Gpu_Particle_Draw(const RetailFX::LayerGpuParticle
 
 	std::string error;
 	auto *library = W3DShaderLibrary::Get();
-	const auto *vertex = library ? library->shaderFor(draw.vertex.tokens, {}, error) : nullptr;
-	const auto *pixel = vertex ? library->shaderFor(draw.pixel.tokens, RetailPass::optionsFor(pass.state, bound, true), error) : nullptr;
+	const auto *vertex = library ? library->shaderFor(draw.vertex.tokens, draw.vertex.hashes, {}, error) : nullptr;
+	const auto *pixel = vertex ? library->shaderFor(draw.pixel.tokens, draw.pixel.hashes, RetailPass::optionsFor(pass.state, bound, true), error) : nullptr;
 	if (!vertex || !pixel)
 		return Refuse("gpu-particle-shader", error);
-	const auto vertexHash = RetailShader::bytecodeHash(draw.vertex.tokens);
-	const auto pixelHash = RetailShader::bytecodeHash(draw.pixel.tokens);
+	const auto vertexHash = draw.vertex.hashes.bytecode;
+	const auto pixelHash = draw.pixel.hashes.bytecode;
 	Render::PipelineDesc base;
 	base.vertexShader = Shader(Render::ShaderStage::Vertex, vertexHash, *vertex, error);
 	base.pixelShader = Shader(Render::ShaderStage::Pixel, pixelHash, *pixel, error);

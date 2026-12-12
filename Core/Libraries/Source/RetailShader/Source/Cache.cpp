@@ -23,18 +23,6 @@ uint64_t mix(uint64_t hash, uint8_t byte)
 	return (hash ^ byte) * 0x100000001b3ull;
 }
 
-uint64_t checkHash(std::span<const uint32_t> tokens)
-{
-	uint64_t hash = 0x9e3779b97f4a7c15ull;
-	for (const uint32_t token : tokens)
-	{
-		hash ^= token;
-		hash *= 0xff51afd7ed558ccdull;
-		hash ^= hash >> 33;
-	}
-	return hash;
-}
-
 uint64_t optionsHash(const Options &options)
 {
 	uint64_t hash = 0xcbf29ce484222325ull;
@@ -261,9 +249,14 @@ Interface readInterface(Reader &reader)
 
 CacheKey cacheKey(std::span<const uint32_t> tokens, const Options &options)
 {
+	return cacheKey(tokens, tokenHashes(tokens), options);
+}
+
+CacheKey cacheKey(std::span<const uint32_t> tokens, const TokenHashes &hashes, const Options &options)
+{
 	CacheKey key;
-	key.bytecode = bytecodeHash(tokens);
-	key.check = checkHash(tokens);
+	key.bytecode = hashes.bytecode;
+	key.check = hashes.check;
 	key.tokens = static_cast<uint32_t>(tokens.size());
 	key.options = optionsHash(options);
 	return key;

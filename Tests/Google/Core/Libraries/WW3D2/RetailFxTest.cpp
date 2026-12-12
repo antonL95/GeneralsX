@@ -133,6 +133,8 @@ TEST(RetailFxTest, ReadsShaderConstantTableAndRequiresBoundedTokens)
 	ASSERT_EQ(program->bindings.size(), 1u);
 	EXPECT_EQ(program->bindings[0].name, "T");
 	EXPECT_EQ(program->bindings[0].first, 3u);
+	EXPECT_EQ(program->hashes.bytecode, RetailShader::bytecodeHash(program->tokens));
+	EXPECT_EQ(program->hashes.check, RetailShader::tokenHashes(program->tokens).check);
 	EXPECT_FALSE(RetailFX::readProgram(bytes, false));
 	EXPECT_FALSE(RetailFX::readProgram(std::span(bytes).first(bytes.size() - 4), true));
 	auto bad = bytes;

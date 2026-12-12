@@ -85,7 +85,7 @@ const CacheEntry *ShaderLibrary::store(const CacheKey &key, std::optional<Transl
 	return &m_cache.insert(key, CacheEntry{std::move(*translation), {}});
 }
 
-const CacheEntry *ShaderLibrary::entryFor(const std::function<CacheKey(SpirvWriter)> &keyFor, const std::string &label,
+const CacheEntry *ShaderLibrary::entryFor(const std::function<CacheKey(SpirvWriter)> &keyFor, std::string_view labelKind, uint64_t labelHash,
 	const BuildFunction &build, std::string &error)
 {
 	error.clear();
@@ -97,18 +97,24 @@ const CacheEntry *ShaderLibrary::entryFor(const std::function<CacheKey(SpirvWrit
 	auto translation = build(m_writer, error);
 	const CacheEntry *stored = store(key, std::move(translation), error);
 	if (!stored && m_report)
-		m_report("own SPIR-V writer refused " + label + ": " + error);
+		m_report("own SPIR-V writer refused " + std::string(labelKind) + hex(labelHash) + ": " + error);
 	return stored;
 }
 
 const CacheEntry *ShaderLibrary::shaderFor(std::span<const uint32_t> tokens, const Options &options, std::string &error)
+{
+	return shaderFor(tokens, tokenHashes(tokens), options, error);
+}
+
+const CacheEntry *ShaderLibrary::shaderFor(std::span<const uint32_t> tokens, const TokenHashes &hashes, const Options &options,
+	std::string &error)
 {
 	const auto withWriter = [&](SpirvWriter writer) {
 		Options chosen = options;
 		chosen.spirvWriter = writer;
 		return chosen;
 	};
-	return entryFor([&](SpirvWriter writer) { return cacheKey(tokens, withWriter(writer)); }, "shader " + hex(bytecodeHash(tokens)),
+	return entryFor([&](SpirvWriter writer) { return cacheKey(tokens, hashes, withWriter(writer)); }, "shader ", hashes.bytecode,
 		[&](SpirvWriter writer, std::string &failure) { return m_translate(tokens, withWriter(writer), failure); }, error);
 }
 
@@ -116,7 +122,7 @@ const CacheEntry *ShaderLibrary::fixedStage(uint64_t hash, bool pixel, const Ins
 	const std::function<std::optional<Translation>(const Options &, std::string &)> &build, std::string &error)
 {
 	return entryFor([&](SpirvWriter writer) { return fixedCacheKey(hash, pixel, writer, instance); },
-		std::string(pixel ? "fixed pixel key " : "fixed vertex key ") + hex(hash),
+		pixel ? "fixed pixel key " : "fixed vertex key ", hash,
 		[&](SpirvWriter writer, std::string &failure) {
 			Options options;
 			options.spirvWriter = writer;

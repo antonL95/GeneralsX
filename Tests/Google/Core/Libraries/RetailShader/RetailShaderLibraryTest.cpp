@@ -114,6 +114,26 @@ TEST(RetailShaderLibraryTest, TranslatesEachShaderOnce)
 	EXPECT_EQ(counters.translated, 2u);
 }
 
+TEST(RetailShaderLibraryTest, PrecomputedHashesMatchAndSkipHashingOnRepeatedLookups)
+{
+	Counters counters;
+	ShaderLibrary library({}, countingTranslate(counters), countingFinish(counters));
+	const auto tokens = pixelProgram(2);
+	const auto hashes = tokenHashes(tokens);
+	EXPECT_EQ(hashes.bytecode, bytecodeHash(tokens));
+	EXPECT_EQ(cacheKey(tokens, hashes, Options{}), cacheKey(tokens, Options{}));
+	std::string error;
+	const auto *first = library.shaderFor(tokens, hashes, Options{}, error);
+	ASSERT_NE(first, nullptr) << error;
+	const auto before = tokenHashCalls();
+	for (unsigned i = 0; i < 100; ++i)
+		EXPECT_EQ(library.shaderFor(tokens, hashes, Options{}, error), first);
+	EXPECT_EQ(tokenHashCalls(), before);
+	EXPECT_EQ(library.shaderFor(tokens, Options{}, error), first);
+	EXPECT_EQ(tokenHashCalls(), before + 1);
+	EXPECT_EQ(counters.translated, 1u);
+}
+
 TEST(RetailShaderLibraryTest, RemembersFailuresWithTheirError)
 {
 	Counters counters;
