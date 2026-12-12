@@ -182,7 +182,7 @@ DX8Wrapper::DisplaySizeFunc DX8Wrapper::s_getNativeDisplaySize = nullptr;
 DX8Wrapper::DisplaySizeFunc DX8Wrapper::s_getWindowSize = nullptr;
 DX8TextureObserver *DX8Wrapper::TextureObserver = nullptr;
 DX8BufferObserver *DX8Wrapper::BufferObserver = nullptr;
-std::thread::id DX8Wrapper::ObserverThread;
+std::atomic<std::thread::id> DX8Wrapper::ObserverThread{};
 std::atomic<unsigned long long> DX8Wrapper::OffThreadObserverCalls{0};
 
 namespace

@@ -767,24 +767,24 @@ public:
 	static void Set_Texture_Observer(DX8TextureObserver *observer)
 	{
 		TextureObserver = observer;
-		ObserverThread = std::this_thread::get_id();
+		Set_Observer_Thread_Current();
 	}
 	static void Set_Buffer_Observer(DX8BufferObserver *observer)
 	{
 		BufferObserver = observer;
-		ObserverThread = std::this_thread::get_id();
+		Set_Observer_Thread_Current();
 	}
 	static void Set_Observer_Thread(std::thread::id thread_id)
 	{
-		ObserverThread = thread_id;
+		ObserverThread.store(thread_id, std::memory_order_release);
 	}
 	static void Set_Observer_Thread_Current()
 	{
-		ObserverThread = std::this_thread::get_id();
+		Set_Observer_Thread(std::this_thread::get_id());
 	}
 	static bool Observer_Thread()
 	{
-		if (std::this_thread::get_id() == ObserverThread)
+		if (std::this_thread::get_id() == ObserverThread.load(std::memory_order_acquire))
 			return true;
 		OffThreadObserverCalls.fetch_add(1, std::memory_order_relaxed);
 		Record_Off_Thread_Call();
@@ -1014,7 +1014,7 @@ protected:
 	friend class DrawListSourceScope;
 	static DX8TextureObserver *TextureObserver;
 	static DX8BufferObserver *BufferObserver;
-	static std::thread::id ObserverThread;
+	static std::atomic<std::thread::id> ObserverThread;
 	static std::atomic<unsigned long long> OffThreadObserverCalls;
 	static constexpr unsigned UnknownCachedState = 0x12345678u;
 	static unsigned RenderStates[Render::SnapshotRenderStates];
