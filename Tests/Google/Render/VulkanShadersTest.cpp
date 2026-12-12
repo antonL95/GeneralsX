@@ -148,17 +148,21 @@ TEST(VulkanShaders, ReflectsTextureDimensionsAndClipDistances)
 	EXPECT_EQ(clipped.inputs, 1u);
 }
 
-TEST(VulkanShaders, InstanceBindingsInSetLayout)
+TEST(VulkanShaders, InstanceAndStorageBindingsInSetLayout)
 {
-	EXPECT_EQ(VulkanShaders::BindingCount, VulkanShaders::PixelInstanceBinding + 1);
+	EXPECT_EQ(VulkanShaders::VertexStorageBinding, VulkanShaders::PixelInstanceBinding + 1);
+	EXPECT_EQ(VulkanShaders::PixelStorageBinding, VulkanShaders::VertexStorageBinding + StorageSlotCount);
+	EXPECT_EQ(VulkanShaders::BindingCount, VulkanShaders::PixelStorageBinding + StorageSlotCount);
 	const auto vertex = Compile(R"(#version 450
 layout(std140, set = 0, binding = 34) uniform Instances { vec4 regs[4]; } instances;
-void main() { gl_Position = instances.regs[gl_VertexIndex]; }
+layout(std430, set = 0, binding = 37) readonly buffer Positions { vec4 values[]; } positions;
+void main() { gl_Position = instances.regs[gl_VertexIndex] + positions.values[gl_InstanceIndex]; }
 )", false);
 	const auto pixel = Compile(R"(#version 450
 layout(std140, set = 0, binding = 35) uniform Instances { vec4 regs[4]; } instances;
+layout(std430, set = 0, binding = 38) readonly buffer Colours { vec4 values[]; } colours;
 layout(location = 0) out vec4 result;
-void main() { result = instances.regs[int(gl_FragCoord.x)]; }
+void main() { result = instances.regs[int(gl_FragCoord.x)] + colours.values[0]; }
 )", true);
 	const auto reflectedVertex = VulkanShaders::Reflect(vertex.data(), vertex.size());
 	const auto reflectedPixel = VulkanShaders::Reflect(pixel.data(), pixel.size());
@@ -167,6 +171,8 @@ void main() { result = instances.regs[int(gl_FragCoord.x)]; }
 	EXPECT_EQ(reflectedVertex.bindings[VulkanShaders::VertexInstanceBinding],
 		VulkanShaders::BindingKind::InstanceUniforms);
 	EXPECT_EQ(reflectedPixel.bindings[VulkanShaders::PixelInstanceBinding], VulkanShaders::BindingKind::InstanceUniforms);
+	EXPECT_EQ(reflectedVertex.bindings[VulkanShaders::VertexStorageBinding + InstanceStorageSlot], VulkanShaders::BindingKind::Storage);
+	EXPECT_EQ(reflectedPixel.bindings[VulkanShaders::PixelStorageBinding + PaletteStorageSlot], VulkanShaders::BindingKind::Storage);
 }
 
 TEST(VulkanShaders, RefusesWordsThatAreNotSpirv)
