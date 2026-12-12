@@ -81,77 +81,14 @@ struct TempIndexStruct
 	float group;
 };
 
-bool operator <(const TempIndexStruct &l, const TempIndexStruct &r) { return l.group < r.group || (l.group == r.group && l.z < r.z); }
-bool operator <=(const TempIndexStruct &l, const TempIndexStruct &r) { return !(r < l); }
-bool operator >(const TempIndexStruct &l, const TempIndexStruct &r) { return r < l; }
-bool operator >=(const TempIndexStruct &l, const TempIndexStruct &r) { return !(l < r); }
-bool operator ==(const TempIndexStruct &l, const TempIndexStruct &r) { return l.group == r.group && l.z == r.z; }
-// ----------------------------------------------------------------------------
-static
-void InsertionSort(TempIndexStruct *begin, TempIndexStruct *end)
+inline bool sortsBefore(const TempIndexStruct &l, const TempIndexStruct &r)
 {
-	for (TempIndexStruct *iter = begin + 1; iter < end; ++iter) {
-		TempIndexStruct val = iter[0];
-		TempIndexStruct *insert = iter;
-		while (insert != begin && insert[-1] > val) {
-			insert[0] = insert[-1];
-			insert -= 1;
-		}
-		insert[0] = val;
-	}
+	return l.group < r.group || (l.group == r.group && l.z < r.z);
 }
 
-// ----------------------------------------------------------------------------
-static
-void Sort(TempIndexStruct *begin, TempIndexStruct *end)
+inline float finiteDepth(float z)
 {
-	const int diff = end - begin;
-	if (diff <= 16) {
-		// Insertion sort has less overhead for small arrays
-		InsertionSort(begin, end);
-	} else {
-		// Choose the median of begin, mid, and (end - 1) as the partitioning element.
-		// Rearrange so that *(begin + 1) <= *begin <= *(end - 1).  These will be guard
-		// elements.
-		TempIndexStruct *mid = begin + diff/2;
-		std::swap(mid[0], begin[1]);
-		if (begin[1] > end[-1]) {
-			std::swap(begin[1], end[-1]);
-		}
-		if (begin[0] > end[-1]) {
-			std::swap(begin[0], end[-1]);
-		}
-		if (begin[1] > begin[0]) {
-			std::swap(begin[1], begin[0]);
-		}
-
-		// *begin is now the partitioning element
-		TempIndexStruct *begin1 = begin + 1;	// TODO: Temp fix until I find out who is passing me NaN
-		TempIndexStruct *end1 = end - 1;			// TODO: Temp fix until I find out who is passing me NaN
-		TempIndexStruct *left = begin + 1;
-		TempIndexStruct *right = end - 1;
-		for (;;) {
-#if 0		// TODO: Temp fix until I find out who is passing me NaN.
-			do ++left; while (left[0] < begin[0]);		// Scan up to find element >= than partition
-			do --right; while (right[0] > begin[0]);	// Scan down to find element <= than partition
-#else
-			do ++left; while (left < end1 && left[0] < begin[0]);		// Scan up to find element >= than partition
-			do --right; while (right > begin1 && right[0] > begin[0]);	// Scan down to find element <= than partition
-#endif
-			if (right < left) break;									// Pointers crossed.  Partitioning completed.
-			std::swap(left[0], right[0]);							// Exchange elements.
-		}
-		std::swap(begin[0], right[0]);							// Insert partition element
-
-		// Sort the smaller subarray first then the larger
-		if (right - begin > end - (right + 1)) {
-			Sort(right + 1, end);
-			Sort(begin, right);
-		} else {
-			Sort(begin, right);
-			Sort(right + 1, end);
-		}
-	}
+	return z == z ? z : 0.0f;
 }
 
 // ----------------------------------------------------------------------------
@@ -530,7 +467,7 @@ void SortingRendererClass::Flush_Sorting_Pool()
 					tis_ptr->tri.j = idx2 + vertex_array_offset;
 					tis_ptr->tri.k = idx3 + vertex_array_offset;
 					tis_ptr->idx = node_id;
-					tis_ptr->z = (v1->z + v2->z + v3->z)/3.0f;
+					tis_ptr->z = finiteDepth((v1->z + v2->z + v3->z)/3.0f);
 					tis_ptr->group = tis_ptr->z;
 					DEBUG_ASSERTCRASH((! _isnan(tis_ptr->z) && _finite(tis_ptr->z)), ("Triangle has invalid center"));
 				}
@@ -552,9 +489,9 @@ void SortingRendererClass::Flush_Sorting_Pool()
 					tis_ptr->tri.j = idx2 + vertex_array_offset;
 					tis_ptr->tri.k = idx3 + vertex_array_offset;
 					tis_ptr->idx = node_id;
-					tis_ptr->z = (mtx[0][2]*(v1->x + v2->x + v3->x) +
+					tis_ptr->z = finiteDepth((mtx[0][2]*(v1->x + v2->x + v3->x) +
 												mtx[1][2]*(v1->y + v2->y + v3->y) +
-												mtx[2][2]*(v1->z + v2->z + v3->z))/3.0f + mtx[3][2];
+												mtx[2][2]*(v1->z + v2->z + v3->z))/3.0f + mtx[3][2]);
 					tis_ptr->group = tis_ptr->z;
 					DEBUG_ASSERTCRASH((! _isnan(tis_ptr->z) && _finite(tis_ptr->z)), ("Triangle has invalid center"));
 				}
@@ -579,7 +516,7 @@ void SortingRendererClass::Flush_Sorting_Pool()
 
 	RenderStats::add(RenderStats::instance().sortCalls);
 	RenderStats::add(RenderStats::instance().sortedPolygons, overlapping_polygon_count);
-	Sort(tis, tis + overlapping_polygon_count);
+	std::stable_sort(tis, tis + overlapping_polygon_count, sortsBefore);
 	const bool captureEffects = std::getenv("GENERALSX_CAPTURE_RETAIL_DRAW") != nullptr;
 	const bool batchEffects = !captureEffects && std::getenv("GENERALSX_TRACE_RETAIL_EFFECTS") == nullptr;
 	std::vector<std::uint32_t> captureIndices;
