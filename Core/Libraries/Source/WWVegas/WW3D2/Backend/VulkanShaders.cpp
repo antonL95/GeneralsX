@@ -647,6 +647,14 @@ ShaderId ShaderSet::create(VkDevice device, const ShaderDesc &desc, bool clipDis
 			const BindingKind kind = reflected.bindings[binding];
 			if (kind == BindingKind::Unused)
 				continue;
+			if (desc.stage == ShaderStage::Compute)
+			{
+				if ((binding == 0 && kind == BindingKind::Uniforms) ||
+					(binding > 0 && binding <= ComputeStorageSlotCount && kind == BindingKind::Storage))
+					continue;
+				fail(error, "the compute shader uses binding " + std::to_string(binding) + " outside its layout");
+				return {};
+			}
 			const bool vertexStage = desc.stage == ShaderStage::Vertex;
 			const bool uniforms = binding == (vertexStage ? VertexUniformBinding : PixelUniformBinding);
 			const std::uint32_t firstTexture = vertexStage ? VertexTextureBinding : PixelTextureBinding;

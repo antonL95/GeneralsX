@@ -400,6 +400,7 @@ struct Context
 	VkDevice device = VK_NULL_HANDLE;
 	VkQueue queue = VK_NULL_HANDLE;
 	std::uint32_t family = 0;
+	bool compute = false;
 	bool debugUtils = false;
 	bool memoryBudget = false;
 	VkPhysicalDeviceFeatures features{};
@@ -486,7 +487,11 @@ public:
 		Destroy_Buffer(EmptyUniforms);
 		for (auto &pipeline : Pipelines)
 			vkDestroyPipeline(Vk.device, pipeline.second.pipeline, nullptr);
+		for (auto &pipeline : ComputePipelines)
+			vkDestroyPipeline(Vk.device, pipeline.second.pipeline, nullptr);
 		Shaders.destroy(Vk.device);
+		vkDestroyPipelineLayout(Vk.device, ComputeLayout, nullptr);
+		vkDestroyDescriptorSetLayout(Vk.device, ComputeSetLayout, nullptr);
 		vkDestroyPipelineLayout(Vk.device, DrawLayout, nullptr);
 		vkDestroyDescriptorSetLayout(Vk.device, DrawSetLayout, nullptr);
 		Destroy_Swapchain();
@@ -782,6 +787,89 @@ public:
 	}
 
 	std::uint32_t Pipeline_Cache_Size() const override { return static_cast<std::uint32_t>(Pipelines.size()); }
+
+	PipelineId Create_Compute_Pipeline(ShaderId shaderId, std::string *error) override
+	{
+		const auto *shader = Shaders.find(shaderId);
+		if (!shader || shader->stage != ShaderStage::Compute || !Vk.compute ||
+			Limits.maxComputeWorkGroupSize[0] < ComputeThreadsPerGroup ||
+			Limits.maxComputeWorkGroupInvocations < ComputeThreadsPerGroup)
+		{
+			if (error)
+				*error = "Vulkan compute pipeline requires a compute shader and queue";
+			return {};
+		}
+		if (!ComputeLayout && !Create_Compute_Layout(error))
+			return {};
+		VkComputePipelineCreateInfo info{VK_STRUCTURE_TYPE_COMPUTE_PIPELINE_CREATE_INFO};
+		info.stage.sType = VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO;
+		info.stage.stage = VK_SHADER_STAGE_COMPUTE_BIT;
+		info.stage.module = shader->module;
+		info.stage.pName = "main";
+		info.layout = ComputeLayout;
+		ComputePipelineEntry entry;
+		entry.bindings = shader->bindings;
+		Note_Creation("compute pipeline", "");
+		if (!Check(vkCreateComputePipelines(Vk.device, VK_NULL_HANDLE, 1, &info, nullptr, &entry.pipeline),
+			"compute pipeline", error))
+			return {};
+		const PipelineId id{NextId++};
+		ComputePipelines.emplace(id.value, entry);
+		return id;
+	}
+
+	void Dispatch(PipelineId id, std::span<const StorageBinding> storage,
+		const UniformBinding &uniforms, std::uint32_t groups) override
+	{
+		const auto pipeline = ComputePipelines.find(id.value);
+		if (!InFrame || Rendering || groups == 0 || groups > Limits.maxComputeWorkGroupCount[0] ||
+			pipeline == ComputePipelines.end() || storage.size() > ComputeStorageSlotCount)
+			return;
+		constexpr std::uint32_t bindingCount = 1 + ComputeStorageSlotCount;
+		std::array<VkDescriptorBufferInfo, bindingCount> buffers{};
+		std::array<VkWriteDescriptorSet, bindingCount> writes{};
+		if (pipeline->second.bindings[0] != VulkanShaders::BindingKind::Unused)
+		{
+			const auto uniform = Buffers.find(uniforms.buffer.value);
+			if (uniform == Buffers.end() || uniforms.offset % Capability.uniformAlignment ||
+				uniforms.offset >= uniform->second.size || uniforms.bytes > uniform->second.size - uniforms.offset ||
+				uniforms.bytes > Limits.maxUniformBufferRange)
+				return;
+			buffers[0] = Uniform_Info(uniforms);
+		}
+		for (std::size_t binding = 1; binding < bindingCount; ++binding)
+		{
+			if (pipeline->second.bindings[binding] == VulkanShaders::BindingKind::Unused)
+				continue;
+			if (binding > storage.size())
+				return;
+			buffers[binding] = Storage_Info(storage[binding - 1]);
+			if (!buffers[binding].buffer)
+				return;
+		}
+		const VkDescriptorSet set = Allocate_Set(ComputeSetLayout);
+		if (!set)
+			return;
+		std::uint32_t writeCount = 0;
+		for (std::uint32_t binding = 0; binding < bindingCount; ++binding)
+		{
+			if (!buffers[binding].buffer)
+				continue;
+			auto &write = writes[writeCount++];
+			write = {VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET};
+			write.dstSet = set;
+			write.dstBinding = binding;
+			write.descriptorCount = 1;
+			write.descriptorType = binding == 0 ? VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER : VK_DESCRIPTOR_TYPE_STORAGE_BUFFER;
+			write.pBufferInfo = &buffers[binding];
+		}
+		vkUpdateDescriptorSets(Vk.device, writeCount, writes.data(), 0, nullptr);
+		Full_Barrier(Commands);
+		vkCmdBindPipeline(Commands, VK_PIPELINE_BIND_POINT_COMPUTE, pipeline->second.pipeline);
+		vkCmdBindDescriptorSets(Commands, VK_PIPELINE_BIND_POINT_COMPUTE, ComputeLayout, 0, 1, &set, 0, nullptr);
+		vkCmdDispatch(Commands, groups, 1, 1);
+		Full_Barrier(Commands);
+	}
 
 	void Begin_Frame() override
 	{
@@ -1506,6 +1594,12 @@ private:
 		std::unique_ptr<VulkanShaders::PipelineAudit> audit;
 	};
 
+	struct ComputePipelineEntry
+	{
+		VkPipeline pipeline = VK_NULL_HANDLE;
+		VulkanShaders::BindingKinds bindings{};
+	};
+
 	bool State_Audit_Active() const
 	{
 		if (!StateAudit)
@@ -1745,7 +1839,30 @@ private:
 		return true;
 	}
 
-	VkDescriptorSet Allocate_Draw_Set()
+	bool Create_Compute_Layout(std::string *error)
+	{
+		std::array<VkDescriptorSetLayoutBinding, 1 + ComputeStorageSlotCount> bindings{};
+		for (std::uint32_t binding = 0; binding < bindings.size(); ++binding)
+			bindings[binding] = {binding, binding == 0 ? VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER :
+				VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, 1, VK_SHADER_STAGE_COMPUTE_BIT, nullptr};
+		VkDescriptorSetLayoutCreateInfo descriptors{VK_STRUCTURE_TYPE_DESCRIPTOR_SET_LAYOUT_CREATE_INFO};
+		descriptors.bindingCount = std::uint32_t(bindings.size());
+		descriptors.pBindings = bindings.data();
+		if (!Check(vkCreateDescriptorSetLayout(Vk.device, &descriptors, nullptr, &ComputeSetLayout),
+			"compute descriptor set layout", error))
+			return false;
+		VkPipelineLayoutCreateInfo layout{VK_STRUCTURE_TYPE_PIPELINE_LAYOUT_CREATE_INFO};
+		layout.setLayoutCount = 1;
+		layout.pSetLayouts = &ComputeSetLayout;
+		if (Check(vkCreatePipelineLayout(Vk.device, &layout, nullptr, &ComputeLayout),
+			"compute pipeline layout", error))
+			return true;
+		vkDestroyDescriptorSetLayout(Vk.device, ComputeSetLayout, nullptr);
+		ComputeSetLayout = VK_NULL_HANDLE;
+		return false;
+	}
+
+	VkDescriptorSet Allocate_Set(VkDescriptorSetLayout layout)
 	{
 		FrameSlot &slot = Slots[FrameIndex % FramesInFlight];
 		for (;;)
@@ -1770,7 +1887,7 @@ private:
 			VkDescriptorSetAllocateInfo allocate{VK_STRUCTURE_TYPE_DESCRIPTOR_SET_ALLOCATE_INFO};
 			allocate.descriptorPool = slot.drawPools[slot.drawPool];
 			allocate.descriptorSetCount = 1;
-			allocate.pSetLayouts = &DrawSetLayout;
+			allocate.pSetLayouts = &layout;
 			VkDescriptorSet set = VK_NULL_HANDLE;
 			if (vkAllocateDescriptorSets(Vk.device, &allocate, &set) == VK_SUCCESS)
 				return set;
@@ -1836,7 +1953,7 @@ private:
 			if (storage[slot].buffer == VK_NULL_HANDLE)
 				return false;
 		}
-		VkDescriptorSet set = Allocate_Draw_Set();
+		VkDescriptorSet set = Allocate_Set(DrawSetLayout);
 		if (set == VK_NULL_HANDLE)
 			return false;
 		std::array<VkDescriptorBufferInfo, 4> buffers{};
@@ -2916,6 +3033,7 @@ private:
 	std::map<SamplerKey, SamplerId> SamplerIds;
 	std::unordered_map<std::uint32_t, VertexLayoutDesc> Layouts;
 	std::unordered_map<std::uint32_t, PipelineEntry> Pipelines;
+	std::unordered_map<std::uint32_t, ComputePipelineEntry> ComputePipelines;
 	std::unordered_map<std::uint32_t, ReadbackEntry> Readbacks;
 
 	VkShaderModule PresentVertex = VK_NULL_HANDLE;
@@ -2953,6 +3071,8 @@ private:
 	VulkanShaders::ShaderSet Shaders;
 	VkDescriptorSetLayout DrawSetLayout = VK_NULL_HANDLE;
 	VkPipelineLayout DrawLayout = VK_NULL_HANDLE;
+	VkDescriptorSetLayout ComputeSetLayout = VK_NULL_HANDLE;
+	VkPipelineLayout ComputeLayout = VK_NULL_HANDLE;
 	BufferEntry MissingAttributes;
 	BufferEntry EmptyUniforms;
 	std::array<TextureEntry, 3> EmptyTextures;
@@ -3074,15 +3194,17 @@ bool Pick_Device(Context &context, std::string *error)
 				vkGetPhysicalDeviceSurfaceSupportKHR(device, family, context.surface, &present);
 			if (present != VK_TRUE)
 				continue;
-			const int score = properties.deviceType == VK_PHYSICAL_DEVICE_TYPE_DISCRETE_GPU ? 3 :
+			const bool compute = (familyProperties[family].queueFlags & VK_QUEUE_COMPUTE_BIT) != 0;
+			const int typeScore = properties.deviceType == VK_PHYSICAL_DEVICE_TYPE_DISCRETE_GPU ? 3 :
 				properties.deviceType == VK_PHYSICAL_DEVICE_TYPE_INTEGRATED_GPU ? 2 : 1;
+			const int score = 2 * typeScore + compute;
 			if (score > best)
 			{
 				best = score;
 				context.physical = device;
 				context.family = family;
+				context.compute = compute;
 			}
-			break;
 		}
 	}
 	if (context.physical == VK_NULL_HANDLE)

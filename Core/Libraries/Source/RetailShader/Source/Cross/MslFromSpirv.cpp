@@ -18,7 +18,8 @@ std::optional<MslShader> mslFromSpirv(std::span<const uint32_t> spirv, const Msl
 		msl.set_msl_version(2, 3);
 		msl.enable_point_size_builtin = false;
 		compiler.set_msl_options(msl);
-		const auto model = options.pixel ? spv::ExecutionModelFragment : spv::ExecutionModelVertex;
+		const auto model = options.compute ? spv::ExecutionModelGLCompute :
+			(options.pixel ? spv::ExecutionModelFragment : spv::ExecutionModelVertex);
 		for (const auto &resource : options.resources)
 		{
 			spirv_cross::MSLResourceBinding binding;

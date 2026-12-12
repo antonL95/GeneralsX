@@ -587,6 +587,67 @@ public:
 
 	std::uint32_t Pipeline_Cache_Size() const override { return static_cast<std::uint32_t>(Pipelines.size()); }
 
+	PipelineId Create_Compute_Pipeline(ShaderId shaderId, std::string *error) override
+	{
+		const auto *shader = Shaders.find(shaderId);
+		if (!shader || shader->stage != ShaderStage::Compute)
+		{
+			if (error)
+				*error = "Metal compute pipeline requires a compute shader";
+			return {};
+		}
+		NSError *failure = nil;
+		Note_Creation("compute pipeline", "");
+		id<MTLComputePipelineState> pipeline = [Gpu newComputePipelineStateWithFunction:shader->function error:&failure];
+		if (pipeline == nil || pipeline.maxTotalThreadsPerThreadgroup < ComputeThreadsPerGroup)
+		{
+			if (error)
+				*error = failure ? failure.localizedDescription.UTF8String : "Metal cannot run the compute group size";
+			return {};
+		}
+		const PipelineId id{NextId++};
+		ComputePipelines[id.value] = pipeline;
+		return id;
+	}
+
+	void Dispatch(PipelineId id, std::span<const StorageBinding> storage,
+		const UniformBinding &uniforms, std::uint32_t groups) override
+	{
+		const auto pipeline = ComputePipelines.find(id.value);
+		if (!InFrame || Encoder != nil || groups == 0 || pipeline == ComputePipelines.end() ||
+			storage.size() > ComputeStorageSlotCount)
+			return;
+
+		std::array<id<MTLBuffer>, ComputeStorageSlotCount> buffers{};
+		for (std::size_t slot = 0; slot < storage.size(); ++slot)
+		{
+			const auto &binding = storage[slot];
+			const auto found = Buffers.find(binding.buffer.value);
+			if (found == Buffers.end() || binding.offset % Capability.storageAlignment ||
+				binding.offset >= found->second.length || binding.bytes > found->second.length - binding.offset)
+				return;
+			buffers[slot] = found->second;
+		}
+		const auto uniform = Buffers.find(uniforms.buffer.value);
+		if (uniforms.buffer && (uniform == Buffers.end() || uniforms.offset % Capability.uniformAlignment ||
+			uniforms.offset >= uniform->second.length || uniforms.bytes > uniform->second.length - uniforms.offset))
+			return;
+		if (Blit != nil)
+		{
+			[Blit endEncoding];
+			Blit = nil;
+		}
+		id<MTLComputeCommandEncoder> encoder = [Commands computeCommandEncoder];
+		[encoder setComputePipelineState:pipeline->second];
+		if (uniforms.buffer)
+			[encoder setBuffer:uniform->second offset:uniforms.offset atIndex:0];
+		for (std::size_t slot = 0; slot < storage.size(); ++slot)
+			[encoder setBuffer:buffers[slot] offset:storage[slot].offset atIndex:slot + 1];
+		[encoder dispatchThreadgroups:MTLSizeMake(groups, 1, 1)
+			threadsPerThreadgroup:MTLSizeMake(ComputeThreadsPerGroup, 1, 1)];
+		[encoder endEncoding];
+	}
+
 	FrameWaitStats Take_Frame_Wait_Stats() override
 	{
 		const FrameWaitStats taken = WaitStats;
@@ -1441,6 +1502,7 @@ private:
 	std::map<SamplerKey, SamplerId> SamplerIds;
 	std::unordered_map<std::uint32_t, VertexLayoutDesc> Layouts;
 	std::unordered_map<std::uint32_t, PipelineEntry> Pipelines;
+	std::unordered_map<std::uint32_t, id<MTLComputePipelineState>> ComputePipelines;
 	MetalShaders::ShaderSet Shaders;
 	std::unordered_map<std::uint32_t, std::shared_ptr<ReadbackEntry>> Readbacks;
 	std::unordered_map<NSUInteger, id<MTLRenderPipelineState>> PresentPipelines;
