@@ -515,6 +515,15 @@ void RetailTestSwitches::returnMenuDrawn(GameWindow* window)
 	std::fprintf(stderr, "TEST followup replay return menu drew and received Escape\n");
 }
 
+void RetailTestSwitches::verifyFramePacerDuringShutdown(Bool framePacerAlive)
+{
+	if (!testing() || framePacerAlive)
+		return;
+	std::fputs("TEST shutdown frame pacer missing\n", stderr);
+	std::fflush(stderr);
+	std::_Exit(EXIT_FAILURE);
+}
+
 void RetailTestSwitches::wallsDeleting()
 {
 	static const TestSwitch setting("GENERALSX_TEST_COUNT_WALL_REBUILDS");

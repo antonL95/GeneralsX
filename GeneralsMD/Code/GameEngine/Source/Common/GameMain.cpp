@@ -55,11 +55,10 @@ Int GameMain()
 		TheGameEngine->execute();
 	}
 
-	// since execute() returned, we are exiting the game
-	delete TheFramePacer;
-	TheFramePacer = nullptr;
 	delete TheGameEngine;
 	TheGameEngine = nullptr;
+	delete TheFramePacer;
+	TheFramePacer = nullptr;
 
 	return exitcode;
 }

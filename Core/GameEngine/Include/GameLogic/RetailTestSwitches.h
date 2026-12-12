@@ -30,6 +30,7 @@ public:
 	static void exitSkirmish(UnsignedInt frame);
 	static void replayCleared(UnsignedInt frame);
 	static void returnMenuDrawn(GameWindow* window);
+	static void verifyFramePacerDuringShutdown(Bool framePacerAlive);
 	static void wallsDeleting();
 	static void wallCellsRebuilt();
 	static void wallsSampled();
