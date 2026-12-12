@@ -125,6 +125,7 @@ set(GAMEENGINE_SRC
     Include/GameLogic/Module/ClickReactionBehavior.h
     Include/Common/CommandPointRules.h
     Include/Common/INIAudit.h
+    Include/Common/RetailRegistryDump.h
     Include/Common/INIBlockStructure.h
     Include/Common/ZeroHourUpgradeMaskLayout.h
     Include/Common/INIRetailTolerance.h
@@ -643,6 +644,8 @@ set(GAMEENGINE_SRC
     Source/GameLogic/AI/FormationAssistant.cpp
     Source/GameLogic/AI/TargetScanPrefetch.cpp
     Source/GameLogic/System/RetailTestCommands.cpp
+    Source/GameLogic/System/RetailRegistryDump.cpp
+    Source/GameLogic/System/RetailRegistryDumpStores.cpp
     Source/GameLogic/System/RetailTestSelection.cpp
     Source/GameLogic/System/RetailTestSwitches.cpp
     Source/GameLogic/Object/Behavior/RetailConstruction.cpp

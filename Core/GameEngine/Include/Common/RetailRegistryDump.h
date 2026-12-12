@@ -1,0 +1,156 @@
+#pragma once
+
+#include <cstddef>
+#include <cstdio>
+#include <cstring>
+#include <map>
+#include <string>
+#include <utility>
+#include <vector>
+
+class MultiIniFieldParse;
+
+namespace RetailRegistryDump
+{
+const char* environmentVariable();
+void enterBlock(const char* keyword, const char* line);
+void leaveBlock();
+bool enterFields();
+void leaveFields();
+void captureFields(const void* object, const MultiIniFieldParse& tables);
+bool isRequested();
+void noteModuleFieldProc(const void* data, const void* proc);
+const void* moduleFieldProc(const void* data);
+void writeRegistryDump(const char* path);
+
+struct DecodedField
+{
+	std::string value;
+	const char* flags = "";
+};
+
+typedef DecodedField (*DecodeFn)(const unsigned char* field, const void* userData);
+
+DecodedField decodeIndexList(const unsigned char* field, const void* userData);
+DecodedField decodeByteIndexList(const unsigned char* field, const void* userData);
+DecodedField unresolvedEnum(int value);
+
+template <class Entry>
+DecodedField decodeLookupList(const unsigned char* field, const void* userData)
+{
+	int value;
+	std::memcpy(&value, field, sizeof value);
+	for (const Entry* entry = static_cast<const Entry*>(userData); entry && entry->name; ++entry)
+		if (entry->value == value)
+			return { entry->name };
+	return unresolvedEnum(value);
+}
+
+struct ParserInfo
+{
+	const void* proc;
+	const char* kind;
+	DecodeFn decode;
+	bool skipped;
+};
+
+template <class Field>
+struct TableAt
+{
+	const Field* table;
+	unsigned baseOffset;
+};
+
+class Writer
+{
+public:
+	Writer(std::FILE* out, const ParserInfo* parsers, std::size_t parserCount);
+	Writer(std::string* sink, const ParserInfo* parsers, std::size_t parserCount);
+
+
+	void writeHeader();
+	void row(const std::string& store, const std::string& entry, const std::string& path, const std::string& field, const std::string& kind, const std::string& value, const std::string& flags);
+	void scriptTemplate(const std::string& store, const std::string& internalName, const std::string& uiName, const std::string& uiName2, const std::string& helpText);
+	std::size_t rows() const { return m_rows; }
+
+	template <class Field>
+	void dumpChain(const std::string& store, const std::string& entry, const std::string& path, const std::vector<TableAt<Field>>& chain, const void* object, std::size_t objectSize);
+
+private:
+	struct Slot
+	{
+		const char* token;
+		const void* proc;
+		const void* userData;
+		std::size_t offset;
+	};
+
+	void dumpSlots(const std::string& store, const std::string& entry, const std::string& path, const std::vector<Slot>& slots, const unsigned char* base, std::size_t objectSize);
+	const ParserInfo* findParser(const void* proc) const;
+	static std::string clean(const std::string& text);
+
+	std::FILE* m_out;
+	std::string* m_sink;
+	const ParserInfo* m_parsers;
+	std::size_t m_parserCount;
+	std::size_t m_rows;
+};
+
+class CapturedBlocks
+{
+public:
+	void begin(const std::string& store, const std::string& entry, bool append = false);
+	bool isOpen() const { return m_open; }
+
+	template <class Field>
+	void finish(const ParserInfo* parsers, std::size_t parserCount, const std::vector<TableAt<Field>>& chain, const void* object, std::size_t objectSize);
+
+	std::size_t flush(std::FILE* out) const;
+	std::size_t flushMissing(std::FILE* out, const std::vector<std::string>& wanted) const;
+	std::size_t rowCount() const;
+
+private:
+	struct Block
+	{
+		std::string rows;
+		std::size_t count = 0;
+	};
+
+	std::map<std::pair<std::string, std::string>, Block> m_blocks;
+	std::pair<std::string, std::string> m_current;
+	bool m_open = false;
+};
+
+template <class Field>
+void Writer::dumpChain(const std::string& store, const std::string& entry, const std::string& path, const std::vector<TableAt<Field>>& chain, const void* object, std::size_t objectSize)
+{
+	std::vector<Slot> slots;
+	for (const TableAt<Field>& at : chain)
+	{
+		for (const Field* field = at.table; field && field->token; ++field)
+		{
+			bool seen = false;
+			for (const Slot& slot : slots)
+				if (std::string(slot.token) == field->token)
+					seen = true;
+			if (seen)
+				continue;
+			slots.push_back({ field->token, reinterpret_cast<const void*>(field->parse), field->userData, static_cast<std::size_t>(at.baseOffset) + static_cast<std::size_t>(field->offset) });
+		}
+	}
+	dumpSlots(store, entry, path, slots, static_cast<const unsigned char*>(object), objectSize);
+}
+
+template <class Field>
+void CapturedBlocks::finish(const ParserInfo* parsers, std::size_t parserCount, const std::vector<TableAt<Field>>& chain, const void* object, std::size_t objectSize)
+{
+	if (!m_open)
+		return;
+	Block& block = m_blocks[m_current];
+	std::string rows;
+	Writer writer(&rows, parsers, parserCount);
+	writer.dumpChain(m_current.first, m_current.second, "", chain, object, objectSize);
+	block.rows += rows;
+	block.count += writer.rows();
+}
+}

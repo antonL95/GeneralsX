@@ -95,6 +95,7 @@ public:
 	virtual void update() override {}
 
 	const CrateTemplate *findCrateTemplate(AsciiString name) const;
+	const std::vector<CrateTemplate *>& getCrateTemplates() const { return m_crateTemplateVector; }
 	CrateTemplate *friend_findCrateTemplate(AsciiString name);
 
 	CrateTemplate *newCrateTemplate( AsciiString name );
