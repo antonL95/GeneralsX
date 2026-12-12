@@ -198,6 +198,8 @@ set(WW3D2_SRC
     RenderMeshRuns.h
     RenderInstanceBatches.cpp
     RenderInstanceBatches.h
+    RenderSortBatches.cpp
+    RenderSortBatches.h
     RenderSkinStreams.cpp
     RenderSkinStreams.h
     RenderSkinGeometry.cpp
