@@ -27,11 +27,16 @@
 // Author: Michael S. Booth, November 2001
 
 #include "Common/GlobalData.h"
+#include "Common/MapObject.h"
 #include "GameClient/Color.h"
 #include "GameClient/GameClient.h"
+#include "GameClient/TerrainVisual.h"
+#include "W3DDevice/GameClient/LayerParticles.h"
 #include "W3DDevice/GameClient/RetailEffectInput.h"
 #include "W3DDevice/GameClient/W3DParticleSys.h"
 #include "W3DDevice/GameClient/W3DLayerFrame.h"
+#include "W3DDevice/GameClient/W3DLayerTerrainDraw.h"
+#include "W3DDevice/GameClient/W3DLayerTextures.h"
 #include "W3DDevice/GameClient/W3DAssetManager.h"
 #include "W3DDevice/GameClient/W3DDisplay.h"
 #include "W3DDevice/GameClient/HeightMap.h"
@@ -43,11 +48,15 @@
 #include "WW3D2/camera.h"
 #include "WW3D2/dx8renderer.h"
 #include "WW3D2/rendobj.h"
+#include "WW3D2/RenderTextureSampler.h"
+#include "WW3D2/sortingrenderer.h"
+#include "WW3D2/ww3d.h"
 
 #include <algorithm>
 #include <bit>
 #include <cmath>
 #include <cstdlib>
+#include <limits>
 #include <string>
 #include <vector>
 
@@ -118,6 +127,12 @@ struct CpuParticleSystemSnapshot
 	Bool directedStreak = FALSE;
 	Bool fieldParticle = FALSE;
 	std::vector<CpuParticleTuple> particles;
+	std::uint32_t firstSprite = 0;
+	std::uint32_t spriteCount = 0;
+	Vector3 spriteMin;
+	Vector3 spriteMax;
+	float minSpriteSize = 0.0f;
+	float maxSpriteSize = 0.0f;
 };
 
 struct ParticleRenderSnapshot
@@ -126,6 +141,12 @@ struct ParticleRenderSnapshot
 	std::vector<ModelParticleEntry> models;
 	std::vector<GpuParticleSystemSnapshot> gpuSystems;
 	std::vector<CpuParticleSystemSnapshot> cpuSystems;
+	std::vector<Render::ParticleRecord> sprites;
+	RefCountPtr<WorldHeightMap> groundMap;
+	RefCountPtr<WorldHeightMap> borderMap;
+	std::uint64_t groundRevision = 0;
+	std::uint64_t borderRevision = 0;
+	std::shared_ptr<const Render::ParticleHeightSamples> heightSamples;
 
 	~ParticleRenderSnapshot()
 	{
@@ -142,12 +163,246 @@ struct ParticleRenderSnapshot
 		models.clear();
 		gpuSystems.clear();
 		cpuSystems.clear();
+		sprites.clear();
 		clientFrame = 0;
 	}
 };
 
 namespace
 {
+Render::ParticleHeightSource heightSource(const WorldHeightMap &map)
+{
+	return {std::span<const std::uint16_t>(map.getDataPtr(), map.getDataSize()),
+		static_cast<std::uint32_t>(map.getXExtent()), static_cast<std::uint32_t>(map.getYExtent())};
+}
+
+void prepareParticleHeights(ParticleRenderSnapshot &snapshot)
+{
+	auto *border = TheTerrainRenderObject ? TheTerrainRenderObject->getMap() : nullptr;
+	auto *ground = TheTerrainVisual ? TheTerrainVisual->getLogicHeightMap() : border;
+	if (!ground || !border)
+	{
+		snapshot.heightSamples.reset();
+		snapshot.groundMap.Clear();
+		snapshot.borderMap.Clear();
+		return;
+	}
+	if (snapshot.groundMap.Peek() == ground && snapshot.borderMap.Peek() == border &&
+		snapshot.groundRevision == ground->getHeightRevision() && snapshot.borderRevision == border->getHeightRevision())
+		return;
+	snapshot.groundMap = ground;
+	snapshot.borderMap = border;
+	snapshot.groundRevision = ground->getHeightRevision();
+	snapshot.borderRevision = border->getHeightRevision();
+	snapshot.heightSamples = std::make_shared<Render::ParticleHeightSamples>(Render::Build_Particle_Height_Samples(
+		heightSource(*ground), heightSource(*border), ground->getBorderSizeInline(), ground->getHeightScale(),
+		1.0f / MAP_XY_FACTOR));
+}
+
+bool usesSpriteInstances(const CpuParticleSystemSnapshot &system)
+{
+	return system.usingParticles && (system.alignment == ParticleSystemInfo::PARTICLE_ALIGNMENT_BILLBOARD ||
+		system.alignment == ParticleSystemInfo::PARTICLE_ALIGNMENT_XYPLANAR) &&
+		system.shaderType >= ParticleSystemInfo::ADDITIVE && system.shaderType <= ParticleSystemInfo::MULTIPLY;
+}
+
+const ShaderClass *spritePreset(ParticleSystemInfo::ParticleShaderType blend)
+{
+	switch (blend)
+	{
+	case ParticleSystemInfo::ADDITIVE: return &ShaderClass::_PresetAdditiveSpriteShader;
+	case ParticleSystemInfo::ALPHA: return &ShaderClass::_PresetAlphaSpriteShader;
+	case ParticleSystemInfo::ALPHA_TEST: return &ShaderClass::_PresetATestSpriteShader;
+	case ParticleSystemInfo::MULTIPLY: return &ShaderClass::_PresetMultiplicativeSpriteShader;
+	case ParticleSystemInfo::INVALID_SHADER:
+	case ParticleSystemInfo::PARTICLE_SHADER_TYPE_COUNT:
+		return nullptr;
+	}
+	return nullptr;
+}
+
+void addSprite(ParticleRenderSnapshot &snapshot, CpuParticleSystemSnapshot &system, Particle &particle)
+{
+	const auto &position = *particle.getPosition();
+	const auto &colour = *particle.getColor();
+	const float size = particle.getSize();
+	const auto angle = static_cast<std::uint8_t>(particle.getAngle() * 255.0f / (2.0f * PI));
+	snapshot.sprites.push_back(Render::Pack_Particle_Record({position.x, position.y, position.z}, size, angle,
+		{colour.red, colour.green, colour.blue, particle.getAlpha()}));
+	const Vector3 center(position.x, position.y, position.z);
+	if (system.spriteCount++ == 0)
+	{
+		system.spriteMin = system.spriteMax = center;
+		system.minSpriteSize = system.maxSpriteSize = size;
+	}
+	else
+	{
+		for (int axis = 0; axis < 3; ++axis)
+		{
+			system.spriteMin[axis] = std::min(system.spriteMin[axis], center[axis]);
+			system.spriteMax[axis] = std::max(system.spriteMax[axis], center[axis]);
+		}
+		system.minSpriteSize = std::min(system.minSpriteSize, size);
+		system.maxSpriteSize = std::max(system.maxSpriteSize, size);
+	}
+}
+
+Render::ParticleView makeParticleView(CameraClass &camera, const AABoxClass &bounds)
+{
+	Matrix3D view;
+	camera.Get_View_Matrix(&view);
+	Matrix4x4 projection;
+	camera.Get_D3D_Projection_Matrix(&projection);
+	Render::ParticleView result;
+	for (int row = 0; row < 3; ++row)
+		result.viewRows[row] = {view[row].X, view[row].Y, view[row].Z, view[row].W};
+	for (int row = 0; row < 4; ++row)
+		result.projectionRows[row] = {projection[row].X, projection[row].Y, projection[row].Z, projection[row].W};
+	const auto right = camera.Get_Transform().Get_X_Vector();
+	const auto up = camera.Get_Transform().Get_Y_Vector();
+	result.cameraRight = {right.X, right.Y, right.Z};
+	result.cameraUp = {up.X, up.Y, up.Z};
+	result.boundsCenter = {bounds.Center.X, bounds.Center.Y, bounds.Center.Z};
+	result.boundsExtent = {bounds.Extent.X, bounds.Extent.Y, bounds.Extent.Z};
+	return result;
+}
+
+Render::ScissorRect spriteScreenBounds(const CpuParticleSystemSnapshot &system, const Render::ParticleView &view,
+	const Render::Viewport &viewport, const Render::ScissorRect &scissor, bool flat)
+{
+	constexpr float squareDiagonal = 1.4142135623730950488f;
+	const float radius = std::max(std::abs(system.minSpriteSize), std::abs(system.maxSpriteSize)) *
+		(flat ? squareDiagonal : squareDiagonal * 0.5f);
+	float left = std::numeric_limits<float>::max(), right = -left, top = left, bottom = right;
+	for (unsigned corner = 0; corner < 8; ++corner)
+	{
+		std::array<float, 4> p{0.0f, 0.0f, 0.0f, 1.0f};
+		for (unsigned axis = 0; axis < 3; ++axis)
+			p[axis] = corner & (1u << axis) ? system.spriteMax[axis] + radius : system.spriteMin[axis] - radius;
+		const auto dot = [](const std::array<float, 4> &a, const std::array<float, 4> &b) {
+			return a[0] * b[0] + a[1] * b[1] + a[2] * b[2] + a[3] * b[3];
+		};
+		const std::array<float, 4> camera{dot(view.viewRows[0], p), dot(view.viewRows[1], p),
+			dot(view.viewRows[2], p), 1.0f};
+		const float w = dot(view.projectionRows[3], camera);
+		if (!(w > 0) || dot(view.projectionRows[2], camera) <= 0)
+			return scissor;
+		const float x = dot(view.projectionRows[0], camera) / w;
+		const float y = dot(view.projectionRows[1], camera) / w;
+		if (!std::isfinite(x) || !std::isfinite(y))
+			return scissor;
+		left = std::min(left, viewport.x + (x * 0.5f + 0.5f) * viewport.width);
+		right = std::max(right, viewport.x + (x * 0.5f + 0.5f) * viewport.width);
+		top = std::min(top, viewport.y + (0.5f - y * 0.5f) * viewport.height);
+		bottom = std::max(bottom, viewport.y + (0.5f - y * 0.5f) * viewport.height);
+	}
+	const float minX = static_cast<float>(scissor.x);
+	const float minY = static_cast<float>(scissor.y);
+	const float maxX = minX + static_cast<float>(scissor.width);
+	const float maxY = minY + static_cast<float>(scissor.height);
+	const auto x = static_cast<std::int32_t>(std::clamp(std::floor(left) - 1.0f, minX, maxX));
+	const auto y = static_cast<std::int32_t>(std::clamp(std::floor(top) - 1.0f, minY, maxY));
+	const auto endX = static_cast<std::int32_t>(std::clamp(std::ceil(right) + 1.0f, minX, maxX));
+	const auto endY = static_cast<std::int32_t>(std::clamp(std::ceil(bottom) + 1.0f, minY, maxY));
+	return {x, y, static_cast<std::uint32_t>(endX - x), static_cast<std::uint32_t>(endY - y)};
+}
+
+std::uint32_t visibleFieldSprites(const CpuParticleSystemSnapshot &system, std::span<const Render::ParticleRecord> sprites,
+	const AABoxClass &bounds)
+{
+	bool inside = true;
+	for (int axis = 0; axis < 3; ++axis)
+	{
+		const float center = bounds.Center[axis];
+		const float extent = bounds.Extent[axis];
+		if (system.spriteMin[axis] - center > extent + system.maxSpriteSize ||
+			center - system.spriteMax[axis] > extent + system.maxSpriteSize)
+			return 0;
+		const float farthest = std::max(std::abs(system.spriteMin[axis] - center), std::abs(system.spriteMax[axis] - center));
+		inside &= farthest <= extent + system.minSpriteSize;
+	}
+	if (inside)
+		return static_cast<std::uint32_t>(sprites.size());
+	return static_cast<std::uint32_t>(std::count_if(sprites.begin(), sprites.end(), [&](const Render::ParticleRecord &sprite) {
+		return std::abs(sprite.position[0] - bounds.Center.X) <= bounds.Extent.X + sprite.size &&
+			std::abs(sprite.position[1] - bounds.Center.Y) <= bounds.Extent.Y + sprite.size &&
+			std::abs(sprite.position[2] - bounds.Center.Z) <= bounds.Extent.Z + sprite.size;
+	}));
+}
+
+void drawSpriteBatch(void *context, std::uint32_t batch)
+{
+	auto &particles = *static_cast<Render::LayerParticles *>(context);
+	std::string error;
+	if (!particles.Draw(batch, error))
+		std::fprintf(stderr, "Particle instance draw failed: %s\n", error.c_str());
+}
+
+bool prepareSpriteBatches(W3DLayerFrame &frame, Render::LayerParticles &particles, CameraClass &camera,
+	const ParticleRenderSnapshot &snapshot, const AABoxClass &bounds)
+{
+	const auto *scene = frame.Active_Scene();
+	if (!scene)
+		return false;
+	const auto &cameraViewport = camera.Get_Viewport();
+	W3DLayerTerrainViewportInput viewportInput;
+	viewportInput.minX = cameraViewport.Min.X;
+	viewportInput.minY = cameraViewport.Min.Y;
+	viewportInput.maxX = cameraViewport.Max.X;
+	viewportInput.maxY = cameraViewport.Max.Y;
+	viewportInput.targetWidth = scene->width;
+	viewportInput.targetHeight = scene->height;
+	camera.Get_Depth_Range(&viewportInput.minDepth, &viewportInput.maxDepth);
+	Render::Viewport viewport;
+	Render::ScissorRect scissor;
+	if (!Compute_Terrain_Viewport(viewportInput, viewport, scissor))
+		return false;
+
+	const auto view = makeParticleView(camera, bounds);
+	particles.Begin(view, scene->formats, viewport, scissor);
+	if (!particles.Set_Height_Samples(snapshot.heightSamples))
+	{
+		std::fprintf(stderr, "Particle height texture allocation failed\n");
+		return false;
+	}
+
+	const auto samplerPolicy = Render::Make_Sampler_Filter_Policy(
+		static_cast<TextureFilterClass::TextureFilterMode>(WW3D::Get_Texture_Filter()), WW3D::Get_Anisotropy_Level(),
+		frame.Device().Caps());
+	for (const auto &system : snapshot.cpuSystems)
+	{
+		if (!system.spriteCount)
+			continue;
+		Render::ParticleBatchDesc desc{};
+		desc.blend = static_cast<Render::ParticleBlend>(system.shaderType - ParticleSystemInfo::ADDITIVE);
+		const bool flat = system.alignment == ParticleSystemInfo::PARTICLE_ALIGNMENT_XYPLANAR;
+		desc.facing = flat ? Render::ParticleFacing::Flat : Render::ParticleFacing::Billboard;
+		desc.groundFade = !flat && desc.blend == Render::ParticleBlend::Alpha && snapshot.heightSamples;
+		desc.sorted = !flat && desc.blend != Render::ParticleBlend::AlphaTest && WW3D::Is_Sorting_Enabled();
+		if (auto *texture = system.texture.Peek())
+		{
+			desc.texture = frame.Textures().Bind(texture->Peek_D3D_Base_Texture());
+			Render::SamplerDesc sampler;
+			if (Render::Map_Texture_Filter(texture->Get_Filter(), samplerPolicy, 0, sampler))
+				desc.sampler = frame.Device().Create_Sampler(sampler);
+		}
+		if (desc.sorted)
+		{
+			const Vector3 center = (system.spriteMin + system.spriteMax) * 0.5f;
+			desc.depth = Render::Particle_View_Depth(view, {center.X, center.Y, center.Z});
+			desc.screen = spriteScreenBounds(system, view, viewport, scissor, flat);
+		}
+		particles.Add(std::span<const Render::ParticleRecord>(snapshot.sprites).subspan(system.firstSprite, system.spriteCount),
+			desc);
+	}
+
+	std::string error;
+	if (particles.Upload(error))
+		return true;
+	std::fprintf(stderr, "Particle instance upload failed: %s\n", error.c_str());
+	return false;
+}
+
 void setModelParticleAppearance(RenderObjClass& model, Real opacity, unsigned tint, bool additive)
 {
 	const int subCount = model.Get_Num_Sub_Objects();
@@ -311,6 +566,7 @@ void W3DParticleSystemManager::prepareDraw()
 
 	using MaterialMode = ParticleSystemTemplate::ModelMaterialMode;
 	const bool drawSmudge = TheSmudgeManager && TheSmudgeManager->getHardwareSupport() && TheGlobalData->m_useHeatEffects;
+	bool groundFadedSprites = false;
 
 	for (ParticleSystem *system : getAllParticleSystems())
 	{
@@ -486,6 +742,16 @@ void W3DParticleSystemManager::prepareDraw()
 		cpu.usingVolumeParticles = system->isUsingVolumeParticles();
 		cpu.directedStreak = system->isUsingStreak() && system->getRetailTargetEndpoint();
 		cpu.fieldParticle = system->isFieldParticle();
+		if (usesSpriteInstances(cpu))
+		{
+			cpu.firstSprite = static_cast<std::uint32_t>(m_renderSnapshot->sprites.size());
+			for (Particle *p = system->getFirstParticle(); p; p = p->m_systemNext)
+				addSprite(*m_renderSnapshot, cpu, *p);
+			groundFadedSprites |= cpu.shaderType == ParticleSystemInfo::ALPHA &&
+				cpu.alignment == ParticleSystemInfo::PARTICLE_ALIGNMENT_BILLBOARD;
+			m_renderSnapshot->cpuSystems.push_back(std::move(cpu));
+			continue;
+		}
 		for (Particle *p = system->getFirstParticle(); p; p = p->m_systemNext)
 		{
 			const Coord3D *pos = p->getPosition();
@@ -503,6 +769,8 @@ void W3DParticleSystemManager::prepareDraw()
 		if (!cpu.particles.empty())
 			m_renderSnapshot->cpuSystems.push_back(std::move(cpu));
 	}
+	if (groundFadedSprites)
+		prepareParticleHeights(*m_renderSnapshot);
 }
 
 UnsignedInt W3DParticleSystemManager::drawGpuParticles(const GpuParticleSystemSnapshot &system, UnsignedInt clientFrame)
@@ -683,6 +951,11 @@ void W3DParticleSystemManager::doParticles(RenderInfoClass &rinfo)
 	if (m_renderSnapshot)
 	{
 		const auto &snapshot = *m_renderSnapshot;
+		auto *frame = W3DLayerFrame::Active_World();
+		auto *spritePass = frame ? frame->Particles() : nullptr;
+		const bool spriteDraws = spritePass && !snapshot.sprites.empty() &&
+			prepareSpriteBatches(*frame, *spritePass, rinfo.Camera, snapshot, bbox);
+		std::uint32_t spriteBatch = 0;
 		renderModelParticles(rinfo, snapshot, bbox);
 		for (const auto &gpuSys : snapshot.gpuSystems)
 		{
@@ -693,6 +966,41 @@ void W3DParticleSystemManager::doParticles(RenderInfoClass &rinfo)
 		std::vector<const CpuParticleTuple *> visibleParticles;
 		for (const auto &sys : snapshot.cpuSystems)
 		{
+			if (sys.spriteCount)
+			{
+				flushParticleBatch(rinfo, pointCount);
+				const bool field = sys.priority == AREA_EFFECT && sys.fieldParticle;
+				if (field || TheGlobalData->m_displayDebug)
+				{
+					const auto records = std::span<const Render::ParticleRecord>(snapshot.sprites)
+						.subspan(sys.firstSprite, sys.spriteCount);
+					const auto visible = visibleFieldSprites(sys, records, bbox);
+					if (field)
+						m_fieldParticleCount += visible;
+					m_onScreenParticleCount += visible;
+				}
+				else
+				{
+					m_onScreenParticleCount += sys.spriteCount;
+				}
+				if (spriteDraws)
+				{
+					const auto &batch = spritePass->Batch(spriteBatch);
+					if (batch.sorted)
+					{
+						if (batch.screen.width && batch.screen.height)
+							SortingRendererClass::Insert_Instance({batch.depth, spriteBatch, batch.screen, spriteBatch},
+								spritePass, drawSpriteBatch);
+					}
+					else if (DX8Wrapper::_Is_Triangle_Draw_Enabled())
+					{
+						DX8Wrapper::Flush_Mesh_Runs();
+						drawSpriteBatch(spritePass, spriteBatch);
+					}
+				}
+				++spriteBatch;
+				continue;
+			}
 			AABoxClass streakBounds;
 			visibleParticles.clear();
 			for (const auto &vp : sys.particles)
@@ -780,21 +1088,8 @@ void W3DParticleSystemManager::doParticles(RenderInfoClass &rinfo)
 				}
 				m_streakLine->Reset_Line();
 				m_streakLine->Set_Texture(sys.texture.Peek());
-				switch (sys.shaderType)
-				{
-					case ParticleSystemInfo::ADDITIVE:
-						m_streakLine->Set_Shader(ShaderClass::_PresetAdditiveSpriteShader);
-						break;
-					case ParticleSystemInfo::ALPHA:
-						m_streakLine->Set_Shader(ShaderClass::_PresetAlphaSpriteShader);
-						break;
-					case ParticleSystemInfo::ALPHA_TEST:
-						m_streakLine->Set_Shader(ShaderClass::_PresetATestSpriteShader);
-						break;
-					case ParticleSystemInfo::MULTIPLY:
-						m_streakLine->Set_Shader(ShaderClass::_PresetMultiplicativeSpriteShader);
-						break;
-				}
+				if (const auto *shader = spritePreset(sys.shaderType))
+					m_streakLine->Set_Shader(*shader);
 				m_streakLine->Set_LocsWidthsColors(
 					pointCount,
 					m_posBuffer->Get_Array(),
@@ -820,21 +1115,8 @@ void W3DParticleSystemManager::doParticles(RenderInfoClass &rinfo)
 			{
 				m_pointGroup->Set_Texture(sys.texture.Peek());
 				m_pointGroup->Set_Flag(PointGroupClass::TRANSFORM, true);
-				switch (sys.shaderType)
-				{
-					case ParticleSystemInfo::ADDITIVE:
-						m_pointGroup->Set_Shader(ShaderClass::_PresetAdditiveSpriteShader);
-						break;
-					case ParticleSystemInfo::ALPHA:
-						m_pointGroup->Set_Shader(ShaderClass::_PresetAlphaSpriteShader);
-						break;
-					case ParticleSystemInfo::ALPHA_TEST:
-						m_pointGroup->Set_Shader(ShaderClass::_PresetATestSpriteShader);
-						break;
-					case ParticleSystemInfo::MULTIPLY:
-						m_pointGroup->Set_Shader(ShaderClass::_PresetMultiplicativeSpriteShader);
-						break;
-				}
+				if (const auto *shader = spritePreset(sys.shaderType))
+					m_pointGroup->Set_Shader(*shader);
 				m_pointGroup->Set_Point_Mode(PointGroupClass::QUADS);
 				m_pointGroup->Set_Arrays(m_posBuffer, m_RGBABuffer, nullptr, m_sizeBuffer, m_angleBuffer, nullptr, pointCount);
 				m_pointGroup->Set_Billboard(sys.alignment == ParticleSystemInfo::PARTICLE_ALIGNMENT_BILLBOARD);
@@ -880,21 +1162,8 @@ void W3DParticleSystemManager::flushParticleBatch(RenderInfoClass& rinfo, Unsign
 	if (pointCount > 0)
 	{
 		ShaderClass shader;
-		switch (m_batchShaderType)
-		{
-			case ParticleSystemInfo::ADDITIVE:
-				shader = ShaderClass::_PresetAdditiveSpriteShader;
-				break;
-			case ParticleSystemInfo::ALPHA:
-				shader = ShaderClass::_PresetAlphaSpriteShader;
-				break;
-			case ParticleSystemInfo::ALPHA_TEST:
-				shader = ShaderClass::_PresetATestSpriteShader;
-				break;
-			case ParticleSystemInfo::MULTIPLY:
-				shader = ShaderClass::_PresetMultiplicativeSpriteShader;
-				break;
-		}
+		if (const auto *preset = spritePreset(m_batchShaderType))
+			shader = *preset;
 
 		if (m_batchParticleAlignment == ParticleSystemInfo::PARTICLE_ALIGNMENT_CONFORMING)
 		{

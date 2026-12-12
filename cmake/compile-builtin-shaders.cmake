@@ -9,6 +9,8 @@ set(shader_entries
     "LayerUiBatchGrayscaleFrag:LayerUiBatchGrayscale.frag"
     "LayerCursorVert:LayerCursor.vert"
     "LayerCursorFrag:LayerCursor.frag"
+    "LayerParticlesVert:LayerParticles.vert"
+    "LayerParticlesFrag:LayerParticles.frag"
     "SmudgeBackdropVert:SmudgeBackdrop.vert"
     "SmudgeBackdropFrag:SmudgeBackdrop.frag"
     "WaterReflectionCopyVert:WaterReflectionCopy.vert"

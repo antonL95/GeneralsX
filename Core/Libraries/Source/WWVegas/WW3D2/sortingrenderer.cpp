@@ -39,6 +39,7 @@
  * - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - */
 
 #include "sortingrenderer.h"
+#include "RenderSortBatches.h"
 #include "renderstats.h"
 #include "polygonsortorder.h"
 #include "sortprobe.h"
@@ -108,6 +109,26 @@ static SortingNodeStructList sorted_list;
 static SortingNodeStructList unsorted_list;
 static SortingNodeStructList clean_list;
 static unsigned total_sorting_vertices;
+
+struct SortedInstance
+{
+	Render::SortNode node;
+	void *context;
+	void (*draw)(void *, std::uint32_t);
+};
+
+static std::vector<SortedInstance> sortedInstances;
+
+void SortingRendererClass::Insert_Instance(const Render::SortNode &node, void *context, void (*draw)(void *, std::uint32_t))
+{
+	sortedInstances.push_back({node, context, draw});
+}
+
+static void Draw_Sorted_Instance(std::size_t index)
+{
+	const auto &instance = sortedInstances[index];
+	instance.draw(instance.context, instance.node.payload);
+}
 
 static SortingNodeStruct* Get_Sorting_Struct()
 {
@@ -405,7 +426,17 @@ void SortingRendererClass::Flush_Sorting_Pool()
 {
 	if (SortProbe::enabled())
 		SortProbe::flush();
-	if (!overlapping_node_count) return;
+	std::stable_sort(sortedInstances.begin(), sortedInstances.end(), [](const SortedInstance &a, const SortedInstance &b) {
+		return a.node.depth < b.node.depth;
+	});
+	if (!overlapping_node_count)
+	{
+		if (!sortedInstances.empty() && DX8Wrapper::_Is_Triangle_Draw_Enabled())
+			for (std::size_t i = 0; i < sortedInstances.size(); ++i)
+				Draw_Sorted_Instance(i);
+		sortedInstances.clear();
+		return;
+	}
 
 	SNAPSHOT_SAY(("SortingSystem - Flush"));
 
@@ -527,6 +558,9 @@ void SortingRendererClass::Flush_Sorting_Pool()
 	const bool batchEffects = !captureEffects && std::getenv("GENERALSX_TRACE_RETAIL_EFFECTS") == nullptr;
 	std::vector<std::uint32_t> captureIndices;
 	std::vector<SortedRetailEffectRun> effectRuns;
+	std::size_t nextInstance = 0;
+	std::vector<Render::SortNode> instanceSlice;
+	std::vector<Render::SortTriangle> triangles;
 
 	// TheSuperHackers @fix stephanmeesters 10/06/2026
 	// Split rendering into chunks to prevent a crash when exceeding the 16-bit index buffer limit.
@@ -607,25 +641,54 @@ void SortingRendererClass::Flush_Sorting_Pool()
 			renderLegacy(state->sorting_state, range, state->insert_snapshot);
 		};
 
-		unsigned count_to_render=1;
-		unsigned start_index=0;
-		unsigned node_id=tis[chunkOffset].idx;
-		for (unsigned i=chunkOffset + 1;i<chunkEnd;++i) {
-			if (node_id!=tis[i].idx) {
-				renderNodeRun(start_index, count_to_render, node_id);
-				count_to_render=0;
-				start_index=i - chunkOffset;
-				node_id=tis[i].idx;
-			}
-			count_to_render++;
-		}
+		if (nextInstance < sortedInstances.size() && sortedInstances[nextInstance].node.depth <= tis[chunkEnd - 1].group &&
+			DX8Wrapper::_Is_Triangle_Draw_Enabled())
+		{
+			const std::size_t firstInstance = nextInstance;
+			instanceSlice.clear();
+			while (nextInstance < sortedInstances.size() && sortedInstances[nextInstance].node.depth <= tis[chunkEnd - 1].group)
+				instanceSlice.push_back(sortedInstances[nextInstance++].node);
 
-		if (count_to_render)
-			renderNodeRun(start_index, count_to_render, node_id);
+			triangles.clear();
+			triangles.reserve(chunkCount);
+			for (unsigned i = chunkOffset; i < chunkEnd; ++i)
+				triangles.push_back({tis[i].group, tis[i].idx});
+			for (const auto &run : Render::Slice_Sorted_Triangles(instanceSlice, triangles))
+			{
+				if (run.kind == Render::SortRunKind::Triangles)
+					renderNodeRun(static_cast<unsigned>(run.first), static_cast<unsigned>(run.count), triangles[run.first].source);
+				else
+				{
+					flushEffectRuns();
+					DX8Wrapper::Flush_Mesh_Runs();
+					Draw_Sorted_Instance(firstInstance + run.first);
+				}
+			}
+		}
+		else
+		{
+			unsigned first = chunkOffset;
+			for (unsigned i = first + 1; i < chunkEnd; ++i)
+			{
+				if (tis[first].idx != tis[i].idx)
+				{
+					renderNodeRun(first - chunkOffset, i - first, tis[first].idx);
+					first = i;
+				}
+			}
+			renderNodeRun(first - chunkOffset, chunkEnd - first, tis[first].idx);
+		}
 		flushEffectRuns();
 
 		chunkOffset += chunkCount;
 	}
+	if (nextInstance < sortedInstances.size() && DX8Wrapper::_Is_Triangle_Draw_Enabled())
+	{
+		DX8Wrapper::Flush_Mesh_Runs();
+		for (; nextInstance < sortedInstances.size(); ++nextInstance)
+			Draw_Sorted_Instance(nextInstance);
+	}
+	sortedInstances.clear();
 
 	// Release all references and return nodes back to the clean list for the frame...
 	for (unsigned node_id=0;node_id<overlapping_node_count;++node_id) {
@@ -700,6 +763,7 @@ void SortingRendererClass::Flush()
 
 void SortingRendererClass::Deinit()
 {
+	sortedInstances.clear();
 	//
 	//	Flush the sorted list
 	//

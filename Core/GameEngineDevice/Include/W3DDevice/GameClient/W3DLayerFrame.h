@@ -40,6 +40,8 @@ struct W3DLayerPicture
 	int height = 0;
 };
 
+namespace Render { class LayerParticles; }
+
 struct W3DLayerScene
 {
 	Render::TextureId color;
@@ -94,6 +96,7 @@ public:
 	W3DLayerTerrainScene *Terrain() { return TerrainScene.get(); }
 	const W3DLayerRenderCache *Render_Cache() const { return Cache.get(); }
 	W3DLayerShadows *Shadows() { return ShadowCasters.get(); }
+	Render::LayerParticles *Particles() { return ParticlePass.get(); }
 	void Prewarm_Effects();
 
 private:
@@ -114,6 +117,7 @@ private:
 	std::unique_ptr<W3DLayerBuffers> BufferTwins;
 	std::unique_ptr<W3DLayerRenderCache> Cache;
 	std::unique_ptr<W3DLayerShadows> ShadowCasters;
+	std::unique_ptr<Render::LayerParticles> ParticlePass;
 	std::unique_ptr<W3DLayerMeshDraw> MeshDraw;
 	std::unique_ptr<W3DLayerTerrainScene> TerrainScene;
 	std::unique_ptr<W3DLayerPost> Post;

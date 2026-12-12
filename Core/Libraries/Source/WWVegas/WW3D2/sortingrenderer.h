@@ -71,6 +71,8 @@ struct SortedRetailEffectRun
 
 using SortedEffectDraw = std::size_t (*)(std::span<const SortedRetailEffectRun> runs);
 
+namespace Render { struct SortNode; }
+
 class SortingRendererClass
 {
 	static bool _EnableTriangleDraw;
@@ -88,6 +90,7 @@ class SortingRendererClass
 
 public:
 	static void Set_Effect_Draw(SortedEffectDraw draw);
+	static void Insert_Instance(const Render::SortNode &node, void *context, void (*draw)(void *, std::uint32_t));
 	static void Ensure_Dynamic_Sorting_Capacity(unsigned vertexCount, unsigned indexCount);
 
 	static void Insert_Triangles(
