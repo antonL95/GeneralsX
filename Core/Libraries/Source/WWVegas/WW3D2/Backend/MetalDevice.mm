@@ -1110,6 +1110,17 @@ public:
 		return id;
 	}
 
+	bool Copy_Buffer(BufferId source, BufferId destination, std::uint32_t bytes) override
+	{
+		const auto from = Buffers.find(source.value), to = Buffers.find(destination.value);
+		if (Encoder != nil || from == Buffers.end() || to == Buffers.end() || source.value == destination.value ||
+			bytes == 0 || bytes > from->second.length || bytes > to->second.length)
+			return false;
+		[Copy_Encoder() copyFromBuffer:from->second sourceOffset:0 toBuffer:to->second destinationOffset:0 size:bytes];
+		Flush_Loose_Copies();
+		return true;
+	}
+
 	ReadbackId Read_Buffer(BufferId buffer, std::uint32_t offset, std::uint32_t bytes) override
 	{
 		const auto found = Buffers.find(buffer.value);

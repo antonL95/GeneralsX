@@ -775,6 +775,7 @@ public:
 
 	virtual void Copy_Texture(TextureId source, const TextureRegion &sourceRegion, TextureId destination,
 		const TextureRegion &destinationRegion) = 0;
+	virtual bool Copy_Buffer(BufferId source, BufferId destination, std::uint32_t bytes) = 0;
 	virtual ReadbackId Read_Texture(TextureId texture, const TextureRegion &region) = 0;
 	virtual ReadbackId Read_Buffer(BufferId, std::uint32_t, std::uint32_t) { return {}; }
 	virtual bool Readback_Ready(ReadbackId readback) const = 0;

@@ -1429,6 +1429,17 @@ public:
 		return value;
 	}
 
+	bool Copy_Buffer(BufferId source, BufferId destination, std::uint32_t bytes) override
+	{
+		const auto from = Buffers.find(source.value), to = Buffers.find(destination.value);
+		if (Rendering || from == Buffers.end() || to == Buffers.end() || source.value == destination.value ||
+			bytes == 0 || bytes > from->second.size || bytes > to->second.size)
+			return false;
+		const VkBufferCopy copy{0, 0, bytes};
+		vkCmdCopyBuffer(Copy_Commands(), from->second.buffer, to->second.buffer, 1, &copy);
+		return true;
+	}
+
 	ReadbackId Read_Buffer(BufferId buffer, std::uint32_t offset, std::uint32_t bytes) override
 	{
 		const auto found = Buffers.find(buffer.value);

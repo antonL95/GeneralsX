@@ -14,6 +14,11 @@ struct ParticleWindPass
 	float strength = 0.0f;
 };
 
+inline float reduceParticleTurbulencePhase(float phase)
+{
+	return static_cast<float>(std::remainder(static_cast<double>(phase), 6.28318530717958647692));
+}
+
 inline bool particleWindForce(const ParticleWindPass &pass, float x, float y, float z, float randomness, float timeScale,
 	float &force)
 {
