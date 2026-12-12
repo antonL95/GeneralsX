@@ -686,16 +686,18 @@ public:
 		Textures[BackbufferTextureValue] = {backbuffer, layerDesc, nil};
 	}
 
-	TransientAllocation Allocate_Transient(BufferUsage, std::uint32_t bytes) override
+	TransientAllocation Allocate_Transient(BufferUsage usage, std::uint32_t bytes) override
 	{
-		if (!InFrame || bytes == 0)
+		const auto alignment = usage == BufferUsage::Storage ?
+			std::max(Capability.uniformAlignment, Capability.storageAlignment) : Capability.uniformAlignment;
+		if (!InFrame || bytes == 0 || bytes > UINT32_MAX - (alignment - 1))
 			return {};
 		FrameSlot &slot = Slots[FrameIndex % FramesInFlight];
-		const std::uint32_t size = Align(bytes, Capability.uniformAlignment);
+		const std::uint32_t size = Align(bytes, alignment);
 		while (slot.chunk < slot.chunks.size())
 		{
 			id<MTLBuffer> chunk = Buffers[slot.chunks[slot.chunk]];
-			if (slot.offset + size <= chunk.length)
+			if (std::uint64_t(slot.offset) + size <= chunk.length)
 				break;
 			++slot.chunk;
 			slot.offset = 0;
@@ -900,6 +902,25 @@ public:
 			[Encoder setVertexBuffer:buffer offset:binding.offset atIndex:VertexInstanceBufferIndex];
 		else
 			[Encoder setFragmentBuffer:buffer offset:binding.offset atIndex:PixelInstanceBufferIndex];
+	}
+
+	void Set_Storage(ShaderStage stage, std::uint32_t slot, const StorageBinding &binding) override
+	{
+		static_assert(StorageSlotCount == RetailShader::glslStorageSlotCount);
+		static_assert(RetailShader::mslStorageBuffer + StorageSlotCount <= VertexStreamBufferBase);
+		if (Encoder == nil || slot >= StorageSlotCount)
+			return;
+		const auto found = Buffers.find(binding.buffer.value);
+		id<MTLBuffer> buffer = found == Buffers.end() ? nil : found->second;
+		if (binding.offset % Capability.storageAlignment || binding.offset >= buffer.length ||
+			binding.bytes > buffer.length - binding.offset)
+			buffer = nil;
+		const auto index = RetailShader::mslStorageBuffer + slot;
+		const auto offset = buffer ? binding.offset : 0;
+		if (stage == ShaderStage::Vertex)
+			[Encoder setVertexBuffer:buffer offset:offset atIndex:index];
+		else
+			[Encoder setFragmentBuffer:buffer offset:offset atIndex:index];
 	}
 
 	bool Set_Textures(ShaderStage stage, std::uint32_t firstSlot, const TextureBinding *bindings, std::uint32_t count) override

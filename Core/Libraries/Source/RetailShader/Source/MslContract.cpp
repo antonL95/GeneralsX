@@ -21,6 +21,9 @@ MslOptions mslContract(bool pixel, uint32_t textureSlotMask)
 		{0, pixel ? glslPixelConstantBinding : glslVertexConstantBinding, pixel ? mslPixelConstantBuffer : mslVertexConstantBuffer, false});
 	options.resources.push_back({0, pixel ? glslPixelInstanceBinding : glslVertexInstanceBinding,
 		pixel ? mslPixelInstanceBuffer : mslVertexInstanceBuffer, false});
+	const uint32_t storageBase = pixel ? glslPixelStorageBinding : glslVertexStorageBinding;
+	for (uint32_t slot = 0; slot < glslStorageSlotCount; ++slot)
+		options.resources.push_back({0, storageBase + slot, mslStorageBuffer + slot, false});
 	const uint32_t base = pixel ? glslPixelTextureBinding : glslVertexTextureBinding;
 	for (uint32_t slot = 0; slot < textureSlotCount; ++slot)
 		if (textureSlotMask & (1u << slot))

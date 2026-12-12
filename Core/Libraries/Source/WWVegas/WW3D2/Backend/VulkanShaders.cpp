@@ -29,6 +29,7 @@ constexpr std::uint32_t OpMemberDecorate = 72;
 constexpr std::uint32_t BuiltInPointSize = 1;
 constexpr std::uint32_t OpDecorate = 71;
 constexpr std::uint32_t DecorationBuiltIn = 11;
+constexpr std::uint32_t DecorationBufferBlock = 3;
 constexpr std::uint32_t DecorationLocation = 30;
 constexpr std::uint32_t DecorationBinding = 33;
 constexpr std::uint32_t Dim2D = 1;
@@ -39,6 +40,7 @@ constexpr std::uint32_t StorageClassUniformConstant = 0;
 constexpr std::uint32_t StorageClassInput = 1;
 constexpr std::uint32_t StorageClassUniform = 2;
 constexpr std::uint32_t StorageClassOutput = 3;
+constexpr std::uint32_t StorageClassStorageBuffer = 12;
 
 void fail(std::string *error, const std::string &message)
 {
@@ -268,6 +270,8 @@ SpirvInterface Reflect(const std::uint32_t *words, std::size_t count)
 	std::vector<std::uint8_t> scalarKind(bound, 0);
 	std::vector<std::uint32_t> binding(bound, ~0u);
 	std::vector<BindingKind> resourceKind(bound, BindingKind::Unused);
+	std::vector<bool> bufferBlock(bound);
+	std::vector<bool> storageBuffer(bound);
 	std::vector<std::uint32_t> inputs;
 	std::vector<std::uint32_t> resources;
 	std::vector<std::uint32_t> constant(bound, ~0u);
@@ -286,9 +290,16 @@ SpirvInterface Reflect(const std::uint32_t *words, std::size_t count)
 		const std::uint32_t *operand = words + at + 1;
 		if (opcode == OpCapability && length >= 2 && operand[0] == CapabilityClipDistance)
 			result.clipDistances = true;
-		else if (opcode == OpDecorate && length >= 4 && operand[0] < bound)
+		else if (opcode == OpDecorate && length >= 3 && operand[0] < bound)
 		{
-			if (operand[1] == DecorationLocation)
+			if (operand[1] == DecorationBufferBlock)
+				bufferBlock[operand[0]] = true;
+			else if (length < 4)
+			{
+				at += length;
+				continue;
+			}
+			else if (operand[1] == DecorationLocation)
 				location[operand[0]] = operand[2];
 			else if (operand[1] == DecorationBuiltIn)
 			{
@@ -334,10 +345,12 @@ SpirvInterface Reflect(const std::uint32_t *words, std::size_t count)
 			pointee[operand[1]] = pointee[operand[0]];
 		}
 		else if (opcode == OpVariable && length >= 4 && operand[1] < bound && operand[0] < bound &&
-			(operand[2] == StorageClassUniformConstant || operand[2] == StorageClassUniform))
+			(operand[2] == StorageClassUniformConstant || operand[2] == StorageClassUniform ||
+				operand[2] == StorageClassStorageBuffer))
 		{
 			resources.push_back(operand[1]);
 			pointee[operand[1]] = pointee[operand[0]];
+			storageBuffer[operand[1]] = operand[2] == StorageClassStorageBuffer;
 		}
 		at += length;
 	}
@@ -367,9 +380,13 @@ SpirvInterface Reflect(const std::uint32_t *words, std::size_t count)
 		const std::uint32_t type = pointee[resource];
 		if (binding[resource] >= BindingCount || type >= bound || resourceKind[type] == BindingKind::Unused)
 			return result;
+		BindingKind kind = resourceKind[type];
 		const bool instance = binding[resource] == VertexInstanceBinding || binding[resource] == PixelInstanceBinding;
-		result.bindings[binding[resource]] = instance && resourceKind[type] == BindingKind::Uniforms
-			? BindingKind::InstanceUniforms : resourceKind[type];
+		if (bufferBlock[type] || storageBuffer[resource])
+			kind = BindingKind::Storage;
+		else if (instance && kind == BindingKind::Uniforms)
+			kind = BindingKind::InstanceUniforms;
+		result.bindings[binding[resource]] = kind;
 	}
 	result.valid = true;
 	return result;
@@ -418,7 +435,12 @@ VkDescriptorSetLayout Make_Set_Layout(VkDevice device)
 		binding.binding = i;
 		binding.descriptorCount = 1;
 		const bool vertexBlock = i == VertexUniformBinding || i == VertexInstanceBinding;
-		if (vertexBlock || i == PixelUniformBinding || i == PixelInstanceBinding)
+		if (i >= VertexStorageBinding)
+		{
+			binding.descriptorType = VK_DESCRIPTOR_TYPE_STORAGE_BUFFER;
+			binding.stageFlags = i < PixelStorageBinding ? VK_SHADER_STAGE_VERTEX_BIT : VK_SHADER_STAGE_FRAGMENT_BIT;
+		}
+		else if (vertexBlock || i == PixelUniformBinding || i == PixelInstanceBinding)
 		{
 			binding.descriptorType = VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER;
 			binding.stageFlags = vertexBlock ? VK_SHADER_STAGE_VERTEX_BIT : VK_SHADER_STAGE_FRAGMENT_BIT;
@@ -630,8 +652,10 @@ ShaderId ShaderSet::create(VkDevice device, const ShaderDesc &desc, bool clipDis
 			const std::uint32_t firstTexture = vertexStage ? VertexTextureBinding : PixelTextureBinding;
 			const bool textures = binding >= firstTexture && binding < firstTexture + TextureSlotCount;
 			const bool instance = binding == (vertexStage ? VertexInstanceBinding : PixelInstanceBinding);
+			const std::uint32_t firstStorage = vertexStage ? VertexStorageBinding : PixelStorageBinding;
+			const bool storage = binding >= firstStorage && binding < firstStorage + StorageSlotCount;
 			if (uniforms != (kind == BindingKind::Uniforms) || instance != (kind == BindingKind::InstanceUniforms) ||
-				(!uniforms && !instance && !textures))
+				storage != (kind == BindingKind::Storage) || (!uniforms && !instance && !textures && !storage))
 			{
 				fail(error, "the shader uses binding " + std::to_string(binding) + " outside its stage's layout");
 				return {};
