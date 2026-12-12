@@ -56,6 +56,7 @@ W3DLayerFrame::~W3DLayerFrame()
 		Layer->Release_Texture(InterfaceColor);
 	TerrainScene.reset();
 	ParticlePass.reset();
+	ParticleMotion.reset();
 	MeshDraw.reset();
 	ShadowCasters.reset();
 	Cache.reset();
