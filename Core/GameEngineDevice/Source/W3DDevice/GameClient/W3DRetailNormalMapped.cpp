@@ -758,7 +758,7 @@ bool drawRetailMesh(MeshClass &mesh, TextureClass *diffuse, TextureClass *second
 		: (shaderBlend || vertexOpacity < 1.0f || opacity < 1.0f);
 	const bool useSorting = !normalMapped && WW3D::Is_Sorting_Enabled() &&
 		model.Get_Sort_Level() == SORT_LEVEL_NONE &&
-		retailMeshNeedsSorting({model.Get_Flag(MeshGeometryClass::SORT) != 0, mesh.Is_Additive(), alphaBlend, shaderBlend,
+		retailMeshNeedsSorting({model.Get_Flag(MeshGeometryClass::SORT) != 0, mesh.Is_Additive() != 0, alphaBlend, shaderBlend,
 			shader.Get_Alpha_Test() != ShaderClass::ALPHATEST_DISABLE, vertexOpacity < 1.0f || opacity < 1.0f});
 
 	auto *device = DX8Wrapper::Get_Effect_Device9();
