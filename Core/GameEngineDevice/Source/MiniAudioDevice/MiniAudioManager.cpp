@@ -124,6 +124,12 @@ Bool decodeAudioPcm(const AsciiString& filename, AudioPcm& pcm);
 
 DecodedSampleCache<AudioPcm> g_sampleCache;
 
+Bool audioMuted()
+{
+	const char* value = std::getenv("GENERALSX_AUDIO_MUTE");
+	return value && *value && std::strcmp(value, "0") != 0;
+}
+
 Bool preloadSamplesOff()
 {
 	static const Bool off = []
@@ -1357,6 +1363,8 @@ void MiniAudioManager::openDevice(void)
 		setOn(false, AudioAffect_All);
 		return;
 	}
+	if (audioMuted())
+		ma_engine_set_volume(&m_engine, 0.0f);
 
 	ma_sound_group_init(&m_engine, 0, NULL, &m_musicGroup);
 	ma_sound_group_init(&m_engine, 0, NULL, &m_soundGroup);
