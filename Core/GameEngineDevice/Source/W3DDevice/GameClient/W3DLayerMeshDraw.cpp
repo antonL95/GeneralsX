@@ -15,6 +15,7 @@
 #include "WW3D2/dx8indexbuffer.h"
 #include "WW3D2/dx8vertexbuffer.h"
 #include "WW3D2/meshmdl.h"
+#include "WW3D2/renderstats.h"
 #include "WW3D2/sortingrenderer.h"
 #include "WW3D2/vertmaterial.h"
 
@@ -537,6 +538,12 @@ void W3DLayerMeshDraw::End(unsigned frame)
 	const bool reportFixed = Native_World_Active() && DX8Wrapper::Live_Fixed_Enabled();
 	Runs.Flush();
 	const Render::MeshRunCounters runs = Runs.Take_Counters();
+	{
+		RenderStats &stats = RenderStats::instance();
+		RenderStats::add(stats.runDraws, runs.draws);
+		RenderStats::add(stats.runCalls, runs.runs + runs.single);
+		RenderStats::add(stats.runMerged, runs.mergedDraws);
+	}
 	if (runs.failed)
 		Refusals["mesh-run-submit"] += runs.failed;
 	if (Skin_Batch_Logging_Enabled())
@@ -1327,6 +1334,14 @@ bool W3DLayerMeshDraw::Effect_Mesh_Draw(const RetailFX::LayerMeshDraw &draw)
 	EffectRecipe *recipe = Effect_Recipe(draw, fixed, textureIds, maxAnisotropy);
 	if (!recipe)
 		return false;
+	if (RenderStats::instance().keysEnabled.load(std::memory_order_relaxed))
+	{
+		std::uint64_t key = RenderStats::combine(0, reinterpret_cast<std::uintptr_t>(recipe));
+		for (const auto id : textureIds)
+			key = RenderStats::combine(key, id.value);
+		key = RenderStats::combine(key, reinterpret_cast<std::uintptr_t>(draw.indices.data()));
+		RenderStats::instance().noteMeshDraw(key);
+	}
 
 	D3DXMATRIX viewMatrix, projectionMatrix, inverseView;
 	std::memcpy(&viewMatrix, &view[0][0], sizeof(viewMatrix));

@@ -60,6 +60,7 @@
 #include <mutex>
 #include <map>
 #include "dx8wrapper.h"
+#include "renderstats.h"
 #include "DynamicBufferLimits.h"
 #include "NativeEffectStub.h"
 #include "NativeResources.h"
@@ -2922,6 +2923,7 @@ void DX8Wrapper::Draw(
 {
 	const DrawListSourceScope drawSource(source);
 	if (DrawPolygonLowBoundLimit && DrawPolygonLowBoundLimit>=polygon_count) return;
+	RenderStats::add(RenderStats::instance().legacyDraws);
 
 	DX8_THREAD_ASSERT();
 	SNAPSHOT_SAY(("DX8 - draw"));
