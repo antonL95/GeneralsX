@@ -16,6 +16,24 @@ namespace
 
 using namespace RetailShadowLayer;
 
+TEST(RetailShadowLayerSpec, StaticCasterVerticesHaveGlslAndSpirvTwins)
+{
+	RetailShader::Options options;
+	options.spirvWriter = RetailShader::SpirvWriter::Own;
+	for (const bool skinned : {false, true})
+		for (const bool cutout : {false, true})
+		{
+			std::string error;
+			const auto vertex = RetailShader::shadowCasterVertex(skinned, cutout, error, options);
+			ASSERT_TRUE(vertex) << error;
+			EXPECT_EQ(vertex->text.find("#define SKINNED 1") != std::string::npos, skinned);
+			EXPECT_EQ(vertex->text.find("#define CUTOUT 1") != std::string::npos, cutout);
+			ASSERT_FALSE(vertex->spirv.empty());
+			EXPECT_EQ(vertex->spirv.front(), 0x07230203u);
+			EXPECT_FALSE(vertex->shaderInterface.pixel);
+		}
+}
+
 constexpr std::uint32_t DepthShaderTokens[] = {
 	0xffff0104,
 	0x00000040, 0x80070000, 0xb0e40000,

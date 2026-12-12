@@ -204,6 +204,7 @@ MeshGeometryClass::MeshGeometryClass(const MeshGeometryClass & that) :
 MeshGeometryClass & MeshGeometryClass::operator = (const MeshGeometryClass & that)
 {
 	if (this != &that) {
+		StaticGeometry.reset();
 		Flags = that.Flags;
 		SortLevel = that.SortLevel;
 		W3dAttributes = that.W3dAttributes;
@@ -273,6 +274,7 @@ MeshGeometryClass::~MeshGeometryClass()
  *=============================================================================================*/
 void MeshGeometryClass::Reset_Geometry(int polycount,int vertcount)
 {
+	StaticGeometry.reset();
 	// Release everything we have and reset to initial state
 	Flags = 0;
 	PolyCount = 0;
@@ -2082,6 +2084,7 @@ WW3DErrorType MeshGeometryClass::read_aabtree(ChunkLoadClass &cload)
 
 void MeshGeometryClass::Scale(const Vector3 &sc)
 {
+	StaticGeometry.reset();
 	WWASSERT(Vertex);
 	Vector3 * vert = Vertex->Get_Array();
 

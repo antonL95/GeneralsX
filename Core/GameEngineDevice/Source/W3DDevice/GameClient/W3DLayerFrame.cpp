@@ -6,6 +6,7 @@
 #include "W3DDevice/GameClient/W3DLayerMeshDraw.h"
 #include "W3DDevice/GameClient/W3DLayerRenderCache.h"
 #include "W3DDevice/GameClient/W3DLayerShadows.h"
+#include "WW3D2/renderstats.h"
 #include "W3DDevice/GameClient/W3DLayerTerrainScene.h"
 #include "W3DDevice/GameClient/W3DLayerTextures.h"
 #include "W3DDevice/GameClient/RetailEffectInput.h"
@@ -216,6 +217,7 @@ void W3DLayerFrame::End()
 {
 	BufferTwins->Set_In_Frame(false);
 	Layer->End_Frame();
+	RenderStats::instance().gpuMilliseconds.store(Layer->Last_Frame_Stats().gpuMilliseconds, std::memory_order_relaxed);
 	if (ShadowCasters)
 		ShadowCasters->Finish_Readback();
 	if (MeshDraw)

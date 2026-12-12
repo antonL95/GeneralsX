@@ -108,7 +108,10 @@ if(APPLE OR TARGET core_render_vulkan)
         ${PROJECT_SOURCE_DIR}/Core/GameEngineDevice/Include ${PROJECT_SOURCE_DIR}/ShaderTrial)
 endif()
 if(APPLE OR TARGET core_render_vulkan)
-    target_sources(z_render_test PRIVATE RenderLegacyGlyphSampleTest.cpp)
+    target_sources(z_render_test PRIVATE RenderLegacyGlyphSampleTest.cpp
+        RenderSkinGeometryTest.cpp RenderBonePalettesTest.cpp
+        ${render_dir}/RenderSkinGeometry.cpp ${render_dir}/RenderBonePalettes.cpp)
+    target_include_directories(z_render_test PRIVATE ${PROJECT_SOURCE_DIR}/Core/Libraries/Source/Lib/Include)
     set_property(SOURCE RenderLegacyGlyphSampleTest.cpp APPEND PROPERTY INCLUDE_DIRECTORIES "${render_dir}/../WWLib")
 endif()
 add_test(NAME z_render_test COMMAND z_render_test)

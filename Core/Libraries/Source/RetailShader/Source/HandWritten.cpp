@@ -77,6 +77,97 @@ Translation buildPixel(uint32_t minor, uint32_t floatConstants, const std::vecto
 	return {std::move(glsl), {}, "main", std::move(iface)};
 }
 
+Translation terrainShadowCasterVertex(bool skinned, bool cutout)
+{
+	Interface iface;
+	iface.major = 3;
+	iface.inputs.push_back({0, UsagePosition, 0, true});
+	iface.varyings.push_back({varyingTexcoord, UsageTexcoord, 0});
+	iface.varyings.push_back({varyingFog, UsageFog, 0});
+	if (skinned)
+	{
+		iface.inputs.push_back({10, UsagePosition, 1, true});
+		iface.inputs.push_back({14, UsageBlendIndices, 0, true});
+		iface.inputs.push_back({15, UsageBlendWeight, 0, true});
+	}
+	if (cutout)
+	{
+		iface.inputs.push_back({1, UsageTexcoord, 0, true});
+		iface.varyings.push_back({varyingTexcoord + 1, UsageTexcoord, 1});
+	}
+
+	std::string glsl = "#version 450\n#define SKINNED " + text(skinned) + "\n#define CUTOUT " + text(cutout) + "\n";
+	glsl += R"SHADOW(layout(location = 0) in vec3 position;
+#if CUTOUT
+layout(location = 1) in vec2 uv;
+layout(location = 1) out vec4 in_l1;
+#endif
+layout(location = 0) out vec4 in_l0;
+layout(location = 10) out vec4 in_l10;
+invariant gl_Position;
+
+layout(std140, set = 0, binding = 0) uniform ShadowProjection {
+	vec4 x;
+	vec4 y;
+	vec4 z;
+	vec4 texel;
+} U;
+
+struct ShadowInstance {
+	uint palette;
+	uint skinned;
+	float world[12];
+};
+
+layout(std430, set = 0, binding = 37) readonly buffer ShadowInstances {
+	ShadowInstance records[];
+} instances;
+
+#if SKINNED
+layout(location = 10) in vec3 position1;
+layout(location = 14) in vec2 bones;
+layout(location = 15) in vec2 weights;
+layout(std430, set = 0, binding = 36) readonly buffer ShadowPalettes {
+	vec4 rows[];
+} palettes;
+
+vec3 pose(uint bone, vec3 point) {
+	uint row = bone * 3u;
+	vec4 p = vec4(point, 1.0);
+	return vec3(dot(palettes.rows[row], p), dot(palettes.rows[row + 1u], p), dot(palettes.rows[row + 2u], p));
+}
+#else
+vec3 rigidPosition(ShadowInstance instance, vec3 point) {
+	vec4 p = vec4(point, 1.0);
+	return vec3(
+		dot(vec4(instance.world[0], instance.world[1], instance.world[2], instance.world[3]), p),
+		dot(vec4(instance.world[4], instance.world[5], instance.world[6], instance.world[7]), p),
+		dot(vec4(instance.world[8], instance.world[9], instance.world[10], instance.world[11]), p));
+}
+#endif
+
+void main() {
+	ShadowInstance instance = instances.records[gl_InstanceIndex];
+#if SKINNED
+	vec3 world = pose(instance.palette + uint(bones.x), position);
+	if (weights.y != 0.0)
+		world = world * weights.x + pose(instance.palette + uint(bones.y), position1) * weights.y;
+#else
+	vec3 world = rigidPosition(instance, position);
+#endif
+	vec4 p = vec4(world, 1.0);
+	vec3 shadow = vec3(dot(U.x, p), dot(U.y, p), dot(U.z, p));
+	gl_Position = vec4(2.0 * shadow.x - 1.0 - U.texel.x, 1.0 - 2.0 * shadow.y + U.texel.x, shadow.z, 1.0);
+	in_l0 = vec4(shadow.z, 0.0, 0.0, 1.0);
+	in_l10 = vec4(1.0, 0.0, 0.0, 0.0);
+#if CUTOUT
+	in_l1 = vec4(uv, 0.0, 1.0);
+#endif
+}
+)SHADOW";
+	return {std::move(glsl), {}, "main", std::move(iface)};
+}
+
 Translation terrainShadowDepth()
 {
 	return buildPixel(4, 1, {0}, false, {}, false,
@@ -454,12 +545,21 @@ std::optional<Translation> handWrittenShader(uint64_t sourceHash, std::string &e
 	return withOwnSpirv(std::move(translation), options, error);
 }
 
+std::optional<Translation> shadowCasterVertex(bool skinned, bool cutout, std::string &error, const Options &options)
+{
+	return withOwnSpirv(terrainShadowCasterVertex(skinned, cutout), options, error);
+}
+
 std::vector<NamedTranslation> handWrittenShaders()
 {
 	return {
 		{"TerrainShadowDepth", terrainShadowDepth()},
 		{"TerrainShadowCutoutDepth", terrainShadowCutoutDepth()},
 		{"TerrainShadowReceive", terrainShadowReceive()},
+		{"TerrainShadowRigid", terrainShadowCasterVertex(false, false)},
+		{"TerrainShadowRigidCutout", terrainShadowCasterVertex(false, true)},
+		{"TerrainShadowSkinned", terrainShadowCasterVertex(true, false)},
+		{"TerrainShadowSkinnedCutout", terrainShadowCasterVertex(true, true)},
 		{"BloomExtract", bloomExtract()},
 		{"BloomBlur4Tap", bloomBlur4Tap()},
 		{"BloomCompositeHdr", bloomCompositeHdr()},

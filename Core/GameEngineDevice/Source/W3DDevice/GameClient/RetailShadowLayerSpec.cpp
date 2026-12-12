@@ -2,7 +2,10 @@
 
 #include "RetailShader/HandWritten.h"
 #include "WW3D2/RenderEffectLayouts.h"
+#include "WW3D2/RenderSkinGeometry.h"
+#include "WW3D2/RenderStaticMeshes.h"
 
+#include <cstddef>
 #include <cstring>
 
 namespace RetailShadowLayer
@@ -46,6 +49,27 @@ void Multiply_Matrices(const float (&left)[4][4], const float (&right)[4][4], fl
 bool Shadow_Caster_Layout(Render::VertexLayoutDesc &layout)
 {
 	return Render::Layout_From_Fvf(ShadowCasterFvf, layout);
+}
+
+Render::VertexLayoutDesc Static_Shadow_Caster_Layout(bool skinned, bool cutout)
+{
+	Render::VertexLayoutDesc layout;
+	layout.streams[0].stride = sizeof(Render::StaticMeshVertex);
+	layout.streamCount = 1;
+	layout.attributes[layout.attributeCount++] = {0, 0, offsetof(Render::StaticMeshVertex, position),
+		Render::AttributeFormat::Float3};
+	if (cutout)
+		layout.attributes[layout.attributeCount++] = {1, 0, offsetof(Render::StaticMeshVertex, uv),
+			Render::AttributeFormat::Float2};
+	if (skinned)
+	{
+		layout.streams[1].stride = sizeof(Render::SkinVertex);
+		layout.streamCount = 2;
+		layout.attributes[layout.attributeCount++] = {10, 1, offsetof(Render::SkinVertex, position1), Render::AttributeFormat::Float3};
+		layout.attributes[layout.attributeCount++] = {14, 1, offsetof(Render::SkinVertex, bones), Render::AttributeFormat::Float2};
+		layout.attributes[layout.attributeCount++] = {15, 1, offsetof(Render::SkinVertex, weights), Render::AttributeFormat::Float2};
+	}
+	return layout;
 }
 
 bool Terrain_Shadow_Receive_Layout(Render::VertexLayoutDesc &layout)

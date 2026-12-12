@@ -2138,13 +2138,6 @@ void HeightMapRenderObjClass::Render(RenderInfoClass & rinfo)
 			DX8Wrapper::Draw_List_Label("terrain-blend3");
 			if (TheGlobalData->m_use3WayTerrainBlends && !authoredShadow)
 				renderExtraBlendTiles();
-			DX8Wrapper::Draw_List_Label("terrain-shadow");
-			const bool legacyShadow = !authoredShadow && TheRetailTerrainShadow && TheRetailTerrainShadow->beginTerrainPass();
-			if (legacyShadow)
-			{
-				renderTerrainPass(&rinfo.Camera);
-				TheRetailTerrainShadow->endTerrainPass();
-			}
 			if (!authoredShadow && TheRetailTerrainShadow && m_vertexBufferTiles && Is_Hidden() == 0)
 			{
 				if (auto *terrainScene = W3DLayerTerrainScene::Active())
@@ -2153,7 +2146,7 @@ void HeightMapRenderObjClass::Render(RenderInfoClass & rinfo)
 						static_cast<unsigned>(HEIGHTMAP_POLYGON_NUM * 3), *TheRetailTerrainShadow, m_shaderClass);
 			}
 			if (TheRetailTerrainShadow)
-				TheRetailTerrainShadow->traceReceiver(compiledTerrain, authoredShadow, legacyShadow);
+				TheRetailTerrainShadow->traceReceiver(compiledTerrain, authoredShadow);
 		}
 
 		Int yCoordMin = m_map->getDrawOrgY();
