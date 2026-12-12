@@ -1,5 +1,6 @@
 #pragma once
 
+#include "W3DDevice/GameClient/RetailMeshRecipe.h"
 #include "W3DDevice/GameClient/RetailEffectDraw.h"
 #include "WW3D2/RenderDevice.h"
 #include "WW3D2/RenderMeshGroups.h"
@@ -135,6 +136,11 @@ private:
 		std::array<Render::TextureBinding, Render::MaxPixelTextures> textures{};
 	};
 
+	struct MemberEffectRecipe
+	{
+		std::optional<RetailFX::RetailMeshRecipe> recipe;
+	};
+
 	struct ViewCache
 	{
 		std::array<float, 16> sourceView{};
@@ -146,6 +152,8 @@ private:
 	};
 
 	bool View_Cache_Current();
+	bool Pack_Effect_Member(const Render::StaticMesh &mesh, const RetailFX::LayerMeshDraw &draw,
+		const EffectGroup &group, const RetailFX::MeshEffectParams &params, Render::InstanceDraw &instance);
 	bool Submit_Pair();
 	EffectRecipe *Effect_Recipe(const RetailFX::LayerMeshDraw &draw, const RetailShader::FixedDrawState &fixed,
 		const std::array<Render::TextureId, Render::MaxPixelTextures> &textures, unsigned maxAnisotropy);
@@ -191,6 +199,9 @@ private:
 	std::vector<std::uint64_t> GroupKey;
 	Render::FirstSeenTable<std::vector<std::uint64_t>, EffectGroup, Render::WordHash> Groups;
 	ViewCache ViewRegisters;
+	std::vector<std::uint64_t> MemberEffectKey;
+	Render::FirstSeenTable<std::vector<std::uint64_t>, MemberEffectRecipe, Render::WordHash> MemberEffectRecipes;
+	unsigned MemberEffectDraws = 0, MemberEffectFallbacks = 0;
 	Render::MeshRuns Runs;
 	Render::StaticMeshes SkinMeshes{Device};
 	Render::InstanceBatches Instances;

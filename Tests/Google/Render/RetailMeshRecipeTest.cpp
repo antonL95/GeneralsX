@@ -1,4 +1,6 @@
-#include "retailfxprogram.h"
+#include "W3DDevice/GameClient/RetailMeshRecipe.h"
+#include "RenderMeshGroups.h"
+#include "RetailShader/PackRegisters.h"
 #include "w3dfxmaterial.h"
 
 #include <gtest/gtest.h>
@@ -85,4 +87,66 @@ TEST(RetailMeshRecipe, RejectsInvalidMemberArithmetic)
 	EXPECT_FALSE(fillRegisters(program, plan, {}, full));
 	EXPECT_FALSE(recipe->Pack({}, packed));
 }
+TEST(RetailMeshRecipe, OneRecipePerGroupPerFrame)
+{
+	Program vertex;
+	vertex.bindings = {{"View", 2, 0, 4, {}}, {"World", 2, 4, 4, {}}, {"DiffuseColor", 2, 8, 1, {}}};
+	Program pixel;
+	pixel.bindings = {{"Opacity", 2, 0, 1, {}}, {"Shroud", 2, 1, 1, {}}};
+	const auto vertexPlan = planFor(vertex);
+	const auto pixelPlan = planFor(pixel);
+	const RetailShader::UniformLayout vertexLayout{9}, pixelLayout{2};
+	const std::array<unsigned, 4> vertexSlots{4, 5, 6, 7};
+	const std::array<unsigned, 1> pixelSlots{0};
+	const RecipeStage vertexStage{vertex, vertexPlan, vertexLayout, vertexSlots};
+	const RecipeStage pixelStage{pixel, pixelPlan, pixelLayout, pixelSlots};
+	RetailShader::FixedState fixed;
+	fixed.alphaTest[1] = 96.0f;
+
+	Render::FirstSeenTable<unsigned, RetailMeshRecipe> recipes;
+	for (unsigned frame = 0; frame < 2; ++frame)
+	{
+		recipes.Clear();
+		for (unsigned member = 0; member < 28; ++member)
+		{
+			MeshEffectParams params;
+			params.diffuseColor = {frame ? 0.75f : 0.25f, 0.5f, 1, 1};
+			params.world[0] = {1, 0, 0, float(member)};
+			params.opacity = float(member) / 32.0f;
+			params.shroud = {0.25f, 0.5f, 0.75f, 1};
+			auto *entry = recipes.Find(0);
+			if (!entry)
+			{
+				auto recipe = RetailMeshRecipe::Build(vertexStage, pixelStage, fixed, params);
+				ASSERT_TRUE(recipe);
+				entry = &recipes.Insert(0, std::move(*recipe));
+			}
+			const auto &recipe = entry->state;
+			std::array<std::vector<float>, 2> packed;
+			ASSERT_TRUE(recipe.Pack(params, packed));
+			const auto verify = [&](const RecipeStage &stage, std::span<const std::uint8_t> uniforms,
+				const std::vector<float> &record, const RetailShader::FixedState &fixedState) {
+				Registers values;
+				ASSERT_TRUE(fillRegisters(stage.program, stage.plan, params, values));
+				std::vector<float> expected;
+				for (const unsigned slot : stage.slots)
+				{
+					expected.insert(expected.end(), values.floats[slot].begin(), values.floats[slot].end());
+					values.floats[slot] = {};
+				}
+				ASSERT_EQ(record.size(), expected.size());
+				EXPECT_EQ(std::memcmp(record.data(), expected.data(), record.size() * sizeof(float)), 0);
+				std::vector<std::uint8_t> full;
+				RetailShader::packRegistersInto(stage.layout, reinterpret_cast<const float (*)[4]>(values.floats.data()),
+					values.booleans.data(), fixedState, full);
+				EXPECT_TRUE(std::ranges::equal(uniforms, full));
+			};
+			verify(vertexStage, recipe.Vertex_Uniforms(), packed[0], {});
+			verify(pixelStage, recipe.Pixel_Uniforms(), packed[1], fixed);
+		}
+		ASSERT_EQ(recipes.Size(), 1u);
+		EXPECT_EQ(recipes[0].members, 28u);
+	}
+}
+
 }

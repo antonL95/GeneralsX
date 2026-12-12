@@ -168,6 +168,8 @@ class RegisterRecipe
 public:
 	static std::optional<RegisterRecipe> Build(const Program &program, const ParamPlan &plan, const MeshEffectParams &shared);
 	bool Pack(const MeshEffectParams &member, Registers &registers) const;
+	Registers Shared_Registers() const;
+	const std::bitset<256> &Member_Registers() const { return memberRegisters; }
 	unsigned Member_Instructions() const { return memberInstructions; }
 
 private:
@@ -184,6 +186,7 @@ private:
 
 	const Program *program = nullptr;
 	Registers base, inputs;
+	std::bitset<256> memberRegisters;
 	unsigned registerExtent = 0, inputExtent = 0, memberInstructions = 0;
 	std::vector<BindingEntry> memberBindings, memberInputs;
 	std::vector<InstructionEntry> instructions;

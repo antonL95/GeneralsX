@@ -286,6 +286,17 @@ const StateMapping &Pass_Mapping(std::size_t index)
 #undef STATE
 constexpr std::size_t PassMappingCount = 18;
 
+constexpr std::array EffectRenderStates{
+	D3DRS_ZENABLE, D3DRS_ZWRITEENABLE, D3DRS_ZFUNC, D3DRS_FILLMODE, D3DRS_CULLMODE,
+	D3DRS_SRCBLEND, D3DRS_DESTBLEND, D3DRS_ALPHABLENDENABLE, D3DRS_BLENDOP, D3DRS_COLORWRITEENABLE,
+	D3DRS_STENCILENABLE, D3DRS_STENCILFAIL, D3DRS_STENCILZFAIL, D3DRS_STENCILPASS, D3DRS_STENCILFUNC,
+	D3DRS_STENCILREF, D3DRS_STENCILMASK, D3DRS_STENCILWRITEMASK, D3DRS_ALPHATESTENABLE, D3DRS_ALPHAREF,
+	D3DRS_ALPHAFUNC, D3DRS_ZBIAS, D3DRS_CLIPPLANEENABLE,
+};
+
+constexpr std::array EffectFogStates{D3DRS_FOGENABLE, D3DRS_FOGCOLOR, D3DRS_FOGSTART, D3DRS_FOGEND};
+
+
 const std::vector<RetailShader::FixedVertexElement> *Fvf_Elements(unsigned fvf, unsigned stride, std::string &error)
 {
 	struct Entry
@@ -589,6 +600,8 @@ void W3DLayerMeshDraw::Begin(const Render::TargetFormats &formats, unsigned fram
 {
 	Targets = formats;
 	Groups.Clear();
+	MemberEffectRecipes.Clear();
+	MemberEffectDraws = MemberEffectFallbacks = 0;
 	ViewRegisters.valid = false;
 	Frame = frame;
 	Reflection = reflection;
@@ -633,6 +646,8 @@ void W3DLayerMeshDraw::End(unsigned frame)
 			"TEST skin-batch frame=%u pass=%s draws=%u runs=%u merged_draws=%u single=%u pairs=%u foreign=%u rollback_errors=%u recipes=%zu recipe_misses=%u\n",
 			frame, Reflection ? "reflection" : "main", runs.draws, runs.runs, runs.mergedDraws, runs.single, runs.pairs, runs.foreign,
 			runs.failed, Recipes.size(), RecipeMisses);
+		std::fprintf(stderr, "TEST mesh-recipes frame=%u pass=%s effect_builds=%zu effect_draws=%u effect_fallbacks=%u\n",
+			frame, Reflection ? "reflection" : "main", MemberEffectRecipes.Size(), MemberEffectDraws, MemberEffectFallbacks);
 		if (SortedInstanceMembers)
 			std::fprintf(stderr, "TEST sorted-instances frame=%u pass=%s members=%u draws=%u\n",
 				frame, Reflection ? "reflection" : "main", SortedInstanceMembers, SortedInstanceDraws);
@@ -1313,11 +1328,7 @@ W3DLayerMeshDraw::EffectRecipe *W3DLayerMeshDraw::Effect_Recipe(const RetailFX::
 		RecipeKey.push_back(static_cast<std::uint32_t>(Targets.color[i]));
 	RecipeKey.push_back(static_cast<std::uint32_t>(Targets.depth));
 	RecipeKey.push_back(Targets.samples);
-	for (const unsigned state : {D3DRS_ZENABLE, D3DRS_ZWRITEENABLE, D3DRS_ZFUNC, D3DRS_FILLMODE, D3DRS_CULLMODE,
-			D3DRS_SRCBLEND, D3DRS_DESTBLEND, D3DRS_ALPHABLENDENABLE, D3DRS_BLENDOP, D3DRS_COLORWRITEENABLE,
-			D3DRS_STENCILENABLE, D3DRS_STENCILFAIL, D3DRS_STENCILZFAIL, D3DRS_STENCILPASS, D3DRS_STENCILFUNC,
-			D3DRS_STENCILREF, D3DRS_STENCILMASK, D3DRS_STENCILWRITEMASK, D3DRS_ALPHATESTENABLE, D3DRS_ALPHAREF,
-			D3DRS_ALPHAFUNC, D3DRS_ZBIAS, D3DRS_CLIPPLANEENABLE})
+	for (const unsigned state : EffectRenderStates)
 		RecipeKey.push_back(fixed.render[state]);
 	RecipeKey.push_back(maxAnisotropy);
 	for (const auto &sampler : draw.samplers)
@@ -1537,6 +1548,52 @@ bool W3DLayerMeshDraw::View_Cache_Current()
 	return true;
 }
 
+bool W3DLayerMeshDraw::Pack_Effect_Member(const Render::StaticMesh &mesh, const RetailFX::LayerMeshDraw &draw,
+	const EffectGroup &group, const RetailFX::MeshEffectParams &params, Render::InstanceDraw &instance)
+{
+	const auto &shader = *group.recipe;
+	auto &key = MemberEffectKey;
+	key.clear();
+	for (const void *identity : {static_cast<const void *>(&mesh), static_cast<const void *>(&group),
+		static_cast<const void *>(params.material)})
+		key.push_back(reinterpret_cast<std::uintptr_t>(identity));
+	const auto add = [&](const auto &values) {
+		for (float value : values)
+			key.push_back(std::bit_cast<std::uint32_t>(value));
+	};
+	for (const auto *matrix : {&params.view, &params.inverseView, &params.projection})
+		for (const auto &row : *matrix)
+			add(row);
+	add(params.shroud);
+	add(params.cloud);
+	add(params.diffuseColor);
+	key.push_back(params.useShadows);
+	if (params.useShadows)
+	{
+		key.push_back(std::bit_cast<std::uint32_t>(params.shadowTexel));
+		for (const auto &row : params.worldToShadow)
+			add(row);
+	}
+
+	auto *entry = MemberEffectRecipes.Find(key);
+	if (!entry)
+	{
+		const RetailFX::RecipeStage vertexStage{draw.vertex, shader.vertexPlan, shader.vertexLayout, shader.vertexSlots};
+		const RetailFX::RecipeStage pixelStage{draw.pixel, shader.pixelPlan, shader.pixelLayout, shader.pixelSlots};
+		entry = &MemberEffectRecipes.Insert(key, {RetailFX::RetailMeshRecipe::Build(vertexStage, pixelStage, shader.fixed, params)});
+	}
+	const auto &recipe = entry->state.recipe;
+	if (!recipe || !recipe->Pack(params, InstanceScratch))
+	{
+		++MemberEffectFallbacks;
+		return false;
+	}
+	++MemberEffectDraws;
+	instance.vertexUniforms = recipe->Vertex_Uniforms();
+	instance.pixelUniforms = recipe->Pixel_Uniforms();
+	return true;
+}
+
 bool W3DLayerMeshDraw::Effect_Mesh_Draw(const RetailFX::LayerMeshDraw &draw)
 {
 	if (!Active)
@@ -1565,26 +1622,35 @@ bool W3DLayerMeshDraw::Effect_Mesh_Draw(const RetailFX::LayerMeshDraw &draw)
 	GroupKey.push_back(reinterpret_cast<std::uintptr_t>(&draw.pixel));
 	GroupKey.push_back(draw.defaultMesh);
 	GroupKey.push_back(draw.source.instances ? (draw.source.instances->tree ? 1 : 2) : 0);
-	GroupKey.push_back(inherited.Version());
+	static const auto defaults = Default_Render_States();
+	for (const unsigned slot : EffectRenderStates)
+		GroupKey.push_back(inherited.Value(Render::Render_State_Slot(slot)).value_or(defaults[slot]));
+	for (const unsigned slot : EffectFogStates)
+		GroupKey.push_back(inherited.Value(Render::Render_State_Slot(slot)).value_or(defaults[slot]));
 	GroupKey.push_back(draw.states.size());
+	unsigned maxAnisotropy = 1;
 	for (const auto &[slot, value] : draw.states)
 		GroupKey.push_back((std::uint64_t(slot) << 32) | value);
 	for (const auto &sampler : draw.samplers)
 	{
+		maxAnisotropy = std::max(maxAnisotropy,
+			static_cast<unsigned>(inherited.Value(Render::Stage_State_Slot(sampler.slot, D3DTSS_MAXANISOTROPY)).value_or(1)));
 		GroupKey.push_back((std::uint64_t(sampler.slot) << 1) | sampler.white);
 		GroupKey.push_back(textureIds[sampler.slot].value);
 		GroupKey.push_back(sampler.states.size());
 		for (const auto &[state, value] : sampler.states)
 			GroupKey.push_back((std::uint64_t(state) << 32) | value);
 	}
+	GroupKey.push_back(maxAnisotropy);
 	auto *group = Groups.Find(GroupKey);
 	if (!group)
 	{
 		RetailShader::FixedDrawState fixed;
-		fixed.render = Default_Render_States();
-		for (unsigned i = 0; i < Render::SnapshotRenderStates; ++i)
-			if (const auto value = inherited.Value(Render::Render_State_Slot(i)))
-				fixed.render[i] = *value;
+		fixed.render = defaults;
+		for (const unsigned slot : EffectRenderStates)
+			fixed.render[slot] = inherited.Value(Render::Render_State_Slot(slot)).value_or(defaults[slot]);
+		for (const unsigned slot : EffectFogStates)
+			fixed.render[slot] = inherited.Value(Render::Render_State_Slot(slot)).value_or(defaults[slot]);
 		EffectGroup state;
 		state.fog = RetailFX::fogBindings(fixed.render[D3DRS_FOGENABLE], fixed.render[D3DRS_FOGCOLOR],
 			fixed.render[D3DRS_FOGSTART], fixed.render[D3DRS_FOGEND]);
@@ -1595,10 +1661,6 @@ bool W3DLayerMeshDraw::Effect_Mesh_Draw(const RetailFX::LayerMeshDraw &draw)
 			fixed.render[slot] = value;
 		}
 
-		unsigned maxAnisotropy = 1;
-		for (const auto &sampler : draw.samplers)
-			maxAnisotropy = std::max(maxAnisotropy,
-				static_cast<unsigned>(inherited.Value(Render::Stage_State_Slot(sampler.slot, D3DTSS_MAXANISOTROPY)).value_or(1)));
 		state.recipe = Effect_Recipe(draw, fixed, textureIds, maxAnisotropy);
 		if (!state.recipe)
 			return false;
@@ -1631,16 +1693,19 @@ bool W3DLayerMeshDraw::Effect_Mesh_Draw(const RetailFX::LayerMeshDraw &draw)
 	RetailFX::Registers &pixelRegisters = pixelScratch;
 	const RetailFX::ClearedRegisters clearVertex(vertexRegisters, recipe->vertexPlan.registerExtent);
 	const RetailFX::ClearedRegisters clearPixel(pixelRegisters, recipe->pixelPlan.registerExtent);
-	if (!RetailFX::fillRegisters(draw.vertex, recipe->vertexPlan, params, vertexRegisters) ||
-		!RetailFX::fillRegisters(draw.pixel, recipe->pixelPlan, params, pixelRegisters))
-		return Refuse("normalmapped-registers");
 	auto &vertexUniforms = UniformScratch[0];
 	auto &pixelUniforms = UniformScratch[1];
-	static const RetailShader::FixedState noFixedState;
-	RetailShader::packRegistersInto(recipe->vertexLayout, reinterpret_cast<const float (*)[4]>(vertexRegisters.floats.data()),
-		vertexRegisters.booleans.data(), noFixedState, vertexUniforms);
-	RetailShader::packRegistersInto(recipe->pixelLayout, reinterpret_cast<const float (*)[4]>(pixelRegisters.floats.data()),
-		pixelRegisters.booleans.data(), recipe->fixed, pixelUniforms);
+	const auto packFull = [&] {
+		if (!RetailFX::fillRegisters(draw.vertex, recipe->vertexPlan, params, vertexRegisters) ||
+			!RetailFX::fillRegisters(draw.pixel, recipe->pixelPlan, params, pixelRegisters))
+			return false;
+		static const RetailShader::FixedState noFixedState;
+		RetailShader::packRegistersInto(recipe->vertexLayout, reinterpret_cast<const float (*)[4]>(vertexRegisters.floats.data()),
+			vertexRegisters.booleans.data(), noFixedState, vertexUniforms);
+		RetailShader::packRegistersInto(recipe->pixelLayout, reinterpret_cast<const float (*)[4]>(pixelRegisters.floats.data()),
+			pixelRegisters.booleans.data(), recipe->fixed, pixelUniforms);
+		return true;
+	};
 
 	const auto &textures = groupState.textures;
 
@@ -1665,18 +1730,7 @@ bool W3DLayerMeshDraw::Effect_Mesh_Draw(const RetailFX::LayerMeshDraw &draw)
 		if (!recipe->instancedPipeline)
 			return Refuse("skin-instance-pipeline");
 
-		const auto gather = [](const std::vector<unsigned> &slots, const RetailFX::Registers &registers,
-			std::vector<std::uint8_t> &uniforms, std::vector<float> &values) {
-			values.clear();
-			for (const unsigned reg : slots)
-			{
-				const auto &value = registers.floats[reg];
-				values.insert(values.end(), value.begin(), value.end());
-				std::fill_n(uniforms.begin() + reg * RetailShader::uniformRegisterBytes, RetailShader::uniformRegisterBytes, 0);
-			}
-		};
-		gather(recipe->vertexSlots, vertexRegisters, vertexUniforms, InstanceScratch[0]);
-		gather(recipe->pixelSlots, pixelRegisters, pixelUniforms, InstanceScratch[1]);
+
 		Render::InstanceDraw instance;
 		instance.state.pipeline = recipe->instancedPipeline;
 		instance.state.textures = textures;
@@ -1686,8 +1740,25 @@ bool W3DLayerMeshDraw::Effect_Mesh_Draw(const RetailFX::LayerMeshDraw &draw)
 		instance.mesh = mesh;
 		instance.indexCount = mesh->indexCount;
 		instance.palette = palette;
-		instance.vertexUniforms = vertexUniforms;
-		instance.pixelUniforms = pixelUniforms;
+		if (!Pack_Effect_Member(*mesh, draw, groupState, params, instance))
+		{
+			if (!packFull())
+				return Refuse("normalmapped-registers");
+			const auto gather = [](const std::vector<unsigned> &slots, const RetailFX::Registers &registers,
+				std::vector<std::uint8_t> &uniforms, std::vector<float> &values) {
+				values.clear();
+				for (const unsigned reg : slots)
+				{
+					const auto &value = registers.floats[reg];
+					values.insert(values.end(), value.begin(), value.end());
+					std::fill_n(uniforms.begin() + reg * RetailShader::uniformRegisterBytes, RetailShader::uniformRegisterBytes, 0);
+				}
+			};
+			gather(recipe->vertexSlots, vertexRegisters, vertexUniforms, InstanceScratch[0]);
+			gather(recipe->pixelSlots, pixelRegisters, pixelUniforms, InstanceScratch[1]);
+			instance.vertexUniforms = vertexUniforms;
+			instance.pixelUniforms = pixelUniforms;
+		}
 		instance.vertexInstance = InstanceScratch[0];
 		instance.pixelInstance = InstanceScratch[1];
 		instance.ordered = PreparingEffectBatch || !recipe->desc.depthStencil.depthWrite ||
@@ -1704,6 +1775,9 @@ bool W3DLayerMeshDraw::Effect_Mesh_Draw(const RetailFX::LayerMeshDraw &draw)
 			++EffectSubmitted;
 		return true;
 	}
+
+	if (!packFull())
+		return Refuse("normalmapped-registers");
 
 	Geometry geometry;
 	if (draw.source.heldSerial)

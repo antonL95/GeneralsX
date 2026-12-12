@@ -994,6 +994,9 @@ std::optional<RegisterRecipe> RegisterRecipe::Build(const Program &program, cons
 			recipe.instructions.push_back({&ins, result});
 		}
 	}
+	for (unsigned word = 0; word < memberOutputs.size(); ++word)
+		if (memberOutputs[word])
+			recipe.memberRegisters.set(word / 4);
 	if (!recipe.memberInstructions && !overwritesMemberBinding)
 	{
 		for (const auto &entry : recipe.instructions)
@@ -1007,6 +1010,22 @@ std::optional<RegisterRecipe> RegisterRecipe::Build(const Program &program, cons
 		recipe.instructions.clear();
 	}
 	return recipe;
+}
+
+Registers RegisterRecipe::Shared_Registers() const
+{
+	Registers registers = base;
+	for (const auto &entry : instructions)
+	{
+		const auto &ins = *entry.instruction;
+		if (entry.shared && ins.output.bank == 4)
+			for (unsigned c = 0; c < outputComponents(ins); ++c)
+			{
+				const unsigned word = ins.output.offset + c;
+				registers.floats[word / 4][word % 4] = (*entry.shared)[c];
+			}
+	}
+	return registers;
 }
 
 bool RegisterRecipe::Pack(const MeshEffectParams &member, Registers &registers) const
