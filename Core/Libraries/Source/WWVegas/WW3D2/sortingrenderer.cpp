@@ -39,6 +39,7 @@
  * - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - */
 
 #include "sortingrenderer.h"
+#include "renderstats.h"
 #include "dx8vertexbuffer.h"
 #include "dx8indexbuffer.h"
 #include "dx8wrapper.h"
@@ -576,6 +577,8 @@ void SortingRendererClass::Flush_Sorting_Pool()
 		}
 	}
 
+	RenderStats::add(RenderStats::instance().sortCalls);
+	RenderStats::add(RenderStats::instance().sortedPolygons, overlapping_polygon_count);
 	Sort(tis, tis + overlapping_polygon_count);
 	const bool captureEffects = std::getenv("GENERALSX_CAPTURE_RETAIL_DRAW") != nullptr;
 	const bool batchEffects = !captureEffects && std::getenv("GENERALSX_TRACE_RETAIL_EFFECTS") == nullptr;
