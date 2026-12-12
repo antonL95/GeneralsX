@@ -126,6 +126,7 @@ const void* parserAddress(Function* function)
 }
 
 std::string nameOrNull(const char* name);
+unsigned originalDeathBits(unsigned bits, int engineOnlyType);
 std::string soundText(const char* name);
 std::string animationText(const char* state, unsigned duration, unsigned triggerTime);
 std::string listText(const std::vector<std::string>& values, char separator);

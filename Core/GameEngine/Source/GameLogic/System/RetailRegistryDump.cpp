@@ -106,6 +106,16 @@ std::string listText(const std::vector<std::string>& values, char separator)
 	return joined(values, separator);
 }
 
+unsigned originalDeathBits(unsigned bits, int engineOnlyType)
+{
+	const unsigned dropped = static_cast<unsigned>(engineOnlyType - 1) & 31u;
+	if (bits == ~0u)
+		return bits;
+	const unsigned below = bits & ((1u << dropped) - 1u);
+	const unsigned above = static_cast<unsigned>((static_cast<unsigned long long>(bits) >> (dropped + 1u)) << dropped);
+	return below | above;
+}
+
 std::string nameOrNull(const char* name)
 {
 	return name && *name ? name : "<null>";

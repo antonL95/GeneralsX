@@ -456,3 +456,9 @@ TEST(RetailRegistryDump, RegisteredParserDecodesWithItsObjectAtHand)
 			found = parser.proc == proc;
 	EXPECT_TRUE(found);
 }
+
+TEST(RetailRegistryDump, DeathBitsDropTheEngineOnlyTypeAndShiftTheLaterOnes)
+{
+	EXPECT_EQ(0b0101u, RetailRegistryDump::originalDeathBits(0b1011u, 2));
+	EXPECT_EQ(~0u, RetailRegistryDump::originalDeathBits(~0u, 21));
+}

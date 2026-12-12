@@ -1,4 +1,3 @@
-#define DEFINE_DEATH_NAMES
 #define DEFINE_GEOMETRY_NAMES
 #include "PreRTS.h"
 #include "Common/RetailRegistryDump.h"
@@ -264,12 +263,8 @@ DecodedField decodeAudio(const unsigned char* field, const void*, const unsigned
 
 DecodedField decodeDeathTypes(const unsigned char* field, const void*, const unsigned char*)
 {
-	const DeathTypeFlags flags = load<DeathTypeFlags>(field);
-	std::vector<std::string> names;
-	for (Int death = 0; death < 32 && TheDeathNames[death]; ++death)
-		if (getDeathTypeFlag(flags, static_cast<DeathType>(death)))
-			names.push_back(TheDeathNames[death]);
-	return { listText(names, ' ') };
+	const unsigned int bits = originalDeathBits(load<DeathTypeFlags>(field), DEATH_POISONED_GAMMA);
+	return decodeBits32(reinterpret_cast<const unsigned char*>(&bits), nullptr, nullptr);
 }
 
 DecodedField decodeColorInt(const unsigned char* field, const void*, const unsigned char*) { return { std::to_string(load<int>(field)) }; }
