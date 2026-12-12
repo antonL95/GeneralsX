@@ -49,25 +49,25 @@ struct FakeComposite
 	FakeMux mux;
 };
 
-std::string decodeInt(const unsigned char* field, const void*)
+RetailRegistryDump::DecodedField decodeInt(const unsigned char* field, const void*)
 {
 	int value;
 	std::memcpy(&value, field, sizeof value);
-	return std::to_string(value);
+	return { std::to_string(value) };
 }
 
-std::string decodeReal(const unsigned char* field, const void*)
+RetailRegistryDump::DecodedField decodeReal(const unsigned char* field, const void*)
 {
 	float value;
 	std::memcpy(&value, field, sizeof value);
 	char buffer[32];
 	std::snprintf(buffer, sizeof buffer, "%g", static_cast<double>(value));
-	return buffer;
+	return { buffer };
 }
 
-std::string decodeBool(const unsigned char* field, const void*)
+RetailRegistryDump::DecodedField decodeBool(const unsigned char* field, const void*)
 {
-	return *field ? "1" : "0";
+	return { *field ? "1" : "0" };
 }
 
 const RetailRegistryDump::ParserInfo kParsers[] = {
@@ -178,6 +178,54 @@ TEST(RetailRegistryDump, TextWithTabsAndNewlinesCannotBreakTheRowFormat)
 	writer.row("Thing", "A\tB", "", "Name", "astr", "x\ny", "");
 	EXPECT_EQ(dumpToString(writer, file), "Thing\tA B\t\tName\tastr\tx y\tours\t\t\n");
 	std::fclose(file);
+}
+
+TEST(RetailRegistryDump, WritesEnumNamesFromTheirOwnTablesAndFlagsUnknownValues)
+{
+	struct LookupEntry
+	{
+		const char* name;
+		int value;
+	};
+	struct Values
+	{
+		int index = 1;
+		unsigned char byteIndex = 128;
+		int lookup = -7;
+		int unknown = 50;
+		int missingTable = 0;
+	};
+	const char* names[] = { "SECOND_IN_ORIGINAL", "FIRST_IN_ORIGINAL", nullptr };
+	const char* byteNames[130] = {};
+	for (int index = 0; index < 128; ++index)
+		byteNames[index] = "LOW_INDEX";
+	byteNames[128] = "HIGH_BYTE";
+	const LookupEntry lookup[] = { { "ZERO", 0 }, { "NEGATIVE", -7 }, { "ALIAS", -7 }, { nullptr, 0 } };
+	const RetailRegistryDump::ParserInfo parsers[] = {
+		{ reinterpret_cast<const void*>(parseInt), "indexlist:user", RetailRegistryDump::decodeIndexList, false },
+		{ reinterpret_cast<const void*>(parseBool), "indexlist8:user", RetailRegistryDump::decodeByteIndexList, false },
+		{ reinterpret_cast<const void*>(parseReal), "enum:user", RetailRegistryDump::decodeLookupList<LookupEntry>, false },
+	};
+	const FakeField fields[] = {
+		{ "Index", parseInt, names, offsetof(Values, index) },
+		{ "ByteIndex", parseBool, byteNames, offsetof(Values, byteIndex) },
+		{ "Lookup", parseReal, lookup, offsetof(Values, lookup) },
+		{ "UnknownIndex", parseInt, names, offsetof(Values, unknown) },
+		{ "UnknownLookup", parseReal, lookup, offsetof(Values, unknown) },
+		{ "MissingTable", parseInt, nullptr, offsetof(Values, missingTable) },
+		{ nullptr, nullptr, nullptr, 0 },
+	};
+	const Values values;
+	std::string text;
+	RetailRegistryDump::Writer writer(&text, parsers, std::size(parsers));
+	writer.dumpChain("Thing", "Enums", "", std::vector<RetailRegistryDump::TableAt<FakeField>>{ { fields, 0 } }, &values, sizeof values);
+	EXPECT_EQ(text,
+		"Thing\tEnums\t\tIndex\tindexlist:user\tFIRST_IN_ORIGINAL\tours\t\t\n"
+		"Thing\tEnums\t\tByteIndex\tindexlist8:user\tHIGH_BYTE\tours\t\t\n"
+		"Thing\tEnums\t\tLookup\tenum:user\tNEGATIVE\tours\t\t\n"
+		"Thing\tEnums\t\tUnknownIndex\tindexlist:user\t50\tours\t\tunresolved_enum\n"
+		"Thing\tEnums\t\tUnknownLookup\tenum:user\t50\tours\t\tunresolved_enum\n"
+		"Thing\tEnums\t\tMissingTable\tindexlist:user\t0\tours\t\tunresolved_enum\n");
 }
 
 namespace

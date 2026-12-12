@@ -2,6 +2,7 @@
 
 #include <cstddef>
 #include <cstdio>
+#include <cstring>
 #include <map>
 #include <string>
 #include <utility>
@@ -22,7 +23,28 @@ void noteModuleFieldProc(const void* data, const void* proc);
 const void* moduleFieldProc(const void* data);
 void writeRegistryDump(const char* path);
 
-typedef std::string (*DecodeFn)(const unsigned char* field, const void* userData);
+struct DecodedField
+{
+	std::string value;
+	const char* flags = "";
+};
+
+typedef DecodedField (*DecodeFn)(const unsigned char* field, const void* userData);
+
+DecodedField decodeIndexList(const unsigned char* field, const void* userData);
+DecodedField decodeByteIndexList(const unsigned char* field, const void* userData);
+DecodedField unresolvedEnum(int value);
+
+template <class Entry>
+DecodedField decodeLookupList(const unsigned char* field, const void* userData)
+{
+	int value;
+	std::memcpy(&value, field, sizeof value);
+	for (const Entry* entry = static_cast<const Entry*>(userData); entry && entry->name; ++entry)
+		if (entry->value == value)
+			return { entry->name };
+	return unresolvedEnum(value);
+}
 
 struct ParserInfo
 {

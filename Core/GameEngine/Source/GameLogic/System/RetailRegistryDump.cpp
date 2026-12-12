@@ -16,6 +16,33 @@ std::unordered_map<const void*, const void*>& moduleProcs()
 
 const std::size_t kMaxRawBytes = 256;
 const std::size_t kUnknownTailBytes = 8;
+
+DecodedField decodeIndex(int value, const void* userData)
+{
+	const auto names = static_cast<const char* const*>(userData);
+	if (names && value >= 0)
+		for (int index = 0; names[index]; ++index)
+			if (index == value)
+				return { names[index] };
+	return unresolvedEnum(value);
+}
+}
+
+DecodedField unresolvedEnum(int value)
+{
+	return { std::to_string(value), "unresolved_enum" };
+}
+
+DecodedField decodeIndexList(const unsigned char* field, const void* userData)
+{
+	int value;
+	std::memcpy(&value, field, sizeof value);
+	return decodeIndex(value, userData);
+}
+
+DecodedField decodeByteIndexList(const unsigned char* field, const void* userData)
+{
+	return decodeIndex(*field, userData);
 }
 
 const char* environmentVariable()
@@ -103,7 +130,8 @@ void Writer::dumpSlots(const std::string& store, const std::string& entry, const
 		}
 		if (parser && parser->decode)
 		{
-			row(store, entry, path, slot.token, parser->kind, parser->decode(base + slot.offset, slot.userData), "");
+			const DecodedField decoded = parser->decode(base + slot.offset, slot.userData);
+			row(store, entry, path, slot.token, parser->kind, decoded.value, decoded.flags);
 			continue;
 		}
 		std::size_t length = objectSize > slot.offset ? objectSize - slot.offset : kUnknownTailBytes;

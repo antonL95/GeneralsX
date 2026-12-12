@@ -57,40 +57,39 @@ std::string formatReal(double value)
 	return text;
 }
 
-std::string decodeReal(const unsigned char* field, const void*) { return formatReal(load<float>(field)); }
-std::string decodeBool(const unsigned char* field, const void*) { return load<unsigned char>(field) ? "1" : "0"; }
-std::string decodeInt(const unsigned char* field, const void*) { return std::to_string(load<int>(field)); }
-std::string decodeUInt(const unsigned char* field, const void*) { return std::to_string(load<unsigned int>(field)); }
-std::string decodeU16(const unsigned char* field, const void*) { return std::to_string(load<unsigned short>(field)); }
-std::string decodeU8(const unsigned char* field, const void*) { return std::to_string(load<unsigned char>(field)); }
-std::string decodeI8(const unsigned char* field, const void*) { return std::to_string(static_cast<int>(load<signed char>(field))); }
-std::string decodeAscii(const unsigned char* field, const void*) { return reinterpret_cast<const AsciiString*>(field)->str(); }
+DecodedField decodeReal(const unsigned char* field, const void*) { return { formatReal(load<float>(field)) }; }
+DecodedField decodeBool(const unsigned char* field, const void*) { return { load<unsigned char>(field) ? "1" : "0" }; }
+DecodedField decodeInt(const unsigned char* field, const void*) { return { std::to_string(load<int>(field)) }; }
+DecodedField decodeUInt(const unsigned char* field, const void*) { return { std::to_string(load<unsigned int>(field)) }; }
+DecodedField decodeU16(const unsigned char* field, const void*) { return { std::to_string(load<unsigned short>(field)) }; }
+DecodedField decodeU8(const unsigned char* field, const void*) { return { std::to_string(load<unsigned char>(field)) }; }
+DecodedField decodeAscii(const unsigned char* field, const void*) { return { reinterpret_cast<const AsciiString*>(field)->str() }; }
 
-std::string decodeCoord3D(const unsigned char* field, const void*)
+DecodedField decodeCoord3D(const unsigned char* field, const void*)
 {
 	const Coord3D value = load<Coord3D>(field);
-	return formatReal(value.x) + "," + formatReal(value.y) + "," + formatReal(value.z);
+	return { formatReal(value.x) + "," + formatReal(value.y) + "," + formatReal(value.z) };
 }
 
-std::string decodeCoord2D(const unsigned char* field, const void*)
+DecodedField decodeCoord2D(const unsigned char* field, const void*)
 {
 	const Coord2D value = load<Coord2D>(field);
-	return formatReal(value.x) + "," + formatReal(value.y);
+	return { formatReal(value.x) + "," + formatReal(value.y) };
 }
 
-std::string decodeICoord2D(const unsigned char* field, const void*)
+DecodedField decodeICoord2D(const unsigned char* field, const void*)
 {
 	const ICoord2D value = load<ICoord2D>(field);
-	return std::to_string(value.x) + "," + std::to_string(value.y);
+	return { std::to_string(value.x) + "," + std::to_string(value.y) };
 }
 
-std::string decodeRGB(const unsigned char* field, const void*)
+DecodedField decodeRGB(const unsigned char* field, const void*)
 {
 	const RGBColor value = load<RGBColor>(field);
-	return formatReal(value.red) + "," + formatReal(value.green) + "," + formatReal(value.blue);
+	return { formatReal(value.red) + "," + formatReal(value.green) + "," + formatReal(value.blue) };
 }
 
-std::string decodeBits32(const unsigned char* field, const void*)
+DecodedField decodeBits32(const unsigned char* field, const void*)
 {
 	const unsigned int bits = load<unsigned int>(field);
 	std::string text;
@@ -102,10 +101,10 @@ std::string decodeBits32(const unsigned char* field, const void*)
 			text += ',';
 		text += std::to_string(bit);
 	}
-	return text;
+	return { std::move(text) };
 }
 
-std::string decodeAsciiVector(const unsigned char* field, const void*)
+DecodedField decodeAsciiVector(const unsigned char* field, const void*)
 {
 	const std::vector<AsciiString>& names = *reinterpret_cast<const std::vector<AsciiString>*>(field);
 	std::string text;
@@ -115,10 +114,10 @@ std::string decodeAsciiVector(const unsigned char* field, const void*)
 			text += ';';
 		text += name.str();
 	}
-	return text;
+	return { std::move(text) };
 }
 
-std::string decodeScienceVector(const unsigned char* field, const void*)
+DecodedField decodeScienceVector(const unsigned char* field, const void*)
 {
 	const std::vector<ScienceType>& sciences = *reinterpret_cast<const std::vector<ScienceType>*>(field);
 	std::string text;
@@ -130,33 +129,33 @@ std::string decodeScienceVector(const unsigned char* field, const void*)
 			text += ';';
 		text += TheScienceStore->getInternalNameForScience(science).str();
 	}
-	return text;
+	return { std::move(text) };
 }
 
-std::string decodeScience(const unsigned char* field, const void*)
+DecodedField decodeScience(const unsigned char* field, const void*)
 {
 	const ScienceType science = load<ScienceType>(field);
 	if (!TheScienceStore)
-		return "<null>";
-	return science == SCIENCE_INVALID ? "<null>" : std::string(TheScienceStore->getInternalNameForScience(science).str());
+		return { "<null>" };
+	return { science == SCIENCE_INVALID ? "<null>" : TheScienceStore->getInternalNameForScience(science).str() };
 }
 
-std::string decodeWeaponRef(const unsigned char* field, const void*)
+DecodedField decodeWeaponRef(const unsigned char* field, const void*)
 {
 	const WeaponTemplate* target = load<const WeaponTemplate*>(field);
-	return target ? std::string(target->getName().str()) : "<null>";
+	return { target ? target->getName().str() : "<null>" };
 }
 
-std::string decodeUpgradeRef(const unsigned char* field, const void*)
+DecodedField decodeUpgradeRef(const unsigned char* field, const void*)
 {
 	const UpgradeTemplate* target = load<const UpgradeTemplate*>(field);
-	return target ? std::string(target->getUpgradeName().str()) : "<null>";
+	return { target ? target->getUpgradeName().str() : "<null>" };
 }
 
-std::string decodeSpecialPowerRef(const unsigned char* field, const void*)
+DecodedField decodeSpecialPowerRef(const unsigned char* field, const void*)
 {
 	const SpecialPowerTemplate* target = load<const SpecialPowerTemplate*>(field);
-	return target ? std::string(target->getName().str()) : "<null>";
+	return { target ? target->getName().str() : "<null>" };
 }
 
 const void* proc(INIFieldParseProc parse)
@@ -193,10 +192,10 @@ const std::vector<ParserInfo>& parsers()
 		{ proc(INI::parseAsciiStringVector), "list_of:astr", decodeAsciiVector, false },
 		{ proc(INI::parseAsciiStringVectorAppend), "list_of:astr", decodeAsciiVector, false },
 		{ proc(INI::parseScienceVector), "list_of:astr", decodeScienceVector, false },
-		{ proc(INI::parseIndexList), "indexlist:user", decodeInt, false },
-		{ proc(INI::parseByteSizedIndexList), "indexlist:user", decodeI8, false },
+		{ proc(INI::parseIndexList), "indexlist:user", decodeIndexList, false },
+		{ proc(INI::parseByteSizedIndexList), "indexlist8:user", decodeByteIndexList, false },
 		{ proc(INI::parseBitString32), "bitflags:user", decodeBits32, false },
-		{ proc(INI::parseLookupList), "enum:user", decodeInt, false },
+		{ proc(INI::parseLookupList), "enum:user", decodeLookupList<LookupListRec>, false },
 	};
 	return table;
 }
