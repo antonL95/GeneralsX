@@ -21,6 +21,8 @@ struct RecipeStage
 class RetailMeshRecipe
 {
 public:
+	bool Rebuild(const RecipeStage &vertex, const RecipeStage &pixel,
+		const RetailShader::FixedState &fixed, const MeshEffectParams &shared);
 	static std::optional<RetailMeshRecipe> Build(const RecipeStage &vertex, const RecipeStage &pixel,
 		const RetailShader::FixedState &fixed, const MeshEffectParams &shared);
 	bool Pack(const MeshEffectParams &member, std::span<std::vector<float>, 2> records) const;
@@ -35,18 +37,19 @@ private:
 		std::vector<unsigned> slots;
 		std::vector<std::uint8_t> uniforms;
 
-		static std::optional<Stage> Build(const RecipeStage &stage, const RetailShader::FixedState &fixed,
+		bool Rebuild(const RecipeStage &stage, const RetailShader::FixedState &fixed,
 			const MeshEffectParams &shared);
 		bool Pack(const MeshEffectParams &member, std::vector<float> &record) const;
 	};
-	RetailMeshRecipe(Stage vertexStage, Stage pixelStage)
-		: vertex(std::move(vertexStage)), pixel(std::move(pixelStage)) {}
 	Stage vertex, pixel;
 };
 class FixedMeshRecipe
 {
 public:
+	FixedMeshRecipe() = default;
 	FixedMeshRecipe(const RetailShader::FixedDrawState &state, const RetailShader::UniformLayout &vertexLayout,
+		const RetailShader::UniformLayout &pixelLayout, std::span<const unsigned> slots);
+	void Rebuild(const RetailShader::FixedDrawState &state, const RetailShader::UniformLayout &vertexLayout,
 		const RetailShader::UniformLayout &pixelLayout, std::span<const unsigned> slots);
 	void Pack(const RetailShader::FixedDrawState &member, std::vector<float> &record) const;
 	std::span<const std::uint8_t> Vertex_Uniforms() const { return vertexUniforms; }

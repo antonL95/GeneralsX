@@ -158,7 +158,8 @@ private:
 
 	struct MemberEffectRecipe
 	{
-		std::optional<RetailFX::RetailMeshRecipe> recipe;
+		RetailFX::RetailMeshRecipe recipe;
+		bool usable = false;
 	};
 
 	struct ViewCache

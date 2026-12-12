@@ -52,8 +52,18 @@ private:
 		std::uint32_t members = 0;
 	};
 
+	struct OpenBatches
+	{
+		std::uint64_t generation = 0;
+		std::vector<std::size_t> indices;
+	};
+
+	Batch &Add_Batch(const InstanceDraw &draw);
+
 	std::vector<Batch> Pending;
-	std::unordered_map<const StaticMesh *, std::vector<std::size_t>> Open;
+	std::size_t Used = 0;
+	std::unordered_map<const StaticMesh *, OpenBatches> Open;
+	std::uint64_t Generation = 1;
 	InstanceBatchCounters Stats;
 };
 

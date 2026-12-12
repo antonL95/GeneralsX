@@ -37,7 +37,6 @@
 #include <memory>
 #include <set>
 #include <tuple>
-#include <unordered_map>
 #include <unordered_set>
 
 namespace RetailFX
@@ -832,14 +831,6 @@ struct MemberLighting
 	bool havePoint = false;
 };
 
-struct CachedMemberLighting
-{
-	MemberLighting lighting;
-	RGBColor scale{};
-};
-
-thread_local std::unordered_map<std::shared_ptr<RenderMeshMember>, CachedMemberLighting> memberLights;
-
 MemberLighting meshLighting(const LightEnvironmentClass &lights, const RGBColor &weatherScale)
 {
 	MemberLighting result;
@@ -971,25 +962,8 @@ bool drawRetailMesh(MeshClass &mesh, TextureClass *diffuse, TextureClass *second
 	if (vertices.empty())
 		return false;
 
-	const auto &sourceMember = mesh.Get_Render_Member();
-	const RGBColor weatherScale = SnowManager::drawSnapshot().cloudyLightScale;
-	MemberLighting uncached;
-	const MemberLighting *lighting;
-	if (sourceMember && layer && layer->Replaces_Retail_Mesh())
-	{
-		auto [entry, inserted] = memberLights.try_emplace(sourceMember);
-		auto &cached = entry->second;
-		if (inserted || cached.scale.red != weatherScale.red || cached.scale.green != weatherScale.green ||
-			cached.scale.blue != weatherScale.blue)
-			cached = {meshLighting(*lights, weatherScale), weatherScale};
-		lighting = &cached.lighting;
-	}
-	else
-	{
-		uncached = meshLighting(*lights, weatherScale);
-		lighting = &uncached;
-	}
-	const auto &[directional, point, ambientLight, havePoint] = *lighting;
+	const auto [directional, point, ambientLight, havePoint] =
+		meshLighting(*lights, SnowManager::drawSnapshot().cloudyLightScale);
 
 	const bool alphaTest = normalMapped ? material.get<bool>("AlphaTestEnable", false) :
 		shader.Get_Alpha_Test() != ShaderClass::ALPHATEST_DISABLE;
@@ -1164,16 +1138,6 @@ bool drawRetailMesh(MeshClass &mesh, TextureClass *diffuse, TextureClass *second
 	return drawn;
 }
 
-}
-
-void Clear_Member_Lighting()
-{
-	memberLights.clear();
-}
-
-std::size_t Member_Lighting_Count()
-{
-	return memberLights.size();
 }
 
 void prepareRetailMeshPasses()

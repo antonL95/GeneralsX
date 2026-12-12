@@ -15,8 +15,6 @@ namespace RetailFX
 {
 
 void prepareRetailMeshPasses();
-void Clear_Member_Lighting();
-std::size_t Member_Lighting_Count();
 
 inline std::optional<Effect> loadEffectFile(const char *name)
 {

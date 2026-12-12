@@ -45,6 +45,26 @@ bool Add_Skin_Stream(VertexLayoutDesc &layout)
 	return true;
 }
 
+InstanceBatches::Batch &InstanceBatches::Add_Batch(const InstanceDraw &draw)
+{
+	if (Used == Pending.size())
+		Pending.emplace_back();
+	Batch &batch = Pending[Used++];
+	batch.state = draw.state;
+	batch.mesh = *draw.mesh;
+	batch.firstIndex = draw.firstIndex;
+	batch.indexCount = draw.indexCount;
+	batch.vertexUniforms.assign(draw.vertexUniforms.begin(), draw.vertexUniforms.end());
+	batch.pixelUniforms.assign(draw.pixelUniforms.begin(), draw.pixelUniforms.end());
+	batch.vertexRecords.clear();
+	batch.pixelRecords.clear();
+	batch.vertexSize = draw.vertexInstance.size();
+	batch.pixelSize = draw.pixelInstance.size();
+	batch.skinned = draw.palette.has_value();
+	batch.members = 0;
+	return batch;
+}
+
 bool InstanceBatches::Append(const InstanceDraw &draw)
 {
 	if (!draw.mesh || !draw.mesh->vertices || !draw.mesh->indices || !draw.state.pipeline ||
@@ -57,9 +77,14 @@ bool InstanceBatches::Append(const InstanceDraw &draw)
 	}
 
 	if (draw.ordered)
-		Open.clear();
-	auto &matches = Open[draw.mesh];
-	const auto match = std::find_if(matches.begin(), matches.end(), [&](std::size_t index) {
+		++Generation;
+	auto &open = Open[draw.mesh];
+	if (open.generation != Generation)
+	{
+		open.generation = Generation;
+		open.indices.clear();
+	}
+	const auto match = std::find_if(open.indices.begin(), open.indices.end(), [&](std::size_t index) {
 		const Batch &batch = Pending[index];
 		return batch.firstIndex == draw.firstIndex && batch.indexCount == draw.indexCount &&
 			batch.skinned == draw.palette.has_value() && batch.vertexSize == draw.vertexInstance.size() &&
@@ -68,13 +93,10 @@ bool InstanceBatches::Append(const InstanceDraw &draw)
 			std::ranges::equal(batch.pixelUniforms, draw.pixelUniforms);
 	});
 	Batch *batch;
-	if (match == matches.end())
+	if (match == open.indices.end())
 	{
-		matches.push_back(Pending.size());
-		Pending.push_back({draw.state, *draw.mesh, draw.firstIndex, draw.indexCount,
-			{draw.vertexUniforms.begin(), draw.vertexUniforms.end()}, {draw.pixelUniforms.begin(), draw.pixelUniforms.end()},
-			{}, {}, draw.vertexInstance.size(), draw.pixelInstance.size(), draw.palette.has_value()});
-		batch = &Pending.back();
+		open.indices.push_back(Used);
+		batch = &Add_Batch(draw);
 	}
 	else
 	{
@@ -86,7 +108,7 @@ bool InstanceBatches::Append(const InstanceDraw &draw)
 	batch->pixelRecords.insert(batch->pixelRecords.end(), draw.pixelInstance.begin(), draw.pixelInstance.end());
 	++batch->members;
 	if (draw.ordered)
-		Open.clear();
+		++Generation;
 	++Stats.instances;
 	return true;
 }
@@ -94,7 +116,7 @@ bool InstanceBatches::Append(const InstanceDraw &draw)
 bool InstanceBatches::Flush(Device &device, const StorageBinding &palettes)
 {
 	bool success = true;
-	for (const Batch &batch : Pending)
+	for (const Batch &batch : std::span(Pending).first(Used))
 	{
 		const auto vs = Upload(device, BufferUsage::Uniform, std::as_bytes(std::span(batch.vertexUniforms)));
 		const auto ps = Upload(device, BufferUsage::Uniform, std::as_bytes(std::span(batch.pixelUniforms)));
@@ -139,8 +161,8 @@ bool InstanceBatches::Flush(Device &device, const StorageBinding &palettes)
 
 void InstanceBatches::Clear()
 {
-	Pending.clear();
-	Open.clear();
+	Used = 0;
+	++Generation;
 }
 
 }

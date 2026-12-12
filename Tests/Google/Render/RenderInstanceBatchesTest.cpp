@@ -110,6 +110,23 @@ TEST(RenderInstanceBatches, TwoEqualMembersAreOneDraw)
 	EXPECT_TRUE(Anything_Drawn(result.pixels, 2));
 }
 
+TEST(RenderInstanceBatches, ReusedStorageCarriesNoMemberIntoTheNextFlush)
+{
+	BatchScene fixture(Route::SpirvWriter);
+	fixture.scene.Begin();
+	fixture.Add(0);
+	fixture.Add(1);
+	const auto first = fixture.Finish();
+	EXPECT_TRUE(Anything_Drawn(first.pixels, 10));
+	fixture.scene.Begin();
+	fixture.Add(0);
+	const auto second = fixture.Finish();
+	EXPECT_EQ(second.counters.instances, 3u);
+	EXPECT_EQ(second.counters.draws, 2u);
+	EXPECT_TRUE(Anything_Drawn(second.pixels, 2));
+	EXPECT_FALSE(Anything_Drawn(second.pixels, 10));
+}
+
 TEST(RenderInstanceBatches, AThousandMembersAreOneDraw)
 {
 	BatchScene fixture(Route::SpirvWriter);

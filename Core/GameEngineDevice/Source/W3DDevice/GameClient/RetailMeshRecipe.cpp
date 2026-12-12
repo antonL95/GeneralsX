@@ -7,25 +7,24 @@
 
 namespace RetailFX
 {
-std::optional<RetailMeshRecipe::Stage> RetailMeshRecipe::Stage::Build(const RecipeStage &stage,
-	const RetailShader::FixedState &fixed, const MeshEffectParams &shared)
+bool RetailMeshRecipe::Stage::Rebuild(const RecipeStage &stage, const RetailShader::FixedState &fixed,
+	const MeshEffectParams &shared)
 {
-	auto program = RegisterRecipe::Build(stage.program, stage.plan, shared);
-	if (!program)
-		return std::nullopt;
+	if (!program.Reset(stage.program, stage.plan, shared))
+		return false;
 
-	Registers values = program->Shared_Registers();
-	const auto &varying = program->Member_Registers();
+	Registers values = program.Shared_Registers();
+	const auto &varying = program.Member_Registers();
 	for (unsigned reg = 0; reg < stage.layout.floatRegisters; ++reg)
 		if (varying[reg] && std::ranges::find(stage.slots, reg) == stage.slots.end())
-			return std::nullopt;
+			return false;
 	for (unsigned reg : stage.slots)
 		values.floats[reg] = {};
 
-	Stage result{std::move(*program), {stage.slots.begin(), stage.slots.end()}, {}};
+	slots.assign(stage.slots.begin(), stage.slots.end());
 	RetailShader::packRegistersInto(stage.layout, reinterpret_cast<const float (*)[4]>(values.floats.data()),
-		values.booleans.data(), fixed, result.uniforms);
-	return result;
+		values.booleans.data(), fixed, uniforms);
+	return true;
 }
 
 bool RetailMeshRecipe::Stage::Pack(const MeshEffectParams &member, std::vector<float> &record) const
@@ -45,11 +44,16 @@ bool RetailMeshRecipe::Stage::Pack(const MeshEffectParams &member, std::vector<f
 std::optional<RetailMeshRecipe> RetailMeshRecipe::Build(const RecipeStage &vertexStage, const RecipeStage &pixelStage,
 	const RetailShader::FixedState &fixed, const MeshEffectParams &shared)
 {
-	auto vertex = Stage::Build(vertexStage, {}, shared);
-	auto pixel = Stage::Build(pixelStage, fixed, shared);
-	if (!vertex || !pixel)
-		return std::nullopt;
-	return RetailMeshRecipe{std::move(*vertex), std::move(*pixel)};
+	std::optional<RetailMeshRecipe> recipe(std::in_place);
+	if (!recipe->Rebuild(vertexStage, pixelStage, fixed, shared))
+		recipe.reset();
+	return recipe;
+}
+
+bool RetailMeshRecipe::Rebuild(const RecipeStage &vertexStage, const RecipeStage &pixelStage,
+	const RetailShader::FixedState &fixed, const MeshEffectParams &shared)
+{
+	return vertex.Rebuild(vertexStage, {}, shared) && pixel.Rebuild(pixelStage, fixed, shared);
 }
 
 bool RetailMeshRecipe::Pack(const MeshEffectParams &member, std::span<std::vector<float>, 2> records) const
@@ -58,8 +62,14 @@ bool RetailMeshRecipe::Pack(const MeshEffectParams &member, std::span<std::vecto
 }
 FixedMeshRecipe::FixedMeshRecipe(const RetailShader::FixedDrawState &state, const RetailShader::UniformLayout &vertexLayout,
 	const RetailShader::UniformLayout &pixelLayout, std::span<const unsigned> slots)
-	: memberSlots(slots.begin(), slots.end())
 {
+	Rebuild(state, vertexLayout, pixelLayout, slots);
+}
+
+void FixedMeshRecipe::Rebuild(const RetailShader::FixedDrawState &state, const RetailShader::UniformLayout &vertexLayout,
+	const RetailShader::UniformLayout &pixelLayout, std::span<const unsigned> slots)
+{
+	memberSlots.assign(slots.begin(), slots.end());
 	RetailShader::Constants vertex, pixel;
 	RetailShader::fixedVertexConstants(state, vertex);
 	RetailShader::fixedPixelConstants(state, pixel);

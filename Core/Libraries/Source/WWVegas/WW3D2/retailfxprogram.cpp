@@ -902,12 +902,26 @@ bool fillRegisters(const Program &program, const ParamPlan &plan, const MeshEffe
 
 std::optional<RegisterRecipe> RegisterRecipe::Build(const Program &program, const ParamPlan &plan, const MeshEffectParams &shared)
 {
-	if (plan.bindings.size() != program.bindings.size() || plan.inputs.size() != program.inputs.size())
-		return std::nullopt;
-	RegisterRecipe recipe;
-	recipe.program = &program;
-	recipe.registerExtent = plan.registerExtent;
-	recipe.inputExtent = plan.inputExtent;
+	std::optional<RegisterRecipe> recipe(std::in_place);
+	if (!recipe->Reset(program, plan, shared))
+		recipe.reset();
+	return recipe;
+}
+
+bool RegisterRecipe::Reset(const Program &source, const ParamPlan &plan, const MeshEffectParams &shared)
+{
+	if (plan.bindings.size() != source.bindings.size() || plan.inputs.size() != source.inputs.size())
+		return false;
+	program = &source;
+	registerExtent = plan.registerExtent;
+	inputExtent = plan.inputExtent;
+	memberInstructions = 0;
+	base = {};
+	inputs = {};
+	memberRegisters.reset();
+	memberBindings.clear();
+	memberInputs.clear();
+	instructions.clear();
 	const auto prepareBindings = [&](const std::vector<Binding> &bindings, const std::vector<ParamId> &parameters,
 		Registers &base, std::vector<BindingEntry> &member, std::bitset<1024> &memberWords) {
 		std::bitset<256> covered, varying;
@@ -943,32 +957,32 @@ std::optional<RegisterRecipe> RegisterRecipe::Build(const Program &program, cons
 		return true;
 	};
 
-	std::bitset<1024> memberInputs, memberOutputs, memberTemps;
-	if (!prepareBindings(program.bindings, plan.bindings, recipe.base, recipe.memberBindings, memberOutputs) ||
-		!prepareBindings(program.inputs, plan.inputs, recipe.inputs, recipe.memberInputs, memberInputs))
-		return std::nullopt;
+	std::bitset<1024> memberInputWords, memberOutputs, memberTemps;
+	if (!prepareBindings(source.bindings, plan.bindings, base, memberBindings, memberOutputs) ||
+		!prepareBindings(source.inputs, plan.inputs, inputs, memberInputs, memberInputWords))
+		return false;
 
-	Registers sharedOutputs = recipe.base;
+	Registers sharedOutputs = base;
 	const auto boundMemberOutputs = memberOutputs;
 	bool overwritesMemberBinding = false;
 	std::array<float, 1024> temps{};
-	for (const auto &ins : program.instructions)
+	for (const auto &ins : source.instructions)
 	{
-		if (!validInstruction(program, ins))
-			return std::nullopt;
+		if (!validInstruction(source, ins))
+			return false;
 		bool dynamic = false;
 		for (unsigned j = 0; j < inputCount(ins.operation); ++j)
 		{
 			const auto [bank, offset] = ins.inputs[j];
 			if (bank == 1)
 				continue;
-			const auto &words = bank == 2 ? memberInputs : bank == 4 ? memberOutputs : memberTemps;
+			const auto &words = bank == 2 ? memberInputWords : bank == 4 ? memberOutputs : memberTemps;
 			const unsigned first = offset;
 			const unsigned end = first + (j == 0 && ins.scalar ? 1 : ins.components);
 			if (bank == 2)
-				recipe.inputExtent = std::max(recipe.inputExtent, (end + 3) / 4);
+				inputExtent = std::max(inputExtent, (end + 3) / 4);
 			if (bank == 4)
-				recipe.registerExtent = std::max(recipe.registerExtent, (end + 3) / 4);
+				registerExtent = std::max(registerExtent, (end + 3) / 4);
 			for (unsigned word = first; word < end; ++word)
 				dynamic |= words[word];
 		}
@@ -982,34 +996,34 @@ std::optional<RegisterRecipe> RegisterRecipe::Build(const Program &program, cons
 		}
 		if (dynamic)
 		{
-			recipe.instructions.push_back({&ins, std::nullopt});
-			++recipe.memberInstructions;
+			instructions.push_back({&ins, std::nullopt});
+			++memberInstructions;
 		}
 		else
 		{
 			Register result{};
-			if (!evaluateInstruction(program, ins, recipe.inputs, sharedOutputs, temps, result))
-				return std::nullopt;
+			if (!evaluateInstruction(source, ins, inputs, sharedOutputs, temps, result))
+				return false;
 			storeInstruction(ins, result, sharedOutputs, temps);
-			recipe.instructions.push_back({&ins, result});
+			instructions.push_back({&ins, result});
 		}
 	}
 	for (unsigned word = 0; word < memberOutputs.size(); ++word)
 		if (memberOutputs[word])
-			recipe.memberRegisters.set(word / 4);
-	if (!recipe.memberInstructions && !overwritesMemberBinding)
+			memberRegisters.set(word / 4);
+	if (!memberInstructions && !overwritesMemberBinding)
 	{
-		for (const auto &entry : recipe.instructions)
+		for (const auto &entry : instructions)
 		{
 			if (entry.instruction->output.bank != 4)
 				continue;
 			const auto offset = entry.instruction->output.offset;
 			for (unsigned c = 0; c < outputComponents(*entry.instruction); ++c)
-				recipe.base.floats[(offset + c) / 4][(offset + c) % 4] = (*entry.shared)[c];
+				base.floats[(offset + c) / 4][(offset + c) % 4] = (*entry.shared)[c];
 		}
-		recipe.instructions.clear();
+		instructions.clear();
 	}
-	return recipe;
+	return true;
 }
 
 Registers RegisterRecipe::Shared_Registers() const

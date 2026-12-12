@@ -167,6 +167,7 @@ class RegisterRecipe
 {
 public:
 	static std::optional<RegisterRecipe> Build(const Program &program, const ParamPlan &plan, const MeshEffectParams &shared);
+	bool Reset(const Program &source, const ParamPlan &plan, const MeshEffectParams &shared);
 	bool Pack(const MeshEffectParams &member, Registers &registers) const;
 	Registers Shared_Registers() const;
 	const std::bitset<256> &Member_Registers() const { return memberRegisters; }

@@ -2165,7 +2165,13 @@ void HLodClass::Render(RenderInfoClass & rinfo)
 	const auto previousMember = rinfo.meshMember;
 	if (rinfo.light_environment && DX8Wrapper::Native_World_Active() &&
 		(!previousMember || previousMember->source != rinfo.light_environment))
-		rinfo.meshMember = std::make_shared<RenderMeshMember>(RenderMeshMember{*rinfo.light_environment, rinfo.light_environment});
+	{
+		if (!LightingMember)
+			LightingMember = std::make_shared<RenderMeshMember>();
+		LightingMember->lighting = *rinfo.light_environment;
+		LightingMember->source = rinfo.light_environment;
+		rinfo.meshMember = LightingMember;
+	}
 
 	Animatable3DObjClass::Render(rinfo);
 

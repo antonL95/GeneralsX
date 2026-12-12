@@ -1,10 +1,10 @@
 #pragma once
 
+#include <algorithm>
 #include <cstddef>
 #include <cstdint>
 #include <deque>
 #include <functional>
-#include <unordered_map>
 #include <utility>
 #include <vector>
 
@@ -24,33 +24,65 @@ public:
 
 	Entry *Find(const Key &key)
 	{
-		const auto found = m_index.find(key);
-		if (found == m_index.end())
+		if (m_slots.empty())
 			return nullptr;
-		Entry &entry = m_entries[found->second];
+		const std::uint32_t found = m_slots[Slot(key)];
+		if (!found)
+			return nullptr;
+		Entry &entry = m_entries[found - 1];
 		++entry.members;
 		return &entry;
 	}
 
+	Entry &Recycle(const Key &key)
+	{
+		if ((m_size + 1) * 2 > m_slots.size())
+			Grow();
+		if (m_size == m_entries.size())
+			m_entries.emplace_back();
+		Entry &entry = m_entries[m_size];
+		entry.key = key;
+		entry.members = 1;
+		m_slots[Slot(key)] = static_cast<std::uint32_t>(++m_size);
+		return entry;
+	}
+
 	Entry &Insert(const Key &key, State state)
 	{
-		m_index.emplace(key, m_entries.size());
-		m_entries.push_back({key, std::move(state), 1});
-		return m_entries.back();
+		Entry &entry = Recycle(key);
+		entry.state = std::move(state);
+		return entry;
 	}
 
 	void Clear()
 	{
-		m_index.clear();
-		m_entries.clear();
+		m_size = 0;
+		std::fill(m_slots.begin(), m_slots.end(), 0u);
 	}
 
-	std::size_t Size() const { return m_entries.size(); }
+	std::size_t Size() const { return m_size; }
 	const Entry &operator[](std::size_t index) const { return m_entries[index]; }
 
 private:
+	std::size_t Slot(const Key &key) const
+	{
+		const std::size_t mask = m_slots.size() - 1;
+		std::size_t slot = static_cast<std::size_t>((static_cast<std::uint64_t>(Hash{}(key)) * 0x9E3779B97F4A7C15ull) >> 32) & mask;
+		while (m_slots[slot] && !(m_entries[m_slots[slot] - 1].key == key))
+			slot = (slot + 1) & mask;
+		return slot;
+	}
+
+	void Grow()
+	{
+		m_slots.assign(m_slots.empty() ? 64 : m_slots.size() * 2, 0u);
+		for (std::size_t index = 0; index < m_size; ++index)
+			m_slots[Slot(m_entries[index].key)] = static_cast<std::uint32_t>(index + 1);
+	}
+
 	std::deque<Entry> m_entries;
-	std::unordered_map<Key, std::size_t, Hash> m_index;
+	std::vector<std::uint32_t> m_slots;
+	std::size_t m_size = 0;
 };
 
 struct WordHash

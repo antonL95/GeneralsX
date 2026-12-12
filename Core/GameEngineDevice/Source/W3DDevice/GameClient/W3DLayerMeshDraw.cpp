@@ -607,7 +607,6 @@ void W3DLayerMeshDraw::Begin(const Render::TargetFormats &formats, unsigned fram
 {
 	Targets = formats;
 	Groups.Clear();
-	RetailFX::Clear_Member_Lighting();
 	MemberEffectRecipes.Clear();
 	MemberFixedRecipes.Clear();
 	MemberEffectDraws = MemberEffectFallbacks = MemberFixedDraws = 0;
@@ -660,9 +659,9 @@ void W3DLayerMeshDraw::End(unsigned frame)
 			"TEST skin-batch frame=%u pass=%s draws=%u runs=%u merged_draws=%u single=%u pairs=%u foreign=%u rollback_errors=%u recipes=%zu recipe_misses=%u\n",
 			frame, Reflection ? "reflection" : "main", runs.draws, runs.runs, runs.mergedDraws, runs.single, runs.pairs, runs.foreign,
 			runs.failed, Recipes.size(), RecipeMisses);
-		std::fprintf(stderr, "TEST mesh-recipes frame=%u pass=%s effect_builds=%zu effect_draws=%u effect_fallbacks=%u fixed_builds=%zu fixed_draws=%u members_lit=%zu\n",
+		std::fprintf(stderr, "TEST mesh-recipes frame=%u pass=%s effect_builds=%zu effect_draws=%u effect_fallbacks=%u fixed_builds=%zu fixed_draws=%u\n",
 			frame, Reflection ? "reflection" : "main", MemberEffectRecipes.Size(), MemberEffectDraws, MemberEffectFallbacks,
-			MemberFixedRecipes.Size(), MemberFixedDraws, RetailFX::Member_Lighting_Count());
+			MemberFixedRecipes.Size(), MemberFixedDraws);
 		if (SortedInstanceMembers)
 			std::fprintf(stderr, "TEST sorted-instances frame=%u pass=%s members=%u draws=%u\n",
 				frame, Reflection ? "reflection" : "main", SortedInstanceMembers, SortedInstanceDraws);
@@ -670,7 +669,6 @@ void W3DLayerMeshDraw::End(unsigned frame)
 			std::fprintf(stderr, "TEST skin-fallback frame=%u pass=%u reason=%s count=%u\n", frame, key.first, key.second, count);
 	}
 	SkinFallbacks.clear();
-	RetailFX::Clear_Member_Lighting();
 	SortedInstanceMembers = SortedInstanceDraws = 0;
 	RecipeMisses = 0;
 	Active = false;
@@ -1596,17 +1594,18 @@ bool W3DLayerMeshDraw::Pack_Effect_Member(const Render::StaticMesh &mesh, const 
 	{
 		const RetailFX::RecipeStage vertexStage{draw.vertex, shader.vertexPlan, shader.vertexLayout, shader.vertexSlots};
 		const RetailFX::RecipeStage pixelStage{draw.pixel, shader.pixelPlan, shader.pixelLayout, shader.pixelSlots};
-		entry = &MemberEffectRecipes.Insert(key, {RetailFX::RetailMeshRecipe::Build(vertexStage, pixelStage, shader.fixed, params)});
+		entry = &MemberEffectRecipes.Recycle(key);
+		entry->state.usable = entry->state.recipe.Rebuild(vertexStage, pixelStage, shader.fixed, params);
 	}
-	const auto &recipe = entry->state.recipe;
-	if (!recipe || !recipe->Pack(params, InstanceScratch))
+	const auto &[recipe, usable] = entry->state;
+	if (!usable || !recipe.Pack(params, InstanceScratch))
 	{
 		++MemberEffectFallbacks;
 		return false;
 	}
 	++MemberEffectDraws;
-	instance.vertexUniforms = recipe->Vertex_Uniforms();
-	instance.pixelUniforms = recipe->Pixel_Uniforms();
+	instance.vertexUniforms = recipe.Vertex_Uniforms();
+	instance.pixelUniforms = recipe.Pixel_Uniforms();
 	return true;
 }
 
@@ -2239,9 +2238,12 @@ bool W3DLayerMeshDraw::Draw_Fixed_Instance(const DX8MeshDraw &draw, unsigned ind
 		state.viewport = {float(viewport.X), float(viewport.Y), float(viewport.Width), float(viewport.Height),
 			viewport.MinZ, viewport.MaxZ};
 		state.stencilReference = stencilReference;
-		entry = &MemberFixedRecipes.Insert(key, {
-			{fixed, RetailShader::uniformLayout(*vertexInterface), RetailShader::uniformLayout(*pixelInterface), instanced.registers},
-			state, mesh, !desc.depthStencil.depthWrite || desc.depthStencil.stencilTest || desc.blend[0].enabled});
+		entry = &MemberFixedRecipes.Recycle(key);
+		entry->state.constants.Rebuild(fixed, RetailShader::uniformLayout(*vertexInterface),
+			RetailShader::uniformLayout(*pixelInterface), instanced.registers);
+		entry->state.state = state;
+		entry->state.mesh = mesh;
+		entry->state.ordered = !desc.depthStencil.depthWrite || desc.depthStencil.stencilTest || desc.blend[0].enabled;
 	}
 	else
 		Fill_Fixed_Member(draw, *this, fixed);

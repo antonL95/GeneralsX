@@ -42,6 +42,7 @@
 #include "WW3D2/proto.h"
 #include "WW3D2/w3derr.h"
 #include "WW3D2/proxy.h"
+#include <memory>
 
 
 class DistLODClass;
@@ -49,6 +50,7 @@ class HModelClass;
 class HLodDefClass;
 class HModelDefClass;
 class ProxyArrayClass;
+struct RenderMeshMember;
 
 
 
@@ -259,6 +261,8 @@ protected:
 
 	// Current LOD Bias (affects recalculation of the Value array)
 	float								LODBias;
+
+	std::shared_ptr<RenderMeshMember> LightingMember;
 };
 
 

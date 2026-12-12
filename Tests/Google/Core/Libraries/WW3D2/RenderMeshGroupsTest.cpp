@@ -76,6 +76,27 @@ TEST(RenderMeshGroups, ClearForgetsEveryGroup)
 	EXPECT_EQ(frame.table[0].members, 1u);
 }
 
+TEST(RenderMeshGroups, RecycledEntriesKeepTheirStorageAcrossFramesAndGrowth)
+{
+	Render::FirstSeenTable<std::vector<std::uint64_t>, std::vector<int>, Render::WordHash> table;
+	table.Recycle({0}).state.assign(32, 7);
+	const int *storage = table[0].state.data();
+	table.Clear();
+	for (std::uint64_t i = 0; i < 500; ++i)
+	{
+		ASSERT_EQ(table.Find({i << 40}), nullptr);
+		table.Recycle({i << 40});
+	}
+	ASSERT_EQ(table.Size(), 500u);
+	for (std::uint64_t i = 0; i < 500; ++i)
+	{
+		const auto *entry = table.Find({i << 40});
+		ASSERT_NE(entry, nullptr);
+		EXPECT_EQ(entry->key, (std::vector<std::uint64_t>{i << 40}));
+	}
+	EXPECT_EQ(table[0].state.data(), storage);
+}
+
 TEST(RenderMeshGroups, StateBlockVersionChangesOnlyWhenAValueChanges)
 {
 	Render::StateBlock block;
