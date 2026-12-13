@@ -1,24 +1,10 @@
 #pragma once
 
-#include "GameClient/AptPlayer.h"
-#include "GameClient/UiMotion.h"
+#include "GameClient/RetailButtonSet.h"
 
 #include <array>
-#include <functional>
-#include <map>
 #include <string>
 #include <string_view>
-
-struct RetailMainMenuBox
-{
-	Real left = 0.0f;
-	Real top = 0.0f;
-	Real right = 0.0f;
-	Real bottom = 0.0f;
-
-	bool valid() const { return right > left && bottom > top; }
-	bool contains(Real x, Real y) const { return x >= left && x < right && y >= top && y < bottom; }
-};
 
 struct RetailMainMenuButton
 {
@@ -29,7 +15,8 @@ struct RetailMainMenuButton
 	bool available;
 };
 
-enum class RetailMainMenuButtonState { Up, Over, Down, Disabled, Hidden };
+using RetailMainMenuBox = RetailButtonBox;
+using RetailMainMenuButtonState = RetailButtonState;
 
 class RetailMainMenuMotion
 {
@@ -55,38 +42,26 @@ public:
 		{"QuitMainMenu", "", "APT:ExitGame", "Exit Game", true},
 	}};
 
+	RetailMainMenuMotion();
+
 	void attach(AptPlayer *player);
-	void setAvailable(std::string_view path, bool available);
-	void setShown(std::string_view path, bool shown);
-	void setPointer(Real x, Real y);
-	void clearPointer();
-	void setFocus(std::string_view path);
-	void setPressed(bool pressed);
+	void setAvailable(std::string_view path, bool available) { m_buttons.setAvailable(path, available); }
+	void setShown(std::string_view path, bool shown) { m_buttons.setShown(path, shown); }
+	void setPointer(Real x, Real y) { m_buttons.setPointer(x, y); }
+	void clearPointer() { m_buttons.clearPointer(); }
+	void setFocus(std::string_view path) { m_buttons.setFocus(path); }
+	void setPressed(bool pressed) { m_buttons.setPressed(pressed); }
 	void update(const Bounds &bounds, bool closing);
 
-	std::string_view buttonAt(Real x, Real y, const Bounds &bounds) const;
+	std::string_view buttonAt(Real x, Real y, const Bounds &bounds) const { return m_buttons.buttonAt(x, y, bounds); }
 	std::string_view openColumn() const { return m_open; }
-	std::string_view hovered() const { return m_hovered; }
-	RetailMainMenuButtonState stateOf(std::string_view path) const;
+	std::string_view hovered() const { return m_buttons.hovered(); }
+	RetailMainMenuButtonState stateOf(std::string_view path) const { return m_buttons.stateOf(path); }
 
 private:
-	bool present(std::string_view path) const;
-	bool isAvailable(std::string_view path) const;
-	bool isShown(std::string_view path) const;
-	void play(std::string_view path, UiMotionEvent event, std::string_view fallbackLabel);
 	void updateColumn(const Bounds &bounds, bool closing);
-	void updateButton(const RetailMainMenuButton &button);
 
+	RetailButtonSet m_buttons;
 	AptPlayer *m_player = nullptr;
-	std::map<std::string, RetailMainMenuButtonState, std::less<>> m_states;
-	std::map<std::string, bool, std::less<>> m_available;
-	std::map<std::string, bool, std::less<>> m_shown;
 	std::string m_open;
-	std::string m_hovered;
-	std::string m_focus;
-	Real m_x = 0.0f;
-	Real m_y = 0.0f;
-	bool m_hasPointer = false;
-	bool m_pressed = false;
-	bool m_reapplyDisabled = false;
 };

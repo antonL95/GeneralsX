@@ -349,6 +349,7 @@ set(GAMEENGINE_SRC
     Include/GameClient/RetailSpellbookMotion.h
     Include/GameClient/RetailHeroBarMotion.h
     Include/GameClient/RetailOverlayMotion.h
+    Include/GameClient/RetailButtonSet.h
     Include/GameClient/RetailMainMenuMotion.h
     Include/GameClient/RetailShellFrame.h
     Include/GameClient/RetailShellFrameMotion.h
@@ -884,6 +885,7 @@ set(GAMEENGINE_SRC
     Source/GameClient/GUI/UiMotionHandlers.cpp
     Source/GameClient/GUI/UiMotionLoad.cpp
     Source/GameClient/GUI/RetailMatchScreens.cpp
+    Source/GameClient/GUI/RetailButtonSet.cpp
     Source/GameClient/GUI/RetailMainMenuMotion.cpp
     Source/GameClient/GUI/RetailShellFrame.cpp
     Source/GameClient/GUI/RetailShellFrameMotion.cpp
