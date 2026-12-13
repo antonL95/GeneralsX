@@ -5,7 +5,7 @@
 #include "GameClient/RetailOptions.h"
 
 #include "RetailHeroEditor.h"
-#include "RetailMenuPainter.h"
+#include "GameClient/RetailMenuPainter.h"
 
 #include "Common/AudioAffect.h"
 #include "Common/AudioEventRTS.h"
@@ -1219,6 +1219,7 @@ namespace
 		Bool setup = FALSE;
 		AudioHandle shellMusic = AHSV_NoSound;
 		Int homeFocus = -1;
+		Bool quitting = FALSE;
 		Bool settingsPressed = FALSE;
 		RetailMainMenuMotion mainMenu;
 		RetailButtonSet skirmishButtons{"skirmish", {
@@ -2566,6 +2567,20 @@ namespace
 		drawProfilePopupContent(menu, view);
 	}
 
+	void quitFromMainMenu(ReturnMenu &menu)
+	{
+		if (menu.quitting)
+			return;
+		menu.quitting = TRUE;
+		if (!mainMenuView(menu))
+		{
+			TheGameEngine->setQuitting(TRUE);
+			return;
+		}
+		menu.mainMenu.leave();
+		menu.shellFrame->close([] { TheGameEngine->setQuitting(TRUE); });
+	}
+
 	void drawMainMenu(ReturnMenu &menu)
 	{
 		const MainMenuView view = mainMenuView(menu);
@@ -2590,8 +2605,9 @@ namespace
 			menu.mainMenu.setFocus({});
 			menu.mainMenu.setPointer(view.stageX(mouse.x), view.stageY(mouse.y));
 		}
-		menu.mainMenu.update([&view](std::string_view path) { return view.bounds(path); },
-			menu.shellFrame->motion().isClosing());
+		if (!menu.quitting)
+			menu.mainMenu.update([&view](std::string_view path) { return view.bounds(path); },
+				menu.shellFrame->motion().isClosing());
 
 		for (const AptResolved &placement : view.player->displayList())
 		{
@@ -2622,8 +2638,9 @@ namespace
 		const Bool ownsFrame = !retailOptionsOpen();
 		if (ownsFrame)
 		{
-			menu.shellFrame->show(menu.loadPage.open ? RetailShellScreen::SaveLoad :
-				(menu.setup ? RetailShellScreen::Skirmish : RetailShellScreen::MainMenu), pageTitle);
+			if (!menu.quitting)
+				menu.shellFrame->show(menu.loadPage.open ? RetailShellScreen::SaveLoad :
+					(menu.setup ? RetailShellScreen::Skirmish : RetailShellScreen::MainMenu), pageTitle);
 			menu.shellFrame->update();
 		}
 		if (menu.shellFrame->valid())
@@ -2641,6 +2658,8 @@ namespace
 					painter.label(pageTitle, label, muted);
 			});
 		}
+		if (!ownsFrame)
+			return;
 		if (menu.loadPage.open)
 		{
 			drawShellLoad(menu.loadPage, painter);
@@ -2688,6 +2707,8 @@ namespace
 	WindowMsgHandledType menuInput(GameWindow *window, UnsignedInt message, WindowMsgData point, WindowMsgData state)
 	{
 		auto &menu = *static_cast<ReturnMenu *>(window->winGetUserData());
+		if (menu.quitting)
+			return MSG_HANDLED;
 		const Real x = (point & 0xFFFF) / menu.scene.xScale();
 		const Real y = (point >> 16) / menu.scene.yScale();
 		const Bool key = message == GWM_CHAR && (state & KEY_STATE_DOWN);
@@ -2768,7 +2789,7 @@ namespace
 		}
 		const Bool activate = message == GWM_CHAR && (state & KEY_STATE_UP) && point == KEY_ENTER;
 		if ((key && point == KEY_ESC) || (activate && menu.homeFocus == HomeExit) || (click && hit(HomeExit, exitButton)))
-			TheGameEngine->setQuitting(TRUE);
+			quitFromMainMenu(menu);
 		else if ((activate && menu.homeFocus == HomeSkirmish) || (click && hit(HomeSkirmish, skirmishButton)))
 			menu.openSetup();
 		else if ((key && point == KEY_L) || (activate && menu.homeFocus == HomeLoad) || (click && hit(HomeLoad, loadMenuButton)))
@@ -2883,6 +2904,8 @@ Bool showRetailReturnMenuPage(GameWindow *window, const char *page)
 		return FALSE;
 	auto &menu = *static_cast<ReturnMenu *>(window->winGetUserData());
 	const std::string_view name(page);
+	if (name.starts_with("options"))
+		return openRetailOptions(window, FALSE, name == "options-advanced");
 	if (!name.starts_with("skirmish"))
 		return FALSE;
 	menu.openSetup();

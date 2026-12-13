@@ -5,7 +5,7 @@
 #include "Common/AudioEventRTS.h"
 #include "Common/GameAudio.h"
 #include "GameClient/UiClock.h"
-#include "RetailMenuPainter.h"
+#include "GameClient/RetailMenuPainter.h"
 
 #include <algorithm>
 #include <string>

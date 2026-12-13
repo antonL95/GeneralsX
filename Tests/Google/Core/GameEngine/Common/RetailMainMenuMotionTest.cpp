@@ -14,6 +14,7 @@ namespace
 	constexpr Int Down = 3;
 	constexpr Int Release = 4;
 	constexpr Int Disabled = 5;
+	constexpr Int Hidden = 6;
 
 	AptPlace place(Int depth, Int character, const char *name)
 	{
@@ -40,12 +41,12 @@ namespace
 
 	AptTimeline buttonClip()
 	{
-		std::vector<AptFrame> frames(6);
+		std::vector<AptFrame> frames(7);
 		for (AptFrame &frame : frames)
 			stop(frame);
 		AptTimeline timeline = AptTimeline::fromFrames(frames, 33,
 			{{"_reveal", Reveal}, {"_over", Over}, {"_rollOut", RollOut}, {"_down", Down}, {"_release", Release},
-				{"_disabled", Disabled}});
+				{"_disabled", Disabled}, {"_hidden", Hidden}});
 		timeline.setMovieName("menu");
 		return timeline;
 	}
@@ -204,4 +205,19 @@ TEST(RetailMainMenuMotion, KeyboardFocusOpensTheColumnAndClosingAScreenClosesIt)
 
 	menu.tick(true);
 	EXPECT_TRUE(menu.motion.openColumn().empty());
+}
+
+TEST(RetailMainMenuMotion, LeavingClosesTheOpenColumnAndHidesEveryButton)
+{
+	Menu menu;
+	menu.motion.setPointer(10, 10);
+	menu.tick();
+	menu.tick();
+	ASSERT_EQ(menu.motion.openColumn(), "SoloPlayNav");
+
+	menu.motion.leave();
+	menu.player->step();
+	EXPECT_TRUE(menu.motion.openColumn().empty());
+	EXPECT_EQ(menu.frame("SoloPlayNav"), 2);
+	EXPECT_EQ(menu.motion.stateOf("SoloPlayNav/OpenButton"), RetailMainMenuButtonState::Hidden);
 }

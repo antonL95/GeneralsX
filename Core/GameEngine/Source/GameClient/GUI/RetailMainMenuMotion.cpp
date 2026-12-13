@@ -87,6 +87,20 @@ void RetailMainMenuMotion::updateColumn(const Bounds &bounds, bool closing)
 	m_buttons.reapplyDisabled();
 }
 
+void RetailMainMenuMotion::leave()
+{
+	if (!m_player)
+		return;
+	for (const RetailMainMenuButton &button : Buttons)
+		m_buttons.setShown(button.path, false);
+	m_buttons.clearPointer();
+	m_buttons.setFocus({});
+	if (!m_open.empty())
+		m_buttons.play(m_open, UiMotionEvent::Close, "_close");
+	m_open.clear();
+	m_buttons.updateStates(true);
+}
+
 void RetailMainMenuMotion::update(const Bounds &bounds, bool closing)
 {
 	if (!m_player)

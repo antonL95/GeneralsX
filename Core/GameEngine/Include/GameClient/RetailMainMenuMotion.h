@@ -52,6 +52,7 @@ public:
 	void setFocus(std::string_view path) { m_buttons.setFocus(path); }
 	void setPressed(bool pressed) { m_buttons.setPressed(pressed); }
 	void update(const Bounds &bounds, bool closing);
+	void leave();
 
 	std::string_view buttonAt(Real x, Real y, const Bounds &bounds) const { return m_buttons.buttonAt(x, y, bounds); }
 	std::string_view openColumn() const { return m_open; }

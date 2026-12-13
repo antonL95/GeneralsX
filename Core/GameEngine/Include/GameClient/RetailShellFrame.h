@@ -6,6 +6,7 @@
 #include "Lib/BaseType.h"
 
 #include <cstdint>
+#include <functional>
 #include <memory>
 
 class RetailShellFrame
@@ -20,6 +21,7 @@ public:
 	void update();
 	void open(RetailShellScreen screen, bool reshow = false);
 	void advance(UnsignedInt elapsedMs);
+	void close(std::function<void()> onClosed) { m_motion.close(std::move(onClosed)); }
 	void draw(Int width, Int height) const;
 	bool valid() const { return m_motion.hasTitlePlayer() || m_motion.hasBottomPlayer(); }
 	const RetailShellFrameMotion &motion() const { return m_motion; }

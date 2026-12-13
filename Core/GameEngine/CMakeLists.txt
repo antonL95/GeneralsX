@@ -892,7 +892,7 @@ set(GAMEENGINE_SRC
     Source/GameClient/GUI/RetailHeroProfiles.cpp
     Source/GameClient/GUI/RetailHeroEditor.cpp
     Source/GameClient/GUI/RetailHeroEditor.h
-    Source/GameClient/GUI/RetailMenuPainter.h
+    Include/GameClient/RetailMenuPainter.h
     Source/GameClient/GUI/ProcessAnimateWindow.cpp
     Source/GameClient/GUI/Shell/Shell.cpp
     Source/GameClient/GUI/Shell/ShellMenuScheme.cpp

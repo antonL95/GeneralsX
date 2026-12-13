@@ -294,12 +294,6 @@ bool AptPlayer::resolveChain(std::string_view instancePath, bool rest, std::vect
 	Node *current = m_root.get();
 	if (rest)
 		rebuildRest(*current);
-	auto childNamed = [](Node &node, std::string_view part) -> Obj * {
-		for (auto &[depth, obj] : node.display)
-			if (obj->name == part && obj->node)
-				return obj.get();
-		return nullptr;
-	};
 	for (std::string_view part : splitPath(instancePath, '/'))
 	{
 		Obj *found = childNamed(*current, part);
@@ -596,21 +590,23 @@ std::vector<AptResolved> AptPlayer::displayList(std::string_view instancePath) c
 	return snapshot(chain);
 }
 
+AptPlayer::Obj *AptPlayer::childNamed(const Node &node, std::string_view part)
+{
+	for (const auto &[depth, obj] : node.display)
+		if (obj->node && (obj->name.empty() ? "@" + std::to_string(depth) == part : obj->name == part))
+			return obj.get();
+	return nullptr;
+}
+
 Int AptPlayer::frameOf(std::string_view instancePath) const
 {
 	Node *current = m_root.get();
 	for (std::string_view part : splitPath(instancePath, '/'))
 	{
-		Node *found = nullptr;
-		for (auto &[depth, obj] : current->display)
-			if (obj->name == part && obj->node)
-			{
-				found = obj->node.get();
-				break;
-			}
+		const Obj *found = childNamed(*current, part);
 		if (!found)
 			return -1;
-		current = found;
+		current = found->node.get();
 	}
 	return current->current;
 }
@@ -620,16 +616,10 @@ bool AptPlayer::isPlaying(std::string_view instancePath) const
 	Node *current = m_root.get();
 	for (std::string_view part : splitPath(instancePath, '/'))
 	{
-		Node *found = nullptr;
-		for (auto &[depth, obj] : current->display)
-			if (obj->name == part && obj->node)
-			{
-				found = obj->node.get();
-				break;
-			}
+		const Obj *found = childNamed(*current, part);
 		if (!found)
 			return false;
-		current = found;
+		current = found->node.get();
 	}
 	return current->playing || current->pending >= 0;
 }

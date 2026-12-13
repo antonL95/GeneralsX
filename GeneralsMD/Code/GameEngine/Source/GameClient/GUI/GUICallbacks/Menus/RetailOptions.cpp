@@ -3,21 +3,25 @@
 #include "GameClient/RetailOptions.h"
 
 #include "Common/AudioAffect.h"
+#include "Common/AudioEventRTS.h"
 #include "Common/AudioSettings.h"
 #include "Common/GameAudio.h"
 #include "Common/GameLOD.h"
 #include "Common/GlobalData.h"
 #include "Common/OptionPreferences.h"
 #include "Common/RetailGraphicsOptions.h"
+#include "GameClient/AptScene.h"
 #include "GameClient/Display.h"
-#include "GameClient/DisplayString.h"
-#include "GameClient/DisplayStringManager.h"
-#include "GameClient/GameFont.h"
 #include "GameClient/GameText.h"
 #include "GameClient/GameWindowManager.h"
 #include "GameClient/Keyboard.h"
+#include "GameClient/Mouse.h"
+#include "GameClient/RetailButtonSet.h"
+#include "GameClient/RetailMenuPainter.h"
 #include "GameClient/RetailShellFrame.h"
 #include "GameClient/RetailWorldUI.h"
+#include "GameClient/UiClock.h"
+#include "GameClient/UiMotionHandlers.h"
 #include "GameClient/UiResolution.h"
 
 #include <algorithm>
@@ -28,101 +32,97 @@
 
 namespace
 {
-struct Box
-{
-	Int x;
-	Int y;
-	Int width;
-	Int height;
-
-	Bool contains(Int px, Int py) const
-	{
-		return px >= x && px < x + width && py >= y && py < y + height;
-	}
-};
-
 struct Layout
 {
 	const Real scale = std::min(TheDisplay->getWidth() / 1024.0f, TheDisplay->getHeight() / 768.0f);
-	const Int x = (Int(TheDisplay->getWidth()) - Int(1024 * scale)) / 2;
-	const Int y = (Int(TheDisplay->getHeight()) - Int(768 * scale)) / 2;
-
-	Box pixels(Box box) const
-	{
-		return {x + Int(box.x * scale), y + Int(box.y * scale), Int(box.width * scale), Int(box.height * scale)};
-	}
+	const Real x = (TheDisplay->getWidth() - 1024 * scale) / 2.0f;
+	const Real y = (TheDisplay->getHeight() - 768 * scale) / 2.0f;
 };
 
 struct Label
 {
 	const char *key;
-	const WideChar *fallback;
+	const char *fallback;
 
-	UnicodeString text() const { return TheGameText->fetchOrSubstitute(key, fallback); }
+	UnicodeString text() const { return RetailMenuPainter::localize(key, fallback); }
 };
 
-enum Page { Video, Audio, Gameplay, Controls, PageCount };
 enum Setting { Brightness, Resolution, Quality, Music, Sound, Voice, Ambient, Movie, HealthBars, Scroll, SettingCount };
 enum Widget { Slider, Toggle, Stepper };
 
-struct Row
+struct Gadget
 {
-	Page page;
 	Setting setting;
-	Label name;
 	Widget widget;
-};
-
-constexpr Label titles[] = {
-	{"GUI:VideoOptions", L"Video"}, {"GUI:AudioOptions", L"Audio"},
-	{"GUI:GameplayOptions", L"Gameplay"}, {"APT:Controls", L"Controls"}
+	const char *instance;
 };
 
 constexpr Label qualityLabels[] = {
-	{"APT:VeryLow", L"Very Low"}, {"APT:Low", L"Low"}, {"APT:Medium", L"Medium"},
-	{"APT:High", L"High"}, {"APT:UltraHigh", L"Ultra High"}, {"APT:Custom", L"Custom"}
+	{"APT:VeryLow", "Very Low"}, {"APT:Low", "Low"}, {"APT:Medium", "Medium"},
+	{"APT:High", "High"}, {"APT:UltraHigh", "Ultra High"}, {"APT:Custom", "Custom"}
 };
 static_assert(std::size(qualityLabels) == STATIC_GAME_LOD_COUNT);
 
 constexpr Label detailLabels[] = {
-	{"APT:ModelDetail", L"Model detail"}, {"APT:AnimationDetail", L"Animation detail"},
-	{"APT:VFXDetail", L"VFX detail"}, {"APT:Shadows", L"Shadows"},
-	{"APT:TerrainDetail", L"Terrain detail"}, {"APT:WaterDetail", L"Water detail"},
-	{"APT:TextureQuality", L"Texture quality"}, {"APT:ShaderDetail", L"Shader detail"},
-	{"APT:DecalDetail", L"Decal detail"}
+	{"APT:ModelDetail", "Model detail"}, {"APT:AnimationDetail", "Animation detail"},
+	{"APT:VFXDetail", "VFX detail"}, {"APT:Shadows", "Shadows"},
+	{"APT:TerrainDetail", "Terrain detail"}, {"APT:WaterDetail", "Water detail"},
+	{"APT:TextureQuality", "Texture quality"}, {"APT:ShaderDetail", "Shader detail"},
+	{"APT:DecalDetail", "Decal detail"}
 };
 static_assert(std::size(detailLabels) == RetailGraphicsOptions::Count);
 
-constexpr Row rows[] = {
-	{Video, Brightness, {"APT:Brightness", L"Brightness"}, Slider},
-	{Video, Resolution, {"APT:Resolution", L"Resolution"}, Stepper},
-	{Video, Quality, {"APT:Graphics", L"Graphics quality"}, Stepper},
-	{Audio, Music, {"APT:Music", L"Music"}, Slider},
-	{Audio, Sound, {"APT:SoundFX", L"Sound effects"}, Slider},
-	{Audio, Voice, {"APT:Voice", L"Voice"}, Slider},
-	{Audio, Ambient, {"APT:Ambient", L"Ambient"}, Slider},
-	{Audio, Movie, {"APT:Movie", L"Movie"}, Slider},
-	{Gameplay, HealthBars, {"APT:ShowAllHealthBars", L"Show all health bars"}, Toggle},
-	{Controls, Scroll, {"APT:ScrollSpeed", L"Scroll speed"}, Slider}
+constexpr const char *detailSlots[] = {
+	"@8", "@10", "@12", "ShadowSlider", "TerrainSlider", "@18", "@20", "ShaderSlider", "@24"
+};
+static_assert(std::size(detailSlots) == RetailGraphicsOptions::Count);
+constexpr const char *presetSlot = "ParentSlider1";
+
+constexpr Gadget gadgets[] = {
+	{Resolution, Stepper, "Options::Resolution"}, {Quality, Stepper, "Options::Detail"},
+	{Brightness, Slider, "Options::Brightness"}, {HealthBars, Toggle, "Options::HealthBars"},
+	{Scroll, Slider, "Options::ScrollSpeed"}, {Music, Slider, "Options::MusicVolume"},
+	{Sound, Slider, "Options::SoundFxVolume"}, {Voice, Slider, "Options::VoiceVolume"},
+	{Ambient, Slider, "Options::AmbientVolume"}, {Movie, Slider, "Options::MovieVolume"}
 };
 
-constexpr Color panelColor = 0xFF15232A;
-constexpr Color sidebarColor = 0xFF10191F;
-constexpr Color rowColor = 0xFF1D2E36;
+enum ButtonId { Cancel, Default, Accept, CancelAdvanced, DefaultAdvanced, Done, Advanced, RefreshNat, ButtonCount };
+
+struct ButtonInfo
+{
+	const char *path;
+	Label caption;
+};
+
+constexpr ButtonInfo buttonInfos[ButtonCount] = {
+	{"Buttons/Cancel", {"APT:Cancel", "Cancel"}},
+	{"Buttons/Default", {"APT:ResetToDefaults", "Reset to defaults"}},
+	{"Buttons/Accept", {"APT:Accept", "Accept"}},
+	{"Buttons/CancelAdvanced", {"APT:Cancel", "Cancel"}},
+	{"Buttons/DefaultAdvanced", {"APT:ResetToDefaults", "Reset to defaults"}},
+	{"Buttons/Done", {"APT:Done", "Done"}},
+	{"Main/FrameLeft/Advanced", {"APT:CustomSettings", "Custom settings"}},
+	{"Main/FrameRight/RefreshNAT", {"APT:RefreshNAT", "Refresh NAT"}}
+};
+
+std::vector<RetailButton> optionButtons()
+{
+	std::vector<RetailButton> buttons;
+	for (Int i = 0; i < ButtonCount; ++i)
+		buttons.push_back({buttonInfos[i].path, i != RefreshNat, true, false});
+	return buttons;
+}
+
 constexpr Color gold = 0xFFC8AE77;
 constexpr Color textColor = 0xFFF1EDE3;
 constexpr Color muted = 0xFF9EADB1;
-constexpr Box panel{132, 104, 760, 560};
-constexpr Box resetButton{160, 600, 190, 42};
-constexpr Box cancelButton{457, 600, 128, 42};
-constexpr Box acceptButton{738, 600, 140, 42};
-constexpr Box customButton{369, 391, 205, 42};
-constexpr Box presetsRow{369, 234, 497, 48};
+constexpr Color trackColor = 0xFF10191F;
 
-Box tabBox(Int page) { return {136, 196 + 54 * page, 201, 46}; }
-Box rowBox(Int row) { return {369, 234 + 52 * row, 497, 48}; }
-Box sliderBox(Box row) { return {610, row.y + 17, 201, 18}; }
-Box detailBox(Int index) { return {369 + 252 * (index / 5), 294 + 52 * (index % 5), 245, 48}; }
+struct Control
+{
+	std::string name;
+	RetailButtonBox box;
+};
 
 using Values = std::array<Int, SettingCount>;
 using Mode = std::tuple<Int, Int, Int>;
@@ -149,7 +149,6 @@ struct Options
 {
 	GameWindow *returnWindow;
 	Bool inMatch;
-	Page page = Video;
 	Setting dragging = SettingCount;
 	Int focus = 0;
 	Int pressedX = -1;
@@ -157,6 +156,8 @@ struct Options
 	Bool keyboard = FALSE;
 	Bool previewing = FALSE;
 	Bool saveFailed = FALSE;
+	Bool closing = FALSE;
+	Bool resized = FALSE;
 	Values values{};
 	Values original{};
 	std::vector<Mode> modes;
@@ -168,11 +169,29 @@ struct Options
 	const Real originalMovie = TheAudio->getMovieVolume();
 	const Real originalGamma = TheGlobalData->m_displayGamma;
 	std::shared_ptr<RetailShellFrame> shellFrame;
+	AptScene scene{"Options", AptScene::PlayerMovie{}};
+	std::unique_ptr<AptPlayer> player;
+	RetailButtonSet buttons{"options", optionButtons()};
+	uint64_t clockTick = 0;
 
 	Options(GameWindow *parent, Bool match) : returnWindow(parent), inMatch(match)
 	{
 		if (!inMatch)
 			shellFrame = RetailShellFrame::shared();
+		if (scene.valid())
+			player = scene.createPlayer();
+		if (player)
+		{
+			buttons.attach(player.get());
+			player->setScriptedHook(UiMotionHandlers::hookFor([this](std::string_view path) {
+				UiMotionState state;
+				state.selected = !path.empty();
+				state.hovered = !buttons.hovered().empty() && path == buttons.hovered();
+				return state;
+			}));
+			player->play("", "_open");
+			player->step();
+		}
 		const Mode current = currentMode();
 		modes.push_back(current);
 		if (!inMatch)
@@ -204,6 +223,7 @@ struct Options
 		originalVolumes = {TheAudio->getVolume(systemSetting(AudioAffect_Music)),
 			TheAudio->getVolume(systemSetting(AudioAffect_Sound)), TheAudio->getVolume(systemSetting(AudioAffect_Sound3D)),
 			TheAudio->getVolume(systemSetting(AudioAffect_Speech))};
+		showPage();
 	}
 
 	Bool enabled(Setting setting) const
@@ -315,6 +335,20 @@ struct Options
 				preview(setting);
 	}
 
+	void showPage()
+	{
+		if (!player)
+			return;
+		player->play("Main", advanced ? "_advanced" : "_basic");
+		player->gotoAndStop("Buttons", advanced ? "_advanced" : "_basic");
+		player->step();
+		if (!advanced)
+			for (const char *row : {"Main/FrameLeft/@48", "Main/FrameLeft/@52"})
+				player->gotoFrameAndStop(row, inMatch ? 1 : 0);
+		player->step();
+		focus = 0;
+	}
+
 	void openCustom()
 	{
 		if (!enabled(Quality))
@@ -324,7 +358,7 @@ struct Options
 			advanced = custom;
 		else
 			advanced = RetailGraphicsOptions::fromPreset(selected == STATIC_GAME_LOD_CUSTOM ? STATIC_GAME_LOD_LOW : selected);
-		focus = 0;
+		showPage();
 	}
 
 	void closeCustom(Bool done)
@@ -340,7 +374,7 @@ struct Options
 			}
 		}
 		advanced.reset();
-		focus = 0;
+		showPage();
 	}
 
 	Bool accept()
@@ -404,38 +438,35 @@ struct Options
 
 GameWindow *activeOptions = nullptr;
 
-class Painter
+RetailButtonBox toButtonBox(const AptScene::Box &box)
 {
-public:
-	explicit Painter(const Layout &layout) : m_layout(layout), m_text(TheDisplayStringManager->newDisplayString()) {}
-	~Painter() { TheDisplayStringManager->freeDisplayString(m_text); }
+	return {box.left, box.top, box.right, box.bottom};
+}
 
-	void fill(Box box, Color color) const
+RetailButtonBox buttonBounds(const Options &options, std::string_view path)
+{
+	const std::string base(path);
+	const AptScene::Box hit = options.scene.playerBounds(*options.player, base + "/@1");
+	return toButtonBox(hit.valid() ? hit : options.scene.playerBounds(*options.player, base));
+}
+
+RetailButtonBox instanceBounds(const Options &options, std::string_view instance)
+{
+	for (const AptResolved &placement : options.player->displayList())
 	{
-		box = m_layout.pixels(box);
-		TheDisplay->drawFillRect(box.x, box.y, box.width, box.height, color);
+		const std::string &path = placement.instancePath;
+		const size_t slash = path.rfind('/');
+		const std::string_view name = std::string_view(path).substr(slash == std::string::npos ? 0 : slash + 1);
+		if (name == instance)
+			return toButtonBox(options.scene.playerBounds(*options.player, path));
 	}
+	return {};
+}
 
-	void text(Box box, const UnicodeString &value, Int pixels, Color color = textColor, Bool centered = FALSE) const
-	{
-		box = m_layout.pixels(box);
-		GameFont *font = TheFontLibrary->getFontPixels("Albertus MT", std::max(1, Int(pixels * m_layout.scale)), FALSE);
-		if (!font)
-			return;
-		m_text->setFont(font);
-		m_text->setText(value);
-		Int width, height;
-		m_text->getSize(&width, &height);
-		IRegion2D clip{{box.x, box.y}, {box.x + box.width, box.y + box.height}};
-		m_text->setClipRegion(&clip);
-		m_text->draw(box.x + (centered ? std::max(0, (box.width - width) / 2) : 0),
-			box.y + (box.height - height) / 2, color, 0);
-	}
-
-private:
-	Layout m_layout;
-	DisplayString *m_text;
-};
+RetailButtonBox slotBounds(const Options &options, const char *slot)
+{
+	return toButtonBox(options.scene.playerBounds(*options.player, std::string("Main/") + slot));
+}
 
 UnicodeString rowValue(const Options &options, Setting setting)
 {
@@ -452,14 +483,6 @@ UnicodeString rowValue(const Options &options, Setting setting)
 	return value;
 }
 
-void drawButton(const Painter &p, Box box, Label label, Bool primary = FALSE, Bool focused = FALSE)
-{
-	p.fill(box, primary ? gold : rowColor);
-	if (focused)
-		p.fill({box.x, box.y, box.width, 2}, primary ? textColor : gold);
-	p.text(box, label.text(), 17, primary ? sidebarColor : textColor, TRUE);
-}
-
 UnicodeString detailValue(RetailGraphicsOptions::Control control, Int value)
 {
 	using namespace RetailGraphicsOptions;
@@ -473,81 +496,255 @@ UnicodeString detailValue(RetailGraphicsOptions::Control control, Int value)
 			[[fallthrough]];
 		case Shadows:
 			if (value == 0)
-				return Label{"GUI:Off", L"Off"}.text();
+				return Label{"GUI:Off", "Off"}.text();
 			[[fallthrough]];
 		default: return qualityLabels[value].text();
 	}
 }
 
-void drawCustom(const Painter &p, const Options &options)
+struct Canvas
 {
-	using namespace RetailGraphicsOptions;
-	p.text({369, 175, 497, 43}, Label{"APT:CustomSettings", L"Custom settings"}.text(), 26);
-	p.fill(presetsRow, rowColor);
-	p.text({383, presetsRow.y, 158, presetsRow.height}, Label{"GUI:GraphicsPreset", L"Preset"}.text(), 17);
-	for (Int i = STATIC_GAME_LOD_VERY_LOW; i <= STATIC_GAME_LOD_LAST; ++i)
+	const Layout &layout;
+	const RetailMenuPainter::Painter &painter;
+
+	AptScene::Box stage(const RetailButtonBox &box) const
 	{
-		const Box button{520 + 66 * i, 240, 64, 36};
-		if (options.advanced->preset == i)
-			p.fill(button, sidebarColor);
-		p.text(button, qualityLabels[i].text(), 14, options.advanced->preset == i ? gold : textColor, TRUE);
+		return {box.left + layout.x / layout.scale, box.top + layout.y / layout.scale,
+			box.right + layout.x / layout.scale, box.bottom + layout.y / layout.scale};
 	}
-	if (options.keyboard && options.focus == 0)
-		p.fill({presetsRow.x, presetsRow.y, 2, presetsRow.height}, gold);
-	for (Int i = 0; i < Count; ++i)
+
+	void fill(const RetailButtonBox &box, Color color) const
 	{
-		const auto control = Control(i);
-		const Box box = detailBox(i);
-		const Int value = options.advanced->values[i];
-		const Range bounds = range(control);
-		p.fill(box, rowColor);
-		if (options.keyboard && options.focus == i + 1)
-			p.fill({box.x, box.y, 2, box.height}, gold);
-		p.text({box.x + 12, box.y, 117, box.height}, detailLabels[i].text(), 15);
-		if (value > bounds.minimum)
-			p.text({box.x + 130, box.y, 19, box.height}, UnicodeString(L"‹"), 21, gold, TRUE);
-		if (value < bounds.maximum)
-			p.text({box.x + 221, box.y, 19, box.height}, UnicodeString(L"›"), 21, gold, TRUE);
-		p.text({box.x + 150, box.y, 70, box.height}, detailValue(control, value), 14, muted, TRUE);
+		RetailMenuPainter::fill(painter, stage(box), color);
+	}
+
+	void text(const UnicodeString &value, const RetailButtonBox &box, Real size, Color color, Bool centered = TRUE,
+		const char *font = "Albertus MT", Bool wrap = FALSE) const
+	{
+		painter.text(value, stage(box), size, color, font, centered, wrap);
+	}
+
+	void outline(const RetailButtonBox &box, Color color = gold) const
+	{
+		fill({box.left, box.top, box.right, box.top + 2}, color);
+		fill({box.left, box.bottom - 2, box.right, box.bottom}, color);
+		fill({box.left, box.top, box.left + 2, box.bottom}, color);
+		fill({box.right - 2, box.top, box.right, box.bottom}, color);
+	}
+
+	void stepper(const RetailButtonBox &box, const UnicodeString &value, Bool down, Bool up, Color color) const
+	{
+		if (down)
+			text(RetailMenuPainter::translated("<"), {box.left, box.top, box.left + 20, box.bottom}, 18, gold);
+		if (up)
+			text(RetailMenuPainter::translated(">"), {box.right - 20, box.top, box.right, box.bottom}, 18, gold);
+		text(value, {box.left + 20, box.top, box.right - 20, box.bottom}, 14, color);
+	}
+};
+
+std::vector<Control> focusOrder(const Options &options)
+{
+	std::vector<Control> order;
+	const auto button = [&](ButtonId id) { order.push_back({buttonInfos[id].path, buttonBounds(options, buttonInfos[id].path)}); };
+	if (options.advanced)
+	{
+		order.push_back({presetSlot, slotBounds(options, presetSlot)});
+		for (const char *slot : detailSlots)
+			order.push_back({slot, slotBounds(options, slot)});
+		button(CancelAdvanced);
+		button(DefaultAdvanced);
+		button(Done);
+		return order;
+	}
+	for (const Gadget &gadget : gadgets)
+	{
+		if (gadget.setting == Brightness && options.enabled(Quality))
+			button(Advanced);
+		if (options.enabled(gadget.setting))
+			order.push_back({gadget.instance, instanceBounds(options, gadget.instance)});
+	}
+	button(Cancel);
+	button(Default);
+	button(Accept);
+	return order;
+}
+
+const Gadget *gadgetNamed(std::string_view name)
+{
+	for (const Gadget &gadget : gadgets)
+		if (name == gadget.instance)
+			return &gadget;
+	return nullptr;
+}
+
+Int buttonNamed(std::string_view name)
+{
+	for (Int i = 0; i < ButtonCount; ++i)
+		if (name == buttonInfos[i].path)
+			return i;
+	return ButtonCount;
+}
+
+Bool isGadgetPlacement(const std::string &path)
+{
+	return path.find("Options::") != std::string::npos;
+}
+
+Bool buttonInMode(const Options &options, Int id)
+{
+	const Bool advancedButton = id == CancelAdvanced || id == DefaultAdvanced || id == Done;
+	const Bool basicButton = id == Cancel || id == Default || id == Accept || id == Advanced || id == RefreshNat;
+	return options.advanced ? advancedButton : basicButton;
+}
+
+Bool underPath(std::string_view path, std::string_view prefix)
+{
+	return path.starts_with(prefix) && (path.size() == prefix.size() || path[prefix.size()] == '/');
+}
+
+Bool isScreenPlacement(const Options &options, const std::string &path)
+{
+	for (Int i = 0; i < ButtonCount; ++i)
+		if (!buttonInMode(options, i) && underPath(path, buttonInfos[i].path))
+			return FALSE;
+	if (path.starts_with("Main") || path.starts_with("Buttons"))
+		return TRUE;
+	return options.inMatch && (path.starts_with("Title") || path.starts_with("Pattern_Shell"));
+}
+
+UnicodeString captionFor(const std::string &value)
+{
+	const std::string name = value.substr(1);
+	const std::string key = name.find(':') == std::string::npos ? "APT:" + name : name;
+	return RetailMenuPainter::localize(key.c_str(), name.c_str());
+}
+
+void drawLabels(const Options &options, const Canvas &canvas)
+{
+	for (const AptResolved &placement : options.player->displayList())
+	{
+		const std::string &path = placement.instancePath;
+		if (placement.hidden || !isScreenPlacement(options, path) || isGadgetPlacement(path))
+			continue;
+		AptScene::Text field{};
+		if (!options.scene.textOf(placement, field) || field.value.size() < 2 || field.value[0] != '$' ||
+			field.value == "$VersionNum" || field.value == "$PAGETITLE")
+			continue;
+		const std::string value = underPath(path, "Main/SubTitle") && options.advanced ? "$AdvancedSettings" : field.value;
+		const Bool unavailable = underPath(path, "Main/FrameRight") || field.value == "$EAX3" ||
+			field.value == "$HighAudioQuality";
+		canvas.text(captionFor(value), toButtonBox(field.box), field.size, unavailable ? muted : textColor,
+			field.alignment == 2, field.font.c_str(), field.box.bottom - field.box.top > field.size * 1.5f);
 	}
 }
 
-void drawRow(const Painter &p, const Options &options, const Row &row, Box box, Bool focused)
+void drawButtonCaptions(const Options &options, const Canvas &canvas)
 {
-	const Bool enabled = options.enabled(row.setting);
-	p.fill(box, rowColor);
-	if (focused)
-		p.fill({box.x, box.y, 2, box.height}, gold);
-	p.text({box.x + 16, box.y, 216, box.height}, row.name.text(), 17, enabled ? textColor : muted);
-	if (row.widget == Slider)
+	const auto color = [&](Int id, Int alpha) {
+		return options.buttons.stateOf(buttonInfos[id].path) != RetailButtonState::Disabled ?
+			GameMakeColor(179, 203, 213, alpha) : GameMakeColor(110, 122, 130, alpha);
+	};
+	for (const AptResolved &placement : options.player->displayList())
 	{
-		const Box track = sliderBox(box);
-		const Int length = (track.width - 1) * options.values[row.setting] / 100;
-		const Color handle = enabled ? gold : muted;
-		p.fill({track.x, track.y + 7, track.width, 4}, sidebarColor);
-		if (length > 0)
-			p.fill({track.x, track.y + 7, length, 4}, handle);
-		p.fill({track.x + length - 3, track.y + 1, 7, 16}, handle);
-		p.text({821, box.y, 43, box.height}, rowValue(options, row.setting), 14, muted, TRUE);
+		AptScene::Text field{};
+		const Int alpha = Int(std::clamp(placement.mul[3], 0.0f, 1.0f) * 255.0f + 0.5f);
+		if (placement.instance != "Text" || placement.hidden || alpha <= 0 || !options.scene.textOf(placement, field))
+			continue;
+		for (Int id : {Int(Cancel), Int(Default), Int(Accept), Int(CancelAdvanced), Int(DefaultAdvanced), Int(Done)})
+			if (buttonInMode(options, id) && underPath(placement.instancePath, buttonInfos[id].path))
+				canvas.text(buttonInfos[id].caption.text(), toButtonBox(field.box), field.size, color(id, alpha),
+					field.alignment == 2, field.font.c_str());
 	}
-	else if (row.widget == Toggle)
+	for (Int id : {Int(Advanced), Int(RefreshNat)})
+		if (buttonInMode(options, id))
+		{
+			const RetailButtonBox box = buttonBounds(options, buttonInfos[id].path);
+			if (box.valid())
+				canvas.text(buttonInfos[id].caption.text(), box, 14, color(id, 255));
+		}
+}
+
+void drawGadget(const Options &options, const Canvas &canvas, const Gadget &gadget)
+{
+	const RetailButtonBox box = instanceBounds(options, gadget.instance);
+	if (!box.valid())
+		return;
+	const Bool enabled = options.enabled(gadget.setting);
+	const Color color = enabled ? gold : muted;
+	if (gadget.widget == Slider)
 	{
-		p.fill({600, box.y + 14, 20, 20}, sidebarColor);
-		if (options.values[row.setting])
-			p.fill({604, box.y + 18, 12, 12}, gold);
-		p.text({630, box.y, 159, box.height}, options.values[row.setting] ?
-			Label{"GUI:On", L"On"}.text() : Label{"GUI:Off", L"Off"}.text(), 16);
+		const Real middle = (box.top + box.bottom) / 2;
+		const Real length = (box.right - box.left) * options.values[gadget.setting] / 100.0f;
+		canvas.fill({box.left, middle - 2, box.right, middle + 2}, trackColor);
+		canvas.fill({box.left, middle - 2, box.left + length, middle + 2}, color);
+		canvas.fill({box.left + length - 3, middle - 8, box.left + length + 4, middle + 8}, color);
+	}
+	else if (gadget.widget == Toggle)
+	{
+		const Real size = box.bottom - box.top;
+		canvas.fill({box.left, box.top, box.left + size, box.bottom}, trackColor);
+		canvas.outline({box.left, box.top, box.left + size, box.bottom});
+		if (options.values[gadget.setting])
+			canvas.fill({box.left + 4, box.top + 4, box.left + size - 4, box.bottom - 4}, color);
 	}
 	else
+		canvas.stepper(box, rowValue(options, gadget.setting), enabled, enabled, enabled ? textColor : muted);
+}
+
+void drawDetail(const Options &options, const Canvas &canvas, const char *slot, const Label &label,
+	const UnicodeString &value, Bool down, Bool up)
+{
+	const RetailButtonBox box = slotBounds(options, slot);
+	if (!box.valid())
+		return;
+	const Real middle = (box.top + box.bottom) / 2;
+	canvas.text(label.text(), {box.left, box.top, box.right, middle}, 15, textColor);
+	canvas.stepper({box.left, middle, box.right, box.bottom}, value, down, up, textColor);
+}
+
+void drawAdvanced(const Options &options, const Canvas &canvas)
+{
+	using namespace RetailGraphicsOptions;
+	const Int preset = options.advanced->preset;
+	drawDetail(options, canvas, presetSlot, {"GUI:GraphicsPreset", "Preset"}, qualityLabels[preset].text(),
+		preset > STATIC_GAME_LOD_VERY_LOW, preset < STATIC_GAME_LOD_LAST);
+	for (Int i = 0; i < Count; ++i)
 	{
-		p.text({617, box.y, 201, box.height}, rowValue(options, row.setting), 17, enabled ? textColor : muted, TRUE);
-		if (enabled)
-		{
-			p.text({594, box.y, 30, box.height}, UnicodeString(L"‹"), 25, gold, TRUE);
-			p.text({817, box.y, 30, box.height}, UnicodeString(L"›"), 25, gold, TRUE);
-		}
+		const auto control = RetailGraphicsOptions::Control(i);
+		const Int value = options.advanced->values[i];
+		const Range bounds = range(control);
+		drawDetail(options, canvas, detailSlots[i], detailLabels[i], detailValue(control, value),
+			value > bounds.minimum, value < bounds.maximum);
 	}
 }
+
+void updateOptions(Options &options)
+{
+	const uint64_t tick = UiClock::instance().tickCount();
+	if (tick == options.clockTick)
+		return;
+	options.clockTick = tick;
+	options.player->advance(UiClock::instance().elapsedSinceLastTick());
+	for (const AptAction &event : options.player->takeEvents())
+		if (event.kind == AptAction::Kind::Sound && !event.name.empty() && TheAudio)
+		{
+			AudioEventRTS sound(event.name.c_str());
+			TheAudio->addAudioEvent(&sound);
+		}
+}
+
+void updateButtons(Options &options, const Layout &layout)
+{
+	options.buttons.setAvailable(buttonInfos[Advanced].path, options.enabled(Quality));
+	for (Int i = 0; i < ButtonCount; ++i)
+		options.buttons.setShown(buttonInfos[i].path, buttonInMode(options, i));
+	const ICoord2D mouse = TheMouse->getMouseStatus()->pos;
+	if (!options.keyboard)
+		options.buttons.setPointer((mouse.x - layout.x) / layout.scale, (mouse.y - layout.y) / layout.scale);
+	options.buttons.update([&options](std::string_view path) { return buttonBounds(options, path); }, options.closing);
+}
+
+void destroyOptions(GameWindow *window, Bool restoreFocus);
 
 void drawOptions(GameWindow *window, WinInstanceData *)
 {
@@ -564,71 +761,58 @@ void drawOptions(GameWindow *window, WinInstanceData *)
 	TheDisplay->drawFillRect(0, 0, width, height, 0xAE060C10);
 	if (options.shellFrame)
 	{
-		options.shellFrame->show(RetailShellScreen::Options, Label{"APT:Options", L"Options"}.text());
+		options.shellFrame->show(RetailShellScreen::Options, Label{"APT:Options", "Options"}.text());
 		options.shellFrame->update();
 		if (options.shellFrame->valid())
 			options.shellFrame->draw(width, height);
 	}
-	const Painter p(Layout{});
-	p.fill(panel, panelColor);
-	p.fill({132, 145, 207, 431}, sidebarColor);
-	p.fill({132, 145, 760, 2}, gold);
-	p.text({156, 114, 690, 27}, Label{"APT:Options", L"Options"}.text(), 24);
-	for (Int i = 0; i < PageCount; ++i)
+	if (!options.player)
+		return;
+	updateOptions(options);
+	if (options.closing && !options.player->isPlaying(""))
 	{
-		Box tab = tabBox(i);
-		if (options.page == i)
-		{
-			p.fill(tab, rowColor);
-			p.fill({tab.x, tab.y, 3, tab.height}, gold);
-		}
-		p.text({tab.x + 22, tab.y, tab.width - 22, tab.height}, titles[i].text(),
-			18, options.page == i ? textColor : muted);
+		destroyOptions(window, TRUE);
+		return;
 	}
-	Int index = 0;
+	const Layout layout;
+	updateButtons(options, layout);
+	options.scene.drawPlayer(*options.player, layout.x, layout.y, layout.scale, layout.scale, 1.0f,
+		[&options](const AptResolved &placement) {
+			return isScreenPlacement(options, placement.instancePath) && !isGadgetPlacement(placement.instancePath);
+		});
+	const RetailMenuPainter::Painter painter(layout.scale, layout.scale);
+	const Canvas canvas{layout, painter};
+	drawLabels(options, canvas);
+	drawButtonCaptions(options, canvas);
 	if (options.advanced)
-	{
-		drawCustom(p, options);
-		index = RetailGraphicsOptions::Count + 1;
-	}
+		drawAdvanced(options, canvas);
 	else
 	{
-		p.text({369, 175, 497, 43}, titles[options.page].text(), 26);
-		for (const Row &row : rows)
-			if (row.page == options.page)
-			{
-				drawRow(p, options, row, rowBox(index), options.keyboard && options.focus == index);
-				++index;
-			}
-		if (options.page == Video)
+		for (const Gadget &gadget : gadgets)
+			drawGadget(options, canvas, gadget);
+		for (const char *unavailable : {"Options::EAX3", "Options::HighAudioQuality"})
 		{
-			if (options.inMatch)
-				p.text({383, 391, 473, 38}, Label{"GUI:DisplayChangeShellOnly", L"Change resolution and graphics quality from the main menu."}.text(), 15, muted);
-			else if (options.enabled(Quality))
-			{
-				drawButton(p, customButton, {"APT:CustomSettings", L"Custom settings"}, FALSE, options.keyboard && options.focus == index);
-				++index;
-			}
+			const RetailButtonBox box = instanceBounds(options, unavailable);
+			if (box.valid())
+				canvas.outline({box.left, box.top, box.left + box.bottom - box.top, box.bottom}, muted);
 		}
-		if (options.page == Audio)
-			p.text({383, 500, 473, 38}, Label{"GUI:LegacyAudioUnavailable", L"EAX3 and High Audio Quality require the original audio driver."}.text(), 15, muted);
-		if (options.saveFailed)
-			p.text({370, 535, 493, 40}, Label{"GUI:SettingsApplyFailed", L"Could not apply settings."}.text(), 16, gold);
 	}
-	p.fill({152, 579, 720, 1}, 0xFF4B5C60);
-	drawButton(p, resetButton, {"APT:ResetToDefaults", L"Reset to defaults"}, FALSE, options.keyboard && options.focus == index);
-	drawButton(p, cancelButton, {"APT:Cancel", L"Cancel"}, FALSE, options.keyboard && options.focus == index + 1);
-	drawButton(p, acceptButton, options.advanced ? Label{"APT:Done", L"Done"} : Label{"APT:Accept", L"Accept"},
-		TRUE, options.keyboard && options.focus == index + 2);
+	if (options.keyboard)
+	{
+		const std::vector<Control> order = focusOrder(options);
+		if (options.focus < Int(order.size()) && buttonNamed(order[options.focus].name) == ButtonCount)
+			canvas.outline(order[options.focus].box);
+	}
+	if (options.saveFailed)
+		canvas.text(Label{"GUI:SettingsApplyFailed", "Could not apply settings."}.text(), {112, 672, 912, 700}, 16, gold);
 }
 
-void closeOptions(GameWindow *window, Bool accepted, Bool restoreFocus)
+void destroyOptions(GameWindow *window, Bool restoreFocus)
 {
 	auto &options = *static_cast<Options *>(window->winGetUserData());
-	if (!accepted)
-		options.undoPreview();
 	GameWindow *parent = options.returnWindow;
 	const Bool inMatch = options.inMatch;
+	const Bool resized = options.resized;
 	activeOptions = nullptr;
 	TheWindowManager->winDestroy(window);
 	if (restoreFocus && parent && !(parent->winGetStatus() & WIN_STATUS_DESTROYED))
@@ -640,6 +824,23 @@ void closeOptions(GameWindow *window, Bool accepted, Bool restoreFocus)
 		}
 		TheWindowManager->winSetFocus(parent);
 	}
+	if (resized)
+		UiResolution::displayModeChanged(TheDisplay->getWidth(), TheDisplay->getHeight());
+}
+
+void closeOptions(GameWindow *window, Bool accepted)
+{
+	auto &options = *static_cast<Options *>(window->winGetUserData());
+	if (!accepted)
+		options.undoPreview();
+	if (!options.player)
+	{
+		destroyOptions(window, TRUE);
+		return;
+	}
+	options.closing = TRUE;
+	options.keyboard = FALSE;
+	options.player->play("", "_close");
 }
 
 void acceptOptions(GameWindow *window, Options &options)
@@ -649,139 +850,137 @@ void acceptOptions(GameWindow *window, Options &options)
 		options.saveFailed = TRUE;
 		return;
 	}
-	const Bool resize = options.values[Resolution] != options.original[Resolution];
-	closeOptions(window, TRUE, TRUE);
-	if (resize)
-		UiResolution::displayModeChanged(TheDisplay->getWidth(), TheDisplay->getHeight());
+	options.resized = options.values[Resolution] != options.original[Resolution];
+	closeOptions(window, TRUE);
 }
 
-void adjust(Options &options, const Row &row, Int step)
+void adjust(Options &options, const Gadget &gadget, Int step)
 {
-	if (!options.enabled(row.setting))
+	if (!options.enabled(gadget.setting))
 		return;
-	Int &value = options.values[row.setting];
-	if (row.widget == Toggle)
+	Int &value = options.values[gadget.setting];
+	if (gadget.widget == Toggle)
 		value = !value;
-	else if (row.widget == Slider)
+	else if (gadget.widget == Slider)
 		value = std::clamp(value + step, 0, 100);
 	else
 	{
-		const Int count = row.setting == Resolution ? Int(options.modes.size()) : Int(STATIC_GAME_LOD_CUSTOM);
-		if (row.setting == Quality && value == STATIC_GAME_LOD_CUSTOM)
+		const Int count = gadget.setting == Resolution ? Int(options.modes.size()) : Int(STATIC_GAME_LOD_CUSTOM);
+		if (gadget.setting == Quality && value == STATIC_GAME_LOD_CUSTOM)
 			value = step < 0 ? STATIC_GAME_LOD_LAST : STATIC_GAME_LOD_VERY_LOW;
 		else
 			value = (value + step + count) % count;
 	}
-	options.preview(row.setting);
+	options.preview(gadget.setting);
 }
 
-void dragSlider(Options &options, Setting setting, Int x)
+void dragSlider(Options &options, const Gadget &gadget, Real x)
 {
-	const Box track = sliderBox(rowBox(0));
-	const Int value = percent((x - track.x) * 100.0f / (track.width - 1));
-	if (value != options.values[setting])
+	const RetailButtonBox box = instanceBounds(options, gadget.instance);
+	if (gadget.widget == Toggle)
+		fprintf(stderr, "DBG toggle %f %f %f %f\n", box.left, box.top, box.right, box.bottom);
+	if (!box.valid())
+		return;
+	const Int value = percent((x - box.left) * 100.0f / (box.right - box.left));
+	if (value != options.values[gadget.setting])
 	{
-		options.values[setting] = value;
-		options.preview(setting);
+		options.values[gadget.setting] = value;
+		options.preview(gadget.setting);
 	}
 }
 
-void adjustDetail(Options &options, Int index, Int step)
+void adjustDetail(Options &options, std::string_view slot, Int step)
 {
 	using namespace RetailGraphicsOptions;
-	if (index == 0)
+	if (slot == presetSlot)
 	{
 		const Int preset = std::clamp(Int(options.advanced->preset) + step, 0, Int(STATIC_GAME_LOD_LAST));
 		if (preset != options.advanced->preset)
 			options.advanced = fromPreset(StaticGameLODLevel(preset));
 		return;
 	}
-	const auto control = Control(index - 1);
-	const Range bounds = range(control);
-	Int &value = options.advanced->values[control];
-	value = std::clamp(value + step, bounds.minimum, bounds.maximum);
+	for (Int i = 0; i < Count; ++i)
+		if (slot == detailSlots[i])
+		{
+			const auto control = RetailGraphicsOptions::Control(i);
+			const Range bounds = range(control);
+			Int &value = options.advanced->values[control];
+			value = std::clamp(value + step, bounds.minimum, bounds.maximum);
+		}
 }
 
-void footerAction(GameWindow *window, Options &options, Int index)
+void buttonAction(GameWindow *window, Options &options, Int id)
 {
-	switch (index)
+	switch (id)
 	{
-		case 0:
-			if (options.advanced)
-				options.advanced = RetailGraphicsOptions::fromPreset(options.advanced->preset);
-			else
-				options.reset();
-			break;
-		case 1:
-			if (options.advanced)
-				options.closeCustom(FALSE);
-			else
-				closeOptions(window, FALSE, TRUE);
-			break;
-		case 2:
-			if (options.advanced)
-				options.closeCustom(TRUE);
-			else
-				acceptOptions(window, options);
-			break;
+		case Cancel: closeOptions(window, FALSE); break;
+		case Default: options.reset(); break;
+		case Accept: acceptOptions(window, options); break;
+		case CancelAdvanced: options.closeCustom(FALSE); break;
+		case DefaultAdvanced: options.advanced = RetailGraphicsOptions::fromPreset(options.advanced->preset); break;
+		case Done: options.closeCustom(TRUE); break;
+		case Advanced: options.openCustom(); break;
 	}
 }
 
 void optionsKey(GameWindow *window, Options &options, WindowMsgData key)
 {
 	options.keyboard = TRUE;
+	options.buttons.clearPointer();
 	if (key == KEY_ESC)
 	{
-		footerAction(window, options, 1);
+		buttonAction(window, options, options.advanced ? CancelAdvanced : Cancel);
 		return;
 	}
-	if (key == KEY_TAB && !options.advanced)
-	{
-		options.page = Page((options.page + 1) % PageCount);
-		options.focus = 0;
-		return;
-	}
+	const std::vector<Control> order = focusOrder(options);
+	const Int count = Int(order.size());
+	options.focus = std::clamp(options.focus, 0, count - 1);
 	const Bool activate = key == KEY_ENTER || key == KEY_SPACE;
 	const Int step = key == KEY_LEFT ? -1 : key == KEY_RIGHT ? 1 : 0;
-	Int count = 0;
-	if (options.advanced)
-	{
-		count = RetailGraphicsOptions::Count + 1;
-		if (step && options.focus < count)
-			adjustDetail(options, options.focus, step);
-	}
-	else
-	{
-		for (const Row &row : rows)
-		{
-			if (row.page != options.page)
-				continue;
-			if (options.focus == count && (step || (activate && row.widget == Toggle)))
-				adjust(options, row, step ? step : 1);
-			++count;
-		}
-		if (options.page == Video && options.enabled(Quality))
-		{
-			if (activate && options.focus == count)
-			{
-				options.openCustom();
-				return;
-			}
-			++count;
-		}
-	}
-	if (activate && options.focus >= count)
-		footerAction(window, options, options.focus - count);
-	else if (key == KEY_DOWN || key == KEY_UP || key == KEY_TAB)
-	{
-		count += 3;
+	const std::string &name = order[options.focus].name;
+	const Int button = buttonNamed(name);
+	if (key == KEY_DOWN || key == KEY_UP || key == KEY_TAB)
 		options.focus = (options.focus + (key == KEY_UP ? -1 : 1) + count) % count;
+	else if (activate && button != ButtonCount)
+		buttonAction(window, options, button);
+	else if (const Gadget *gadget = gadgetNamed(name))
+	{
+		if (step || (activate && gadget->widget == Toggle))
+			adjust(options, *gadget, step ? step : 1);
 	}
+	else if (options.advanced && step)
+		adjustDetail(options, name, step);
+	if (!options.closing)
+	{
+		const std::vector<Control> after = focusOrder(options);
+		const Int focus = std::clamp(options.focus, 0, Int(after.size()) - 1);
+		options.buttons.setFocus(buttonNamed(after[focus].name) == ButtonCount ? std::string_view{} :
+			std::string_view(buttonInfos[buttonNamed(after[focus].name)].path));
+	}
+}
+
+Int clickedButton(const Options &options, Real x, Real y)
+{
+	const std::string_view path = options.buttons.buttonAt(x, y,
+		[&options](std::string_view p) { return buttonBounds(options, p); });
+	const Int id = buttonNamed(path);
+	if (id == ButtonCount || options.buttons.stateOf(path) == RetailButtonState::Disabled)
+		return ButtonCount;
+	return id;
+}
+
+Int stepAt(const RetailButtonBox &box, Real x, Real y)
+{
+	if (!box.contains(x, y))
+		return 0;
+	return x < box.left + 20 ? -1 : x >= box.right - 20 ? 1 : 0;
 }
 
 WindowMsgHandledType optionsInput(GameWindow *window, UnsignedInt message, WindowMsgData point, WindowMsgData state)
 {
 	auto &options = *static_cast<Options *>(window->winGetUserData());
+	if (!options.player || options.closing)
+		return MSG_HANDLED;
 	if (message == GWM_CHAR && (state & KEY_STATE_UP))
 	{
 		optionsKey(window, options, point);
@@ -789,11 +988,13 @@ WindowMsgHandledType optionsInput(GameWindow *window, UnsignedInt message, Windo
 	}
 
 	const Layout layout;
-	const Int x = Int((Short(point & 0xFFFF) - layout.x) / layout.scale);
-	const Int y = Int((Short(point >> 16) - layout.y) / layout.scale);
+	const Real x = (Short(point & 0xFFFF) - layout.x) / layout.scale;
+	const Real y = (Short(point >> 16) - layout.y) / layout.scale;
 	if (options.dragging != SettingCount && (message == GWM_MOUSE_POS || message == GWM_LEFT_DRAG || message == GWM_LEFT_UP))
 	{
-		dragSlider(options, options.dragging, x);
+		for (const Gadget &gadget : gadgets)
+			if (gadget.setting == options.dragging)
+				dragSlider(options, gadget, x);
 		if (message == GWM_LEFT_UP)
 		{
 			options.dragging = SettingCount;
@@ -805,83 +1006,56 @@ WindowMsgHandledType optionsInput(GameWindow *window, UnsignedInt message, Windo
 	if (message == GWM_LEFT_DOWN)
 	{
 		options.keyboard = FALSE;
-		options.pressedX = x;
-		options.pressedY = y;
+		options.buttons.setFocus({});
+		options.buttons.setPointer(x, y);
+		options.buttons.setPressed(true);
+		options.pressedX = Int(x);
+		options.pressedY = Int(y);
 		if (options.advanced)
 			return MSG_HANDLED;
-		Int index = 0;
-		for (const Row &row : rows)
-		{
-			if (row.page != options.page)
-				continue;
-			if (row.widget == Slider && options.enabled(row.setting) && sliderBox(rowBox(index)).contains(x, y))
+		for (const Gadget &gadget : gadgets)
+			if (gadget.widget == Slider && options.enabled(gadget.setting) &&
+				instanceBounds(options, gadget.instance).contains(x, y))
 			{
-				options.dragging = row.setting;
+				options.dragging = gadget.setting;
 				TheWindowManager->winCapture(window);
-				dragSlider(options, row.setting, x);
+				dragSlider(options, gadget, x);
 				break;
 			}
-			++index;
-		}
 	}
 	else if (message == GWM_LEFT_UP)
 	{
+		options.buttons.setPressed(false);
 		const Int pressX = options.pressedX;
 		const Int pressY = options.pressedY;
 		options.pressedX = options.pressedY = -1;
-		const auto clicked = [&](Box box) { return box.contains(pressX, pressY) && box.contains(x, y); };
-		if (clicked(resetButton))
-			footerAction(window, options, 0);
-		else if (clicked(cancelButton))
-			footerAction(window, options, 1);
-		else if (clicked(acceptButton))
-			footerAction(window, options, 2);
+		const Int button = clickedButton(options, x, y);
+		if (button != ButtonCount && buttonBounds(options, buttonInfos[button].path).contains(pressX, pressY))
+			buttonAction(window, options, button);
 		else if (options.advanced)
 		{
-			using namespace RetailGraphicsOptions;
-			for (Int i = STATIC_GAME_LOD_VERY_LOW; i <= STATIC_GAME_LOD_LAST; ++i)
-				if (clicked({520 + 66 * i, 240, 64, 36}) && options.advanced->preset != i)
-					options.advanced = fromPreset(StaticGameLODLevel(i));
-			for (Int i = 0; i < Count; ++i)
-			{
-				const Box box = detailBox(i);
-				if (clicked({box.x + 130, box.y, 19, box.height}))
-					adjustDetail(options, i + 1, -1);
-				else if (clicked({box.x + 221, box.y, 19, box.height}))
-					adjustDetail(options, i + 1, 1);
-			}
+			const auto step = [&](const char *slot) {
+				const RetailButtonBox box = slotBounds(options, slot);
+				const RetailButtonBox lower{box.left, (box.top + box.bottom) / 2, box.right, box.bottom};
+				if (const Int by = lower.contains(pressX, pressY) ? stepAt(lower, x, y) : 0)
+					adjustDetail(options, slot, by);
+			};
+			step(presetSlot);
+			for (const char *slot : detailSlots)
+				step(slot);
 		}
 		else
-		{
-			if (options.page == Video && clicked(customButton))
+			for (const Gadget &gadget : gadgets)
 			{
-				options.openCustom();
-				return MSG_HANDLED;
-			}
-			for (Int i = 0; i < PageCount; ++i)
-				if (clicked(tabBox(i)))
-				{
-					options.page = Page(i);
-					options.focus = 0;
-					return MSG_HANDLED;
-				}
-			Int index = 0;
-			for (const Row &row : rows)
-			{
-				if (row.page != options.page)
+				const RetailButtonBox box = instanceBounds(options, gadget.instance);
+				if (!box.contains(pressX, pressY) || !box.contains(x, y))
 					continue;
-				const Box box = rowBox(index++);
-				if (row.widget == Toggle && clicked(box))
-					adjust(options, row, 1);
-				else if (row.widget == Stepper)
-				{
-					if (clicked({594, box.y, 30, box.height}))
-						adjust(options, row, -1);
-					else if (clicked({817, box.y, 30, box.height}))
-						adjust(options, row, 1);
-				}
+				if (gadget.widget == Toggle)
+					adjust(options, gadget, 1);
+				else if (gadget.widget == Stepper)
+					if (const Int by = stepAt(box, x, y))
+						adjust(options, gadget, by);
 			}
-		}
 	}
 	return MSG_HANDLED;
 }
@@ -913,7 +1087,7 @@ Bool retailOptionsOpen()
 	return activeOptions != nullptr;
 }
 
-Bool openRetailOptions(GameWindow *returnWindow, Bool inMatch)
+Bool openRetailOptions(GameWindow *returnWindow, Bool inMatch, Bool advanced)
 {
 	if (activeOptions)
 		return TRUE;
@@ -923,7 +1097,10 @@ Bool openRetailOptions(GameWindow *returnWindow, Bool inMatch)
 		TheDisplay->getWidth(), TheDisplay->getHeight(), nullptr, &data);
 	if (!window)
 		return FALSE;
-	window->winSetUserData(new Options(returnWindow, inMatch));
+	auto *options = new Options(returnWindow, inMatch);
+	window->winSetUserData(options);
+	if (advanced)
+		options->openCustom();
 	window->winSetDrawFunc(drawOptions);
 	window->winSetInputFunc(optionsInput);
 	window->winSetSystemFunc(optionsSystem);
@@ -938,5 +1115,8 @@ Bool openRetailOptions(GameWindow *returnWindow, Bool inMatch)
 void closeRetailOptionsFor(GameWindow *returnWindow)
 {
 	if (activeOptions && static_cast<Options *>(activeOptions->winGetUserData())->returnWindow == returnWindow)
-		closeOptions(activeOptions, FALSE, FALSE);
+	{
+		static_cast<Options *>(activeOptions->winGetUserData())->undoPreview();
+		destroyOptions(activeOptions, FALSE);
+	}
 }

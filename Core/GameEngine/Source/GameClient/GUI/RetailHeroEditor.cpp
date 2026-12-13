@@ -1,7 +1,7 @@
 #include "PreRTS.h"
 
 #include "RetailHeroEditor.h"
-#include "RetailMenuPainter.h"
+#include "GameClient/RetailMenuPainter.h"
 
 #include "Common/PlayerTemplate.h"
 #include "Common/ThingFactory.h"

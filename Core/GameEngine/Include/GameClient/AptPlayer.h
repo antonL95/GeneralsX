@@ -68,6 +68,7 @@ private:
 	struct Obj;
 	struct Node;
 
+	static Obj *childNamed(const Node &node, std::string_view part);
 	Node *findAction(Node *node, const std::string &target) const;
 	const AptTimeline *childTimeline(const Node &node, Int character) const;
 	void rebuild(Node &node, Int upto);

@@ -192,3 +192,21 @@ TEST(AptPlayer, StallCatchesUpWithoutSkippingStop)
 	player.advance(500);
 	EXPECT_EQ(player.frameOf(""), 4);
 }
+
+TEST(AptPlayer, UnnamedSpritesAreAddressedByTheirDepthName)
+{
+	FrameBuilder child(2);
+	child.label("_off", 1);
+	child.act(0, action(AptAction::Kind::Stop)).act(1, action(AptAction::Kind::Stop));
+	const AptTimeline childTimeline = child.build();
+	FrameBuilder parent(1);
+	parent.put(0, place(4, 2, "", 0, false));
+	parent.act(0, action(AptAction::Kind::Stop));
+	const AptTimeline parentTimeline = parent.build();
+	AptPlayer player(parentTimeline, resolver({{2, &childTimeline}}));
+	player.step();
+	ASSERT_EQ(player.frameOf("@4"), 0);
+	player.gotoAndStop("@4", "_off");
+	player.step();
+	EXPECT_EQ(player.frameOf("@4"), 1);
+}
