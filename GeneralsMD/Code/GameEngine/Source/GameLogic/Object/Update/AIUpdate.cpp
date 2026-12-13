@@ -820,6 +820,10 @@ void AIUpdateInterface::setLocomotorUpgrade(Bool set)
 //=============================================================================
 void AIUpdateInterface::refreshRetailContainedLocomotor()
 {
+	const Object* container = getObject()->getContainedBy();
+	if (m_curLocomotorSet != LOCOMOTORSET_CONTAINED && container && HordeContain::get(container) && !container->getContainedBy())
+		return;
+
 	const auto* tmpl = getObject()->getTemplate();
 	if ((!tmpl->findRotWKLocomotor(LOCOMOTORSET_CONTAINED) &&
 		m_curLocomotorSet != LOCOMOTORSET_COMBO))

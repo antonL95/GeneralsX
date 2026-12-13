@@ -3075,7 +3075,24 @@ BannerCarrierUpdate::BannerCarrierUpdate(Thing* thing, const ModuleData* data) :
 BannerCarrierUpdate::~BannerCarrierUpdate() = default;
 
 void BannerCarrierUpdate::crc(Xfer* xfer) { UpdateModule::crc(xfer); }
-void BannerCarrierUpdate::xfer(Xfer* xfer) { UpdateModule::xfer(xfer); }
+void BannerCarrierUpdate::xfer(Xfer* xfer)
+{
+	XferVersion currentVersion = 2;
+	XferVersion version = currentVersion;
+	xfer->xferVersion(&version, currentVersion);
+	UpdateModule::xfer(xfer);
+	const auto& morphs = getBannerCarrierUpdateModuleData()->m_morphs;
+	Int morphIndex = -1;
+	if (m_morph && !morphs.empty())
+	{
+		const auto offset = m_morph - morphs.data();
+		if (offset >= 0 && static_cast<size_t>(offset) < morphs.size())
+			morphIndex = static_cast<Int>(offset);
+	}
+	xfer->xferInt(&morphIndex);
+	if (xfer->getXferMode() == XFER_LOAD)
+		m_morph = (morphIndex >= 0 && static_cast<size_t>(morphIndex) < morphs.size()) ? &morphs[morphIndex] : nullptr;
+}
 void BannerCarrierUpdate::loadPostProcess()
 {
 	UpdateModule::loadPostProcess();
