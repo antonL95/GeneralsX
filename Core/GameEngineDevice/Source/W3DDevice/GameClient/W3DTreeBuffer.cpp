@@ -108,7 +108,7 @@ enum
 #include "WW3D2/renderstats.h"
 #include "d3dx8tex.h"
 
-static constexpr Real TREE_CULL_PAD_CELLS = 24.0f;
+static constexpr Real TREE_CULL_PAD_CELLS = 12.0f;
 
 
 // If TEST_AND_BLEND is defined, it will do an alpha test and blend.  Otherwise just alpha test. jba. [5/30/2003]
