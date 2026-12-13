@@ -2578,25 +2578,46 @@ void BaseHeightMapRenderObjClass::renderShoreLinesSorted(CameraClass *pCamera)
 	Int lastRenderedTile=0;
 	auto *terrainScene = W3DLayerTerrainScene::Active();
 	W3DLayerTerrainScene::ScopedCamera cameraScope(terrainScene, pCamera);
-	std::vector<VertexFormatXYZNDUV2> layerVerts;
-	std::vector<std::uint16_t> layerIndices;
+	static thread_local std::vector<VertexFormatXYZNDUV2> layerVerts;
+	static thread_local std::vector<std::uint16_t> layerIndices;
+	if (terrainScene)
+	{
+		layerVerts.resize(DEFAULT_MAX_BATCH_SHORELINE_TILES * 4);
+		layerIndices.resize(DEFAULT_MAX_BATCH_SHORELINE_TILES * 6);
+	}
 
 	while (!isDone)
 	{
-		DynamicVBAccessClass vb_access(BUFFER_TYPE_DYNAMIC_DX8,dynamic_fvf_type,DEFAULT_MAX_BATCH_SHORELINE_TILES*4);
-		DynamicIBAccessClass ib_access(BUFFER_TYPE_DYNAMIC_DX8,DEFAULT_MAX_BATCH_SHORELINE_TILES*6);
+		std::optional<DynamicVBAccessClass> vb_access;
+		std::optional<DynamicIBAccessClass> ib_access;
+		if (!terrainScene)
+		{
+			vb_access.emplace(BUFFER_TYPE_DYNAMIC_DX8, dynamic_fvf_type, DEFAULT_MAX_BATCH_SHORELINE_TILES * 4);
+			ib_access.emplace(BUFFER_TYPE_DYNAMIC_DX8, DEFAULT_MAX_BATCH_SHORELINE_TILES * 6);
+		}
 
 		{
-			DynamicVBAccessClass::WriteLockClass lock(&vb_access);
-			VertexFormatXYZNDUV2 *vb= lock.Get_Formatted_Vertex_Array();
-			DynamicIBAccessClass::WriteLockClass lockib(&ib_access);
-			UnsignedShort *ib=lockib.Get_Index_Array();
+			std::optional<DynamicVBAccessClass::WriteLockClass> lock;
+			std::optional<DynamicIBAccessClass::WriteLockClass> lockib;
+			VertexFormatXYZNDUV2 *vb = nullptr;
+			UnsignedShort *ib = nullptr;
+			if (terrainScene)
+			{
+				vb = layerVerts.data();
+				ib = layerIndices.data();
+			}
+			else
+			{
+				lock.emplace(&*vb_access);
+				vb = lock->Get_Formatted_Vertex_Array();
+				lockib.emplace(&*ib_access);
+				ib = lockib->Get_Index_Array();
+			}
 			if (!ib || !vb)
-			{	DX8Wrapper::Set_DX8_Render_State(D3DRS_COLORWRITEENABLE,D3DCOLORWRITEENABLE_BLUE|D3DCOLORWRITEENABLE_GREEN|D3DCOLORWRITEENABLE_RED);
+			{
+				DX8Wrapper::Set_DX8_Render_State(D3DRS_COLORWRITEENABLE, D3DCOLORWRITEENABLE_BLUE | D3DCOLORWRITEENABLE_GREEN | D3DCOLORWRITEENABLE_RED);
 				return;
 			}
-			layerVerts.clear();
-			layerIndices.clear();
 			auto emitShoreQuad = [&](const shoreLineTileInfo &info, Bool flip) {
 				const Real u[4] = {info.t0, info.t1, info.t2, info.t3};
 				for (Int c = 0; c < 4; ++c)
@@ -2607,33 +2628,24 @@ void BaseHeightMapRenderObjClass::renderShoreLinesSorted(CameraClass *pCamera)
 					v.z = info.verts[c * 3 + 2];
 					v.u1 = u[c];
 					*vb++ = v;
-					if (terrainScene)
-						layerVerts.push_back(v);
 				}
-				UnsignedShort q[6];
 				if (flip)
 				{
-					q[0] = static_cast<UnsignedShort>(1 + vertexCount);
-					q[1] = static_cast<UnsignedShort>(3 + vertexCount);
-					q[2] = static_cast<UnsignedShort>(0 + vertexCount);
-					q[3] = static_cast<UnsignedShort>(1 + vertexCount);
-					q[4] = static_cast<UnsignedShort>(2 + vertexCount);
-					q[5] = static_cast<UnsignedShort>(3 + vertexCount);
+					ib[0] = static_cast<UnsignedShort>(1 + vertexCount);
+					ib[1] = static_cast<UnsignedShort>(3 + vertexCount);
+					ib[2] = static_cast<UnsignedShort>(0 + vertexCount);
+					ib[3] = static_cast<UnsignedShort>(1 + vertexCount);
+					ib[4] = static_cast<UnsignedShort>(2 + vertexCount);
+					ib[5] = static_cast<UnsignedShort>(3 + vertexCount);
 				}
 				else
 				{
-					q[0] = static_cast<UnsignedShort>(0 + vertexCount);
-					q[1] = static_cast<UnsignedShort>(2 + vertexCount);
-					q[2] = static_cast<UnsignedShort>(3 + vertexCount);
-					q[3] = static_cast<UnsignedShort>(0 + vertexCount);
-					q[4] = static_cast<UnsignedShort>(1 + vertexCount);
-					q[5] = static_cast<UnsignedShort>(2 + vertexCount);
-				}
-				for (Int c = 0; c < 6; ++c)
-				{
-					ib[c] = q[c];
-					if (terrainScene)
-						layerIndices.push_back(q[c]);
+					ib[0] = static_cast<UnsignedShort>(0 + vertexCount);
+					ib[1] = static_cast<UnsignedShort>(2 + vertexCount);
+					ib[2] = static_cast<UnsignedShort>(3 + vertexCount);
+					ib[3] = static_cast<UnsignedShort>(0 + vertexCount);
+					ib[4] = static_cast<UnsignedShort>(1 + vertexCount);
+					ib[5] = static_cast<UnsignedShort>(2 + vertexCount);
 				}
 				ib += 6;
 				vertexCount += 4;
@@ -2736,14 +2748,17 @@ flushVertexBuffer1:
 
 		if (indexCount > 0 && vertexCount > 0)
 		{
-			DX8Wrapper::Set_Index_Buffer(ib_access,0);
-			DX8Wrapper::Set_Vertex_Buffer(vb_access);
-			DX8Wrapper::Draw_Triangles(	0,indexCount/3, 0,	vertexCount);
 			if (terrainScene)
-				terrainScene->Submit_Shore(layerVerts.data(), static_cast<unsigned>(layerVerts.size()),
-					layerIndices.data(), static_cast<unsigned>(layerIndices.size()),
+				terrainScene->Submit_Shore(layerVerts.data(), static_cast<unsigned>(vertexCount),
+					layerIndices.data(), static_cast<unsigned>(indexCount),
 					m_destAlphaTexture, unlitShader);
-			m_numVisibleShoreLineTiles += indexCount/6;
+			else
+			{
+				DX8Wrapper::Set_Index_Buffer(*ib_access, 0);
+				DX8Wrapper::Set_Vertex_Buffer(*vb_access);
+				DX8Wrapper::Draw_Triangles(0, indexCount / 3, 0, vertexCount);
+			}
+			m_numVisibleShoreLineTiles += indexCount / 6;
 		}
 
 		vertexCount=0;
