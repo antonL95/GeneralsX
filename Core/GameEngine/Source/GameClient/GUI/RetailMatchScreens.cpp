@@ -39,7 +39,6 @@
 #include "GameClient/RetailHeroProfiles.h"
 #include "GameClient/RetailShellFrame.h"
 #include "GameClient/Shell.h"
-#include "GameClient/UiClock.h"
 #include "GameClient/UiFrame.h"
 #include "GameClient/WindowLayout.h"
 #include "GameNetwork/GameInfo.h"
@@ -1160,7 +1159,7 @@ namespace
 		AptScene scene{"LoadScreen", "#11"};
 		AptScene skirmishArt{"Skirmish", "#14"};
 		AptScene setupArt{"SkirmishOpenPlay", "#20"};
-		RetailShellFrame shellFrame;
+		std::shared_ptr<RetailShellFrame> shellFrame = RetailShellFrame::shared();
 		OwnedImage background = menuBackground();
 		OwnedImage previewFile;
 		const Image *preview = nullptr;
@@ -1273,18 +1272,6 @@ namespace
 			activeProfile = Int(profiles.size()) - 1;
 			profilePage = ProfilePage::None;
 			saveProfiles();
-		}
-
-		void syncShellFrame()
-		{
-			const RetailShellScreen desired = loadPage.open ? RetailShellScreen::SaveLoad :
-				(setup ? RetailShellScreen::Skirmish : RetailShellScreen::MainMenu);
-			if (shellFrame.motion().activeScreen() != desired)
-			{
-				const bool reshow = desired == RetailShellScreen::MainMenu &&
-					shellFrame.motion().activeScreen() != RetailShellScreen::None;
-				shellFrame.open(desired, reshow);
-			}
 		}
 
 		void openSetup()
@@ -2134,13 +2121,19 @@ namespace
 			menu.heroEditor->draw(painter);
 			return;
 		}
-		menu.syncShellFrame();
-		menu.shellFrame.advance(UiClock::instance().elapsedSinceLastTick());
 		const UnicodeString pageTitle = menu.loadPage.open ? localize("APT:LoadSavedGame", "Load Saved Game") :
 			(menu.setup ? localize("APT:Skirmish", "Skirmish") : localize("APT:MainMenu", "Main Menu"));
-		if (menu.shellFrame.valid())
+		const Bool ownsFrame = !retailOptionsOpen();
+		if (ownsFrame)
 		{
-			menu.shellFrame.draw(TheDisplay->getWidth(), TheDisplay->getHeight(), pageTitle);
+			menu.shellFrame->show(menu.loadPage.open ? RetailShellScreen::SaveLoad :
+				(menu.setup ? RetailShellScreen::Skirmish : RetailShellScreen::MainMenu), pageTitle);
+			menu.shellFrame->update();
+		}
+		if (menu.shellFrame->valid())
+		{
+			if (ownsFrame)
+				menu.shellFrame->draw(TheDisplay->getWidth(), TheDisplay->getHeight());
 		}
 		else if (!menu.loadPage.open)
 		{

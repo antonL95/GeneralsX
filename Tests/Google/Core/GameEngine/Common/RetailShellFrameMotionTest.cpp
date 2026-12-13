@@ -210,3 +210,29 @@ TEST_F(RetailShellFrameMotionTest, MissingMovieFallsBackToOpacityTween)
 	EXPECT_TRUE(closedFired);
 	EXPECT_FALSE(motion.isOpen());
 }
+
+TEST_F(RetailShellFrameMotionTest, ScreenSwitchClosesTheOldScreenBeforeOpeningTheNext)
+{
+	RetailShellFrameMotion motion;
+	EXPECT_EQ(motion.request(RetailShellScreen::MainMenu), RetailShellScreen::MainMenu);
+	motion.open(RetailShellScreen::MainMenu);
+	EXPECT_EQ(motion.request(RetailShellScreen::MainMenu), RetailShellScreen::None);
+	motion.advance(330);
+
+	EXPECT_EQ(motion.request(RetailShellScreen::Options), RetailShellScreen::None);
+	EXPECT_TRUE(motion.isClosing());
+	EXPECT_EQ(motion.activeScreen(), RetailShellScreen::MainMenu);
+	motion.advance(165);
+	EXPECT_EQ(motion.request(RetailShellScreen::Options), RetailShellScreen::None);
+	motion.advance(330);
+	EXPECT_EQ(motion.request(RetailShellScreen::Options), RetailShellScreen::Options);
+}
+
+TEST_F(RetailShellFrameMotionTest, ReturningToTheClosingScreenReopensItAtOnce)
+{
+	RetailShellFrameMotion motion;
+	motion.open(RetailShellScreen::MainMenu);
+	motion.advance(330);
+	EXPECT_EQ(motion.request(RetailShellScreen::Options), RetailShellScreen::None);
+	EXPECT_EQ(motion.request(RetailShellScreen::MainMenu), RetailShellScreen::MainMenu);
+}

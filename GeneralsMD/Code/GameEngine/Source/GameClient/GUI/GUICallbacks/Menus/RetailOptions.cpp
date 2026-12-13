@@ -18,7 +18,6 @@
 #include "GameClient/Keyboard.h"
 #include "GameClient/RetailShellFrame.h"
 #include "GameClient/RetailWorldUI.h"
-#include "GameClient/UiClock.h"
 #include "GameClient/UiResolution.h"
 
 #include <algorithm>
@@ -168,12 +167,12 @@ struct Options
 	const Real originalAmbient = TheAudio->getAmbientVolume();
 	const Real originalMovie = TheAudio->getMovieVolume();
 	const Real originalGamma = TheGlobalData->m_displayGamma;
-	RetailShellFrame shellFrame;
+	std::shared_ptr<RetailShellFrame> shellFrame;
 
 	Options(GameWindow *parent, Bool match) : returnWindow(parent), inMatch(match)
 	{
 		if (!inMatch)
-			shellFrame.open(RetailShellScreen::Options);
+			shellFrame = RetailShellFrame::shared();
 		const Mode current = currentMode();
 		modes.push_back(current);
 		if (!inMatch)
@@ -563,10 +562,12 @@ void drawOptions(GameWindow *window, WinInstanceData *)
 		options.syncResolution();
 	}
 	TheDisplay->drawFillRect(0, 0, width, height, 0xAE060C10);
-	if (!options.inMatch && options.shellFrame.valid())
+	if (options.shellFrame)
 	{
-		options.shellFrame.advance(UiClock::instance().elapsedSinceLastTick());
-		options.shellFrame.draw(width, height, Label{"APT:Options", L"Options"}.text());
+		options.shellFrame->show(RetailShellScreen::Options, Label{"APT:Options", L"Options"}.text());
+		options.shellFrame->update();
+		if (options.shellFrame->valid())
+			options.shellFrame->draw(width, height);
 	}
 	const Painter p(Layout{});
 	p.fill(panel, panelColor);
@@ -905,6 +906,11 @@ WindowMsgHandledType optionsSystem(GameWindow *window, UnsignedInt message, Wind
 	}
 	return MSG_IGNORED;
 }
+}
+
+Bool retailOptionsOpen()
+{
+	return activeOptions != nullptr;
 }
 
 Bool openRetailOptions(GameWindow *returnWindow, Bool inMatch)

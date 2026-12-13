@@ -8,6 +8,7 @@
 #include "GameClient/DisplayString.h"
 #include "GameClient/DisplayStringManager.h"
 #include "GameClient/GameFont.h"
+#include "GameClient/UiClock.h"
 
 #include <algorithm>
 #include <string>
@@ -152,9 +153,35 @@ void RetailShellFrame::open(RetailShellScreen screen, bool reshow)
 	m_motion.open(screen, reshow);
 }
 
-void RetailShellFrame::close(std::function<void()> onClosed)
+std::shared_ptr<RetailShellFrame> RetailShellFrame::shared()
 {
-	m_motion.close(std::move(onClosed));
+	static std::weak_ptr<RetailShellFrame> current;
+	std::shared_ptr<RetailShellFrame> frame = current.lock();
+	if (!frame)
+	{
+		frame = std::make_shared<RetailShellFrame>();
+		current = frame;
+	}
+	return frame;
+}
+
+void RetailShellFrame::show(RetailShellScreen screen, const UnicodeString &pageTitle)
+{
+	const RetailShellScreen previous = m_motion.activeScreen();
+	const RetailShellScreen next = m_motion.request(screen);
+	if (next != RetailShellScreen::None)
+		open(next, next == RetailShellScreen::MainMenu && previous != RetailShellScreen::None);
+	if (m_motion.activeScreen() == screen && !m_motion.isClosing())
+		m_pageTitle = pageTitle;
+}
+
+void RetailShellFrame::update()
+{
+	const uint64_t tick = UiClock::instance().tickCount();
+	if (tick == m_clockTick)
+		return;
+	m_clockTick = tick;
+	advance(UiClock::instance().elapsedSinceLastTick());
 }
 
 void RetailShellFrame::advance(UnsignedInt elapsedMs)
@@ -170,9 +197,8 @@ void RetailShellFrame::advance(UnsignedInt elapsedMs)
 	}
 }
 
-void RetailShellFrame::draw(Int width, Int height, const UnicodeString &pageTitle) const
+void RetailShellFrame::draw(Int width, Int height) const
 {
-	m_pageTitle = pageTitle;
 	const RetailShellTileLayout layout = RetailShellFrameMotion::computeLayout(width, height);
 	if (m_titleScene && m_motion.titlePlayer())
 	{

@@ -58,6 +58,7 @@ public:
 	bool isClosing() const { return m_closing; }
 	Real fallbackOpacity() const { return m_fallbackOpacity; }
 
+	RetailShellScreen request(RetailShellScreen desired);
 	void open(RetailShellScreen screen, bool reshow = false);
 	void close(std::function<void()> onClosed = {});
 	void advance(UnsignedInt elapsedMs);

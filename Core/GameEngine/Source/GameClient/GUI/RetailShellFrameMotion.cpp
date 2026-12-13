@@ -145,6 +145,17 @@ void RetailShellFrameMotion::trigger(AptPlayer *player, std::string_view screen,
 		player->play(target, fallbackLabel);
 }
 
+RetailShellScreen RetailShellFrameMotion::request(RetailShellScreen desired)
+{
+	if (desired == m_screen)
+		return m_closing || !m_open ? desired : RetailShellScreen::None;
+	if (!m_open)
+		return desired;
+	if (!m_closing)
+		close();
+	return RetailShellScreen::None;
+}
+
 void RetailShellFrameMotion::open(RetailShellScreen screen, bool reshow)
 {
 	m_screen = screen;

@@ -2,12 +2,11 @@
 
 #include "GameClient/AptScene.h"
 #include "GameClient/RetailShellFrameMotion.h"
+#include "Common/UnicodeString.h"
 #include "Lib/BaseType.h"
 
-#include <functional>
+#include <cstdint>
 #include <memory>
-
-class UnicodeString;
 
 class RetailShellFrame
 {
@@ -15,10 +14,13 @@ public:
 	RetailShellFrame();
 	~RetailShellFrame();
 
+	static std::shared_ptr<RetailShellFrame> shared();
+
+	void show(RetailShellScreen screen, const UnicodeString &pageTitle);
+	void update();
 	void open(RetailShellScreen screen, bool reshow = false);
-	void close(std::function<void()> onClosed = {});
 	void advance(UnsignedInt elapsedMs);
-	void draw(Int width, Int height, const UnicodeString &pageTitle) const;
+	void draw(Int width, Int height) const;
 	bool valid() const { return m_motion.hasTitlePlayer() || m_motion.hasBottomPlayer(); }
 	const RetailShellFrameMotion &motion() const { return m_motion; }
 
@@ -31,5 +33,6 @@ private:
 	std::unique_ptr<AptScene> m_screenScene;
 	RetailShellScreen m_titleLoadedFor = RetailShellScreen::None;
 	RetailShellFrameMotion m_motion;
-	mutable UnicodeString m_pageTitle;
+	UnicodeString m_pageTitle;
+	uint64_t m_clockTick = 0;
 };

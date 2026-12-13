@@ -445,7 +445,6 @@ namespace
 	struct ShellFrameSpecimen
 	{
 		RetailShellFrame frame;
-		UnicodeString title;
 		Bool active = FALSE;
 	};
 
@@ -463,7 +462,7 @@ namespace
 		const Int width = TheDisplay->getWidth();
 		const Int height = TheDisplay->getHeight();
 		TheDisplay->drawFillRect(0, 0, width, height, GameMakeColor(19, 29, 30, 255));
-		current.frame.draw(width, height, current.title);
+		current.frame.draw(width, height);
 	}
 
 	void createShellFrameSpecimen(const char* spec)
@@ -507,12 +506,12 @@ namespace
 			titleFallback = "Campaign";
 		}
 		ShellFrameSpecimen& current = shellFrameSpecimen();
-		current.frame.open(screen);
-		current.frame.advance(frames * 33u);
 		Bool exists = FALSE;
-		current.title = TheGameText ? TheGameText->fetch(titleKey, &exists) : UnicodeString();
+		UnicodeString title = TheGameText ? TheGameText->fetch(titleKey, &exists) : UnicodeString();
 		if (!exists)
-			current.title.translate(titleFallback);
+			title.translate(titleFallback);
+		current.frame.show(screen, title);
+		current.frame.advance(frames * 33u);
 		current.active = TRUE;
 		const Int width = TheDisplay->getWidth();
 		const Int height = TheDisplay->getHeight();
