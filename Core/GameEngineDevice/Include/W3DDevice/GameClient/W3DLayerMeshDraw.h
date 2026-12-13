@@ -178,7 +178,6 @@ private:
 		std::uint64_t viewStamp = 0;
 		std::array<float, 4> shroud{};
 		std::array<float, 4> cloud{};
-		std::array<float, 4> diffuseColor{};
 		float shadowTexel = 0.0f;
 		std::array<RetailFX::Register, 4> worldToShadow{};
 
@@ -284,6 +283,7 @@ private:
 	Render::InstanceBatches InstancePair;
 	std::map<std::weak_ptr<const StaticGeometryLifetime>,
 		std::pair<std::shared_ptr<const void>, const Render::StaticMesh *>, std::owner_less<>> FixedStaticMeshes;
+	std::uint64_t FixedSweepGeneration = 0;
 	std::vector<PairDraw> Pair;
 	std::array<std::vector<std::uint8_t>, 2> UniformScratch;
 	std::array<std::vector<float>, 2> InstanceScratch;

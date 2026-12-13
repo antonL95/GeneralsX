@@ -51,9 +51,17 @@
 #include "WW3D2/coltest.h"
 #include "WW3D2/inttest.h"
 
+#include <atomic>
+#include <cstdint>
 #include <memory>
 
-struct StaticGeometryLifetime {};
+struct StaticGeometryLifetime
+{
+	~StaticGeometryLifetime() { ExpiredGeneration.fetch_add(1, std::memory_order_relaxed); }
+	static std::uint64_t Expired_Generation() { return ExpiredGeneration.load(std::memory_order_relaxed); }
+	static void Note_Expired() { ExpiredGeneration.fetch_add(1, std::memory_order_relaxed); }
+	inline static std::atomic<std::uint64_t> ExpiredGeneration{0};
+};
 
 class AABoxClass;
 class OBBoxClass;

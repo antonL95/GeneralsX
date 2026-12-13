@@ -110,6 +110,8 @@ PackedMesh::PackedMesh() : serial(nextPackedMeshSerial.fetch_add(1)) {}
 
 PackedMesh::~PackedMesh()
 {
+	if (!skins.empty() || rigidStorage)
+		StaticGeometryLifetime::Note_Expired();
 	if (auto *observer = rigidObserver.load())
 		observer->Rigid_Released(serial);
 }

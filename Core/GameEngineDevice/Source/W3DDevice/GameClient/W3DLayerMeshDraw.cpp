@@ -613,7 +613,15 @@ W3DLayerMeshDraw::~W3DLayerMeshDraw()
 void W3DLayerMeshDraw::Begin(const Render::TargetFormats &formats, unsigned frame, bool reflection)
 {
 	Targets = formats;
-	const std::size_t expiredFixed = std::erase_if(FixedStaticMeshes, [](const auto &mesh) { return mesh.first.expired(); });
+	std::size_t expiredFixed = 0;
+	const std::uint64_t expiredGen = StaticGeometryLifetime::Expired_Generation();
+	if (FixedSweepGeneration != expiredGen)
+	{
+		expiredFixed = std::erase_if(FixedStaticMeshes, [](const auto &mesh) { return mesh.first.expired(); });
+		FixedSweepGeneration = expiredGen;
+		if (expiredFixed > 0)
+			StaticGeometryLifetime::Note_Expired();
+	}
 	if (expiredFixed > 0 || Groups.Size() > 2048 || MemberEffectRecipes.Size() > 4096)
 	{
 		Groups.Clear();
@@ -1655,13 +1663,14 @@ bool W3DLayerMeshDraw::Pack_Effect_Member(const Render::StaticMesh &mesh, const 
 	key.clear();
 	key.push_back(reinterpret_cast<std::uintptr_t>(&group));
 	key.push_back(reinterpret_cast<std::uintptr_t>(params.material));
+	for (float value : params.diffuseColor)
+		key.push_back(std::bit_cast<std::uint32_t>(value));
 	key.push_back(params.useShadows);
 
 	MemberEffectSharedState sharedState;
 	sharedState.viewStamp = ViewRegisters.stamp;
 	sharedState.shroud = params.shroud;
 	sharedState.cloud = params.cloud;
-	sharedState.diffuseColor = params.diffuseColor;
 	if (params.useShadows)
 	{
 		sharedState.shadowTexel = params.shadowTexel;

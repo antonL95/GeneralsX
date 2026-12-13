@@ -39,6 +39,10 @@ StaticMeshes::~StaticMeshes()
 
 void StaticMeshes::Begin_Frame()
 {
+	const std::uint64_t expiredGen = StaticGeometryLifetime::Expired_Generation();
+	if (SweepGeneration == expiredGen)
+		return;
+	SweepGeneration = expiredGen;
 	for (auto it = Models.begin(); it != Models.end();)
 	{
 		if (!it->first.expired())

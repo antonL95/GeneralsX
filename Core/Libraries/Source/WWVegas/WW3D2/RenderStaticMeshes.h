@@ -53,6 +53,7 @@ private:
 	Device &Layer;
 	std::map<std::weak_ptr<const StaticGeometryLifetime>, Streams, std::owner_less<>> Models;
 	std::map<std::weak_ptr<const void>, StaticMesh, std::owner_less<>> Detailed;
+	std::uint64_t SweepGeneration = 0;
 };
 
 }
