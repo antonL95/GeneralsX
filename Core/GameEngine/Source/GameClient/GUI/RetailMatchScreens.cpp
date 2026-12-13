@@ -52,6 +52,7 @@
 #include <array>
 #include <cmath>
 #include <optional>
+#include <map>
 #include <set>
 #include <string_view>
 
@@ -1083,6 +1084,7 @@ namespace
 
 	enum class MenuChoice { None, Resources, Factor, Slot, Faction, Team, Color, Hero, StartPosition, StartAt, Profile, SelectProfile, DeleteProfile };
 	enum class ProfilePage { None, Create, Stats };
+	enum class ProfilePopup { None, Change, Delete, New };
 	enum HomeLink { HomeSkirmish, HomeRematch, HomeExit, HomeSettings, HomeLoad, HomeLinkCount };
 
 	struct Choice
@@ -1134,6 +1136,26 @@ namespace
 		{"ProfileNav/DeleteProfile", "APT:DeleteProfile", "Delete profile", 2},
 		{"ProfileNav/ProfileStats", "APT:ProfileStats", "Profile stats", 3},
 	}};
+
+	struct ProfilePopupText
+	{
+		std::string_view path;
+		std::array<std::pair<std::string_view, std::string_view>, 3> states;
+	};
+
+	constexpr std::array<ProfilePopupText, 5> profilePopupTexts{{
+		{"ProfilePopup/Main/PopHeader", {{{"APT:ChangeProfilePopHeader", "Change profile"},
+			{"APT:DeleteProfilePopHeader", "Delete profile"}, {"APT:AddProfilePopHeader", "Create new"}}}},
+		{"ProfilePopup/Main/Instructions", {{{"APT:ChangeProfileInstructions", "Select a profile."},
+			{"APT:DeleteProfileInstructions", "Select the profile to delete."}, {"APT:AddProfileInstructions", "Enter a profile name."}}}},
+		{"ProfilePopup/Main/ProfileNameHeader", {{{"APT:ProfileName", "Profile name"},
+			{"APT:ProfileName", "Profile name"}, {"APT:ProfileName", "Profile name"}}}},
+		{"ProfilePopup/Main/Select", {{{"APT:Select", "Select"}, {"APT:Delete", "Delete"}, {"APT:Accept", "Accept"}}}},
+		{"ProfilePopup/Main/Cancel", {{{"APT:Cancel", "Cancel"}, {"APT:Done", "Done"}, {"APT:Cancel", "Cancel"}}}},
+	}};
+
+	constexpr std::string_view profilePopupList = "ProfilePopup/Main/Skirmish::SelectProfile";
+	constexpr std::string_view profilePopupEntry = "ProfilePopup/Main/@42/Skirmish::CreatePersonaEntry";
 
 	std::optional<AvailableGameInfo> pendingShellLoad;
 	Bool reopenShellLoad = FALSE;
@@ -1194,11 +1216,18 @@ namespace
 		RetailButtonSet skirmishButtons{"skirmish", {
 			{"lobby/MainMenu"}, {"lobby/StartGame"}, {"ProfileNav/ProfileButton"},
 			{"ProfileNav/ChangeProfile", true, false}, {"ProfileNav/NewProfile", true, false},
-			{"ProfileNav/DeleteProfile", true, false}, {"ProfileNav/ProfileStats", true, false}}};
+			{"ProfileNav/DeleteProfile", true, false}, {"ProfileNav/ProfileStats", true, false},
+			{"ProfilePopup/Main/Select", true, false}, {"ProfilePopup/Main/Cancel", true, false}}};
+		ProfilePopup popupShown = ProfilePopup::None;
+		ProfilePopup popupDrawn = ProfilePopup::Change;
+		Int popupRow = 0;
+		Int popupScroll = 0;
+		RetailButtonBox popupRows;
+		Real popupRowHeight = 1.0f;
 		Bool profileNavOpen = FALSE;
 		const AptPlayer *lobbyPlayer = nullptr;
 		const AptPlayer *captionPlayer = nullptr;
-		std::set<std::string> captionPaths;
+		std::map<std::string, std::string_view> captionPaths;
 		ICoord2D mousePosition{-1, -1};
 		Bool rulesTab = FALSE;
 		Bool sortByPlayers = FALSE;
@@ -1258,6 +1287,22 @@ namespace
 				profilePrefs.setAsciiString(profileKey(Int(i)), profiles[i]);
 			if (!profilePrefs.write())
 				profileFeedback = localize("APT:SaveFailed", "Could not save profiles");
+		}
+
+		ProfilePopup popup() const
+		{
+			if (profilePage == ProfilePage::Create)
+				return ProfilePopup::New;
+			if (choice == MenuChoice::SelectProfile)
+				return ProfilePopup::Change;
+			return choice == MenuChoice::DeleteProfile ? ProfilePopup::Delete : ProfilePopup::None;
+		}
+
+		void closePopup()
+		{
+			choice = MenuChoice::None;
+			profilePage = ProfilePage::None;
+			profileFeedback.clear();
 		}
 
 		UnicodeString profileName() const
@@ -1992,7 +2037,7 @@ namespace
 			if (menu.currentMap() && !menu.factions.empty())
 				button(p, setupPlay, localize("APT:Play", "Play"));
 		}
-		if (menu.profilePage != ProfilePage::None)
+		if (menu.profilePage != ProfilePage::None && !(movieButtons && menu.popup() == ProfilePopup::New))
 		{
 			fill(p, {0, 0, 1024, 768}, 0xA0000000);
 			fill(p, profilePanel, 0xFF182830);
@@ -2015,8 +2060,10 @@ namespace
 			if (create)
 				button(p, profileAccept, localize("APT:Accept", "Accept"));
 		}
-		p.text(menu.profileFeedback, {315, 370, 708, 399}, 15, muted);
-		if (menu.choice != MenuChoice::None && !(movieButtons && menu.choice == MenuChoice::Profile))
+		if (!(movieButtons && menu.popup() != ProfilePopup::None))
+			p.text(menu.profileFeedback, {315, 370, 708, 399}, 15, muted);
+		if (menu.choice != MenuChoice::None &&
+			!(movieButtons && (menu.choice == MenuChoice::Profile || menu.popup() != ProfilePopup::None)))
 		{
 			for (Int i = 0; i < ReturnMenu::visibleChoices && i + menu.choiceScroll < Int(menu.choices.size()); ++i)
 			{
@@ -2028,12 +2075,61 @@ namespace
 		}
 	}
 
+	void editProfileName(ReturnMenu &menu, UnsignedInt message, WindowMsgData point, Bool key)
+	{
+		if (key && point == KEY_BACKSPACE && menu.newProfile.isNotEmpty())
+			menu.newProfile.truncateBy(1);
+		else if (message == GWM_IME_CHAR && menu.newProfile.getLength() < 24 &&
+			((point >= 'A' && point <= 'Z') || (point >= 'a' && point <= 'z') ||
+			 (point >= '0' && point <= '9') || point == ' ' || point == '_' || point == '-'))
+			menu.newProfile.concat(static_cast<Char>(point));
+	}
+
+	void profilePopupInput(ReturnMenu &menu, UnsignedInt message, WindowMsgData point, Bool key, Int scroll,
+		Real x, Real y, std::string_view target)
+	{
+		const Bool click = message == GWM_LEFT_UP;
+		const ProfilePopup popup = menu.popup();
+		const Bool accept = (key && point == KEY_ENTER) || (click && target == "ProfilePopup/Main/Select");
+		if ((key && point == KEY_ESC) || (click && target == "ProfilePopup/Main/Cancel"))
+		{
+			menu.closePopup();
+			return;
+		}
+		if (popup == ProfilePopup::New)
+		{
+			if (accept)
+				menu.createProfile();
+			else
+				editProfileName(menu, message, point, key);
+			return;
+		}
+		const Int count = Int(menu.profiles.size());
+		if (accept && popup == ProfilePopup::Change)
+		{
+			menu.choose(MenuChoice::SelectProfile, menu.popupRow);
+			menu.closePopup();
+		}
+		else if (accept)
+			menu.choose(MenuChoice::DeleteProfile, menu.popupRow);
+		else if (scroll)
+			menu.popupRow += scroll;
+		else if (click && menu.popupRows.valid() && menu.popupRows.contains(x, y))
+			menu.popupRow = menu.popupScroll + Int((y - menu.popupRows.top) / menu.popupRowHeight);
+		menu.popupRow = std::clamp(menu.popupRow, 0, Int(menu.profiles.size()) - 1);
+	}
+
 	void setupInput(ReturnMenu &menu, UnsignedInt message, WindowMsgData point, Bool key, Real x, Real y,
 		std::string_view target, Bool movieButtons)
 	{
 		const Bool click = message == GWM_LEFT_UP;
 		const Int scroll = message == GWM_WHEEL_UP || (key && point == KEY_UP) ? -1 :
 			message == GWM_WHEEL_DOWN || (key && point == KEY_DOWN) ? 1 : 0;
+		if (movieButtons && menu.popup() != ProfilePopup::None)
+		{
+			profilePopupInput(menu, message, point, key, scroll, x, y, target);
+			return;
+		}
 		if (menu.profilePage != ProfilePage::None)
 		{
 			if ((key && point == KEY_ESC) || (click && profileCancel.contains(x, y)))
@@ -2045,12 +2141,8 @@ namespace
 			{
 				if ((key && point == KEY_ENTER) || (click && profileAccept.contains(x, y)))
 					menu.createProfile();
-				else if (key && point == KEY_BACKSPACE && menu.newProfile.isNotEmpty())
-					menu.newProfile.truncateBy(1);
-				else if (message == GWM_IME_CHAR && menu.newProfile.getLength() < 24 &&
-					((point >= 'A' && point <= 'Z') || (point >= 'a' && point <= 'z') ||
-					 (point >= '0' && point <= '9') || point == ' ' || point == '_' || point == '-'))
-					menu.newProfile.concat(static_cast<Char>(point));
+				else
+					editProfileName(menu, message, point, key);
 			}
 			return;
 		}
@@ -2063,7 +2155,11 @@ namespace
 				if (click && entry.choice >= 0 && target == entry.path)
 				{
 					if (entry.choice == 0 || entry.choice == 2)
+					{
 						openChoices(menu, entry.choice == 0 ? MenuChoice::SelectProfile : MenuChoice::DeleteProfile, profileBox);
+						menu.popupRow = menu.activeProfile;
+						menu.popupScroll = 0;
+					}
 					else
 						menu.choose(MenuChoice::Profile, entry.choice);
 				}
@@ -2216,11 +2312,13 @@ namespace
 	using ButtonStateOf = std::function<RetailButtonState()>;
 
 	void addCaption(ReturnMenu &menu, AptScene &scene, const std::string &path, std::string_view caption,
-		std::string_view fallback, ButtonStateOf stateOf)
+		std::string_view fallback, ButtonStateOf stateOf, Bool wrap = FALSE)
 	{
-		if (!menu.captionPaths.insert(path).second)
+		std::string_view &current = menu.captionPaths[path];
+		if (current == caption)
 			return;
-		scene.setContent(path, [&scene, caption, fallback, stateOf](const AptResolved &placement, Real x, Real y, Real scale) {
+		current = caption;
+		scene.setContent(path, [&scene, caption, fallback, stateOf, wrap](const AptResolved &placement, Real x, Real y, Real scale) {
 			const Int alpha = Int(std::clamp(placement.mul[3], 0.0f, 1.0f) * 255.0f + 0.5f);
 			AptScene::Text field{};
 			const RetailButtonState state = stateOf();
@@ -2232,7 +2330,8 @@ namespace
 			const Painter painter(scale, scale);
 			painter.text(localize(caption.data(), fallback.data()), box, field.size,
 				enabled ? GameMakeColor(179, 203, 213, alpha) : GameMakeColor(110, 122, 130, alpha),
-				field.font.c_str(), field.alignment == 2, FALSE, GameMakeColor(0, 0, 0, alpha * 230 / 255));
+				field.font.c_str(), field.alignment == 2, wrap,
+				GameMakeColor(0, 0, 0, alpha * 230 / 255));
 		});
 	}
 
@@ -2278,10 +2377,77 @@ namespace
 		}
 		buttons.setShown("ProfileNav/DeleteProfile", menu.profiles.size() > 1);
 		buttons.setShown("lobby/StartGame", menu.currentMap() && !menu.factions.empty());
+		const ProfilePopup popup = menu.popup();
+		if (popup != menu.popupShown && buttons.present("ProfilePopup"))
+		{
+			if (popup == ProfilePopup::None)
+				buttons.play("ProfilePopup", UiMotionEvent::Close, "_close");
+			else
+			{
+				if (menu.popupShown == ProfilePopup::None)
+					buttons.play("ProfilePopup", UiMotionEvent::Show, "_open");
+				view.player->gotoAndStop("ProfilePopup/Main", popup == ProfilePopup::Change ? "_change" :
+					popup == ProfilePopup::Delete ? "_delete" : "_new");
+				menu.popupDrawn = popup;
+				buttons.reapplyDisabled();
+			}
+			menu.popupShown = popup;
+		}
+		buttons.setAvailable("ProfilePopup/Main/Select", popup == ProfilePopup::New ? menu.newProfile.isNotEmpty() :
+			popup != ProfilePopup::Delete || menu.profiles.size() > 1);
 		const ICoord2D mouse = TheMouse->getMouseStatus()->pos;
+		const auto bounds = [&view](std::string_view path) { return view.bounds(path); };
 		buttons.setPointer(view.stageX(mouse.x), view.stageY(mouse.y));
-		buttons.update([&view](std::string_view path) { return view.bounds(path); },
-			menu.shellFrame->motion().isClosing());
+		if (popup != ProfilePopup::None &&
+			!underPath(buttons.buttonAt(view.stageX(mouse.x), view.stageY(mouse.y), bounds), "ProfilePopup"))
+			buttons.clearPointer();
+		buttons.update(bounds, menu.shellFrame->motion().isClosing());
+	}
+
+	Bool isProfilePopupShade(std::string_view path)
+	{
+		return underPath(path, "ProfilePopup/@3");
+	}
+
+	void drawProfilePopupContent(ReturnMenu &menu, const MainMenuView &view)
+	{
+		if (menu.popupShown == ProfilePopup::None)
+			return;
+		const Bool create = menu.popupShown == ProfilePopup::New;
+		AptScene::Box list = view.scene->playerBounds(*view.player,
+			std::string(create ? profilePopupEntry : profilePopupList));
+		AptScene::Text header{};
+		for (const AptResolved &placement : view.player->displayList())
+			if (placement.instancePath == "ProfilePopup/Main/ProfileNameHeader")
+				view.scene->textOf(placement, header);
+		if (!list.valid() || !header.box.valid())
+			return;
+		if (!create)
+			list.top = std::max(list.top, header.box.bottom);
+		const Painter painter(view.scale, view.scale);
+		const Real left = view.x / view.scale;
+		const Real top = view.y / view.scale;
+		const Real row = header.box.bottom - header.box.top;
+		const Box area{list.left + left, list.top + top, list.right + left, list.bottom + top};
+		menu.popupRows = {list.left, list.top, list.right, list.bottom};
+		menu.popupRowHeight = row;
+		fill(painter, area, 0xE908151D);
+		if (create)
+		{
+			painter.text(translated(menu.newProfile.str()), area, 16, white, "Albertus MT", TRUE);
+			painter.text(menu.profileFeedback, {area.left, area.bottom, area.right, area.bottom + row * 2}, 15, muted);
+			return;
+		}
+		const Int visible = std::max(1, Int((list.bottom - list.top) / row));
+		menu.popupScroll = std::clamp(menu.popupScroll, std::max(0, menu.popupRow - visible + 1), menu.popupRow);
+		for (Int i = 0; i < visible && menu.popupScroll + i < Int(menu.profiles.size()); ++i)
+		{
+			const Int index = menu.popupScroll + i;
+			const Box line{area.left, area.top + i * row, area.right, area.top + (i + 1) * row};
+			if (index == menu.popupRow)
+				fill(painter, line, 0x804A6A7A);
+			painter.text(translated(menu.profiles[index].str()), line, 16, white, "Albertus MT", FALSE);
+		}
 	}
 
 	void drawSkirmishButtons(ReturnMenu &menu)
@@ -2300,10 +2466,35 @@ namespace
 					addCaption(menu, *view.scene, placement.instancePath, entry.caption, entry.fallback,
 						[&menu, path = entry.path] { return menu.skirmishButtons.stateOf(path); });
 		}
+		const size_t popupState = size_t(menu.popupDrawn) - 1;
+		for (const AptResolved &placement : view.player->displayList())
+			for (const ProfilePopupText &entry : profilePopupTexts)
+			{
+				const Bool field = placement.instancePath == entry.path;
+				if (!field && !(placement.instance == "Text" && underPath(placement.instancePath, entry.path)))
+					continue;
+				addCaption(menu, *view.scene, placement.instancePath, entry.states[popupState].first,
+					entry.states[popupState].second,
+					[&menu, path = entry.path] { return menu.skirmishButtons.stateOf(path); },
+					entry.path == "ProfilePopup/Main/Instructions");
+			}
+		const Bool popupVisible = menu.popupShown != ProfilePopup::None || view.player->isPlaying("ProfilePopup");
 		view.scene->drawPlayer(*view.player, view.x, view.y, view.scale, view.scale, 1.0f,
 			[](const AptResolved &placement) {
 				return underPath(placement.instancePath, "lobby") || underPath(placement.instancePath, "ProfileNav");
 			});
+		if (!popupVisible)
+			return;
+		view.scene->drawPlayer(*view.player, 0.0f, 0.0f, TheDisplay->getWidth() / 1024.0f,
+			TheDisplay->getHeight() / 768.0f, 1.0f,
+			[](const AptResolved &placement) { return isProfilePopupShade(placement.instancePath); });
+		view.scene->drawPlayer(*view.player, view.x, view.y, view.scale, view.scale, 1.0f,
+			[](const AptResolved &placement) {
+				const std::string &path = placement.instancePath;
+				return underPath(path, "ProfilePopup") && !isProfilePopupShade(path) &&
+					!underPath(path, profilePopupList) && !underPath(path, profilePopupEntry);
+			});
+		drawProfilePopupContent(menu, view);
 	}
 
 	void drawMainMenu(ReturnMenu &menu)
@@ -2342,10 +2533,6 @@ namespace
 					addCaption(menu, *view.scene, placement.instancePath, button.caption, button.fallback,
 						[&menu, path = button.path] { return menu.mainMenu.stateOf(path); });
 		}
-		static int dbg = 0;
-		if (++dbg <= 8)
-			for (const AptResolved &p : view.player->displayList())
-				std::fprintf(stderr, "UI test: DBG %d %s ch=%d hid=%d a=%f\n", dbg, p.instancePath.c_str(), p.character, int(p.hidden), double(p.mul[3]));
 		view.scene->drawPlayer(*view.player, view.x, view.y, view.scale, view.scale, 1.0f,
 			[](const AptResolved &placement) { return isColumnPlacement(placement.instancePath); });
 	}
@@ -2625,10 +2812,17 @@ Bool showRetailReturnMenuPage(GameWindow *window, const char *page)
 	if (!window || window->winGetDrawFunc() != drawReturnMenu)
 		return FALSE;
 	auto &menu = *static_cast<ReturnMenu *>(window->winGetUserData());
-	if (std::string_view(page) == "skirmish")
-		menu.openSetup();
-	else
+	const std::string_view name(page);
+	if (!name.starts_with("skirmish"))
 		return FALSE;
+	menu.openSetup();
+	if (name == "skirmish-change" || name == "skirmish-delete")
+		openChoices(menu, name == "skirmish-change" ? MenuChoice::SelectProfile : MenuChoice::DeleteProfile, profileBox);
+	else if (name == "skirmish-new")
+	{
+		menu.profilePage = ProfilePage::Create;
+		menu.newProfile.clear();
+	}
 	return TRUE;
 }
 
