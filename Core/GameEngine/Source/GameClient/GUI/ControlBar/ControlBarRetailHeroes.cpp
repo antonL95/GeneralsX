@@ -3,9 +3,12 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <memory>
 #include <string>
 #include <vector>
 
+#include "Common/AudioEventRTS.h"
+#include "Common/GameAudio.h"
 #include "Common/GameCommon.h"
 #include "Common/MessageStream.h"
 #include "Common/NameKeyGenerator.h"
@@ -29,7 +32,9 @@
 #include "GameClient/RetailWorldUI.h"
 #include "GameClient/Mouse.h"
 #include "GameClient/RetailHudExtras.h"
+#include "GameClient/RetailHeroBarMotion.h"
 #include "GameClient/RetailHudSettings.h"
+#include "GameClient/UiClock.h"
 #include "GameClient/UiHudRules.h"
 #include "GameClient/UiScale.h"
 #include "GameClient/View.h"
@@ -93,6 +98,7 @@ struct HeroMemory
 	Bool alive = FALSE;
 	UnsignedInt levelUpStart = 0;
 	Bool levelUp = FALSE;
+	Bool levelUpPulse = FALSE;
 	Bool lifecycleAnnouncements = FALSE;
 };
 
@@ -117,6 +123,33 @@ struct BarState
 };
 
 BarState s_bar;
+
+struct HeroBarPlayerHost
+{
+	std::unique_ptr<AptScene> scene;
+	std::unique_ptr<AptPlayer> player;
+	RetailHeroBarMotion motion;
+	uint64_t lastClockTick = 0;
+
+	Bool active() const
+	{
+		return scene && scene->valid() && player != nullptr;
+	}
+};
+
+HeroBarPlayerHost s_heroPlayer;
+
+Bool isHeroBarPlacement(const AptResolved &placement)
+{
+	if (placement.movie == "palantirexport")
+		return FALSE;
+	if (placement.instancePath.find("/~Enabled/") != std::string::npos
+		|| placement.instancePath.find("/~Disabled/") != std::string::npos
+		|| placement.instancePath.find("/HealthBar/") != std::string::npos
+		|| placement.instancePath.find("/RankProgress/") != std::string::npos)
+		return FALSE;
+	return TRUE;
+}
 
 Real uiScale()
 {
@@ -351,6 +384,7 @@ void trackEvents(const std::vector<HeroSlot> &slots)
 		{
 			memory.levelUp = TRUE;
 			memory.levelUpStart = now;
+			memory.levelUpPulse = TRUE;
 		}
 		memory.level = slot.level;
 		memory.alive = slot.alive;
@@ -603,7 +637,7 @@ void ensureLevelText(Int index, Int level)
 	}
 }
 
-void drawRankProgress(const Image *image, const PixelBox &badge, Real progress)
+void drawRankProgress(const Image *image, const PixelBox &badge, Real progress, Real alpha = 1.0f)
 {
 	if (!(progress > 0.0f) || !TheDisplay->hasImageTexture(image))
 		return;
@@ -629,7 +663,160 @@ void drawRankProgress(const Image *image, const PixelBox &badge, Real progress)
 			++count;
 		}
 	}
-	TheDisplay->drawImageTriangles(image->getFilename().str(), points.data(), uv.data(), count, 0xFFFFFFFF);
+	TheDisplay->drawImageTriangles(image->getFilename().str(), points.data(), uv.data(), count, withAlpha(255, 255, 255, alpha));
+}
+
+void drawInjectedHeroPortrait(Int index, const AptResolved &placement, Real originX, Real originY, Real scale)
+{
+	if (index < 0 || index >= static_cast<Int>(s_bar.slots.size()))
+		return;
+	const Real alpha = std::clamp(placement.mul[3], 0.0f, 1.0f);
+	if (alpha <= 0.0f)
+		return;
+	const HeroSlot &slot = s_bar.slots[index];
+	const Real cx = originX + (placement.translate[0] + 50.0f * placement.matrix[0] + 50.0f * placement.matrix[2]) * scale;
+	const Real cy = originY + (placement.translate[1] + 50.0f * placement.matrix[1] + 50.0f * placement.matrix[3]) * scale;
+	const Real w = 100.0f * std::hypot(placement.matrix[0] * scale, placement.matrix[1] * scale);
+	const Real h = 100.0f * std::hypot(placement.matrix[2] * scale, placement.matrix[3] * scale);
+	const Int width = MAX(1, roundPixel(w));
+	const Int height = MAX(1, roundPixel(h));
+	const PixelBox portrait{ roundPixel(cx - width * 0.5f), roundPixel(cy - height * 0.5f),
+		roundPixel(cx - width * 0.5f) + width, roundPixel(cy - height * 0.5f) + height };
+	const Image *image = heroImage(slot);
+	if (TheDisplay->hasImageTexture(image))
+	{
+		const Bool deadArt = !slot.alive && image != slot.appearance->getButtonImage();
+		const Color tint = slot.alive || deadArt ? withAlpha(255, 255, 255, alpha) : withAlpha(255, 120, 96, alpha);
+		TheDisplay->drawImage(image, portrait.x0, portrait.y0, portrait.x1, portrait.y1, tint,
+			slot.alive || deadArt ? Display::DRAW_IMAGE_ALPHA : Display::DRAW_IMAGE_GRAYSCALE);
+	}
+	if (!slot.alive)
+	{
+		TheDisplay->setCircularClip(portrait.centerX(), portrait.centerY(), portrait.width() / 2);
+		TheDisplay->drawFillRect(portrait.x0, portrait.y0, portrait.width(), portrait.height(), withAlpha(220, 30, 20, 0.50f * alpha));
+		TheDisplay->setCircularClip(0, 0, 0);
+	}
+}
+
+void drawInjectedHeroHealth(Int index, const AptResolved &placement, Real originX, Real originY, Real scale)
+{
+	if (index < 0 || index >= static_cast<Int>(s_bar.slots.size()))
+		return;
+	const Real alpha = std::clamp(placement.mul[3], 0.0f, 1.0f);
+	if (alpha <= 0.0f)
+		return;
+	const HeroSlot &slot = s_bar.slots[index];
+	const Real sx = std::hypot(placement.matrix[0], placement.matrix[1]) * scale;
+	const Real sy = std::hypot(placement.matrix[2], placement.matrix[3]) * scale;
+	const Real baseX = originX + (placement.translate[0] - 25.35f) * scale;
+	const Real baseY = originY + (placement.translate[1] - 49.85f) * scale;
+	auto localBox = [&](Real dx, Real dy, Real w, Real h) {
+		return PixelBox{ roundPixel(baseX + dx * sx), roundPixel(baseY + dy * sy),
+			roundPixel(baseX + (dx + w) * sx), roundPixel(baseY + (dy + h) * sy) };
+	};
+	drawImageBox(findImage("UiRetailHeroTrough"), localBox(-13.15f, 32.85f, 77.0f, 34.0f), withAlpha(255, 255, 255, alpha));
+	if (slot.alive && slot.health > 0.0f)
+	{
+		const char *arc = "UiRetailHeroArcGreen";
+		switch (UiHudRules::healthStage(slot.health))
+		{
+			case UiHudRules::HealthStage::Yellow: arc = "UiRetailHeroArcYellow"; break;
+			case UiHudRules::HealthStage::Red: arc = "UiRetailHeroArcRed"; break;
+			default: break;
+		}
+		const Image *arcImage = findImage(arc);
+		const PixelBox full = localBox(9.0f, 45.0f, 57.0f, 12.0f);
+		if (TheDisplay->hasImageTexture(arcImage))
+		{
+			const Int right = full.x0 + roundPixel(full.width() * slot.health);
+			Region2D part;
+			part.lo.x = 0.0f;
+			part.lo.y = 0.0f;
+			part.hi.x = slot.health;
+			part.hi.y = 1.0f;
+			TheDisplay->drawImagePart(arcImage, full.x0, full.y0, right, full.y1, part);
+		}
+	}
+	if (slot.lifetime > 0.0f)
+	{
+		const PixelBox bar = localBox(12.0f, 58.0f, 46.0f, 3.0f);
+		RetailWorldUI::drawLifetimeBar(bar.x0, bar.y0, bar.width(), std::max(1, bar.height()), slot.lifetime);
+	}
+}
+
+void drawInjectedHeroLevel(Int index, const AptResolved &placement, Real originX, Real originY, Real scale)
+{
+	if (index < 0 || index >= static_cast<Int>(s_bar.slots.size()))
+		return;
+	const Real alpha = std::clamp(placement.mul[3], 0.0f, 1.0f);
+	if (alpha <= 0.0f)
+		return;
+	const HeroSlot &slot = s_bar.slots[index];
+	const Real cx = originX + placement.translate[0] * scale;
+	const Real cy = originY + placement.translate[1] * scale;
+	const Int diameter = MAX(1, roundPixel(21.08f * scale));
+	const PixelBox badge{ roundPixel(cx - diameter * 0.5f), roundPixel(cy - diameter * 0.5f),
+		roundPixel(cx - diameter * 0.5f) + diameter, roundPixel(cy - diameter * 0.5f) + diameter };
+	fillCircle(badge, withAlpha(10, 18, 48, alpha));
+	drawRankProgress(findImage("UiRetailHeroBadge"), badge, slot.rankProgress, alpha);
+	ensureLevelText(index, slot.builder ? slot.idleBuilders : slot.level);
+	if (DisplayString *text = s_bar.levelText[index])
+	{
+		Int width, height;
+		text->getSize(&width, &height);
+		text->draw(badge.centerX() - width / 2, badge.centerY() - height / 2,
+			withAlpha(255, 255, 255, alpha), withAlpha(0, 0, 0, alpha), 1, 1);
+	}
+}
+
+void resetHeroBarPlayerState()
+{
+	if (!s_heroPlayer.active())
+		return;
+	s_heroPlayer.player->placeAtRest("");
+	s_heroPlayer.motion.reset();
+	s_heroPlayer.motion.attach(*s_heroPlayer.player);
+	s_heroPlayer.motion.setSelectAllState(*s_heroPlayer.player, false, false, false);
+	for (Int i = 0; i < RetailHeroBarMotion::Slots; ++i)
+	{
+		s_heroPlayer.motion.setHeroSlot(*s_heroPlayer.player, i, RetailHeroSlotInput{});
+		s_heroPlayer.motion.setFlashEffect(*s_heroPlayer.player, i, false);
+	}
+	s_heroPlayer.lastClockTick = UiClock::instance().tickCount();
+	s_heroPlayer.player->advance(33);
+	s_heroPlayer.motion.syncChildren(*s_heroPlayer.player);
+}
+
+void initHeroBarPlayer()
+{
+	s_heroPlayer = HeroBarPlayerHost{};
+	s_heroPlayer.scene = std::make_unique<AptScene>("InGameHeroSelect", AptScene::PlayerMovie{});
+	if (!s_heroPlayer.scene->valid())
+		return;
+	s_heroPlayer.player = s_heroPlayer.scene->createPlayer();
+	if (!s_heroPlayer.player)
+		return;
+	for (Int slot = 0; slot < RetailHeroBarMotion::Slots; ++slot)
+	{
+		const std::string base = "Hero" + std::to_string(slot + 1);
+		s_heroPlayer.scene->setContent(base + "/~Enabled",
+			[slot](const AptResolved &placement, Real x, Real y, Real scale) {
+				drawInjectedHeroPortrait(slot, placement, x, y, scale);
+			});
+		s_heroPlayer.scene->setContent(base + "/~Disabled",
+			[slot](const AptResolved &placement, Real x, Real y, Real scale) {
+				drawInjectedHeroPortrait(slot, placement, x, y, scale);
+			});
+		s_heroPlayer.scene->setContent(base + "/HealthBar",
+			[slot](const AptResolved &placement, Real x, Real y, Real scale) {
+				drawInjectedHeroHealth(slot, placement, x, y, scale);
+			});
+		s_heroPlayer.scene->setContent(base + "/RankProgress",
+			[slot](const AptResolved &placement, Real x, Real y, Real scale) {
+				drawInjectedHeroLevel(slot, placement, x, y, scale);
+			});
+	}
+	resetHeroBarPlayerState();
 }
 
 void drawHero(const HeroSlot &slot, Int index, const ICoord2D &origin, Real scale, UnsignedInt now, Bool hovered)
@@ -744,6 +931,13 @@ void drawHeroBar(GameWindow *, WinInstanceData *)
 		s_bar.fontScale = scale;
 		s_bar.font = TheFontLibrary->getUiFont(AsciiString("Albertus MT"), 12, FALSE, TheDisplay->getWidth(), TheDisplay->getHeight());
 	}
+	if (s_heroPlayer.active())
+	{
+		if (!s_bar.slots.empty() || hasAvailableHeroes())
+			s_heroPlayer.scene->drawPlayer(*s_heroPlayer.player, static_cast<Real>(origin.x), static_cast<Real>(origin.y),
+				scale, scale, 1.0f, isHeroBarPlacement);
+		return;
+	}
 	if (hasAvailableHeroes())
 		drawSelectHeroes(origin, scale, hovered == ButtonSelectHeroes, s_bar.pressed == ButtonSelectHeroes);
 	for (Int i = 0; i < static_cast<Int>(s_bar.slots.size()); ++i)
@@ -805,6 +999,7 @@ void init(GameWindow *master)
 	s_bar.bar->winSetDrawFunc(drawHeroBar);
 	s_bar.bar->winSetInputFunc(heroBarInput);
 	s_bar.bar->winSetTooltipFunc(heroBarTooltip);
+	initHeroBarPlayer();
 }
 
 void reset()
@@ -820,6 +1015,7 @@ void reset()
 	s_bar.builderTime = 0;
 	s_bar.shownLevel.fill(-1);
 	s_bar.font = nullptr;
+	resetHeroBarPlayerState();
 }
 
 void update()
@@ -847,6 +1043,58 @@ void update()
 		for (const HeroSlot &slot : present)
 			if (slot.hero == hero && s_bar.slots.size() < MaxHeroes)
 				s_bar.slots.push_back(slot);
+	if (s_heroPlayer.active())
+	{
+		const Bool selectAllVisible = hasAvailableHeroes();
+		const Bool anyVisible = !s_bar.slots.empty() || selectAllVisible;
+		const Int hovered = TheMouse ? hitTest(TheMouse->getMouseStatus()->pos.x, TheMouse->getMouseStatus()->pos.y) : ButtonNone;
+		s_heroPlayer.motion.setVisible(*s_heroPlayer.player, anyVisible);
+		s_heroPlayer.motion.setFaction(*s_heroPlayer.player, player->getSide().str());
+		s_heroPlayer.motion.setSelectAllState(*s_heroPlayer.player, selectAllVisible,
+			hovered == ButtonSelectHeroes, s_bar.pressed == ButtonSelectHeroes);
+		for (Int i = 0; i < RetailHeroBarMotion::Slots; ++i)
+		{
+			RetailHeroSlotInput input;
+			if (i < static_cast<Int>(s_bar.slots.size()))
+			{
+				const HeroSlot &slot = s_bar.slots[i];
+				input.present = true;
+				input.alive = slot.alive != FALSE;
+				input.selected = slot.selected != FALSE;
+				input.hovered = hovered == i;
+				input.pressed = s_bar.pressed == i;
+				input.attacked = slot.attacked != FALSE;
+			}
+			s_heroPlayer.motion.setHeroSlot(*s_heroPlayer.player, i, input);
+			if (i < static_cast<Int>(s_bar.slots.size()) && !s_bar.slots[i].builder)
+			{
+				HeroMemory &memory = memoryFor(s_bar.slots[i].hero);
+				if (memory.levelUpPulse)
+				{
+					memory.levelUpPulse = FALSE;
+					s_heroPlayer.motion.triggerLevelUp(*s_heroPlayer.player, i);
+				}
+			}
+		}
+		const uint64_t clockTick = UiClock::instance().tickCount();
+		const UnsignedInt elapsed = clockTick != s_heroPlayer.lastClockTick ? UiClock::instance().elapsedSinceLastTick() : 0;
+		s_heroPlayer.lastClockTick = clockTick;
+		if (elapsed > 0)
+			s_heroPlayer.player->advance(elapsed);
+		s_heroPlayer.motion.syncChildren(*s_heroPlayer.player);
+		const std::vector<AptAction> events = s_heroPlayer.player->takeEvents();
+		if (TheAudio)
+		{
+			for (const AptAction &action : events)
+			{
+				if (action.kind == AptAction::Kind::Sound && !action.name.empty())
+				{
+					AudioEventRTS sound(action.name.c_str());
+					TheAudio->addAudioEvent(&sound);
+				}
+			}
+		}
+	}
 }
 
 Bool handleInput(UnsignedInt msg, Int x, Int y)
