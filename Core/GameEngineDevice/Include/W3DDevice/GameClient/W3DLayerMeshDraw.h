@@ -83,6 +83,17 @@ private:
 		unsigned firstVertex = 0;
 	};
 
+	struct CachedTransientGeometry
+	{
+		Render::BufferId vertices;
+		Render::BufferId indices;
+		std::uint32_t vertexCapacity = 0;
+		std::uint32_t indexCapacity = 0;
+		unsigned vertexCount = 0;
+		unsigned indexCount = 0;
+		std::uint64_t revision = 0;
+	};
+
 	struct AuditRow
 	{
 		std::string model;
@@ -256,6 +267,7 @@ private:
 	std::array<std::vector<std::uint8_t>, 2> UniformScratch;
 	std::array<std::vector<float>, 2> InstanceScratch;
 	std::unordered_map<std::uint64_t, FixedInstanced> FixedRuns;
+	std::unordered_map<const void *, CachedTransientGeometry> CachedTransientBuffers;
 	unsigned RecipeMisses = 0;
 	unsigned AuditFrame = 0;
 	unsigned Frame = 0;

@@ -818,7 +818,8 @@ bool DX8Wrapper::Draw_Sorted_Instances(std::span<const Render::InstanceDraw> dra
 }
 
 void DX8Wrapper::Observe_Transient_Triangles(unsigned vertexCount, std::span<const std::byte> vertices,
-	std::span<const std::uint16_t> indices, unsigned textureStage, const Matrix4x4 *textureTransform)
+	std::span<const std::uint16_t> indices, unsigned textureStage, const Matrix4x4 *textureTransform,
+	const void *cacheKey, std::uint64_t cacheRevision)
 {
 	if (!Mesh_Draw_Tracked() || vertices.empty() || indices.empty() || indices.size() % 3 != 0)
 		return;
@@ -829,7 +830,8 @@ void DX8Wrapper::Observe_Transient_Triangles(unsigned vertexCount, std::span<con
 		transforms[textureStage] = *textureTransform;
 	MeshDrawObserver->Mesh_Draw({nullptr, state, render_state, Textures, D3DPT_TRIANGLELIST,
 		0, static_cast<unsigned>(indices.size() / 3), 0, vertexCount, Pixel_Shader != 0,
-		nullptr, nullptr, nullptr, false, vertices, indices, transforms});
+		nullptr, nullptr, nullptr, false, vertices, indices, transforms, false, false, nullptr, false,
+		cacheKey, cacheRevision});
 }
 
 void DX8Wrapper::Check_State_Snapshot(std::uint32_t id)

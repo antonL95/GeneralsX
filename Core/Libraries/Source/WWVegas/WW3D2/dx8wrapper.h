@@ -276,6 +276,8 @@ struct DX8MeshDraw
 	bool skinRound = false;
 	const MeshClass *instanceMesh = nullptr;
 	bool sortedInstance = false;
+	const void *transientCacheKey = nullptr;
+	std::uint64_t transientCacheRevision = 0;
 };
 
 class DX8MeshDrawObserver
@@ -754,7 +756,8 @@ public:
 		return MeshDrawObserver && Observer_Thread() && MeshDrawObserver->Instance_World_Active();
 	}
 	static void Observe_Transient_Triangles(unsigned vertexCount, std::span<const std::byte> vertices,
-		std::span<const std::uint16_t> indices, unsigned textureStage, const Matrix4x4 *textureTransform);
+		std::span<const std::uint16_t> indices, unsigned textureStage, const Matrix4x4 *textureTransform,
+		const void *cacheKey = nullptr, std::uint64_t cacheRevision = 0);
 	static const Render::StateBlock &Tracked_State() { return TrackedSnapshotState; }
 	static std::uint64_t Mesh_Group_State_Version() { return MeshGroupStateVersion; }
 	static DX8SortSnapshot Capture_Sort_Insert();

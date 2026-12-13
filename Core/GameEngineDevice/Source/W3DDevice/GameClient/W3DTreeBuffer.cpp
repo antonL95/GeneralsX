@@ -2420,7 +2420,8 @@ void W3DTreeBuffer::drawTrees(CameraClass * camera, RefRenderObjListIterator *pD
 		{
 			const auto &vertices = m_reflectionVertices[bNdx];
 			DX8Wrapper::Observe_Transient_Triangles(static_cast<unsigned>(vertices.size()),
-				std::as_bytes(std::span(vertices)), m_retailIndices[bNdx], 1, hasShroud ? &shroudTransform : nullptr);
+				std::as_bytes(std::span(vertices)), m_retailIndices[bNdx], 1, hasShroud ? &shroudTransform : nullptr,
+				&m_reflectionVertices[bNdx], m_retailBufferRevision[bNdx]);
 		}
 		DX8Wrapper::Draw_Triangles(	0, m_curNumTreeIndices[bNdx]/3, 0,	m_curNumTreeVertices[bNdx]);
 	}

@@ -599,6 +599,13 @@ W3DLayerMeshDraw::~W3DLayerMeshDraw()
 {
 	DX8Wrapper::Set_Mesh_Draw_Observer(nullptr);
 	RetailFX::Set_Layer_Mesh_Observer(nullptr);
+	for (auto &[key, cached] : CachedTransientBuffers)
+	{
+		if (cached.vertices)
+			Device.Release_Buffer(cached.vertices);
+		if (cached.indices)
+			Device.Release_Buffer(cached.indices);
+	}
 	if (SortedWhite)
 		Device.Release_Texture(SortedWhite);
 }
@@ -825,8 +832,57 @@ std::optional<W3DLayerMeshDraw::Geometry> W3DLayerMeshDraw::Resolve_Geometry(con
 		const auto indices = draw.transientIndices;
 		if (indices.empty() || vertices.size() / stride != draw.vertexCount || vertices.size() % stride != 0 ||
 			vertices.size() > std::numeric_limits<std::uint32_t>::max() || indices.size() != indexCount ||
-			indices.size_bytes() > std::numeric_limits<std::uint32_t>::max() ||
-			*std::max_element(indices.begin(), indices.end()) >= draw.vertexCount)
+			indices.size_bytes() > std::numeric_limits<std::uint32_t>::max())
+			return std::nullopt;
+		if (draw.transientCacheKey && draw.transientCacheRevision)
+		{
+			auto &cached = CachedTransientBuffers[draw.transientCacheKey];
+			if (cached.revision == draw.transientCacheRevision && cached.vertices && cached.indices &&
+				cached.vertexCount == draw.vertexCount && cached.indexCount == indexCount)
+				return Geometry{{cached.vertices, 0}, cached.indices, 0, 0, 0};
+			if (*std::max_element(indices.begin(), indices.end()) >= draw.vertexCount)
+				return std::nullopt;
+			const auto vbBytes = static_cast<std::uint32_t>(vertices.size());
+			const auto ibBytes = static_cast<std::uint32_t>(indices.size_bytes());
+			if (!cached.vertices || cached.vertexCapacity < vbBytes)
+			{
+				if (cached.vertices)
+					Device.Release_Buffer(cached.vertices);
+				Render::BufferDesc desc;
+				desc.usage = Render::BufferUsage::Vertex;
+				desc.bytes = vbBytes;
+				desc.initialData = vertices.data();
+				desc.label = "cached transient vertices";
+				cached.vertices = Device.Create_Buffer(desc);
+				cached.vertexCapacity = cached.vertices ? vbBytes : 0;
+			}
+			else
+				Device.Update_Buffer(cached.vertices, 0, vertices.data(), vbBytes);
+			if (!cached.indices || cached.indexCapacity < ibBytes)
+			{
+				if (cached.indices)
+					Device.Release_Buffer(cached.indices);
+				Render::BufferDesc desc;
+				desc.usage = Render::BufferUsage::Index;
+				desc.bytes = ibBytes;
+				desc.initialData = indices.data();
+				desc.label = "cached transient indices";
+				cached.indices = Device.Create_Buffer(desc);
+				cached.indexCapacity = cached.indices ? ibBytes : 0;
+			}
+			else
+				Device.Update_Buffer(cached.indices, 0, indices.data(), ibBytes);
+			if (!cached.vertices || !cached.indices)
+			{
+				cached.revision = 0;
+				return std::nullopt;
+			}
+			cached.vertexCount = draw.vertexCount;
+			cached.indexCount = indexCount;
+			cached.revision = draw.transientCacheRevision;
+			return Geometry{{cached.vertices, 0}, cached.indices, 0, 0, 0};
+		}
+		if (*std::max_element(indices.begin(), indices.end()) >= draw.vertexCount)
 			return std::nullopt;
 		const auto vb = Device.Allocate_Transient(Render::BufferUsage::Vertex, static_cast<std::uint32_t>(vertices.size()));
 		const auto ib = Device.Allocate_Transient(Render::BufferUsage::Index, static_cast<std::uint32_t>(indices.size_bytes()));
