@@ -198,6 +198,9 @@ void RetailShellFrameMotion::open(RetailShellScreen screen, bool reshow)
 			trigger(m_screenPlayer.get(), name, rootElement, UiMotionEvent::Open, "_open");
 		}
 	}
+	for (AptPlayer *player : {m_titlePlayer.get(), m_bottomPlayer.get(), m_screenPlayer.get()})
+		if (player)
+			player->step();
 }
 
 void RetailShellFrameMotion::close(std::function<void()> onClosed)

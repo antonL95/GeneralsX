@@ -46,6 +46,7 @@ public:
 	void emitSound(std::string_view name);
 	void setProgress(std::string_view instancePath, Real fraction);
 	void advance(UnsignedInt elapsedMs);
+	void step();
 	const std::vector<AptResolved> &displayList() const;
 	std::vector<AptResolved> displayList(std::string_view instancePath) const;
 	Int frameOf(std::string_view instancePath) const;

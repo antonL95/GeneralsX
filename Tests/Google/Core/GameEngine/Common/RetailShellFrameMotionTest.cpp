@@ -166,9 +166,11 @@ TEST_F(RetailShellFrameMotionTest, OpenAndCloseDriveTitleBottomAndRootSubRoots)
 	motion.attachScreenPlayer(RetailShellScreen::Skirmish, std::make_unique<AptPlayer>(rootTimeline, resolve));
 
 	motion.open(RetailShellScreen::Skirmish);
+	EXPECT_EQ(motion.screenPlayer()->frameOf(""), 1);
+	EXPECT_EQ(motion.titlePlayer()->frameOf("Title"), 0);
 	motion.advance(33 * 2);
-	EXPECT_EQ(motion.titlePlayer()->frameOf("Title"), 1);
-	EXPECT_EQ(motion.bottomPlayer()->frameOf("patternShell"), 1);
+	EXPECT_EQ(motion.titlePlayer()->frameOf("Title"), 2);
+	EXPECT_EQ(motion.bottomPlayer()->frameOf("patternShell"), 2);
 	EXPECT_TRUE(motion.isOpen());
 	EXPECT_FALSE(motion.isClosing());
 

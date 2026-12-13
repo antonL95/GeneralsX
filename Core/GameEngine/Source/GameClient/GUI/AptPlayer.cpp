@@ -439,6 +439,14 @@ void AptPlayer::advance(UnsignedInt elapsedMs)
 		m_accumulated = 0;
 }
 
+void AptPlayer::step()
+{
+	const UnsignedInt accumulated = m_accumulated;
+	m_accumulated = 0;
+	advance(std::max<UnsignedInt>(1, m_root->timeline->frameTimeMs()));
+	m_accumulated = accumulated;
+}
+
 void AptPlayer::flushScripted()
 {
 	if (m_scriptedQueue.empty())
