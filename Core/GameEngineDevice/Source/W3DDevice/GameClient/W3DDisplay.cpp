@@ -5307,7 +5307,7 @@ void W3DDisplay::preloadRenderObjectGpu( RenderObjClass& robj )
 {
 	if( Preload_Gpu_Off() || !m_layerFrame )
 		return;
-	m_layerFrame->Prewarm_Render_Object( robj );
+	m_layerFrame->Buffers().Prewarm_Render_Object( robj );
 }
 
 //-------------------------------------------------------------------------------------------------
