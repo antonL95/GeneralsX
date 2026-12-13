@@ -1484,7 +1484,11 @@ void ToggleMountedSpecialAbilityUpdate::onObjectCreated()
 	SpecialAbilityUpdate::onObjectCreated();
 	const ToggleMountedSpecialAbilityUpdateModuleData* data = getToggleMountedSpecialAbilityUpdateModuleData();
 	if (data->m_triggerInstantlyOnCreate && data->m_mountedTemplate.isEmpty())
+	{
 		setMounted(getObject(), TRUE);
+		if (SpecialPowerModuleInterface* spm = getObject()->getSpecialPowerModule(data->m_specialPowerTemplate))
+			spm->startPowerRecharge();
+	}
 }
 
 void ToggleMountedSpecialAbilityUpdate::triggerAbilityEffect()
