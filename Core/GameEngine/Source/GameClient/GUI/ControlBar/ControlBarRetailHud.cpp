@@ -24,6 +24,7 @@
 #include "GameClient/ControlBar.h"
 #include "GameClient/RetailCommandRingMotion.h"
 #include "GameClient/RetailPalantirMotion.h"
+#include "GameClient/RetailSpellbookMotion.h"
 #include "GameClient/UiClock.h"
 #include "GameClient/UiMotionHandlers.h"
 #include "GameClient/Display.h"
@@ -77,6 +78,9 @@ constexpr Int RetailTraySlots = 3;
 constexpr Int RetailTrayAnchors = 4;
 constexpr Real PalantirDesignWidth = 470.0f;
 constexpr Real PalantirStageOffsetY = 468.0f;
+constexpr Real SideBarDesignWidth = 53.0f;
+constexpr Real SideBarStageOffsetX = 971.0f;
+constexpr Real SideBarStageOffsetY = 101.0f;
 constexpr Real RingButtonDesignDiameter = 36.0f;
 constexpr UnsignedInt CounterInterval = 15;
 
@@ -200,6 +204,27 @@ struct PalantirPlayerHost
 };
 
 PalantirPlayerHost s_palantir;
+
+struct SideColumnPlayerHost
+{
+	std::unique_ptr<AptScene> scene;
+	std::unique_ptr<AptPlayer> player;
+	RetailSideColumnMotion motion;
+	GameWindow *window = nullptr;
+	uint64_t lastClockTick = 0;
+
+	Bool active() const
+	{
+		return scene && scene->valid() && player != nullptr;
+	}
+};
+
+SideColumnPlayerHost s_sideColumn;
+
+Bool isSideColumnPlacement(const AptResolved &placement)
+{
+	return placement.instancePath.find("/placeholder") == std::string::npos;
+}
 
 Bool pathIsOrUnder(const std::string &path, std::string_view prefix)
 {
@@ -754,15 +779,47 @@ void drawInjectedButton(GameWindow *window, const AptResolved &placement, Real o
 	drawRetailButtonContent(window, window->winGetInstanceData(), bx, by, size, size, placement.mul[3], FALSE, FALSE, drawGlass, FALSE);
 }
 
+void drawInjectedSideButton(GameWindow *window, const AptResolved &placement, Real originX, Real originY, Real scale)
+{
+	if (!window || window->winIsHidden())
+		return;
+	const Real cx = originX + (placement.translate[0] + 50.0f * placement.matrix[0] + 50.0f * placement.matrix[2]) * scale;
+	const Real cy = originY + (placement.translate[1] + 50.0f * placement.matrix[1] + 50.0f * placement.matrix[3]) * scale;
+	const Real w = 100.0f * std::hypot(placement.matrix[0] * scale, placement.matrix[1] * scale);
+	const Real h = 100.0f * std::hypot(placement.matrix[2] * scale, placement.matrix[3] * scale);
+	const Int size = MAX(1, static_cast<Int>(std::round((w + h) * 0.5f)));
+	const Int bx = static_cast<Int>(std::round(cx - size * 0.5f));
+	const Int by = static_cast<Int>(std::round(cy - size * 0.5f));
+	drawRetailButtonContent(window, window->winGetInstanceData(), bx, by, size, size, placement.mul[3], FALSE, FALSE, FALSE, FALSE);
+}
+
+void drawRetailSideColumn(GameWindow *window, WinInstanceData *)
+{
+	if (!s_sideColumn.active())
+	{
+		RetailEdges::drawSideColumnVine(window);
+		return;
+	}
+	Int x, y, width, height;
+	windowRect(window, x, y, width, height);
+	const Real scale = width / SideBarDesignWidth;
+	s_sideColumn.scene->drawPlayer(*s_sideColumn.player,
+		static_cast<Real>(x) - SideBarStageOffsetX * scale,
+		static_cast<Real>(y) - SideBarStageOffsetY * scale,
+		scale, scale, 1.0f, isSideColumnPlacement);
+}
+
 void drawRetailCommand(GameWindow *window, WinInstanceData *instance)
 {
 	const Int slot = TheControlBar->getRetailSlot(window);
 	const Bool radial = TheControlBar->isRetailRadialButton(window);
 	if (s_palantir.active() && !radial && ((slot >= 0 && slot < RetailRingSlots) || slot >= MAX_COMMANDS_PER_SET))
 		return;
+	const Bool side = !radial && slot >= RetailRingSlots && slot < MAX_COMMANDS_PER_SET;
+	if (s_sideColumn.active() && side)
+		return;
 	Int x, y, width, height;
 	windowRect(window, x, y, width, height);
-	const Bool side = !radial && slot >= RetailRingSlots && slot < MAX_COMMANDS_PER_SET;
 	drawRetailButtonContent(window, instance, x, y, width, height, 1.0f, radial, side, TRUE, TRUE);
 }
 }
@@ -786,6 +843,12 @@ Bool ControlBar::isOverRetailSocket(Int px, Int py) const
 GameWindow *ControlBar::getRetailRingWindow(Int slot) const
 {
 	return slot >= 0 && slot < RetailRingSlots ? m_retailVisible[slot] : nullptr;
+}
+
+GameWindow *ControlBar::getRetailSideWindow(Int slot) const
+{
+	const Int index = RetailRingSlots + slot;
+	return slot >= 0 && index < MAX_COMMANDS_PER_SET ? m_retailVisible[index] : nullptr;
 }
 
 GameWindow *ControlBar::getRetailTrayWindow(Int choice) const
@@ -1456,6 +1519,31 @@ void initPalantirPlayer(GameWindow *palantir)
 	s_palantir.motion.advance(*s_palantir.player, 33);
 }
 
+void initSideColumnPlayer(GameWindow *sideBar)
+{
+	s_sideColumn = SideColumnPlayerHost{};
+	s_sideColumn.window = sideBar;
+	s_sideColumn.scene = std::make_unique<AptScene>("InGameSideCommandBar", AptScene::PlayerMovie{});
+	if (!s_sideColumn.scene->valid())
+		return;
+	s_sideColumn.player = s_sideColumn.scene->createPlayer();
+	if (!s_sideColumn.player)
+		return;
+	s_sideColumn.player->placeAtRest("");
+	s_sideColumn.motion.reset();
+	for (Int slot = 0; slot < RetailSideColumnMotion::Slots; ++slot)
+	{
+		s_sideColumn.scene->setContent("ButtonSet/Button" + std::to_string(slot) + "/Button",
+			[slot](const AptResolved &placement, Real x, Real y, Real scale) {
+				if (TheControlBar)
+					drawInjectedSideButton(TheControlBar->getRetailSideWindow(slot), placement, x, y, scale);
+			});
+	}
+	s_sideColumn.lastClockTick = UiClock::instance().tickCount();
+	s_sideColumn.motion.setOpen(*s_sideColumn.player, false);
+	s_sideColumn.player->advance(33);
+}
+
 void ControlBar::initRetailHud()
 {
 	s_rimButton = RimNone;
@@ -1535,6 +1623,8 @@ void ControlBar::initRetailHud()
 			child->winSetTooltipFunc(retailPalantirTooltip);
 	RetailHeroBar::init(master);
 	RetailEdges::init(master);
+	initSideColumnPlayer(sideBar);
+	sideBar->winSetDrawFunc(drawRetailSideColumn);
 	RetailNotification::init(master);
 	m_contextParent[CP_COMMAND]->winHide(TRUE);
 	switchToContext(CB_CONTEXT_NONE, nullptr);
@@ -2398,6 +2488,38 @@ void ControlBar::updateRetailHud()
 		const UnsignedInt elapsed = clockTick != s_palantir.lastClockTick ? UiClock::instance().elapsedSinceLastTick() : 0;
 		s_palantir.lastClockTick = clockTick;
 		const std::vector<AptAction> events = s_palantir.motion.advance(*s_palantir.player, elapsed);
+		if (TheAudio)
+		{
+			for (const AptAction &action : events)
+			{
+				if (action.kind == AptAction::Kind::Sound && !action.name.empty())
+				{
+					AudioEventRTS sound(action.name.c_str());
+					TheAudio->addAudioEvent(&sound);
+				}
+			}
+		}
+	}
+	if (s_sideColumn.active())
+	{
+		bool anySideVisible = false;
+		for (Int slot = 0; slot < RetailSideColumnMotion::Slots; ++slot)
+		{
+			GameWindow *w = getRetailSideWindow(slot);
+			const bool visible = w && !w->winIsHidden();
+			if (visible)
+				anySideVisible = true;
+			const CommandAvailability avail = visible ? getRetailButtonAvailability(w) : COMMAND_HIDDEN;
+			s_sideColumn.motion.setButtonState(*s_sideColumn.player, slot, visible, avail == COMMAND_PASSIVE);
+		}
+		s_sideColumn.motion.setOpen(*s_sideColumn.player, anySideVisible);
+		s_sideColumn.motion.syncFrames(*s_sideColumn.player);
+		const uint64_t clockTick = UiClock::instance().tickCount();
+		const UnsignedInt elapsed = clockTick != s_sideColumn.lastClockTick ? UiClock::instance().elapsedSinceLastTick() : 0;
+		s_sideColumn.lastClockTick = clockTick;
+		if (elapsed > 0)
+			s_sideColumn.player->advance(elapsed);
+		const std::vector<AptAction> events = s_sideColumn.player->takeEvents();
 		if (TheAudio)
 		{
 			for (const AptAction &action : events)

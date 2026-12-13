@@ -27,4 +27,5 @@ namespace UiMotionHandlers
 	const UiMotionHandler *find(std::string_view name);
 	bool isTriggerDriven(std::string_view name);
 	AptPlayer::ScriptedHook hookFor(std::function<UiMotionState()> provider);
+	AptPlayer::ScriptedHook hookFor(std::function<UiMotionState(std::string_view)> provider);
 }

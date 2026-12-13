@@ -36,6 +36,8 @@
 #include "GameClient/Mouse.h"
 #include "GameClient/RetailHudExtras.h"
 #include "GameClient/RetailHudSettings.h"
+#include "GameClient/RetailSpellbookMotion.h"
+#include "GameClient/UiClock.h"
 #include "GameClient/UiHudRules.h"
 #include "GameClient/UiScale.h"
 
@@ -167,6 +169,30 @@ struct NoteState
 
 EdgeState s_edges;
 NoteState s_note;
+
+struct SpellbookPlayerHost
+{
+	std::unique_ptr<AptScene> scene;
+	std::unique_ptr<AptPlayer> player;
+	RetailSpellbookColumnMotion motion;
+	uint64_t lastClockTick = 0;
+
+	Bool active() const
+	{
+		return scene && scene->valid() && player != nullptr;
+	}
+};
+
+SpellbookPlayerHost s_spellbook;
+
+Bool isSpellbookPlacement(const AptResolved &placement)
+{
+	if (placement.instancePath.find("/~Enabled/") != std::string::npos
+		|| placement.instancePath.find("/~Disabled/") != std::string::npos
+		|| placement.instancePath.find("/Timer/") != std::string::npos)
+		return FALSE;
+	return TRUE;
+}
 
 Real uiScale()
 {
@@ -301,12 +327,113 @@ void drawRoundButton(const Box &box, const Image *image, Bool hovered, Real read
 	drawBox(findImage("UiRetailGlass"), box, hovered ? 0xFFFFFFFF : 0xD0FFFFFF);
 }
 
+void drawInjectedSpellIcon(Int slot, const AptResolved &placement, Real originX, Real originY, Real scale)
+{
+	if (slot < 0 || slot >= static_cast<Int>(s_edges.spells.size()))
+		return;
+	const Real alpha = std::clamp(placement.mul[3], 0.0f, 1.0f);
+	if (alpha <= 0.0f)
+		return;
+	const Real cx = originX + (placement.translate[0] + 50.0f * placement.matrix[0] + 50.0f * placement.matrix[2]) * scale;
+	const Real cy = originY + (placement.translate[1] + 50.0f * placement.matrix[1] + 50.0f * placement.matrix[3]) * scale;
+	const Real w = 100.0f * std::hypot(placement.matrix[0] * scale, placement.matrix[1] * scale);
+	const Real h = 100.0f * std::hypot(placement.matrix[2] * scale, placement.matrix[3] * scale);
+	const Int size = MAX(1, roundPixel((w + h) * 0.5f));
+	const Box box{ roundPixel(cx - size * 0.5f), roundPixel(cy - size * 0.5f),
+		roundPixel(cx - size * 0.5f) + size, roundPixel(cy - size * 0.5f) + size };
+	const SpellEntry &entry = s_edges.spells[slot];
+	const Player *player = localPlayer();
+	const Object *book = player ? player->getRetailSpellBook() : nullptr;
+	const auto *power = book ? book->getSpecialPowerModule(entry.command->getSpecialPowerTemplate()) : nullptr;
+	const Real ready = power && !power->isReady() ? std::clamp(power->getPercentReady(), 0.0f, 1.0f) : 1.0f;
+	const Int radius = size / 2;
+	TheDisplay->setCircularClip(box.x0 + radius, box.y0 + radius, radius);
+	TheDisplay->drawFillRect(box.x0, box.y0, box.width(), box.height(), alphaColor(6, 6, 6, alpha));
+	const Image *image = entry.command->getButtonImage();
+	if (TheDisplay->hasImageTexture(image))
+	{
+		const Color tint = ready >= 1.0f
+			? alphaColor(255, 255, 255, alpha)
+			: alphaColor(115, 126, 135, alpha);
+		TheDisplay->drawImage(image, box.x0, box.y0, box.x1, box.y1, tint);
+	}
+	TheDisplay->setCircularClip(0, 0, 0);
+}
+
+void drawInjectedSpellTimer(Int slot, const AptResolved &placement, Real originX, Real originY, Real scale)
+{
+	if (slot < 0 || slot >= static_cast<Int>(s_edges.spells.size()))
+		return;
+	const Real alpha = std::clamp(placement.mul[3], 0.0f, 1.0f);
+	if (alpha <= 0.0f)
+		return;
+	const SpellEntry &entry = s_edges.spells[slot];
+	const Player *player = localPlayer();
+	const Object *book = player ? player->getRetailSpellBook() : nullptr;
+	const auto *power = book ? book->getSpecialPowerModule(entry.command->getSpecialPowerTemplate()) : nullptr;
+	const Real ready = power && !power->isReady() ? std::clamp(power->getPercentReady(), 0.0f, 1.0f) : 1.0f;
+	if (ready >= 1.0f)
+		return;
+	const Real cx = originX + placement.translate[0] * scale;
+	const Real cy = originY + placement.translate[1] * scale;
+	const Real w = 100.0f * std::hypot(placement.matrix[0] * scale, placement.matrix[1] * scale);
+	const Real h = 100.0f * std::hypot(placement.matrix[2] * scale, placement.matrix[3] * scale);
+	const Int size = MAX(1, roundPixel((w + h) * 0.5f));
+	const Int x0 = roundPixel(cx - size * 0.5f);
+	const Int y0 = roundPixel(cy - size * 0.5f);
+	TheDisplay->setCircularClip(x0 + size / 2, y0 + size / 2, size / 2);
+	TheDisplay->drawRemainingRectClock(x0, y0, size, size,
+		static_cast<Int>(ready * 100.0f), alphaColor(19, 48, 73, (175.0f / 255.0f) * alpha));
+	TheDisplay->setCircularClip(0, 0, 0);
+}
+
+void initSpellbookPlayer()
+{
+	s_spellbook = SpellbookPlayerHost{};
+	s_spellbook.scene = std::make_unique<AptScene>("InGameSpellBook", AptScene::PlayerMovie{});
+	if (!s_spellbook.scene->valid())
+		return;
+	s_spellbook.player = s_spellbook.scene->createPlayer();
+	if (!s_spellbook.player)
+		return;
+	s_spellbook.player->placeAtRest("");
+	s_spellbook.motion.reset();
+	s_spellbook.motion.attach(*s_spellbook.player);
+	for (Int slot = 0; slot < RetailSpellbookColumnMotion::Slots; ++slot)
+	{
+		const std::string base = "Spell" + std::to_string(slot + 1);
+		s_spellbook.scene->setContent(base + "/~Enabled",
+			[slot](const AptResolved &placement, Real x, Real y, Real scale) {
+				drawInjectedSpellIcon(slot, placement, x, y, scale);
+			});
+		s_spellbook.scene->setContent(base + "/~Disabled",
+			[slot](const AptResolved &placement, Real x, Real y, Real scale) {
+				drawInjectedSpellIcon(slot, placement, x, y, scale);
+			});
+		s_spellbook.scene->setContent(base + "/Timer",
+			[slot](const AptResolved &placement, Real x, Real y, Real scale) {
+				drawInjectedSpellTimer(slot, placement, x, y, scale);
+			});
+	}
+	s_spellbook.lastClockTick = UiClock::instance().tickCount();
+	s_spellbook.motion.setVisibleCount(*s_spellbook.player, 0);
+	s_spellbook.player->advance(33);
+}
+
 void drawSpellBook(GameWindow *window, WinInstanceData *)
 {
 	const Int count = static_cast<Int>(s_edges.spells.size());
 	if (count == 0)
 		return;
 	const Real scale = uiScale();
+	if (s_spellbook.active())
+	{
+		Int left, top;
+		window->winGetScreenPosition(&left, &top);
+		s_spellbook.scene->drawPlayer(*s_spellbook.player, static_cast<Real>(left), static_cast<Real>(top),
+			scale, scale, 1.0f, isSpellbookPlacement);
+		return;
+	}
 	const Int vineCount = std::min(count, static_cast<Int>(std::size(SpellVine)));
 	for (Int i = 0; i < vineCount; ++i)
 	{
@@ -527,6 +654,7 @@ void init(GameWindow *master)
 		s_edges.spellBook->winSetInputFunc(spellBookInput);
 		s_edges.spellBook->winSetTooltipFunc(spellBookTooltip);
 	}
+	initSpellbookPlayer();
 	if (s_edges.sideBar)
 		s_edges.sideBar->winSetDrawFunc(drawSideVine);
 	if (s_edges.clock)
@@ -540,6 +668,12 @@ void reset()
 	s_edges.clockShown.clear();
 	s_edges.powerShown = -1;
 	s_edges.fontScale = 0.0f;
+	if (s_spellbook.active())
+	{
+		s_spellbook.motion.reset();
+		s_spellbook.motion.setVisibleCount(*s_spellbook.player, 0);
+		s_spellbook.lastClockTick = UiClock::instance().tickCount();
+	}
 	if (s_edges.clock)
 		s_edges.clock->winHide(TRUE);
 }
@@ -548,6 +682,45 @@ void update()
 {
 	const Player *player = localPlayer();
 	collectSpells();
+	if (s_spellbook.active())
+	{
+		const Int count = static_cast<Int>(s_edges.spells.size());
+		s_spellbook.motion.setVisibleCount(*s_spellbook.player, count);
+		const ICoord2D mouse = TheMouse ? TheMouse->getMouseStatus()->pos : ICoord2D{};
+		const Int hovered = spellAt(mouse.x, mouse.y);
+		const Object *book = player ? player->getRetailSpellBook() : nullptr;
+		for (Int i = 0; i < count; ++i)
+		{
+			const SpellEntry &entry = s_edges.spells[i];
+			const auto *power = book ? book->getSpecialPowerModule(entry.command->getSpecialPowerTemplate()) : nullptr;
+			const Bool ready = !power || power->isReady();
+			RetailSpellColumnSlotState state = RetailSpellColumnSlotState::Up;
+			if (!ready)
+				state = RetailSpellColumnSlotState::NotReady;
+			else if (s_edges.pressed == i)
+				state = RetailSpellColumnSlotState::Down;
+			else if (hovered == i)
+				state = RetailSpellColumnSlotState::Over;
+			s_spellbook.motion.setSpellState(*s_spellbook.player, i, state);
+		}
+		const uint64_t clockTick = UiClock::instance().tickCount();
+		const UnsignedInt elapsed = clockTick != s_spellbook.lastClockTick ? UiClock::instance().elapsedSinceLastTick() : 0;
+		s_spellbook.lastClockTick = clockTick;
+		if (elapsed > 0)
+			s_spellbook.player->advance(elapsed);
+		const std::vector<AptAction> events = s_spellbook.player->takeEvents();
+		if (TheAudio)
+		{
+			for (const AptAction &action : events)
+			{
+				if (action.kind == AptAction::Kind::Sound && !action.name.empty())
+				{
+					AudioEventRTS sound(action.name.c_str());
+					TheAudio->addAudioEvent(&sound);
+				}
+			}
+		}
+	}
 	if (s_edges.clock)
 		s_edges.clock->winHide(!player || !TheGameLogic || !TheGameLogic->isInGame());
 }

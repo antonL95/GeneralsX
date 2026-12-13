@@ -161,7 +161,7 @@ bool UiMotionHandlers::isTriggerDriven(std::string_view name)
 	return name == "ChildLabelSetters" || name == "ButtonEventLabels" || name == "GlobeUiStack";
 }
 
-AptPlayer::ScriptedHook UiMotionHandlers::hookFor(std::function<UiMotionState()> provider)
+AptPlayer::ScriptedHook UiMotionHandlers::hookFor(std::function<UiMotionState(std::string_view)> provider)
 {
 	return [provider](AptPlayer &player, std::string_view movie, std::string_view path, Int frame) {
 		const UiMotionBinding *binding = UiMotion::findBinding(movie, path, frame);
@@ -170,9 +170,14 @@ AptPlayer::ScriptedHook UiMotionHandlers::hookFor(std::function<UiMotionState()>
 		const UiMotionHandler *handler = find(binding->handler);
 		if (!handler)
 			return;
-		UiMotionState state = provider();
+		UiMotionState state = provider(path);
 		state.path = path;
 		state.args = &binding->args;
 		(*handler)(player, state);
 	};
+}
+
+AptPlayer::ScriptedHook UiMotionHandlers::hookFor(std::function<UiMotionState()> provider)
+{
+	return hookFor([provider](std::string_view) { return provider(); });
 }

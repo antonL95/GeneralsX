@@ -346,6 +346,7 @@ set(GAMEENGINE_SRC
     Include/GameClient/UiClock.h
     Include/GameClient/RetailPalantirMotion.h
     Include/GameClient/RetailCommandRingMotion.h
+    Include/GameClient/RetailSpellbookMotion.h
     Include/GameClient/UiMotion.h
     Include/GameClient/UiMotionHandlers.h
     Include/GameClient/UiNineSlice.h
@@ -805,6 +806,7 @@ set(GAMEENGINE_SRC
     Source/GameClient/GUI/ControlBar/ControlBarRetailHud.cpp
     Source/GameClient/GUI/ControlBar/RetailPalantirMotion.cpp
     Source/GameClient/GUI/ControlBar/RetailCommandRingMotion.cpp
+    Source/GameClient/GUI/ControlBar/RetailSpellbookMotion.cpp
     Source/GameClient/RetailEva.cpp
     Source/GameClient/RetailClientAudio.cpp
     Source/GameClient/LogicEventPlayer.cpp
