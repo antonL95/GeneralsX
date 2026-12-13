@@ -144,6 +144,7 @@ public:
 	TerrainLogic::RetailTaintSnapshot taint;
 	TerrainNormalCache<Coord3D> normals;
 	TerrainNormalCache<Coord3D> extraBlendNormals;
+	const WorldHeightMap *builtMap = nullptr;
 };
 
 void HeightMapRenderObjClass::loadRetailTerrainPass(void *device)
@@ -392,6 +393,7 @@ bool HeightMapRenderObjClass::drawRetailTerrain(CameraClass &camera, bool &autho
 	}
 
 	const auto blockCount = static_cast<std::size_t>(m_numVBTilesX * m_numVBTilesY);
+	bool anyBlockChanged = heldCheckWanted() || runtime.builtMap != m_map || runtime.blocks.size() != blockCount || runtime.base.empty();
 	while (runtime.blocks.size() > blockCount)
 	{
 		RetailFX::Release_Held_Array(runtime.blocks.back().baseSerial);
@@ -400,10 +402,6 @@ bool HeightMapRenderObjClass::drawRetailTerrain(CameraClass &camera, bool &autho
 	}
 	runtime.blocks.resize(blockCount);
 
-	runtime.base.clear();
-	runtime.blend.clear();
-	runtime.indices.clear();
-	runtime.blendIndices.clear();
 	for (Int y = 0; y < m_numVBTilesY; ++y)
 	{
 		for (Int x = 0; x < m_numVBTilesX; ++x)
@@ -415,43 +413,59 @@ bool HeightMapRenderObjClass::drawRetailTerrain(CameraClass &camera, bool &autho
 				block.backupGeneration = backupGeneration;
 				block.keyGeneration = runtime.keyGeneration;
 				++block.generation;
+				anyBlockChanged = true;
 			}
-			block.baseStart = runtime.base.size();
-			block.blendStart = runtime.blend.size();
-			const auto *source = getVertexBufferBackup(x, y);
-			const Int rows = y + 1 == m_numVBTilesY && m_numBlockRowsInLastVB ? m_numBlockRowsInLastVB : VERTEX_BUFFER_TILE_LENGTH;
-			const Int columns = x + 1 == m_numVBTilesX && m_numBlockColumnsInLastVB ? m_numBlockColumnsInLastVB : VERTEX_BUFFER_TILE_LENGTH;
-			for (Int row = 0; row < rows; ++row)
+		}
+	}
+	if (anyBlockChanged)
+	{
+		runtime.builtMap = m_map;
+		runtime.base.clear();
+		runtime.blend.clear();
+		runtime.indices.clear();
+		runtime.blendIndices.clear();
+		for (Int y = 0; y < m_numVBTilesY; ++y)
+		{
+			for (Int x = 0; x < m_numVBTilesX; ++x)
 			{
-				for (Int col = 0; col < columns; ++col)
+				auto &block = runtime.blocks[static_cast<std::size_t>(y * m_numVBTilesX + x)];
+				block.baseStart = runtime.base.size();
+				block.blendStart = runtime.blend.size();
+				const auto *source = getVertexBufferBackup(x, y);
+				const Int rows = y + 1 == m_numVBTilesY && m_numBlockRowsInLastVB ? m_numBlockRowsInLastVB : VERTEX_BUFFER_TILE_LENGTH;
+				const Int columns = x + 1 == m_numVBTilesX && m_numBlockColumnsInLastVB ? m_numBlockColumnsInLastVB : VERTEX_BUFFER_TILE_LENGTH;
+				for (Int row = 0; row < rows; ++row)
 				{
-					const auto *quad = source + (row * VERTEX_BUFFER_TILE_LENGTH + col) * 4;
-					const bool blended = std::any_of(quad, quad + 4, [](const auto &vertex) { return vertex.diffuse & 0xff000000u; });
-					pushQuad(runtime.indices, static_cast<uint32_t>(runtime.base.size()));
-					if (blended)
-						pushQuad(runtime.blendIndices, static_cast<uint32_t>(runtime.blend.size()));
-					for (Int i = 0; i < 4; ++i)
+					for (Int col = 0; col < columns; ++col)
 					{
-						const auto &input = quad[i];
-						const Coord3D normal = runtime.normals.at(runtime.base.size(), input.x, input.y, TheTerrainLogic->heightField());
-						const auto color = tintTerrainVertex(static_cast<uint32_t>(input.diffuse), input.x, input.y);
-						const auto fill = shadowReady ? encodeFill(color, normal, 1.0f) : color;
-						RetailFX::TerrainVertex vertex{{input.x, input.y, input.z}, {normal.x, normal.y, normal.z},
-							color | 0xff000000u, {input.u1, input.v1}, fill | 0xff000000u};
-						runtime.base.push_back(vertex);
+						const auto *quad = source + (row * VERTEX_BUFFER_TILE_LENGTH + col) * 4;
+						const bool blended = std::any_of(quad, quad + 4, [](const auto &vertex) { return vertex.diffuse & 0xff000000u; });
+						pushQuad(runtime.indices, static_cast<uint32_t>(runtime.base.size()));
 						if (blended)
+							pushQuad(runtime.blendIndices, static_cast<uint32_t>(runtime.blend.size()));
+						for (Int i = 0; i < 4; ++i)
 						{
-							vertex.diffuse = color;
-							vertex.fill = fill;
-							vertex.uv[0] = input.u2;
-							vertex.uv[1] = input.v2;
-							runtime.blend.push_back(vertex);
+							const auto &input = quad[i];
+							const Coord3D normal = runtime.normals.at(runtime.base.size(), input.x, input.y, TheTerrainLogic->heightField());
+							const auto color = tintTerrainVertex(static_cast<uint32_t>(input.diffuse), input.x, input.y);
+							const auto fill = shadowReady ? encodeFill(color, normal, 1.0f) : color;
+							RetailFX::TerrainVertex vertex{{input.x, input.y, input.z}, {normal.x, normal.y, normal.z},
+								color | 0xff000000u, {input.u1, input.v1}, fill | 0xff000000u};
+							runtime.base.push_back(vertex);
+							if (blended)
+							{
+								vertex.diffuse = color;
+								vertex.fill = fill;
+								vertex.uv[0] = input.u2;
+								vertex.uv[1] = input.v2;
+								runtime.blend.push_back(vertex);
+							}
 						}
 					}
 				}
+				block.baseEnd = runtime.base.size();
+				block.blendEnd = runtime.blend.size();
 			}
-			block.baseEnd = runtime.base.size();
-			block.blendEnd = runtime.blend.size();
 		}
 	}
 	RenderStats::instance().terrainNormals.fetch_add(runtime.normals.takeComputed() + runtime.extraBlendNormals.takeComputed(),
