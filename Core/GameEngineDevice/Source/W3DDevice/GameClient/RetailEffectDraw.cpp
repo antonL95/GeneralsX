@@ -648,7 +648,8 @@ bool NativePass::drawWater(void *handle, std::span<const WaterVertex> vertices, 
 		return false;
 	std::vector<uint32_t> wideIndices;
 	std::optional<CaptureDraw> capture;
-	if (std::getenv("GENERALSX_CAPTURE_RETAIL_DRAW"))
+	static const bool captureDraw = std::getenv("GENERALSX_CAPTURE_RETAIL_DRAW") != nullptr;
+	if (captureDraw)
 	{
 			wideIndices.assign(indices.begin(), indices.end());
 		capture = m_data->capture(vertices, wideIndices, additive ? std::optional<uint32_t>(D3DBLEND_ONE) : std::nullopt, true);
@@ -676,7 +677,8 @@ bool NativePass::drawRiverWater(void *handle, std::span<const RiverWaterVertex> 
 		return false;
 	std::vector<uint32_t> wideIndices;
 	std::optional<CaptureDraw> capture;
-	if (std::getenv("GENERALSX_CAPTURE_RETAIL_DRAW"))
+	static const bool captureDraw = std::getenv("GENERALSX_CAPTURE_RETAIL_DRAW") != nullptr;
+	if (captureDraw)
 	{
 		wideIndices.assign(indices.begin(), indices.end());
 		capture = m_data->capture(vertices, wideIndices, static_cast<uint32_t>(destination), false);
@@ -699,7 +701,8 @@ bool NativePass::drawTerrain(void *handle, std::span<const TerrainVertex> base, 
 	if (base.empty() || baseIndices.empty() || (!thirdIndices.empty() && (!thirdAtlas || third.empty())))
 		return false;
 	std::optional<CaptureDraw> capture;
-	if (std::getenv("GENERALSX_CAPTURE_RETAIL_DRAW"))
+	static const bool captureDraw = std::getenv("GENERALSX_CAPTURE_RETAIL_DRAW") != nullptr;
+	if (captureDraw)
 	{
 		capture = m_data->capture(base, baseIndices, std::nullopt, false);
 		capture->alphaBlend = false;
@@ -733,7 +736,8 @@ bool NativePass::drawVegetation(void *handle, std::span<const VegetationVertex> 
 		return false;
 	std::vector<uint32_t> wideIndices;
 	std::optional<CaptureDraw> capture;
-	if (std::getenv("GENERALSX_CAPTURE_RETAIL_DRAW"))
+	static const bool captureDraw = std::getenv("GENERALSX_CAPTURE_RETAIL_DRAW") != nullptr;
+	if (captureDraw)
 	{
 		wideIndices.assign(indices.begin(), indices.end());
 		capture = m_data->capture(vertices, wideIndices, std::nullopt, true);
@@ -870,6 +874,44 @@ bool NativePass::drawNormalMapped(void *handle, std::span<const NormalMappedVert
 	auto *device = static_cast<IDirect3DDevice9 *>(handle);
 	if (!sorted && (vertices.empty() || indices.empty()))
 		return false;
+	const MeshDrawState mesh{alphaTest, alphaBlend, depthWrite, twoSided, srcBlend, dstBlend, alphaRef, alphaTestLessEqual};
+	auto *observer = layerSource && !sorted ? Layer_Mesh_Observer_For_Draw() : nullptr;
+	const bool resolved = !layerOnly || (observer && observer->Wants_Legacy_Registers());
+	if (!layerOnly && !device)
+		return false;
+	const auto submitLayer = [&](const Registers &vertexRegs, const Registers &pixelRegs) {
+		if (!observer)
+			return false;
+		static thread_local std::vector<std::pair<std::uint32_t, std::uint32_t>> states;
+		states.assign(m_data->states.begin(), m_data->states.end());
+		m_data->applyMeshState([&](D3DRENDERSTATETYPE type, DWORD value) {
+			if (type != D3DRS_SEPARATEALPHABLENDENABLE)
+				states.emplace_back(type, value);
+			return true;
+		}, mesh);
+		std::array<LayerMeshSampler, std::tuple_size_v<decltype(EffectBindings::textures)>> samplers;
+		std::size_t count = 0;
+		for (const auto &sampler : m_data->samplers)
+		{
+			const void *texture = sampler.white ? nullptr : layerSource->texture(sampler.texture);
+			const bool white = !texture && (sampler.white || sampler.texture == "CloudTexture");
+			if (!texture && !white)
+				return false;
+			samplers[count++] = {sampler.slot, texture, sampler.states, white};
+		}
+		return observer->Effect_Mesh_Draw({*layerSource, vertices, indices, m_data->vs, m_data->ps,
+			vertexRegs, pixelRegs, states, {samplers.data(), count}, m_data->label.c_str(), m_data->useCategoryDepthAndCull});
+	};
+	if (!resolved)
+	{
+		static const Registers emptyRegisters;
+		return submitLayer(emptyRegisters, emptyRegisters);
+	}
+	EffectBindings bindings;
+	if (!m_data->resolve(setBinding, getTexture, bindings))
+		return false;
+	if (layerOnly)
+		return submitLayer(bindings.vertex, bindings.pixel);
 	CaptureDraw capture{label,
 		{reinterpret_cast<const uint8_t *>(vertices.data()), vertices.size_bytes()},
 		static_cast<uint32_t>(sizeof(NormalMappedVertex)), indices, alphaTest, alphaRef, alphaBlend,
@@ -881,37 +923,6 @@ bool NativePass::drawNormalMapped(void *handle, std::span<const NormalMappedVert
 		capture.stride = sorted->vertexStride;
 		capture.indices = {sorted->captureIndices, static_cast<std::size_t>(sorted->polygonCount) * 3};
 	}
-	const MeshDrawState mesh{alphaTest, alphaBlend, depthWrite, twoSided, srcBlend, dstBlend, alphaRef, alphaTestLessEqual};
-	EffectBindings bindings;
-	auto *observer = layerSource && !sorted ? Layer_Mesh_Observer_For_Draw() : nullptr;
-	const bool resolved = !layerOnly || (observer && observer->Wants_Legacy_Registers());
-	if ((!layerOnly && !device) || (resolved && !m_data->resolve(setBinding, getTexture, bindings)))
-		return false;
-	const auto submitLayer = [&] {
-		if (!observer)
-			return false;
-		static thread_local std::vector<std::pair<std::uint32_t, std::uint32_t>> states;
-		states.assign(m_data->states.begin(), m_data->states.end());
-		m_data->applyMeshState([&](D3DRENDERSTATETYPE type, DWORD value) {
-			if (type != D3DRS_SEPARATEALPHABLENDENABLE)
-				states.emplace_back(type, value);
-			return true;
-		}, mesh);
-		std::array<LayerMeshSampler, std::tuple_size_v<decltype(bindings.textures)>> samplers;
-		std::size_t count = 0;
-		for (const auto &sampler : m_data->samplers)
-		{
-			const void *texture = sampler.white ? nullptr : layerSource->texture(sampler.texture);
-			const bool white = !texture && (sampler.white || sampler.texture == "CloudTexture");
-			if (!texture && !white)
-				return false;
-			samplers[count++] = {sampler.slot, texture, sampler.states, white};
-		}
-		return observer->Effect_Mesh_Draw({*layerSource, vertices, indices, m_data->vs, m_data->ps,
-			bindings.vertex, bindings.pixel, states, {samplers.data(), count}, m_data->label.c_str(), m_data->useCategoryDepthAndCull});
-	};
-	if (layerOnly)
-		return submitLayer();
 	const bool drawn = m_data->drawResolved(device, bindings, [&](ScopedDeviceState &state) {
 		if (!m_data->applyMeshState([&](D3DRENDERSTATETYPE type, DWORD value) {
 			return state.setRenderState(type, value);
@@ -923,7 +934,7 @@ bool NativePass::drawNormalMapped(void *handle, std::span<const NormalMappedVert
 			static_cast<UINT>(indices.size() / 3), indices.data(), D3DFMT_INDEX32, vertices.data(), sizeof(NormalMappedVertex)));
 	}, sorted && !sorted->captureVertices ? nullptr : &capture, sorted ? sorted->vertexStride : 0);
 	if (drawn)
-		submitLayer();
+		submitLayer(bindings.vertex, bindings.pixel);
 	return drawn;
 }
 

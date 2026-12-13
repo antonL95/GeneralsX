@@ -682,7 +682,8 @@ bool drawEffectPass(
 			&*layerSource, true);
 	if (drewShadows)
 		label = "NormalMapped Default with authored shadows";
-	if (drawn && std::getenv("GENERALSX_TRACE_RETAIL_EFFECTS") &&
+	static const bool traceEffects = std::getenv("GENERALSX_TRACE_RETAIL_EFFECTS") != nullptr;
+	if (drawn && traceEffects &&
 		runtime->traced.emplace(meshName ? meshName : "", meshPass, materialId, alphaBlend, sorted != nullptr).second)
 	{
 		std::fprintf(stderr, "[RetailFX] Drew %s (%s)\n", label, meshName ? meshName : "");
