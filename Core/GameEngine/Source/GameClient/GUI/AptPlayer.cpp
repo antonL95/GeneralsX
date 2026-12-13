@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <array>
+#include <cmath>
 #include <optional>
 #include <string>
 #include <utility>
@@ -365,6 +366,39 @@ void AptPlayer::gotoAndStop(std::string_view instancePath, std::string_view labe
 	node->playing = false;
 }
 
+void AptPlayer::gotoFrameAndStop(std::string_view instancePath, Int frame)
+{
+	std::vector<Obj *> chain;
+	if (!resolveChain(instancePath, false, chain))
+		return;
+	Node *node = chain.empty() ? m_root.get() : chain.back()->node.get();
+	const Int count = node->timeline->frameCount();
+	if (count <= 0)
+		return;
+	const Int clamped = std::clamp(frame, 0, count - 1);
+	if (node->current == clamped && !node->playing && node->pending < 0)
+		return;
+	node->pending = clamped;
+	node->playing = false;
+}
+
+void AptPlayer::setProgress(std::string_view instancePath, Real fraction)
+{
+	std::vector<Obj *> chain;
+	if (!resolveChain(instancePath, false, chain))
+		return;
+	Node *node = chain.empty() ? m_root.get() : chain.back()->node.get();
+	const Int count = node->timeline->frameCount();
+	if (count <= 0)
+		return;
+	const Real clamped = std::clamp(fraction, 0.0f, 1.0f);
+	const Int target = static_cast<Int>(std::round(clamped * static_cast<Real>(count - 1)));
+	if (node->current == target && !node->playing && node->pending < 0)
+		return;
+	node->pending = target;
+	node->playing = false;
+}
+
 void AptPlayer::advance(UnsignedInt elapsedMs)
 {
 	const UnsignedInt frameMs = std::max<UnsignedInt>(1, m_root->timeline->frameTimeMs());
@@ -468,7 +502,8 @@ void AptPlayer::emit(const Node &node, const std::string &prefix, const std::str
 		resolved.translate[0] = static_cast<Real>(t[0]);
 		resolved.translate[1] = static_cast<Real>(t[1]);
 		const bool isMasked = masked || obj->clipDepth > 0;
-		resolved.clipDepth = isMasked ? std::max(1, obj->clipDepth) : 0;
+		resolved.clipDepth = obj->clipDepth;
+		resolved.isMask = isMasked;
 		out.push_back(resolved);
 		if (obj->node)
 			emit(*obj->node, resolved.depthPath + "/", resolved.instancePath + "/", m, t, cmul, cadd, isMasked, out);

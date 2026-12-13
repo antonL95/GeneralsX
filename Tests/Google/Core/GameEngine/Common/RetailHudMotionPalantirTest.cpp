@@ -71,6 +71,7 @@ namespace
 	struct SyntheticPalantir
 	{
 		AptTimeline highlight;
+		AptTimeline progressBar;
 		AptTimeline magicClip;
 		AptTimeline magic;
 		AptTimeline objectivesClip;
@@ -91,6 +92,13 @@ namespace
 			hl.label("_hide", 0).label("_show", 6).act(5, AptAction::Kind::Stop).act(11, AptAction::Kind::Stop);
 			highlight = hl.build();
 
+			FrameBuilder pbBar(101);
+			AptPlace maskPlace = place(1, 90, "", 0);
+			maskPlace.flags |= 64u;
+			maskPlace.clipDepth = 2;
+			pbBar.put(0, maskPlace).put(0, place(2, 91, "", 0));
+			progressBar = pbBar.build();
+
 			FrameBuilder mc(40);
 			mc.label("_disabled", 0).label("_up", 10).label("_over", 20).label("_down", 30);
 			mc.put(0, place(1, 20, "HighlightOverlay", 0));
@@ -104,7 +112,7 @@ namespace
 
 			FrameBuilder pm(20);
 			pm.label("_blank", 0).label("_evenstar", 6).label("_ring", 12);
-			pm.put(0, place(1, 21, "ButtonClip", 0));
+			pm.put(0, place(1, 32, "ProgressBar", 0)).put(0, place(2, 21, "ButtonClip", 0));
 			pm.act(0, AptAction::Kind::Stop).act(6, AptAction::Kind::Stop).act(12, AptAction::Kind::Stop);
 			magic = pm.build();
 
@@ -178,6 +186,7 @@ namespace
 				{29, &highlightGlass},
 				{30, &cpFlash},
 				{31, &messenger},
+				{32, &progressBar},
 			};
 		}
 
@@ -344,4 +353,32 @@ TEST_F(RetailHudMotionPalantirTest, HighlightedPlayerMagicDrivesHighlightOverlay
 	motion.setRimHovered(*player, RetailPalantirRim::PlayerMagic, false);
 	player->advance(33 * 12);
 	EXPECT_EQ(player->frameOf("PalantirButtons/Buttons/PlayerMagic/ButtonClip/HighlightOverlay"), 11);
+}
+
+TEST_F(RetailHudMotionPalantirTest, PowerProgressAndClipMaskMetadata)
+{
+	SyntheticPalantir fixture;
+	auto player = fixture.createPlayer();
+	RetailPalantirMotion motion;
+	motion.attach(*player);
+	motion.setTheme(*player, false, true, true);
+	motion.setPowerProgress(*player, 0.0f);
+	player->advance(33 * 4);
+	EXPECT_EQ(player->frameOf("PalantirButtons/Buttons/PlayerMagic/ProgressBar"), 0);
+	EXPECT_FALSE(player->isPlaying("PalantirButtons/Buttons/PlayerMagic/ProgressBar"));
+
+	motion.setPowerProgress(*player, 0.5f);
+	player->advance(33 * 4);
+	EXPECT_EQ(player->frameOf("PalantirButtons/Buttons/PlayerMagic/ProgressBar"), 50);
+
+	motion.setPowerProgress(*player, 1.0f);
+	player->advance(33 * 4);
+	EXPECT_EQ(player->frameOf("PalantirButtons/Buttons/PlayerMagic/ProgressBar"), 100);
+
+	const std::vector<AptResolved> list = player->displayList("PalantirButtons/Buttons/PlayerMagic/ProgressBar");
+	ASSERT_EQ(list.size(), 2u);
+	EXPECT_EQ(list[0].clipDepth, 2);
+	EXPECT_TRUE(list[0].isMask);
+	EXPECT_EQ(list[1].clipDepth, 0);
+	EXPECT_FALSE(list[1].isMask);
 }

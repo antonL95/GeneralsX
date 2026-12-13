@@ -202,6 +202,11 @@ void RetailPalantirMotion::setPowerPointsFlash(AptPlayer &player, bool active)
 	triggerEvent(player, "PalantirButtons/Buttons/playerMagicFlashEffect", active ? UiMotionEvent::Show : UiMotionEvent::Hide, m_magicFlashLabel);
 }
 
+void RetailPalantirMotion::setPowerProgress(AptPlayer &player, Real fraction)
+{
+	player.setProgress("PalantirButtons/Buttons/PlayerMagic/ProgressBar", fraction);
+}
+
 void RetailPalantirMotion::triggerCommandPointsFlash(AptPlayer &player)
 {
 	player.play("CommandPointsFlash", "_go");

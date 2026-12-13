@@ -898,7 +898,123 @@ void AptScene::drawPlayer(const AptPlayer &player, Real x, Real y, Real sx, Real
 				filtered.push_back(placement);
 		source = &filtered;
 	}
+	struct ClipVertex
+	{
+		Coord2D pt;
+		Coord2D uv;
+	};
+	struct ClipLayer
+	{
+		std::string parentDepthPath;
+		Int maxDepth = 0;
+		Box rect;
+		bool hasRect = false;
+	};
+	auto parseParentAndDepth = [](std::string_view depthPath, std::string &parentOut) -> Int {
+		const size_t slash = depthPath.rfind('/');
+		if (slash == std::string_view::npos)
+		{
+			parentOut.clear();
+			return static_cast<Int>(std::strtol(std::string(depthPath).c_str(), nullptr, 10));
+		}
+		parentOut.assign(depthPath.substr(0, slash));
+		return static_cast<Int>(std::strtol(std::string(depthPath.substr(slash + 1)).c_str(), nullptr, 10));
+	};
+	auto childDepthUnder = [](std::string_view depthPath, std::string_view parent) -> Int {
+		if (!parent.empty())
+		{
+			if (depthPath.size() <= parent.size() + 1 || depthPath.compare(0, parent.size(), parent) != 0 || depthPath[parent.size()] != '/')
+				return -1;
+			depthPath.remove_prefix(parent.size() + 1);
+		}
+		const size_t slash = depthPath.find('/');
+		const std::string_view head = slash == std::string_view::npos ? depthPath : depthPath.substr(0, slash);
+		return static_cast<Int>(std::strtol(std::string(head).c_str(), nullptr, 10));
+	};
+	auto clipPolygonAxis = [](const std::vector<ClipVertex> &in, int axis, Real bound, bool keepGreater) {
+		std::vector<ClipVertex> out;
+		if (in.empty())
+			return out;
+		auto value = [&](const ClipVertex &v) { return axis == 0 ? v.pt.x : v.pt.y; };
+		auto inside = [&](const ClipVertex &v) { return keepGreater ? value(v) >= bound : value(v) <= bound; };
+		ClipVertex prev = in.back();
+		bool prevIn = inside(prev);
+		for (const ClipVertex &cur : in)
+		{
+			const bool curIn = inside(cur);
+			if (curIn != prevIn)
+			{
+				const Real d0 = value(prev) - bound;
+				const Real d1 = value(cur) - bound;
+				const Real t = d0 == d1 ? 0.0f : d0 / (d0 - d1);
+				ClipVertex mid;
+				mid.pt.x = prev.pt.x + (cur.pt.x - prev.pt.x) * t;
+				mid.pt.y = prev.pt.y + (cur.pt.y - prev.pt.y) * t;
+				mid.uv.x = prev.uv.x + (cur.uv.x - prev.uv.x) * t;
+				mid.uv.y = prev.uv.y + (cur.uv.y - prev.uv.y) * t;
+				out.push_back(mid);
+			}
+			if (curIn)
+				out.push_back(cur);
+			prev = cur;
+			prevIn = curIn;
+		}
+		return out;
+	};
+	std::vector<ClipLayer> clipStack;
+	auto activeClipBox = [&](Box &out) -> bool {
+		bool any = false;
+		for (const ClipLayer &layer : clipStack)
+		{
+			if (!layer.hasRect)
+				continue;
+			if (!any)
+			{
+				out = layer.rect;
+				any = true;
+			}
+			else
+			{
+				out.left = std::max(out.left, layer.rect.left);
+				out.top = std::max(out.top, layer.rect.top);
+				out.right = std::min(out.right, layer.rect.right);
+				out.bottom = std::min(out.bottom, layer.rect.bottom);
+			}
+		}
+		return any;
+	};
 	std::vector<Coord2D> points;
+	std::vector<Coord2D> uv;
+	auto accumulateMaskBounds = [&](Movie &movie, size_t index, const Transform &m) {
+		if (clipStack.empty() || index >= movie.characters.size() || !movie.characters[index])
+			return;
+		const size_t p = movie.characters[index];
+		const Reader &r = movie.apt;
+		if (r.number(p + 4) != 0x09876543 || r.number(p) != 1)
+			return;
+		ClipLayer &top = clipStack.back();
+		for (const Geometry &shape : m_data->getGeometry(movie, r.number(p + 24)))
+		{
+			for (const Coord2D &point : shape.points)
+			{
+				const Coord2D local = m.apply(point.x, point.y);
+				const Real px = x + local.x * sx;
+				const Real py = y + local.y * sy;
+				if (!top.hasRect)
+				{
+					top.rect = {px, py, px, py};
+					top.hasRect = true;
+				}
+				else
+				{
+					top.rect.left = std::min(top.rect.left, px);
+					top.rect.top = std::min(top.rect.top, py);
+					top.rect.right = std::max(top.rect.right, px);
+					top.rect.bottom = std::max(top.rect.bottom, py);
+				}
+			}
+		}
+	};
 	auto drawShape = [&](Movie &movie, size_t index, const Transform &m, const Tint &tint) {
 		if (index >= movie.characters.size() || !movie.characters[index])
 			return;
@@ -906,18 +1022,53 @@ void AptScene::drawPlayer(const AptPlayer &player, Real x, Real y, Real sx, Real
 		const Reader &r = movie.apt;
 		if (r.number(p + 4) != 0x09876543 || r.number(p) != 1)
 			return;
+		Box clipBox;
+		const bool hasClip = activeClipBox(clipBox);
+		if (hasClip && (clipBox.right <= clipBox.left || clipBox.bottom <= clipBox.top))
+			return;
 		for (const Geometry &shape : m_data->getGeometry(movie, r.number(p + 24)))
 		{
 			if (shape.points.empty())
 				continue;
 			points.clear();
-			std::vector<Coord2D> uv;
-			for (const Coord2D &point : shape.points)
+			uv.clear();
+			if (!hasClip)
 			{
-				const Coord2D local = m.apply(point.x, point.y);
-				points.push_back({x + local.x * sx, y + local.y * sy});
-				uv.push_back(shape.uv.apply(point.x, point.y));
+				for (const Coord2D &point : shape.points)
+				{
+					const Coord2D local = m.apply(point.x, point.y);
+					points.push_back({x + local.x * sx, y + local.y * sy});
+					uv.push_back(shape.uv.apply(point.x, point.y));
+				}
 			}
+			else
+			{
+				for (size_t i = 0; i + 2 < shape.points.size(); i += 3)
+				{
+					std::vector<ClipVertex> poly;
+					poly.reserve(3);
+					for (size_t k = 0; k < 3; ++k)
+					{
+						const Coord2D local = m.apply(shape.points[i + k].x, shape.points[i + k].y);
+						poly.push_back({{x + local.x * sx, y + local.y * sy}, shape.uv.apply(shape.points[i + k].x, shape.points[i + k].y)});
+					}
+					poly = clipPolygonAxis(poly, 0, clipBox.left, true);
+					poly = clipPolygonAxis(poly, 0, clipBox.right, false);
+					poly = clipPolygonAxis(poly, 1, clipBox.top, true);
+					poly = clipPolygonAxis(poly, 1, clipBox.bottom, false);
+					for (size_t k = 1; k + 1 < poly.size(); ++k)
+					{
+						points.push_back(poly[0].pt);
+						points.push_back(poly[k].pt);
+						points.push_back(poly[k + 1].pt);
+						uv.push_back(poly[0].uv);
+						uv.push_back(poly[k].uv);
+						uv.push_back(poly[k + 1].uv);
+					}
+				}
+			}
+			if (points.size() < 3)
+				continue;
 			const Color base = tint.color(shape.rgba[0], shape.rgba[1], shape.rgba[2], shape.rgba[3]);
 			const Color color = (base & 0x00FFFFFF) | (static_cast<UnsignedInt>(((base >> 24) & 255) * opacity) << 24);
 			TheDisplay->drawImageTriangles(shape.texture.empty() ? nullptr : shape.texture.c_str(), points.data(),
@@ -925,8 +1076,20 @@ void AptScene::drawPlayer(const AptPlayer &player, Real x, Real y, Real sx, Real
 		}
 	};
 	m_content.dispatch(*source, x, y, sy, [&](const AptResolved &placement) {
+		while (!clipStack.empty())
+		{
+			const Int d = childDepthUnder(placement.depthPath, clipStack.back().parentDepthPath);
+			if (d < 0 || d > clipStack.back().maxDepth)
+				clipStack.pop_back();
+			else
+				break;
+		}
 		if (placement.clipDepth > 0)
-			return;
+		{
+			std::string parent;
+			parseParentAndDepth(placement.depthPath, parent);
+			clipStack.push_back({std::move(parent), placement.clipDepth, Box{}, false});
+		}
 		Movie *movie = m_data->load(placement.movie);
 		size_t index = static_cast<size_t>(placement.character);
 		for (Int hops = 0; movie && hops < 4; ++hops)
@@ -955,6 +1118,11 @@ void AptScene::drawPlayer(const AptPlayer &player, Real x, Real y, Real sx, Real
 			return;
 		const Transform m{placement.matrix[0], placement.matrix[1], placement.matrix[2], placement.matrix[3],
 			placement.translate[0], placement.translate[1]};
+		if (placement.isMask)
+		{
+			accumulateMaskBounds(*movie, index, m);
+			return;
+		}
 		Tint tint;
 		for (Int i = 0; i < 4; ++i)
 		{

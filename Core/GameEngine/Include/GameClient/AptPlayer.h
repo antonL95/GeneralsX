@@ -25,6 +25,7 @@ struct AptResolved
 	Real mul[4] = {1, 1, 1, 1};
 	Real add[4] = {0, 0, 0, 0};
 	Int clipDepth = 0;
+	bool isMask = false;
 };
 
 class AptPlayer
@@ -40,6 +41,8 @@ public:
 	void placeAtRest(std::string_view instancePath);
 	void play(std::string_view instancePath, std::string_view label);
 	void gotoAndStop(std::string_view instancePath, std::string_view label);
+	void gotoFrameAndStop(std::string_view instancePath, Int frame);
+	void setProgress(std::string_view instancePath, Real fraction);
 	void advance(UnsignedInt elapsedMs);
 	const std::vector<AptResolved> &displayList() const;
 	std::vector<AptResolved> displayList(std::string_view instancePath) const;

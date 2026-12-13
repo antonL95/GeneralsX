@@ -1347,7 +1347,13 @@ void initPalantirPlayer(GameWindow *palantir)
 	const Player *player = ThePlayerList ? ThePlayerList->getLocalPlayer() : nullptr;
 	const bool hasSpellStore = player && player->getRetailSpellStore() != nullptr;
 	s_palantir.motion.setTheme(*s_palantir.player, playerIsEvil(player) != FALSE, true, hasSpellStore);
-	s_palantir.motion.setCountersVisible(*s_palantir.player, true, true);
+	s_palantir.motion.setCountersVisible(*s_palantir.player, false, false);
+	const Int initDown = player ? player->getSkillPointsLevelDown() : 0;
+	const Int initUp = player ? player->getSkillPointsLevelUp() : 0;
+	const Real initProgress = initUp > initDown
+		? std::clamp(Real(player->getSkillPoints() - initDown) / Real(initUp - initDown), 0.0f, 1.0f)
+		: 0.0f;
+	s_palantir.motion.setPowerProgress(*s_palantir.player, initProgress);
 	s_palantir.motion.advance(*s_palantir.player, 33);
 }
 
@@ -2239,7 +2245,13 @@ void ControlBar::updateRetailHud()
 		s_palantir.motion.setRimEnabled(*s_palantir.player, RetailPalantirRim::PlayerMagic, hasSpellStore);
 		s_palantir.motion.setRimHighlighted(*s_palantir.player, RetailPalantirRim::PlayerMagic, hasSpellStore && powerPoints > 0);
 		s_palantir.motion.setPowerPointsFlash(*s_palantir.player, hasSpellStore && powerPoints > 0);
-		s_palantir.motion.setCountersVisible(*s_palantir.player, true, true);
+		const Int down = player ? player->getSkillPointsLevelDown() : 0;
+		const Int up = player ? player->getSkillPointsLevelUp() : 0;
+		const Real progress = up > down
+			? std::clamp(Real(player->getSkillPoints() - down) / Real(up - down), 0.0f, 1.0f)
+			: 0.0f;
+		s_palantir.motion.setPowerProgress(*s_palantir.player, progress);
+		s_palantir.motion.setCountersVisible(*s_palantir.player, false, false);
 		const Bool atCap = m_retailMaxPoints > 0 && m_retailUsedPoints >= m_retailMaxPoints;
 		if (atCap && !s_palantir.wasAtCap)
 			s_palantir.motion.triggerCommandPointsFlash(*s_palantir.player);
