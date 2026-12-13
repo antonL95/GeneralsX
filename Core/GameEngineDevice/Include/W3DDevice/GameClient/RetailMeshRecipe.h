@@ -42,6 +42,8 @@ class RetailMeshRecipe
 public:
 	bool Rebuild(const RecipeStage &vertex, const RecipeStage &pixel,
 		const RetailShader::FixedState &fixed, const MeshEffectParams &shared);
+	bool Update_Shared(const RecipeStage &vertex, const RecipeStage &pixel,
+		const RetailShader::FixedState &fixed, const MeshEffectParams &shared);
 	static std::optional<RetailMeshRecipe> Build(const RecipeStage &vertex, const RecipeStage &pixel,
 		const RetailShader::FixedState &fixed, const MeshEffectParams &shared);
 	bool Pack(const MeshEffectParams &member, std::span<std::vector<float>, 2> records) const;
@@ -57,6 +59,8 @@ private:
 		std::vector<std::uint8_t> uniforms;
 
 		bool Rebuild(const RecipeStage &stage, const RetailShader::FixedState &fixed,
+			const MeshEffectParams &shared);
+		bool Update_Shared(const RecipeStage &stage, const RetailShader::FixedState &fixed,
 			const MeshEffectParams &shared);
 		bool Pack(const MeshEffectParams &member, std::vector<float> &record) const;
 	};

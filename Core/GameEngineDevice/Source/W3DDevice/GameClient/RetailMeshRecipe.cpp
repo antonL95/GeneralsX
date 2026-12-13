@@ -28,6 +28,19 @@ bool RetailMeshRecipe::Stage::Rebuild(const RecipeStage &stage, const RetailShad
 	return true;
 }
 
+bool RetailMeshRecipe::Stage::Update_Shared(const RecipeStage &stage, const RetailShader::FixedState &fixed,
+	const MeshEffectParams &shared)
+{
+	if (!program.Update_Shared(shared))
+		return false;
+	Registers values = program.Shared_Registers();
+	for (unsigned reg : slots)
+		values.floats[reg] = {};
+	RetailShader::packRegistersInto(stage.layout, reinterpret_cast<const float (*)[4]>(values.floats.data()),
+		values.booleans.data(), fixed, uniforms);
+	return true;
+}
+
 bool RetailMeshRecipe::Stage::Pack(const MeshEffectParams &member, std::vector<float> &record) const
 {
 	return program.PackSlots(member, slots, record);
@@ -46,6 +59,12 @@ bool RetailMeshRecipe::Rebuild(const RecipeStage &vertexStage, const RecipeStage
 	const RetailShader::FixedState &fixed, const MeshEffectParams &shared)
 {
 	return vertex.Rebuild(vertexStage, {}, shared) && pixel.Rebuild(pixelStage, fixed, shared);
+}
+
+bool RetailMeshRecipe::Update_Shared(const RecipeStage &vertexStage, const RecipeStage &pixelStage,
+	const RetailShader::FixedState &fixed, const MeshEffectParams &shared)
+{
+	return vertex.Update_Shared(vertexStage, {}, shared) && pixel.Update_Shared(pixelStage, fixed, shared);
 }
 
 bool RetailMeshRecipe::Pack(const MeshEffectParams &member, std::span<std::vector<float>, 2> records) const

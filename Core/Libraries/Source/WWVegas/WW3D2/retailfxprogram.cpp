@@ -925,11 +925,14 @@ bool RegisterRecipe::Reset(const Program &source, const ParamPlan &plan, const M
 	memberRegisters.reset();
 	memberBindings.clear();
 	memberInputs.clear();
+	sharedBindings.clear();
+	sharedInputs.clear();
 	instructions.clear();
 	packInstructions.clear();
+	sharedEvals.clear();
 	sharedInputRegs.clear();
 	const auto prepareBindings = [&](const std::vector<Binding> &bindings, const std::vector<ParamId> &parameters,
-		Registers &base, std::vector<BindingEntry> &member, std::bitset<1024> &memberWords) {
+		Registers &base, std::vector<BindingEntry> &member, std::vector<BindingEntry> &sharedList, std::bitset<1024> &memberWords) {
 		std::bitset<256> covered, varying;
 		for (std::size_t i = 0; i < bindings.size(); ++i)
 		{
@@ -956,16 +959,19 @@ bool RegisterRecipe::Reset(const Program &source, const ParamPlan &plan, const M
 					memberWords.set(word);
 			}
 			else
+			{
+				sharedList.push_back({&binding, parameter});
 				applyBinding(binding, [&](const Binding &entry, std::span<Register> values, std::span<int>) {
 					writeParameter(parameter, entry, shared, values);
 				}, base);
+			}
 		}
 		return true;
 	};
 
 	std::bitset<1024> memberInputWords, memberOutputs, memberTemps;
-	if (!prepareBindings(source.bindings, plan.bindings, base, memberBindings, memberOutputs) ||
-		!prepareBindings(source.inputs, plan.inputs, inputs, memberInputs, memberInputWords))
+	if (!prepareBindings(source.bindings, plan.bindings, base, memberBindings, sharedBindings, memberOutputs) ||
+		!prepareBindings(source.inputs, plan.inputs, inputs, memberInputs, sharedInputs, memberInputWords))
 		return false;
 
 	Registers sharedOutputs = base;
@@ -1030,11 +1036,17 @@ bool RegisterRecipe::Reset(const Program &source, const ParamPlan &plan, const M
 	{
 		for (const auto &entry : instructions)
 		{
-			if (entry.instruction->output.bank != 4)
-				continue;
-			const auto offset = entry.instruction->output.offset;
-			for (unsigned c = 0; c < outputComponents(*entry.instruction); ++c)
-				base.floats[(offset + c) / 4][(offset + c) % 4] = (*entry.shared)[c];
+			std::uint8_t foldMask = 0;
+			if (entry.instruction->output.bank == 4)
+			{
+				const auto offset = entry.instruction->output.offset;
+				for (unsigned c = 0; c < outputComponents(*entry.instruction); ++c)
+				{
+					base.floats[(offset + c) / 4][(offset + c) % 4] = (*entry.shared)[c];
+					foldMask |= static_cast<std::uint8_t>(1u << c);
+				}
+			}
+			sharedEvals.push_back({entry.instruction, -1, -1, foldMask});
 		}
 		instructions.clear();
 	}
@@ -1066,11 +1078,13 @@ bool RegisterRecipe::Reset(const Program &source, const ParamPlan &plan, const M
 			if (dynamicReadInputs[reg])
 				sharedInputRegs.push_back(reg);
 
+		std::vector<std::int32_t> revPackIndex(instructions.size(), -1);
+		std::vector<std::uint8_t> foldMasks(instructions.size(), 0);
 		std::bitset<1024> liveTemps;
 		std::bitset<1024> writtenBase;
-		for (auto it = instructions.rbegin(); it != instructions.rend(); ++it)
+		for (std::size_t rev = instructions.size(); rev-- > 0;)
 		{
-			const auto &entry = *it;
+			const auto &entry = instructions[rev];
 			const auto &ins = *entry.instruction;
 			if (!entry.shared)
 			{
@@ -1100,6 +1114,7 @@ bool RegisterRecipe::Reset(const Program &source, const ParamPlan &plan, const M
 					needed |= liveTemps[ins.output.offset + c];
 				if (needed)
 				{
+					revPackIndex[rev] = static_cast<std::int32_t>(packInstructions.size());
 					packInstructions.push_back(entry);
 					dynamicTempExtent = std::max(dynamicTempExtent, ins.output.offset + outputComponents(ins));
 					for (unsigned c = 0; c < outputComponents(ins); ++c)
@@ -1112,7 +1127,10 @@ bool RegisterRecipe::Reset(const Program &source, const ParamPlan &plan, const M
 				for (unsigned c = 0; c < outputComponents(ins); ++c)
 					clobbered |= boundMemberOutputs[ins.output.offset + c] || dynamicWrittenBank4[ins.output.offset + c];
 				if (clobbered)
+				{
+					revPackIndex[rev] = static_cast<std::int32_t>(packInstructions.size());
 					packInstructions.push_back(entry);
+				}
 				else
 				{
 					const auto offset = ins.output.offset;
@@ -1123,12 +1141,65 @@ bool RegisterRecipe::Reset(const Program &source, const ParamPlan &plan, const M
 						{
 							base.floats[word / 4][word % 4] = (*entry.shared)[c];
 							writtenBase.set(word);
+							foldMasks[rev] |= static_cast<std::uint8_t>(1u << c);
 						}
 					}
 				}
 			}
 		}
 		std::reverse(packInstructions.begin(), packInstructions.end());
+		const std::int32_t packCount = static_cast<std::int32_t>(packInstructions.size());
+		for (std::size_t i = 0; i < instructions.size(); ++i)
+		{
+			if (!instructions[i].shared)
+				continue;
+			const std::int32_t packIndex = revPackIndex[i] >= 0 ? packCount - 1 - revPackIndex[i] : -1;
+			sharedEvals.push_back({instructions[i].instruction, static_cast<std::int32_t>(i), packIndex, foldMasks[i]});
+		}
+	}
+	return true;
+}
+
+bool RegisterRecipe::Update_Shared(const MeshEffectParams &shared)
+{
+	if (!program)
+		return false;
+	std::fill_n(base.floats.begin(), registerExtent, Register{});
+	base.booleans = {};
+	std::fill_n(inputs.floats.begin(), inputExtent, Register{});
+	inputs.booleans = {};
+	const auto apply = [&](const std::vector<BindingEntry> &bindings, Registers &target) {
+		for (const auto &entry : bindings)
+			applyBinding(*entry.binding, [&](const Binding &binding, std::span<Register> values, std::span<int>) {
+				writeParameter(entry.parameter, binding, shared, values);
+			}, target);
+	};
+	apply(sharedBindings, base);
+	apply(sharedInputs, inputs);
+	if (!sharedEvals.empty())
+	{
+		static thread_local Registers sharedOutputs;
+		std::copy_n(base.floats.begin(), registerExtent, sharedOutputs.floats.begin());
+		sharedOutputs.booleans = base.booleans;
+		std::array<float, 1024> temps{};
+		for (const auto &eval : sharedEvals)
+		{
+			Register result{};
+			if (!evaluateInstruction(*program, *eval.instruction, inputs, sharedOutputs, temps, result))
+				return false;
+			storeInstruction(*eval.instruction, result, sharedOutputs, temps);
+			if (eval.instructionIndex >= 0)
+				instructions[eval.instructionIndex].shared = result;
+			if (eval.packIndex >= 0)
+				packInstructions[eval.packIndex].shared = result;
+			if (eval.foldMask)
+			{
+				const auto offset = eval.instruction->output.offset;
+				for (unsigned c = 0; c < outputComponents(*eval.instruction); ++c)
+					if (eval.foldMask & (1u << c))
+						base.floats[(offset + c) / 4][(offset + c) % 4] = result[c];
+			}
+		}
 	}
 	return true;
 }

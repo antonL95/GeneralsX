@@ -1653,22 +1653,19 @@ bool W3DLayerMeshDraw::Pack_Effect_Member(const Render::StaticMesh &mesh, const 
 	const auto &shader = *group.recipe;
 	auto &key = MemberEffectKey;
 	key.clear();
-	for (const void *identity : {static_cast<const void *>(&group), static_cast<const void *>(params.material)})
-		key.push_back(reinterpret_cast<std::uintptr_t>(identity));
-	key.push_back(ViewRegisters.stamp);
-	const auto add = [&](const auto &values) {
-		for (float value : values)
-			key.push_back(std::bit_cast<std::uint32_t>(value));
-	};
-	add(params.shroud);
-	add(params.cloud);
-	add(params.diffuseColor);
+	key.push_back(reinterpret_cast<std::uintptr_t>(&group));
+	key.push_back(reinterpret_cast<std::uintptr_t>(params.material));
 	key.push_back(params.useShadows);
+
+	MemberEffectSharedState sharedState;
+	sharedState.viewStamp = ViewRegisters.stamp;
+	sharedState.shroud = params.shroud;
+	sharedState.cloud = params.cloud;
+	sharedState.diffuseColor = params.diffuseColor;
 	if (params.useShadows)
 	{
-		key.push_back(std::bit_cast<std::uint32_t>(params.shadowTexel));
-		for (const auto &row : params.worldToShadow)
-			add(row);
+		sharedState.shadowTexel = params.shadowTexel;
+		sharedState.worldToShadow = params.worldToShadow;
 	}
 
 	auto *entry = MemberEffectRecipes.Find(key);
@@ -1678,18 +1675,27 @@ bool W3DLayerMeshDraw::Pack_Effect_Member(const Render::StaticMesh &mesh, const 
 		const RetailFX::RecipeStage pixelStage{draw.pixel, shader.pixelPlan, shader.pixelLayout, shader.pixelSlots};
 		entry = &MemberEffectRecipes.Recycle(key);
 		entry->state.usable = entry->state.recipe.Rebuild(vertexStage, pixelStage, shader.fixed, params);
+		entry->state.shared = sharedState;
 		entry->state.uniformStamp = entry->state.usable ? ++NextUniformStamp : 0;
 	}
-	const auto &[recipe, uniformStamp, usable] = entry->state;
-	if (!usable || !recipe.Pack(params, InstanceScratch))
+	else if (entry->state.usable && entry->state.shared != sharedState)
+	{
+		const RetailFX::RecipeStage vertexStage{draw.vertex, shader.vertexPlan, shader.vertexLayout, shader.vertexSlots};
+		const RetailFX::RecipeStage pixelStage{draw.pixel, shader.pixelPlan, shader.pixelLayout, shader.pixelSlots};
+		entry->state.usable = entry->state.recipe.Update_Shared(vertexStage, pixelStage, shader.fixed, params);
+		entry->state.shared = sharedState;
+		entry->state.uniformStamp = entry->state.usable ? ++NextUniformStamp : 0;
+	}
+	const auto &state = entry->state;
+	if (!state.usable || !state.recipe.Pack(params, InstanceScratch))
 	{
 		++MemberEffectFallbacks;
 		return false;
 	}
 	++MemberEffectDraws;
-	instance.vertexUniforms = recipe.Vertex_Uniforms();
-	instance.pixelUniforms = recipe.Pixel_Uniforms();
-	instance.uniformStamp = uniformStamp;
+	instance.vertexUniforms = state.recipe.Vertex_Uniforms();
+	instance.pixelUniforms = state.recipe.Pixel_Uniforms();
+	instance.uniformStamp = state.uniformStamp;
 	return true;
 }
 

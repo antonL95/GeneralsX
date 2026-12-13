@@ -173,9 +173,22 @@ private:
 		bool ordered;
 	};
 
+	struct MemberEffectSharedState
+	{
+		std::uint64_t viewStamp = 0;
+		std::array<float, 4> shroud{};
+		std::array<float, 4> cloud{};
+		std::array<float, 4> diffuseColor{};
+		float shadowTexel = 0.0f;
+		std::array<RetailFX::Register, 4> worldToShadow{};
+
+		bool operator==(const MemberEffectSharedState &) const = default;
+	};
+
 	struct MemberEffectRecipe
 	{
 		RetailFX::RetailMeshRecipe recipe;
+		MemberEffectSharedState shared;
 		std::uint64_t uniformStamp = 0;
 		bool usable = false;
 	};

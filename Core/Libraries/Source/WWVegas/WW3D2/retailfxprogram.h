@@ -168,6 +168,7 @@ class RegisterRecipe
 public:
 	static std::optional<RegisterRecipe> Build(const Program &program, const ParamPlan &plan, const MeshEffectParams &shared);
 	bool Reset(const Program &source, const ParamPlan &plan, const MeshEffectParams &shared);
+	bool Update_Shared(const MeshEffectParams &shared);
 	bool Pack(const MeshEffectParams &member, Registers &registers) const;
 	bool PackSlots(const MeshEffectParams &member, std::span<const unsigned> slots, std::vector<float> &record) const;
 	Registers Shared_Registers() const;
@@ -185,6 +186,13 @@ private:
 		const Instruction *instruction;
 		std::optional<Register> shared;
 	};
+	struct SharedEval
+	{
+		const Instruction *instruction;
+		std::int32_t instructionIndex;
+		std::int32_t packIndex;
+		std::uint8_t foldMask;
+	};
 
 	const Program *program = nullptr;
 	Registers base, inputs;
@@ -192,8 +200,10 @@ private:
 	unsigned registerExtent = 0, inputExtent = 0, dynamicInputExtent = 0, dynamicTempExtent = 0, memberInstructions = 0;
 	bool readsBank4 = false;
 	std::vector<BindingEntry> memberBindings, memberInputs;
+	std::vector<BindingEntry> sharedBindings, sharedInputs;
 	std::vector<InstructionEntry> instructions;
 	std::vector<InstructionEntry> packInstructions;
+	std::vector<SharedEval> sharedEvals;
 	std::vector<unsigned> sharedInputRegs;
 };
 

@@ -112,7 +112,6 @@ TEST(RetailMeshRecipe, OneRecipePerGroupPerFrame)
 	Render::FirstSeenTable<unsigned, RetailMeshRecipe> recipes;
 	for (unsigned frame = 0; frame < 2; ++frame)
 	{
-		recipes.Clear();
 		for (unsigned member = 0; member < 28; ++member)
 		{
 			MeshEffectParams params;
@@ -127,6 +126,8 @@ TEST(RetailMeshRecipe, OneRecipePerGroupPerFrame)
 				ASSERT_TRUE(recipe);
 				entry = &recipes.Insert(0, std::move(*recipe));
 			}
+			else if (member == 0)
+				ASSERT_TRUE(entry->state.Update_Shared(vertexStage, pixelStage, fixed, params));
 			const auto &recipe = entry->state;
 			std::array<std::vector<float>, 2> packed;
 			ASSERT_TRUE(recipe.Pack(params, packed));
@@ -151,7 +152,7 @@ TEST(RetailMeshRecipe, OneRecipePerGroupPerFrame)
 			verify(pixelStage, recipe.Pixel_Uniforms(), packed[1], fixed);
 		}
 		ASSERT_EQ(recipes.Size(), 1u);
-		EXPECT_EQ(recipes[0].members, 28u);
+		EXPECT_EQ(recipes[0].members, (frame + 1) * 28u);
 	}
 }
 
