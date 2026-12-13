@@ -860,7 +860,8 @@ void AudioManager::removeAudioEvent(AudioHandle audioEvent)
 		return;
 	}
 	if (audioEvent == AHSV_StopTheMusic || audioEvent == AHSV_StopTheMusicFade) {
-		m_music->removeAudioEvent(audioEvent);
+		if (m_music)
+			m_music->removeAudioEvent(audioEvent);
 		return;
 	}
 

@@ -37,6 +37,7 @@
 #include "GameClient/Mouse.h"
 #include "GameClient/RetailHudExtras.h"
 #include "GameClient/RetailHeroProfiles.h"
+#include "GameClient/RetailButtonSet.h"
 #include "GameClient/RetailMainMenuMotion.h"
 #include "GameClient/RetailShellFrame.h"
 #include "GameClient/Shell.h"
@@ -1116,6 +1117,24 @@ namespace
 		}
 	}
 
+	struct SkirmishCaption
+	{
+		std::string_view path;
+		std::string_view caption;
+		std::string_view fallback;
+		Int choice;
+	};
+
+	constexpr std::array<SkirmishCaption, 7> skirmishCaptions{{
+		{"lobby/MainMenu", "APT:MainMenu", "Main Menu", -1},
+		{"lobby/StartGame", "APT:Play", "Play", -1},
+		{"ProfileNav/ProfileButton", "APT:Profile", "Profile", -1},
+		{"ProfileNav/ChangeProfile", "APT:ChangeProfile", "Change profile", 0},
+		{"ProfileNav/NewProfile", "APT:CreateNew", "Create new", 1},
+		{"ProfileNav/DeleteProfile", "APT:DeleteProfile", "Delete profile", 2},
+		{"ProfileNav/ProfileStats", "APT:ProfileStats", "Profile stats", 3},
+	}};
+
 	std::optional<AvailableGameInfo> pendingShellLoad;
 	Bool reopenShellLoad = FALSE;
 
@@ -1172,6 +1191,12 @@ namespace
 		Int homeFocus = -1;
 		Bool settingsPressed = FALSE;
 		RetailMainMenuMotion mainMenu;
+		RetailButtonSet skirmishButtons{"skirmish", {
+			{"lobby/MainMenu"}, {"lobby/StartGame"}, {"ProfileNav/ProfileButton"},
+			{"ProfileNav/ChangeProfile", true, false}, {"ProfileNav/NewProfile", true, false},
+			{"ProfileNav/DeleteProfile", true, false}, {"ProfileNav/ProfileStats", true, false}}};
+		Bool profileNavOpen = FALSE;
+		const AptPlayer *lobbyPlayer = nullptr;
 		const AptPlayer *captionPlayer = nullptr;
 		std::set<std::string> captionPaths;
 		ICoord2D mousePosition{-1, -1};
@@ -1905,7 +1930,7 @@ namespace
 		button(p, resetBox, localize("APT:Reset", "Reset"));
 	}
 
-	void drawSetup(const ReturnMenu &menu, const Painter &p)
+	void drawSetup(const ReturnMenu &menu, const Painter &p, Bool movieButtons)
 	{
 		p.text(localize("APT:GameSetup", "Game Setup"), {328, 100, 696, 133}, 23);
 		const std::string settings = "_root.MpMapAndSettings.";
@@ -1960,10 +1985,13 @@ namespace
 		if (menu.sandboxConfirmed)
 			p.text(localize("GUI:SandboxWarning", "Play again to start without opponents."),
 				{104, 627, 920, 661}, 16, muted, "Albertus MT", TRUE, TRUE);
-		button(p, setupBack, localize("APT:MainMenu", "Main Menu"));
-		button(p, profileBox, localize("APT:Profile", "Profile"));
-		if (menu.currentMap() && !menu.factions.empty())
-			button(p, setupPlay, localize("APT:Play", "Play"));
+		if (!movieButtons)
+		{
+			button(p, setupBack, localize("APT:MainMenu", "Main Menu"));
+			button(p, profileBox, localize("APT:Profile", "Profile"));
+			if (menu.currentMap() && !menu.factions.empty())
+				button(p, setupPlay, localize("APT:Play", "Play"));
+		}
 		if (menu.profilePage != ProfilePage::None)
 		{
 			fill(p, {0, 0, 1024, 768}, 0xA0000000);
@@ -1988,7 +2016,7 @@ namespace
 				button(p, profileAccept, localize("APT:Accept", "Accept"));
 		}
 		p.text(menu.profileFeedback, {315, 370, 708, 399}, 15, muted);
-		if (menu.choice != MenuChoice::None)
+		if (menu.choice != MenuChoice::None && !(movieButtons && menu.choice == MenuChoice::Profile))
 		{
 			for (Int i = 0; i < ReturnMenu::visibleChoices && i + menu.choiceScroll < Int(menu.choices.size()); ++i)
 			{
@@ -2000,7 +2028,8 @@ namespace
 		}
 	}
 
-	void setupInput(ReturnMenu &menu, UnsignedInt message, WindowMsgData point, Bool key, Real x, Real y)
+	void setupInput(ReturnMenu &menu, UnsignedInt message, WindowMsgData point, Bool key, Real x, Real y,
+		std::string_view target, Bool movieButtons)
 	{
 		const Bool click = message == GWM_LEFT_UP;
 		const Int scroll = message == GWM_WHEEL_UP || (key && point == KEY_UP) ? -1 :
@@ -2023,6 +2052,21 @@ namespace
 					 (point >= '0' && point <= '9') || point == ' ' || point == '_' || point == '-'))
 					menu.newProfile.concat(static_cast<Char>(point));
 			}
+			return;
+		}
+		if (menu.choice == MenuChoice::Profile && movieButtons)
+		{
+			if (!click && !(key && point == KEY_ESC))
+				return;
+			menu.choice = MenuChoice::None;
+			for (const SkirmishCaption &entry : skirmishCaptions)
+				if (click && entry.choice >= 0 && target == entry.path)
+				{
+					if (entry.choice == 0 || entry.choice == 2)
+						openChoices(menu, entry.choice == 0 ? MenuChoice::SelectProfile : MenuChoice::DeleteProfile, profileBox);
+					else
+						menu.choose(MenuChoice::Profile, entry.choice);
+				}
 			return;
 		}
 		if (menu.choice != MenuChoice::None)
@@ -2049,11 +2093,14 @@ namespace
 			}
 			return;
 		}
-		if ((key && point == KEY_ESC) || (click && setupBack.contains(x, y)))
+		const auto hit = [&](std::string_view path, const Box &flat) {
+			return movieButtons ? target == path : flat.contains(x, y);
+		};
+		if ((key && point == KEY_ESC) || (click && hit("lobby/MainMenu", setupBack)))
 			menu.setup = FALSE;
-		else if ((key && point == KEY_ENTER) || (click && setupPlay.contains(x, y)))
+		else if ((key && point == KEY_ENTER) || (click && hit("lobby/StartGame", setupPlay)))
 			menu.play();
-		else if (click && profileBox.contains(x, y))
+		else if (click && hit("ProfileNav/ProfileButton", profileBox))
 			openChoices(menu, MenuChoice::Profile, profileBox);
 		else if (click && (mapTab.contains(x, y) || rulesTab.contains(x, y)))
 			menu.rulesTab = rulesTab.contains(x, y);
@@ -2166,24 +2213,97 @@ namespace
 		return view;
 	}
 
-	void addCaption(ReturnMenu &menu, AptScene &scene, const std::string &path, const RetailMainMenuButton &button)
+	using ButtonStateOf = std::function<RetailButtonState()>;
+
+	void addCaption(ReturnMenu &menu, AptScene &scene, const std::string &path, std::string_view caption,
+		std::string_view fallback, ButtonStateOf stateOf)
 	{
 		if (!menu.captionPaths.insert(path).second)
 			return;
-		scene.setContent(path, [&menu, &scene, &button](const AptResolved &placement, Real x, Real y, Real scale) {
+		scene.setContent(path, [&scene, caption, fallback, stateOf](const AptResolved &placement, Real x, Real y, Real scale) {
 			const Int alpha = Int(std::clamp(placement.mul[3], 0.0f, 1.0f) * 255.0f + 0.5f);
 			AptScene::Text field{};
-			const RetailMainMenuButtonState state = menu.mainMenu.stateOf(button.path);
-			if (alpha <= 0 || state == RetailMainMenuButtonState::Hidden || !scene.textOf(placement, field))
+			const RetailButtonState state = stateOf();
+			if (alpha <= 0 || state == RetailButtonState::Hidden || !scene.textOf(placement, field))
 				return;
 			const AptScene::Box box{field.box.left + x / scale, field.box.top + y / scale,
 				field.box.right + x / scale, field.box.bottom + y / scale};
-			const Bool enabled = state != RetailMainMenuButtonState::Disabled;
+			const Bool enabled = state != RetailButtonState::Disabled;
 			const Painter painter(scale, scale);
-			painter.text(localize(button.caption.data(), button.fallback.data()), box, field.size,
+			painter.text(localize(caption.data(), fallback.data()), box, field.size,
 				enabled ? GameMakeColor(179, 203, 213, alpha) : GameMakeColor(110, 122, 130, alpha),
 				field.font.c_str(), field.alignment == 2, FALSE, GameMakeColor(0, 0, 0, alpha * 230 / 255));
 		});
+	}
+
+	void useCaptionPlayer(ReturnMenu &menu, const AptPlayer *player)
+	{
+		if (menu.captionPlayer != player)
+		{
+			menu.captionPlayer = player;
+			menu.captionPaths.clear();
+		}
+	}
+
+	MainMenuView skirmishView(ReturnMenu &menu)
+	{
+		MainMenuView view;
+		if (menu.shellFrame->motion().activeScreen() != RetailShellScreen::Skirmish)
+			return view;
+		view.scene = menu.shellFrame->screenScene();
+		view.player = menu.shellFrame->screenPlayer();
+		const RetailShellTileLayout layout =
+			RetailShellFrameMotion::computeLayout(TheDisplay->getWidth(), TheDisplay->getHeight());
+		view.scale = layout.scale;
+		view.x = layout.centerX;
+		view.y = layout.bottomY;
+		return view;
+	}
+
+	void updateSkirmishButtons(ReturnMenu &menu, const MainMenuView &view)
+	{
+		RetailButtonSet &buttons = menu.skirmishButtons;
+		buttons.attach(view.player);
+		if (menu.lobbyPlayer != view.player && buttons.present("lobby"))
+		{
+			view.player->gotoAndStop("lobby", "_lobby");
+			menu.lobbyPlayer = view.player;
+		}
+		const Bool profileOpen = menu.choice == MenuChoice::Profile;
+		if (profileOpen != menu.profileNavOpen && buttons.present("ProfileNav"))
+		{
+			buttons.play("ProfileNav", profileOpen ? UiMotionEvent::Show : UiMotionEvent::Close,
+				profileOpen ? "_show" : "_close");
+			menu.profileNavOpen = profileOpen;
+		}
+		buttons.setShown("ProfileNav/DeleteProfile", menu.profiles.size() > 1);
+		buttons.setShown("lobby/StartGame", menu.currentMap() && !menu.factions.empty());
+		const ICoord2D mouse = TheMouse->getMouseStatus()->pos;
+		buttons.setPointer(view.stageX(mouse.x), view.stageY(mouse.y));
+		buttons.update([&view](std::string_view path) { return view.bounds(path); },
+			menu.shellFrame->motion().isClosing());
+	}
+
+	void drawSkirmishButtons(ReturnMenu &menu)
+	{
+		const MainMenuView view = skirmishView(menu);
+		if (!view)
+			return;
+		useCaptionPlayer(menu, view.player);
+		updateSkirmishButtons(menu, view);
+		for (const AptResolved &placement : view.player->displayList())
+		{
+			if (placement.instance != "Text")
+				continue;
+			for (const SkirmishCaption &entry : skirmishCaptions)
+				if (underPath(placement.instancePath, entry.path))
+					addCaption(menu, *view.scene, placement.instancePath, entry.caption, entry.fallback,
+						[&menu, path = entry.path] { return menu.skirmishButtons.stateOf(path); });
+		}
+		view.scene->drawPlayer(*view.player, view.x, view.y, view.scale, view.scale, 1.0f,
+			[](const AptResolved &placement) {
+				return underPath(placement.instancePath, "lobby") || underPath(placement.instancePath, "ProfileNav");
+			});
 	}
 
 	void drawMainMenu(ReturnMenu &menu)
@@ -2191,11 +2311,7 @@ namespace
 		const MainMenuView view = mainMenuView(menu);
 		if (!view)
 			return;
-		if (menu.captionPlayer != view.player)
-		{
-			menu.captionPlayer = view.player;
-			menu.captionPaths.clear();
-		}
+		useCaptionPlayer(menu, view.player);
 		menu.mainMenu.attach(view.player);
 		menu.mainMenu.setShown("SoloPlayNav/BonusCampaign", menu.canRematch());
 		menu.mainMenu.setAvailable("MyHeroes", RetailHeroEditor::available());
@@ -2223,8 +2339,13 @@ namespace
 				continue;
 			for (const RetailMainMenuButton &button : RetailMainMenuMotion::Buttons)
 				if (underPath(placement.instancePath, button.path))
-					addCaption(menu, *view.scene, placement.instancePath, button);
+					addCaption(menu, *view.scene, placement.instancePath, button.caption, button.fallback,
+						[&menu, path = button.path] { return menu.mainMenu.stateOf(path); });
 		}
+		static int dbg = 0;
+		if (++dbg <= 8)
+			for (const AptResolved &p : view.player->displayList())
+				std::fprintf(stderr, "UI test: DBG %d %s ch=%d hid=%d a=%f\n", dbg, p.instancePath.c_str(), p.character, int(p.hidden), double(p.mul[3]));
 		view.scene->drawPlayer(*view.player, view.x, view.y, view.scale, view.scale, 1.0f,
 			[](const AptResolved &placement) { return isColumnPlacement(placement.instancePath); });
 	}
@@ -2271,7 +2392,8 @@ namespace
 		}
 		if (menu.setup)
 		{
-			drawSetup(menu, painter);
+			drawSetup(menu, painter, Bool(skirmishView(menu)));
+			drawSkirmishButtons(menu);
 			return;
 		}
 		if (mainMenuView(menu))
@@ -2332,7 +2454,17 @@ namespace
 		}
 		if (menu.setup)
 		{
-			setupInput(menu, message, point, key, x, y);
+			const MainMenuView skirmish = skirmishView(menu);
+			std::string_view target;
+			if (skirmish && (message == GWM_LEFT_DOWN || click))
+			{
+				target = menu.skirmishButtons.buttonAt(skirmish.stageX(point & 0xFFFF), skirmish.stageY(point >> 16),
+					[&skirmish](std::string_view path) { return skirmish.bounds(path); });
+				if (menu.skirmishButtons.stateOf(target) == RetailButtonState::Disabled)
+					target = {};
+				menu.skirmishButtons.setPressed(message == GWM_LEFT_DOWN);
+			}
+			setupInput(menu, message, point, key, x, y, target, Bool(skirmish));
 			if (menu.profilePage == ProfilePage::Create)
 				BitSet(window->winGetInstanceData()->m_style, GWS_ENTRY_FIELD);
 			else
@@ -2486,6 +2618,18 @@ void showRetailResultsDestination(Bool skirmishLobby)
 		else
 			menu.openSetup();
 	}
+}
+
+Bool showRetailReturnMenuPage(GameWindow *window, const char *page)
+{
+	if (!window || window->winGetDrawFunc() != drawReturnMenu)
+		return FALSE;
+	auto &menu = *static_cast<ReturnMenu *>(window->winGetUserData());
+	if (std::string_view(page) == "skirmish")
+		menu.openSetup();
+	else
+		return FALSE;
+	return TRUE;
 }
 
 Bool createRetailReturnMenu(WindowLayout &layout)

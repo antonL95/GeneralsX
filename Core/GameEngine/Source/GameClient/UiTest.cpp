@@ -1,6 +1,7 @@
 #include "PreRTS.h"
 
 #include "GameClient/UiTest.h"
+#include "GameClient/RetailMatchScreens.h"
 
 #include "Common/GameEngine.h"
 #include "Common/GlobalData.h"
@@ -18,6 +19,7 @@
 #include "GameClient/GameWindowManager.h"
 #include "GameClient/Image.h"
 #include "GameClient/RetailShellFrame.h"
+#include "GameClient/Shell.h"
 #include "GameClient/UiFrame.h"
 #include "GameClient/UiLayoutDump.h"
 #include "GameClient/UiResolution.h"
@@ -543,6 +545,11 @@ namespace
 				current.tabOrder.assign(layout->getTabList().begin(), layout->getTabList().end());
 			}
 			std::fprintf(stderr, "UI test: layout '%s' %s\n", current.layout.c_str(), layout ? "created" : "could not be loaded");
+		}
+		if (const char* page = environment("GENERALSX_UITEST_SHELL_PAGE"))
+		{
+			if (WindowLayout* shell = TheShell ? TheShell->top() : nullptr)
+				showRetailReturnMenuPage(shell->getFirstWindow(), page);
 		}
 		if (const char* spec = environment("GENERALSX_UITEST_SPECIMEN"))
 			createSpecimen(spec);

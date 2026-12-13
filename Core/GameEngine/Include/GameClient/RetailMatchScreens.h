@@ -53,5 +53,6 @@ struct RetailMatchResults
 RetailMatchResults collectRetailMatchResults(Bool recordOutcome = TRUE);
 Bool showRetailMatchResults(RetailMatchResults results);
 void showRetailResultsDestination(Bool skirmishLobby);
+Bool showRetailReturnMenuPage(GameWindow *window, const char *page);
 Bool createRetailReturnMenu(WindowLayout &layout);
 void updateRetailShellLoad();
