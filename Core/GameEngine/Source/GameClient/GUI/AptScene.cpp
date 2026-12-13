@@ -483,9 +483,24 @@ public:
 					auto &uv = geometry.uv;
 					values >> image >> uv.a >> uv.b >> uv.c >> uv.d >> uv.x >> uv.y;
 					const auto page = movie.atlasPages.find(image);
-					if (page == movie.atlasPages.end())
-						continue;
-					geometry.texture = "apt_" + lowerName(movie.name) + "_" + std::to_string(page->second) + ".tga";
+					if (page != movie.atlasPages.end())
+						geometry.texture = "apt_" + lowerName(movie.name) + "_" + std::to_string(page->second) + ".tga";
+					else
+					{
+						const auto imp = movie.imports.find(static_cast<uint32_t>(image));
+						if (imp == movie.imports.end())
+							continue;
+						Movie *owner = load(imp->second.first);
+						if (!owner)
+							continue;
+						const auto exported = owner->exports.find(imp->second.second);
+						if (exported == owner->exports.end())
+							continue;
+						const auto ownerPage = owner->atlasPages.find(static_cast<Int>(exported->second));
+						if (ownerPage == owner->atlasPages.end())
+							continue;
+						geometry.texture = "apt_" + lowerName(owner->name) + "_" + std::to_string(ownerPage->second) + ".tga";
+					}
 				}
 				if (values && (kind == "s" || kind == "tc" || kind == "l"))
 				{
