@@ -104,6 +104,20 @@ LayerParticles::~LayerParticles()
 		device.Release_Shader(pixel);
 }
 
+void LayerParticles::Prewarm(const TargetFormats &targetFormats)
+{
+	std::string error;
+	if (!Prepare_Resources(error))
+		return;
+	if (!Same_Targets(formats, targetFormats))
+	{
+		pipelines = {};
+		formats = targetFormats;
+	}
+	for (const ParticleBlend blend : {ParticleBlend::Additive, ParticleBlend::Alpha, ParticleBlend::AlphaTest, ParticleBlend::Multiply})
+		Pipeline(blend, error);
+}
+
 void LayerParticles::Begin(const ParticleView &nextView, const TargetFormats &nextFormats, Viewport nextViewport,
 	ScissorRect nextScissor)
 {

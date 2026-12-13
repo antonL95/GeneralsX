@@ -83,6 +83,22 @@ void W3DLayerFrame::Prewarm_Effects()
 		MeshDraw->Ensure_Sorted_Program_Loaded();
 	if (Post)
 		Post->Ensure_Lookup_Effect_Loaded();
+	if (ShadowCasters)
+		ShadowCasters->Prewarm();
+	if (PrewarmedSamples != WantedSamples)
+	{
+		Render::TargetFormats formats;
+		formats.color[0] = Render::PixelFormat::BGRA8;
+		formats.colorCount = 1;
+		formats.depth = Layer->Caps().depth24Stencil8 ?
+			Render::PixelFormat::Depth24Stencil8 : Render::PixelFormat::Depth32FloatStencil8;
+		formats.samples = WantedSamples;
+		if (ParticlePass)
+			ParticlePass->Prewarm(formats);
+		if (TerrainScene)
+			TerrainScene->Prewarm_Decals(formats);
+		PrewarmedSamples = WantedSamples;
+	}
 }
 
 void W3DLayerFrame::Set_Gamma(float gamma, float bright, float contrast)

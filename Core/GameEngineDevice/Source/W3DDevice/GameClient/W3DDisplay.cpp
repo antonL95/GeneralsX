@@ -2548,6 +2548,7 @@ void W3DDisplay::prepareDraw()
 	}
 	if (m_layerFrame && m_3DScene && TheGameLogic)
 	{
+		m_layerFrame->Set_Samples(static_cast<std::uint32_t>(WW3D::Get_MSAA_Mode()));
 		m_layerFrame->Prewarm_Effects();
 		m_layerFrame->Buffers().Prewarm_Map_Meshes(*m_3DScene, TheGameLogic->getFrame());
 	}

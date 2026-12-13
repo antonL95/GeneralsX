@@ -52,6 +52,7 @@ public:
 	explicit LayerParticles(Device &device);
 	~LayerParticles();
 
+	void Prewarm(const TargetFormats &targetFormats);
 	void Begin(const ParticleView &view, const TargetFormats &formats, Viewport viewport, ScissorRect scissor);
 	bool Set_Height_Samples(std::shared_ptr<const ParticleHeightSamples> samples);
 	std::uint32_t Add(std::span<const ParticleRecord> records, const ParticleBatchDesc &desc);

@@ -134,6 +134,7 @@ private:
 	W3DLayerScene Scene;
 	float SceneClearAlpha = 0.0f;
 	std::uint32_t WantedSamples = 1;
+	std::uint32_t PrewarmedSamples = 0;
 	Render::TextureId OldFrame;
 	int OldFrameWidth = 0;
 	int OldFrameHeight = 0;

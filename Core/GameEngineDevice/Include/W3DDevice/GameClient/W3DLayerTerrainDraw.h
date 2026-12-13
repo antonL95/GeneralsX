@@ -322,6 +322,7 @@ public:
 	bool Draw_Scorch_Or_Track_Pass(const W3DLayerTerrainDecalCall &call, std::string *error = nullptr);
 	bool Draw_Projected_Decal(const W3DLayerTerrainDecalCall &call, RetailShadowLayer::DecalBlend blend,
 		std::string *error = nullptr);
+	void Prewarm_Decals(const Render::TargetFormats &formats);
 	bool Draw_Atlas_Sample(Render::TextureId atlas, const Render::SamplerDesc &samplerDesc, float minU, float minV,
 		float maxU, float maxV, std::string *error = nullptr);
 

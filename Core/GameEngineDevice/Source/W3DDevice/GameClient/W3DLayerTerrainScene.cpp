@@ -354,6 +354,12 @@ void W3DLayerTerrainScene::Ensure_Effects_Loaded()
 	}
 }
 
+void W3DLayerTerrainScene::Prewarm_Decals(const Render::TargetFormats &formats)
+{
+	if (Draw)
+		Draw->Prewarm_Decals(formats);
+}
+
 void W3DLayerTerrainScene::Prewarm_Map(BaseHeightMapRenderObjClass &terrain, unsigned frame)
 {
 	if (MapPrewarmed)

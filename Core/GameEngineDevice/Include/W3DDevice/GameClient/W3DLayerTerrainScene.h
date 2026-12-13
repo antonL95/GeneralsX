@@ -96,6 +96,7 @@ public:
 	void Begin(const Render::TargetFormats &formats, int width, int height, unsigned frame);
 	void End(unsigned frame, bool reflection = false);
 	void Prewarm_Map(BaseHeightMapRenderObjClass &terrain, unsigned frame);
+	void Prewarm_Decals(const Render::TargetFormats &formats);
 	void Reset_Map();
 
 	bool Submit_Depth_Prepass(DX8VertexBufferClass *vb, DX8IndexBufferClass *ib, unsigned indexCount,

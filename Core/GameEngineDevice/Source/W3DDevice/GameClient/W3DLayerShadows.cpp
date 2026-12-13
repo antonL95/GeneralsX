@@ -199,6 +199,14 @@ bool W3DLayerShadows::Prepare_Program(bool skinned, bool cutout, std::string &er
 	return true;
 }
 
+void W3DLayerShadows::Prewarm()
+{
+	std::string error;
+	for (const bool skinned : {false, true})
+		for (const bool cutout : {false, true})
+			Prepare_Program(skinned, cutout, error);
+}
+
 void W3DLayerShadows::Draw_Casters(unsigned frame)
 {
 	if (!PendingSize)

@@ -1898,6 +1898,51 @@ bool W3DLayerTerrainDraw::Draw_Scorch_Or_Track_Pass(const W3DLayerTerrainDecalCa
 	return true;
 }
 
+void W3DLayerTerrainDraw::Prewarm_Decals(const Render::TargetFormats &formats)
+{
+	std::string error;
+	std::uint32_t stride = 0;
+	auto elements = RetailShader::fvfElements(RetailShadowLayer::DecalFvf, stride, error);
+	const Render::VertexLayoutId vertexLayout = Cache.Fvf_Layout(RetailShadowLayer::DecalFvf);
+	if (!elements || !vertexLayout)
+		return;
+
+	RetailShader::FixedDrawState fixed;
+	fixed.elements = std::move(*elements);
+	fixed.render[RenderStateClipping] = 1u;
+	fixed.render[RenderStateLighting] = 0u;
+	fixed.render[RenderStateColorVertex] = 1u;
+	fixed.render[RenderStateDiffuseSource] = 1u;
+	fixed.stage[0][StageColorOp] = static_cast<std::uint32_t>(RetailShader::StageOperation::Modulate);
+	fixed.stage[0][StageColorArg1] = RetailShader::StageArgument::Texture;
+	fixed.stage[0][StageColorArg2] = RetailShader::StageArgument::Diffuse;
+	fixed.stage[0][StageAlphaOp] = static_cast<std::uint32_t>(RetailShader::StageOperation::Modulate);
+	fixed.stage[0][StageAlphaArg1] = RetailShader::StageArgument::Texture;
+	fixed.stage[0][StageAlphaArg2] = RetailShader::StageArgument::Diffuse;
+	fixed.stage[0][StageTexcoordIndex] = 0u;
+	fixed.stage[1][StageColorOp] = static_cast<std::uint32_t>(RetailShader::StageOperation::Disable);
+	fixed.stage[1][StageAlphaOp] = static_cast<std::uint32_t>(RetailShader::StageOperation::Disable);
+
+	const auto vertexKey = RetailShader::fixedVertexKey(fixed, true, error);
+	const auto vertex = vertexKey ? Cache.Fixed_Vertex(*vertexKey, error) : W3DLayerRenderCache::FixedShader{};
+	const auto pixelKey = RetailShader::fixedPixelKey(fixed, error);
+	const auto pixel = pixelKey ? Cache.Fixed_Pixel(*pixelKey, error) : W3DLayerRenderCache::FixedShader{};
+	if (!vertex || !pixel)
+		return;
+
+	for (const RetailShadowLayer::DecalBlend blend :
+		{RetailShadowLayer::DecalBlend::Multiplicative, RetailShadowLayer::DecalBlend::Alpha,
+			RetailShadowLayer::DecalBlend::Additive})
+	{
+		Render::PipelineDesc desc = RetailShadowLayer::Decal_Pipeline(formats, blend);
+		desc.vertexShader = vertex.id;
+		desc.pixelShader = pixel.id;
+		desc.vertexLayout = vertexLayout;
+		desc.raster.cull = Render::CullMode::Front;
+		Cache.Pipeline(desc, &error);
+	}
+}
+
 bool W3DLayerTerrainDraw::Draw_Projected_Decal(const W3DLayerTerrainDecalCall &call,
 	RetailShadowLayer::DecalBlend blend, std::string *error)
 {
