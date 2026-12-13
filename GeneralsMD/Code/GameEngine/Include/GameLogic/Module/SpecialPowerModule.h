@@ -245,11 +245,11 @@ protected:
 	Bool canExecuteSpecialPower(UnsignedInt commandOptions) const;
 	Bool meetsRequiredRank() const;
 	Bool initiateIntentToDoSpecialPower( const Object *targetObj, const Coord3D *targetPos, const Waypoint *way, UnsignedInt commandOptions );
-	void triggerSpecialPower( const Coord3D *location );
+	void triggerSpecialPower( const Coord3D *location, Object *targetObj = nullptr );
 	void createViewObject( const Coord3D *location );
 	void resolveSpecialPower();
 	void aboutToDoSpecialPower( const Coord3D *location );
-	void applyRotwkTrigger( const Coord3D *location );
+	void applyRotwkTrigger( const Coord3D *location, Object *targetObj = nullptr );
 	const SpecialPowerObjectFilter* activeRequirementsFilter() const;
 	Bool hasActiveRequirementsFilter() const;
 	void updateRequirementsPause();

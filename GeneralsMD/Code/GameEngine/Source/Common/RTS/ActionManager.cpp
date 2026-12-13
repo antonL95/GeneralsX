@@ -955,9 +955,8 @@ static Bool retailPowerObjectAllowed(const Object* source, const Object* target,
 		return FALSE;
 	if (button && !button->matchesRetailObjectTarget(target))
 		return FALSE;
-	if ((power->getSpecialPowerType() == SPECIAL_AT_VISIBLE_GROUNDED_OBJECT ||
-		power->hasRetailFlag(SpecialPowerTemplate::RETAIL_NEEDS_OBJECT_FILTER)) &&
-		!power->getObjectFilter().matchesTemplate(*target->getTemplate()))
+	if (power->getObjectFilter().isActive() &&
+		!power->getObjectFilter().matchesObject(source, target))
 		return FALSE;
 	const Real maxRange = power->getMaxCastRange();
 	if (power->hasRetailFlag(SpecialPowerTemplate::RETAIL_LIMIT_DISTANCE) && maxRange > 0 &&

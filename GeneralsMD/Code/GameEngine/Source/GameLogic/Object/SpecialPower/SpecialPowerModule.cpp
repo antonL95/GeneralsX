@@ -33,6 +33,7 @@
 
 #include "GameLogic/ExperienceTracker.h"
 
+#include <algorithm>
 #include <memory>
 
 #include "Common/GameAudio.h"
@@ -55,6 +56,7 @@
 #include "GameLogic/GameLogic.h"
 #include "GameLogic/LogicEvents.h"
 #include "GameLogic/Object.h"
+#include "GameLogic/PartitionManager.h"
 #include "GameLogic/Module/AutoPickUpUpdate.h"
 #include "GameLogic/Module/DeletionUpdate.h"
 #include "GameLogic/Module/SpecialAbilityUpdate.h"
@@ -598,7 +600,7 @@ void SpecialPowerModule::inheritMountRecharge(const MountRecharge& recharge)
 	m_pausedCount = 0;
 }
 
-void SpecialPowerModule::triggerSpecialPower( const Coord3D *location )
+void SpecialPowerModule::triggerSpecialPower( const Coord3D *location, Object *targetObj )
 {
 	if (getSpecialPowerModuleData()->m_specialPowerTemplate->getSpecialPowerType() == SPECIAL_HARVEST)
 	{
@@ -608,9 +610,9 @@ void SpecialPowerModule::triggerSpecialPower( const Coord3D *location )
 			worker->startRetailHarvest(location);
 	}
 
-	aboutToDoSpecialPower( location );	// do BEFORE recharge
+	aboutToDoSpecialPower( location );
 
-	applyRotwkTrigger( location );
+	applyRotwkTrigger( location, targetObj );
 
 	applyPowerEffect(location);
 	const SpecialPowerType power = getSpecialPowerTemplate()->getSpecialPowerType();
@@ -926,7 +928,7 @@ void SpecialPowerModule::doSpecialPowerAtObject( Object *obj, UnsignedInt comman
 
 	if( !startsAttackInUpdate(*this, getObject()) )
 	{
-		triggerSpecialPower( obj->getPosition() );
+		triggerSpecialPower( obj->getPosition(), obj );
 		m_lastCastAccepted = TRUE;
 	}
 	else
@@ -1119,7 +1121,66 @@ void SpecialPowerModule::loadPostProcess()
 
 }
 
-void SpecialPowerModule::applyRotwkTrigger( const Coord3D *location )
+static Bool relationshipAllowsPowerTarget(const Object* source, const Object* target,
+	AttributeModifiers::Sides sides, Bool affectAllies)
+{
+	if (!source || !target)
+		return FALSE;
+	if (!affectAllies && target->getControllingPlayer() != source->getControllingPlayer())
+		return FALSE;
+	if (sides == AttributeModifiers::SIDES_ALL || source == target)
+		return TRUE;
+	const Relationship relationship = source->getRelationship(target);
+	if (sides == AttributeModifiers::SIDES_ENEMIES)
+		return relationship == ENEMIES;
+	return relationship == ALLIES || source->getControllingPlayer() == target->getControllingPlayer();
+}
+
+static void applyGiveLevelsInRange(Object* source, const Coord3D* center, Object* directTarget,
+	const SpecialPowerModuleData& data, AttributeModifiers::Sides sides)
+{
+	if (!source || data.m_giveLevels <= 0 || !ThePartitionManager)
+		return;
+	const Coord3D* pos = center ? center : source->getPosition();
+	std::vector<ObjectID> recipients;
+	const auto consider = [&](Object* target)
+	{
+		if (!target || target->isEffectivelyDead() || target->isKindOf(KINDOF_IGNORED_IN_GUI))
+			return;
+		if (target == source && !data.m_attributeModifierAffectsSelf)
+			return;
+		if (data.m_attributeModifierAffects.isActive() && !data.m_attributeModifierAffects.matchesObject(source, target))
+			return;
+		if (!relationshipAllowsPowerTarget(source, target, sides, data.m_affectAllies))
+			return;
+		recipients.push_back(target->getID());
+	};
+	if (data.m_attributeModifierAffectsSelf && !source->isEffectivelyDead() && !source->isKindOf(KINDOF_IGNORED_IN_GUI))
+		recipients.push_back(source->getID());
+	if (data.m_attributeModifierRange > 0.0f)
+	{
+		SimpleObjectIterator* iter = ThePartitionManager->iterateObjectsInRange(pos, data.m_attributeModifierRange, FROM_BOUNDINGSPHERE_2D);
+		MemoryPoolObjectHolder hold(iter);
+		for (Object* target = iter->first(); target; target = iter->next())
+			consider(target);
+	}
+	else if (directTarget)
+	{
+		consider(directTarget);
+	}
+	std::sort(recipients.begin(), recipients.end());
+	recipients.erase(std::unique(recipients.begin(), recipients.end()), recipients.end());
+	for (ObjectID id : recipients)
+	{
+		Object* target = TheGameLogic->findObjectByID(id);
+		if (!target || target->isEffectivelyDead())
+			continue;
+		if (ExperienceTracker* tracker = target->getExperienceTracker())
+			tracker->gainRetailLevels(data.m_giveLevels);
+	}
+}
+
+void SpecialPowerModule::applyRotwkTrigger( const Coord3D *location, Object *targetObj )
 {
 	const SpecialPowerModuleData *data = getSpecialPowerModuleData();
 	Object *self = getObject();
@@ -1135,16 +1196,19 @@ void SpecialPowerModule::applyRotwkTrigger( const Coord3D *location )
 	}
 	if (data->m_attributeModifierWeatherBased)
 		TheGameLogic->setRetailWeatherModifier(*self, *data);
-	else if( data->m_attributeModifier.isNotEmpty() )
+	else if (data->m_giveLevels > 0 || data->m_attributeModifier.isNotEmpty())
 	{
 		const auto antiMask = AttributeModifierRules::categoryBit( data->m_antiCategory );
 		const Bool aimsAtEnemies = data->m_targetEnemy != (antiMask != 0);
 		const AttributeModifiers::Sides sides = data->m_targetAllSides ? AttributeModifiers::SIDES_ALL
 			: aimsAtEnemies ? AttributeModifiers::SIDES_ENEMIES : AttributeModifiers::SIDES_ALLIES;
-		AttributeModifiers::applyInRange( self, location ? location : self->getPosition(), data->m_attributeModifierRange,
-			&data->m_attributeModifierAffects, data->m_attributeModifierAffectsSelf, AttributeModifiers::findList( data->m_attributeModifier ),
-			AttributeModifierHelper::USE_LIST_DURATION, antiMask, data->m_attributeModifierFX, sides,
-			data->m_affectAllies );
+		if (data->m_giveLevels > 0)
+			applyGiveLevelsInRange(self, location, targetObj, *data, sides);
+		if (data->m_attributeModifier.isNotEmpty())
+			AttributeModifiers::applyInRange( self, location ? location : self->getPosition(), data->m_attributeModifierRange,
+				&data->m_attributeModifierAffects, data->m_attributeModifierAffectsSelf, AttributeModifiers::findList( data->m_attributeModifier ),
+				AttributeModifierHelper::USE_LIST_DURATION, antiMask, data->m_attributeModifierFX, sides,
+				data->m_affectAllies );
 	}
 	for( const AsciiString &name : data->m_onTriggerRechargeSpecialPower )
 	{
