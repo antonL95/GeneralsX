@@ -111,6 +111,13 @@ void RetailPalantirMotion::setTheme(AptPlayer &player, bool evil, bool doubleGlo
 		m_rims[rimIndex(RetailPalantirRim::Objectives)].activeLabel.clear();
 		syncRim(player, RetailPalantirRim::PlayerMagic);
 		syncRim(player, RetailPalantirRim::Objectives);
+		m_magicLevelBgLabel = "_stop";
+		m_magicLevelFgLabel = "_stop";
+		m_magicFlashLabel = "_hide";
+		player.gotoAndStop("PalantirButtons/Buttons/PlayerMagic/LevelUpBackground", "_stop");
+		player.gotoAndStop("PalantirButtons/Buttons/PlayerMagic/LevelUpForeground", "_stop");
+		player.gotoAndStop("PalantirButtons/Buttons/playerMagicFlashEffect", "_hide");
+		player.gotoAndStop("PalantirButtons/Buttons/objectivesFlashEffect", "_hide");
 	}
 }
 
@@ -145,7 +152,7 @@ void RetailPalantirMotion::syncRim(AptPlayer &player, RetailPalantirRim rim)
 	if (rim == RetailPalantirRim::Objectives)
 		triggerEvent(player, ObjectivesHighlight, state.highlighted ? UiMotionEvent::Show : UiMotionEvent::Hide, m_objectivesHighlightLabel);
 	else if (rim == RetailPalantirRim::PlayerMagic)
-		triggerEvent(player, PlayerMagicHighlight, state.highlighted ? UiMotionEvent::Hide : UiMotionEvent::Show, m_magicHighlightLabel);
+		triggerEvent(player, PlayerMagicHighlight, state.highlighted ? UiMotionEvent::Show : UiMotionEvent::Hide, m_magicHighlightLabel);
 }
 
 void RetailPalantirMotion::setRimEnabled(AptPlayer &player, RetailPalantirRim rim, bool enabled)
@@ -196,10 +203,15 @@ void RetailPalantirMotion::setCountersVisible(AptPlayer &player, bool showResour
 
 void RetailPalantirMotion::setPowerPointsFlash(AptPlayer &player, bool active)
 {
-	const std::string_view levelLabel = active ? "_go" : "_stop";
-	playIfChanged(player, "PalantirButtons/Buttons/PlayerMagic/LevelUpBackground", levelLabel, m_magicLevelBgLabel);
-	playIfChanged(player, "PalantirButtons/Buttons/PlayerMagic/LevelUpForeground", levelLabel, m_magicLevelFgLabel);
 	triggerEvent(player, "PalantirButtons/Buttons/playerMagicFlashEffect", active ? UiMotionEvent::Show : UiMotionEvent::Hide, m_magicFlashLabel);
+}
+
+void RetailPalantirMotion::triggerPowerLevelUp(AptPlayer &player)
+{
+	m_magicLevelBgLabel = "_go";
+	m_magicLevelFgLabel = "_go";
+	player.play("PalantirButtons/Buttons/PlayerMagic/LevelUpBackground", "_go");
+	player.play("PalantirButtons/Buttons/PlayerMagic/LevelUpForeground", "_go");
 }
 
 void RetailPalantirMotion::setPowerProgress(AptPlayer &player, Real fraction)

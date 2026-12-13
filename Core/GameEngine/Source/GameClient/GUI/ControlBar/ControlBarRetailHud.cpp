@@ -187,6 +187,8 @@ struct PalantirPlayerHost
 	Real aspectX = 4.0f / 3.0f;
 	GameWindow *window = nullptr;
 	Bool wasAtCap = FALSE;
+	Int lastPowerPoints = -1;
+	uint64_t lastClockTick = 0;
 
 	Bool active() const
 	{
@@ -1354,6 +1356,9 @@ void initPalantirPlayer(GameWindow *palantir)
 		? std::clamp(Real(player->getSkillPoints() - initDown) / Real(initUp - initDown), 0.0f, 1.0f)
 		: 0.0f;
 	s_palantir.motion.setPowerProgress(*s_palantir.player, initProgress);
+	s_palantir.motion.setPowerPointsFlash(*s_palantir.player, false);
+	s_palantir.lastPowerPoints = player ? player->getSciencePurchasePoints() : 0;
+	s_palantir.lastClockTick = UiClock::instance().tickCount();
 	s_palantir.motion.advance(*s_palantir.player, 33);
 }
 
@@ -2244,7 +2249,10 @@ void ControlBar::updateRetailHud()
 		s_palantir.motion.setTheme(*s_palantir.player, playerIsEvil(player) != FALSE, hasSelection || true, hasSpellStore);
 		s_palantir.motion.setRimEnabled(*s_palantir.player, RetailPalantirRim::PlayerMagic, hasSpellStore);
 		s_palantir.motion.setRimHighlighted(*s_palantir.player, RetailPalantirRim::PlayerMagic, hasSpellStore && powerPoints > 0);
-		s_palantir.motion.setPowerPointsFlash(*s_palantir.player, hasSpellStore && powerPoints > 0);
+		s_palantir.motion.setPowerPointsFlash(*s_palantir.player, false);
+		if (hasSpellStore && s_palantir.lastPowerPoints >= 0 && powerPoints > s_palantir.lastPowerPoints)
+			s_palantir.motion.triggerPowerLevelUp(*s_palantir.player);
+		s_palantir.lastPowerPoints = powerPoints;
 		const Int down = player ? player->getSkillPointsLevelDown() : 0;
 		const Int up = player ? player->getSkillPointsLevelUp() : 0;
 		const Real progress = up > down
@@ -2256,7 +2264,10 @@ void ControlBar::updateRetailHud()
 		if (atCap && !s_palantir.wasAtCap)
 			s_palantir.motion.triggerCommandPointsFlash(*s_palantir.player);
 		s_palantir.wasAtCap = atCap;
-		const std::vector<AptAction> events = s_palantir.motion.advance(*s_palantir.player, UiClock::instance().elapsedSinceLastTick());
+		const uint64_t clockTick = UiClock::instance().tickCount();
+		const UnsignedInt elapsed = clockTick != s_palantir.lastClockTick ? UiClock::instance().elapsedSinceLastTick() : 0;
+		s_palantir.lastClockTick = clockTick;
+		const std::vector<AptAction> events = s_palantir.motion.advance(*s_palantir.player, elapsed);
 		if (TheAudio)
 		{
 			for (const AptAction &action : events)

@@ -69,3 +69,33 @@ TEST(UiClock, StallCatchesUpWithoutSkippingStop)
 	player.advance(clock.elapsedSinceLastTick());
 	EXPECT_EQ(player.frameOf(""), 4);
 }
+
+TEST(UiClock, IdenticalLogicStepsProduceSamePlayerFrame)
+{
+	std::vector<AptFrame> frames(40);
+	const AptTimeline timeline = AptTimeline::fromFrames(frames, 33, {});
+
+	AptPlayer firstPlayer(timeline, {});
+	UiClock firstClock;
+	firstClock.setMode(UiClock::Mode::LogicStep, 200);
+	for (UnsignedInt frame = 0; frame <= 5; ++frame)
+	{
+		firstClock.tickLogic(frame);
+		firstPlayer.advance(firstClock.elapsedSinceLastTick());
+	}
+
+	AptPlayer secondPlayer(timeline, {});
+	UiClock secondClock;
+	secondClock.setMode(UiClock::Mode::LogicStep, 200);
+	for (UnsignedInt frame = 0; frame <= 5; ++frame)
+	{
+		for (int render = 0; render < 3; ++render)
+		{
+			secondClock.tickLogic(frame);
+			secondPlayer.advance(secondClock.elapsedSinceLastTick());
+		}
+	}
+
+	EXPECT_EQ(firstPlayer.frameOf(""), secondPlayer.frameOf(""));
+	EXPECT_GT(firstPlayer.frameOf(""), 0);
+}

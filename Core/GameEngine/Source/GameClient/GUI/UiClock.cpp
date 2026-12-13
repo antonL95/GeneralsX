@@ -9,19 +9,32 @@ UiClock &UiClock::instance()
 	return clock;
 }
 
-void UiClock::setMode(Mode mode, UnsignedInt stepMs)
+void UiClock::setMode(Mode mode, UnsignedInt stepMs, bool explicitMode)
 {
 	m_mode = mode;
 	m_stepMs = stepMs;
 	m_elapsed = 0;
 	m_started = false;
+	m_hasLogicFrame = false;
+	m_lastLogicFrame = 0;
+	if (explicitMode)
+		m_explicitMode = true;
+}
+
+void UiClock::setDefaultCaptureMode(Mode mode, UnsignedInt stepMs)
+{
+	if (m_explicitMode || (m_mode == mode && m_stepMs == stepMs))
+		return;
+	setMode(mode, stepMs, false);
 }
 
 void UiClock::tick()
 {
+	++m_tickCount;
 	switch (m_mode)
 	{
 		case Mode::Frozen:
+		case Mode::LogicStep:
 			m_elapsed = 0;
 			break;
 		case Mode::Step:
@@ -42,6 +55,37 @@ void UiClock::tick()
 			m_last += std::chrono::milliseconds(m_elapsed);
 			break;
 		}
+	}
+}
+
+void UiClock::tickLogic(UnsignedInt logicFrame)
+{
+	++m_tickCount;
+	if (m_mode != Mode::LogicStep)
+	{
+		m_elapsed = 0;
+		return;
+	}
+	if (!m_hasLogicFrame)
+	{
+		m_hasLogicFrame = true;
+		m_lastLogicFrame = logicFrame;
+		m_elapsed = 0;
+		return;
+	}
+	if (logicFrame > m_lastLogicFrame)
+	{
+		m_elapsed = (logicFrame - m_lastLogicFrame) * m_stepMs;
+		m_lastLogicFrame = logicFrame;
+	}
+	else if (logicFrame < m_lastLogicFrame)
+	{
+		m_lastLogicFrame = logicFrame;
+		m_elapsed = 0;
+	}
+	else
+	{
+		m_elapsed = 0;
 	}
 }
 

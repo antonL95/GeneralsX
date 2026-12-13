@@ -669,7 +669,16 @@ void GameClient::update()
 		return;
 	}
 
-	UiClock::instance().tick();
+	if (const char *pictureFrames = std::getenv("GENERALSX_PICTURE_FRAMES"))
+	{
+		const char *pictureDir = std::getenv("GENERALSX_PICTURE_DIR");
+		if (*pictureFrames != '\0' && pictureDir != nullptr && *pictureDir != '\0')
+			UiClock::instance().setDefaultCaptureMode(UiClock::Mode::LogicStep, 1000 / LOGICFRAMES_PER_SECOND);
+	}
+	if (UiClock::instance().mode() == UiClock::Mode::LogicStep)
+		UiClock::instance().tickLogic(TheGameLogic ? TheGameLogic->getFrame() : 0);
+	else
+		UiClock::instance().tick();
 	UiTest::update();
 
 	// update the window system itself

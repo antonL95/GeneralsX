@@ -112,7 +112,10 @@ namespace
 
 			FrameBuilder pm(20);
 			pm.label("_blank", 0).label("_evenstar", 6).label("_ring", 12);
-			pm.put(0, place(1, 32, "ProgressBar", 0)).put(0, place(2, 21, "ButtonClip", 0));
+			pm.put(0, place(1, 32, "ProgressBar", 0))
+				.put(0, place(2, 21, "ButtonClip", 0))
+				.put(0, place(3, 30, "LevelUpBackground", 0))
+				.put(0, place(4, 30, "LevelUpForeground", 0));
 			pm.act(0, AptAction::Kind::Stop).act(6, AptAction::Kind::Stop).act(12, AptAction::Kind::Stop);
 			magic = pm.build();
 
@@ -130,7 +133,10 @@ namespace
 
 			FrameBuilder btns(30);
 			btns.label("_hide", 0).label("_single", 10).label("_double", 20);
-			btns.put(10, place(4, 22, "PlayerMagic", 0)).put(10, place(37, 24, "Objectives", 0));
+			btns.put(10, place(4, 22, "PlayerMagic", 0))
+				.put(10, place(37, 24, "Objectives", 0))
+				.put(10, place(38, 20, "playerMagicFlashEffect", 0))
+				.put(10, place(39, 20, "objectivesFlashEffect", 0));
 			btns.act(9, AptAction::Kind::Stop).act(19, AptAction::Kind::Stop).act(29, AptAction::Kind::Stop);
 			buttons = btns.build();
 
@@ -347,12 +353,12 @@ TEST_F(RetailHudMotionPalantirTest, HighlightedPlayerMagicDrivesHighlightOverlay
 	motion.setRimHighlighted(*player, RetailPalantirRim::PlayerMagic, true);
 	motion.setRimHovered(*player, RetailPalantirRim::PlayerMagic, true);
 	player->advance(33 * 12);
-	EXPECT_EQ(player->frameOf("PalantirButtons/Buttons/PlayerMagic/ButtonClip/HighlightOverlay"), 5);
+	EXPECT_EQ(player->frameOf("PalantirButtons/Buttons/PlayerMagic/ButtonClip/HighlightOverlay"), 11);
 
 	motion.setRimHighlighted(*player, RetailPalantirRim::PlayerMagic, false);
 	motion.setRimHovered(*player, RetailPalantirRim::PlayerMagic, false);
 	player->advance(33 * 12);
-	EXPECT_EQ(player->frameOf("PalantirButtons/Buttons/PlayerMagic/ButtonClip/HighlightOverlay"), 11);
+	EXPECT_EQ(player->frameOf("PalantirButtons/Buttons/PlayerMagic/ButtonClip/HighlightOverlay"), 5);
 }
 
 TEST_F(RetailHudMotionPalantirTest, PowerProgressAndClipMaskMetadata)
@@ -381,4 +387,29 @@ TEST_F(RetailHudMotionPalantirTest, PowerProgressAndClipMaskMetadata)
 	EXPECT_TRUE(list[0].isMask);
 	EXPECT_EQ(list[1].clipDepth, 0);
 	EXPECT_FALSE(list[1].isMask);
+}
+
+TEST_F(RetailHudMotionPalantirTest, PowerFlashAndLevelUpStayIdleUntilTriggered)
+{
+	SyntheticPalantir fixture;
+	auto player = fixture.createPlayer();
+	RetailPalantirMotion motion;
+	motion.attach(*player);
+	motion.setTheme(*player, false, true, true);
+	motion.setRimHighlighted(*player, RetailPalantirRim::PlayerMagic, true);
+	motion.setPowerPointsFlash(*player, false);
+	player->advance(33 * 12);
+	EXPECT_EQ(player->frameOf("PalantirButtons/Buttons/playerMagicFlashEffect"), 0);
+	EXPECT_EQ(player->frameOf("PalantirButtons/Buttons/PlayerMagic/LevelUpBackground"), 0);
+	EXPECT_EQ(player->frameOf("PalantirButtons/Buttons/PlayerMagic/LevelUpForeground"), 0);
+
+	motion.triggerPowerLevelUp(*player);
+	player->advance(33 * 12);
+	EXPECT_EQ(player->frameOf("PalantirButtons/Buttons/PlayerMagic/LevelUpBackground"), 19);
+	EXPECT_EQ(player->frameOf("PalantirButtons/Buttons/PlayerMagic/LevelUpForeground"), 19);
+	EXPECT_EQ(player->frameOf("PalantirButtons/Buttons/playerMagicFlashEffect"), 0);
+
+	motion.setPowerPointsFlash(*player, true);
+	player->advance(33 * 12);
+	EXPECT_EQ(player->frameOf("PalantirButtons/Buttons/playerMagicFlashEffect"), 11);
 }

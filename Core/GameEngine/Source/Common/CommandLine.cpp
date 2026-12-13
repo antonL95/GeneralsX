@@ -888,6 +888,7 @@ static Int parseUiTest(char *args[], int num)
 {
 	const char *layout = (num > 1 && args[1][0] != '-') ? args[1] : "";
 	UiTest::enable(layout);
+	UiClock::instance().setDefaultCaptureMode(UiClock::Mode::Step, 33);
 	TheWritableGlobalData->m_playIntro = FALSE;
 	TheWritableGlobalData->m_playSizzle = FALSE;
 	TheWritableGlobalData->m_shellMapOn = FALSE;
@@ -916,7 +917,7 @@ static Int parseUiClock(char *args[], int num)
 	UiClock::Mode mode = UiClock::Mode::Real;
 	UnsignedInt stepMs = 0;
 	if (UiClock::parseMode(args[1], mode, stepMs))
-		UiClock::instance().setMode(mode, stepMs);
+		UiClock::instance().setMode(mode, stepMs, true);
 	return 2;
 }
 

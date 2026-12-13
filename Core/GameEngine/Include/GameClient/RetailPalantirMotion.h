@@ -29,6 +29,7 @@ public:
 	void setRimHighlighted(AptPlayer &player, RetailPalantirRim rim, bool highlighted);
 	void setCountersVisible(AptPlayer &player, bool showResources, bool showFactionIcon);
 	void setPowerPointsFlash(AptPlayer &player, bool active);
+	void triggerPowerLevelUp(AptPlayer &player);
 	void setPowerProgress(AptPlayer &player, Real fraction);
 	void triggerCommandPointsFlash(AptPlayer &player);
 	std::vector<AptAction> advance(AptPlayer &player, UnsignedInt elapsedMs);
