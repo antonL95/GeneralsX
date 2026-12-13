@@ -165,6 +165,7 @@ private:
 		Render::MeshRunState state;
 		const Render::StaticMesh *mesh;
 		std::uint64_t uniformStamp = 0;
+		std::uint64_t projectionStamp = 0;
 		bool ordered;
 	};
 
@@ -188,7 +189,7 @@ private:
 
 	bool Prepare_Fixed_Pipeline(const DX8MeshDraw &draw, RetailShader::FixedDrawState &fixed,
 		unsigned fvf, unsigned stride, FixedPipeline &result);
-	static constexpr std::size_t ViewBlockWords = 7 + Render::MaxColorTargets + 16 * (1 + RetailShader::fixedStageCount);
+	static constexpr std::size_t ViewBlockWords = 7 + Render::MaxColorTargets + 16 * RetailShader::fixedStageCount;
 	std::uint64_t Targets_Key() const;
 	std::array<std::uint32_t, ViewBlockWords> View_Block() const;
 	std::uint32_t Fixed_View_Id();
@@ -254,6 +255,9 @@ private:
 	std::uint64_t CachedFixedStateVersion = 0;
 	std::uint32_t CachedFixedStateId = 0;
 	bool CachedFixedStateValid = false;
+	std::array<float, 16> CachedFixedProjection{};
+	std::uint64_t CachedFixedProjectionStamp = 0;
+	bool CachedFixedProjectionValid = false;
 	Render::FirstSeenTable<std::vector<std::uint64_t>, FixedInstanceRecipe, Render::WordHash> MemberFixedRecipes;
 	std::uint64_t NextUniformStamp = 0;
 	unsigned MemberEffectDraws = 0, MemberEffectFallbacks = 0, MemberFixedDraws = 0;

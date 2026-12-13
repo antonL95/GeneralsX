@@ -2252,7 +2252,6 @@ std::array<std::uint32_t, W3DLayerMeshDraw::ViewBlockWords> W3DLayerMeshDraw::Vi
 		std::memcpy(word, &matrix[0][0], sizeof(Matrix4x4));
 		word += 16;
 	};
-	addMatrix(projection);
 	for (unsigned stage = 0; stage < RetailShader::fixedStageCount; ++stage)
 		addMatrix(textureTransforms[stage]);
 	return block;
@@ -2321,6 +2320,14 @@ bool W3DLayerMeshDraw::Draw_Fixed_Instance(const DX8MeshDraw &draw, unsigned ind
 		key.push_back(draw.bindings.LightEnable[i] ? draw.bindings.Lights[i].Type : 0);
 	key.push_back(Fixed_View_Id());
 
+	if (!CachedFixedProjectionValid ||
+		std::memcmp(CachedFixedProjection.data(), &projection[0][0], sizeof(CachedFixedProjection)) != 0)
+	{
+		std::memcpy(CachedFixedProjection.data(), &projection[0][0], sizeof(CachedFixedProjection));
+		++CachedFixedProjectionStamp;
+		CachedFixedProjectionValid = true;
+	}
+
 	static thread_local RetailShader::FixedDrawState fixed;
 	auto *entry = MemberFixedRecipes.Find(key);
 	if (!entry)
@@ -2351,10 +2358,21 @@ bool W3DLayerMeshDraw::Draw_Fixed_Instance(const DX8MeshDraw &draw, unsigned ind
 		entry->state.state = state;
 		entry->state.mesh = mesh;
 		entry->state.uniformStamp = ++NextUniformStamp;
+		entry->state.projectionStamp = CachedFixedProjectionStamp;
 		entry->state.ordered = !desc.depthStencil.depthWrite || desc.depthStencil.stencilTest || desc.blend[0].enabled;
 	}
 	else
+	{
+		if (entry->state.projectionStamp != CachedFixedProjectionStamp)
+		{
+			float proj[4][4];
+			Copy_Matrix(projection, proj);
+			entry->state.constants.Update_Projection(proj);
+			entry->state.uniformStamp = ++NextUniformStamp;
+			entry->state.projectionStamp = CachedFixedProjectionStamp;
+		}
 		Fill_Fixed_Member(draw, *this, fixed);
+	}
 
 	const auto &recipe = entry->state;
 	std::optional<std::uint32_t> palette;

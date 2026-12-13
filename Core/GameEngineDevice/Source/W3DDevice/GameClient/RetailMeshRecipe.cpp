@@ -3,6 +3,7 @@
 #include "RetailShader/PackRegisters.h"
 
 #include <algorithm>
+#include <cstring>
 #include <utility>
 
 namespace RetailFX
@@ -68,6 +69,18 @@ void FixedMeshRecipe::Rebuild(const RetailShader::FixedDrawState &state, const R
 		std::fill(std::begin(vertex.c[reg]), std::end(vertex.c[reg]), 0.0f);
 	vertex.packInto(vertexLayout, vertexUniforms);
 	pixel.packInto(pixelLayout, pixelUniforms);
+}
+
+void FixedMeshRecipe::Update_Projection(const float projection[4][4])
+{
+	const std::size_t base = RetailShader::FixedRegister::projection * RetailShader::uniformRegisterBytes;
+	if (vertexUniforms.size() < base + 4 * RetailShader::uniformRegisterBytes)
+		return;
+	float transposed[4][4];
+	for (unsigned r = 0; r < 4; ++r)
+		for (unsigned c = 0; c < 4; ++c)
+			transposed[r][c] = projection[c][r];
+	std::memcpy(vertexUniforms.data() + base, transposed, sizeof(transposed));
 }
 
 void FixedMeshRecipe::Pack(const RetailShader::FixedDrawState &member, std::vector<float> &record) const

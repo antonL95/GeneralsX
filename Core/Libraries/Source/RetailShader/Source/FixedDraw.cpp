@@ -400,7 +400,9 @@ void fixedVertexMemberConstants(const FixedDrawState &state, Constants &constant
 		setRegister(constants, base + FixedLight::ambient, light.ambient);
 		setRegister(constants, base + FixedLight::attenuation, light.range, light.attenuation[0], light.attenuation[1],
 			light.attenuation[2]);
-		setRegister(constants, base + FixedLight::spot, light.falloff, std::cos(light.theta * 0.5f), std::cos(light.phi * 0.5f), 0.0f);
+		const float cosHalfTheta = light.theta == 0.0f ? 1.0f : std::cos(light.theta * 0.5f);
+		const float cosHalfPhi = light.phi == 0.0f ? 1.0f : std::cos(light.phi * 0.5f);
+		setRegister(constants, base + FixedLight::spot, light.falloff, cosHalfTheta, cosHalfPhi, 0.0f);
 	}
 }
 

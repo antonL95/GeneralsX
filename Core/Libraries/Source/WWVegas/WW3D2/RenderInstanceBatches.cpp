@@ -101,10 +101,11 @@ std::optional<InstanceRecords> InstanceBatches::Open_Record(const InstanceDraw &
 		const Batch &batch = Pending[index];
 		return batch.firstIndex == draw.firstIndex && batch.indexCount == draw.indexCount &&
 			batch.skinned == draw.palette.has_value() && batch.vertexSize == vertexFloats &&
-			batch.pixelSize == pixelFloats && Same_Mesh_Run_State(batch.state, draw.state) &&
+			batch.pixelSize == pixelFloats &&
 			((draw.uniformStamp != 0 && batch.uniformStamp == draw.uniformStamp) ||
 				(std::ranges::equal(batch.vertexUniforms, draw.vertexUniforms) &&
-					std::ranges::equal(batch.pixelUniforms, draw.pixelUniforms)));
+					std::ranges::equal(batch.pixelUniforms, draw.pixelUniforms))) &&
+			Same_Mesh_Run_State(batch.state, draw.state);
 	});
 	Batch *batch;
 	if (match == open.indices.end())
