@@ -381,6 +381,34 @@ public:
 	std::string rootName;
 	Int rootCharacter = 0;
 
+	std::pair<Movie *, size_t> resolveCharacter(const AptResolved &placement)
+	{
+		Movie *movie = load(placement.movie);
+		size_t index = static_cast<size_t>(placement.character);
+		for (Int hops = 0; movie && hops < 4; ++hops)
+		{
+			if (index >= movie->characters.size())
+				return {nullptr, 0};
+			if (movie->characters[index])
+				break;
+			const auto entry = movie->imports.find(static_cast<uint32_t>(index));
+			if (entry == movie->imports.end())
+				return {nullptr, 0};
+			Movie *owner = load(entry->second.first);
+			if (!owner)
+				return {nullptr, 0};
+			const auto exported = owner->exports.find(entry->second.second);
+			if (exported == owner->exports.end())
+				return {nullptr, 0};
+			movie = owner;
+			index = exported->second;
+		}
+		if (!movie || index >= movie->characters.size() || !movie->characters[index] ||
+			movie->apt.number(movie->characters[index] + 4) != 0x09876543)
+			return {nullptr, 0};
+		return {movie, index};
+	}
+
 	Movie *load(const std::string &name)
 	{
 		if (!safeMovieName(name) || movies.size() >= 48)
@@ -907,6 +935,56 @@ void AptScene::setContent(std::string instancePath, AptContent draw)
 	m_content.set(std::move(instancePath), std::move(draw));
 }
 
+AptScene::Box AptScene::playerBounds(const AptPlayer &player, const std::string &instancePrefix) const
+{
+	Box total{};
+	if (!m_data)
+		return total;
+	for (const AptResolved &placement : player.displayList())
+	{
+		const std::string &path = placement.instancePath;
+		if (placement.isMask || !path.starts_with(instancePrefix) ||
+			(path.size() > instancePrefix.size() && path[instancePrefix.size()] != '/'))
+			continue;
+		const auto [movie, index] = m_data->resolveCharacter(placement);
+		if (!movie || movie->apt.number(movie->characters[index]) != 1)
+			continue;
+		const Transform m{placement.matrix[0], placement.matrix[1], placement.matrix[2], placement.matrix[3],
+			placement.translate[0], placement.translate[1]};
+		const Box box = transformBox(movie->apt, movie->characters[index] + 8, m);
+		if (!total.valid())
+			total = box;
+		else
+		{
+			total.left = std::min(total.left, box.left);
+			total.top = std::min(total.top, box.top);
+			total.right = std::max(total.right, box.right);
+			total.bottom = std::max(total.bottom, box.bottom);
+		}
+	}
+	return total;
+}
+
+Bool AptScene::textOf(const AptResolved &placement, Text &text) const
+{
+	if (!m_data)
+		return FALSE;
+	const auto [movie, index] = m_data->resolveCharacter(placement);
+	if (!movie || movie->apt.number(movie->characters[index]) != 2)
+		return FALSE;
+	const size_t p = movie->characters[index];
+	const Reader &r = movie->apt;
+	const size_t font = r.number(p + 24);
+	std::string fontName = "Albertus MT";
+	if (font < movie->characters.size() && movie->characters[font] && r.number(movie->characters[font]) == 3)
+		fontName = r.string(movie->characters[font] + 8);
+	const Transform m{placement.matrix[0], placement.matrix[1], placement.matrix[2], placement.matrix[3],
+		placement.translate[0], placement.translate[1]};
+	text = Text{transformBox(r, p + 8, m), r.string(p + 52), fontName,
+		r.real(p + 36) * std::abs(m.d), Int(r.number(p + 28))};
+	return TRUE;
+}
+
 void AptScene::drawPlayer(const AptPlayer &player, Real x, Real y, Real scale, Real opacity) const
 {
 	drawPlayer(player, x, y, scale, scale, opacity, {});
@@ -1117,27 +1195,8 @@ void AptScene::drawPlayer(const AptPlayer &player, Real x, Real y, Real sx, Real
 			parseParentAndDepth(placement.depthPath, parent);
 			clipStack.push_back({std::move(parent), placement.clipDepth, Box{}, false});
 		}
-		Movie *movie = m_data->load(placement.movie);
-		size_t index = static_cast<size_t>(placement.character);
-		for (Int hops = 0; movie && hops < 4; ++hops)
-		{
-			if (index >= movie->characters.size())
-				return;
-			if (movie->characters[index])
-				break;
-			const auto entry = movie->imports.find(static_cast<uint32_t>(index));
-			if (entry == movie->imports.end())
-				return;
-			Movie *owner = m_data->load(entry->second.first);
-			if (!owner)
-				return;
-			const auto exported = owner->exports.find(entry->second.second);
-			if (exported == owner->exports.end())
-				return;
-			movie = owner;
-			index = exported->second;
-		}
-		if (!movie || index >= movie->characters.size() || !movie->characters[index])
+		const auto [movie, index] = m_data->resolveCharacter(placement);
+		if (!movie)
 			return;
 		const size_t p = movie->characters[index];
 		const Reader &r = movie->apt;
@@ -1150,6 +1209,8 @@ void AptScene::drawPlayer(const AptPlayer &player, Real x, Real y, Real sx, Real
 			accumulateMaskBounds(*movie, index, m);
 			return;
 		}
+		if (placement.hidden)
+			return;
 		Tint tint;
 		for (Int i = 0; i < 4; ++i)
 		{

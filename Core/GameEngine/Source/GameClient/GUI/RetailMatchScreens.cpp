@@ -37,6 +37,7 @@
 #include "GameClient/Mouse.h"
 #include "GameClient/RetailHudExtras.h"
 #include "GameClient/RetailHeroProfiles.h"
+#include "GameClient/RetailMainMenuMotion.h"
 #include "GameClient/RetailShellFrame.h"
 #include "GameClient/Shell.h"
 #include "GameClient/UiFrame.h"
@@ -50,6 +51,7 @@
 #include <array>
 #include <cmath>
 #include <optional>
+#include <set>
 #include <string_view>
 
 namespace
@@ -1169,6 +1171,10 @@ namespace
 		AudioHandle shellMusic = AHSV_NoSound;
 		Int homeFocus = -1;
 		Bool settingsPressed = FALSE;
+		RetailMainMenuMotion mainMenu;
+		const AptPlayer *captionPlayer = nullptr;
+		std::set<std::string> captionPaths;
+		ICoord2D mousePosition{-1, -1};
 		Bool rulesTab = FALSE;
 		Bool sortByPlayers = FALSE;
 		Bool sandboxConfirmed = FALSE;
@@ -2110,6 +2116,119 @@ namespace
 		}
 	}
 
+	constexpr std::string_view homeLinkPaths[HomeLinkCount] = {"SoloPlayNav/Skirmish", "SoloPlayNav/BonusCampaign",
+		"QuitMainMenu", "OptionsNav/Settings", "SoloPlayNav/LoadGame"};
+
+	Bool underPath(std::string_view path, std::string_view prefix)
+	{
+		return path.starts_with(prefix) && (path.size() == prefix.size() || path[prefix.size()] == '/');
+	}
+
+	Bool isColumnPlacement(const std::string &path)
+	{
+		for (const char *column : {"SoloPlayNav", "MultiPlayNav", "OptionsNav", "MyHeroes", "QuitMainMenu"})
+			if (underPath(path, column))
+				return TRUE;
+		return FALSE;
+	}
+
+	struct MainMenuView
+	{
+		AptScene *scene = nullptr;
+		AptPlayer *player = nullptr;
+		Real scale = 1.0f;
+		Real x = 0.0f;
+		Real y = 0.0f;
+
+		explicit operator bool() const { return scene && player; }
+
+		RetailMainMenuBox bounds(std::string_view path) const
+		{
+			const AptScene::Box box = scene->playerBounds(*player, std::string(path) + "/@1");
+			return {box.left, box.top, box.right, box.bottom};
+		}
+
+		Real stageX(Real pixel) const { return (pixel - x) / scale; }
+		Real stageY(Real pixel) const { return (pixel - y) / scale; }
+	};
+
+	MainMenuView mainMenuView(ReturnMenu &menu)
+	{
+		MainMenuView view;
+		if (menu.shellFrame->motion().activeScreen() != RetailShellScreen::MainMenu)
+			return view;
+		view.scene = menu.shellFrame->screenScene();
+		view.player = menu.shellFrame->screenPlayer();
+		const RetailShellTileLayout layout =
+			RetailShellFrameMotion::computeLayout(TheDisplay->getWidth(), TheDisplay->getHeight());
+		view.scale = layout.scale;
+		view.y = layout.bottomY * 0.5f;
+		return view;
+	}
+
+	void addCaption(ReturnMenu &menu, AptScene &scene, const std::string &path, const RetailMainMenuButton &button)
+	{
+		if (!menu.captionPaths.insert(path).second)
+			return;
+		scene.setContent(path, [&menu, &scene, &button](const AptResolved &placement, Real x, Real y, Real scale) {
+			const Int alpha = Int(std::clamp(placement.mul[3], 0.0f, 1.0f) * 255.0f + 0.5f);
+			AptScene::Text field{};
+			const RetailMainMenuButtonState state = menu.mainMenu.stateOf(button.path);
+			if (alpha <= 0 || state == RetailMainMenuButtonState::Hidden || !scene.textOf(placement, field))
+				return;
+			const AptScene::Box box{field.box.left + x / scale, field.box.top + y / scale,
+				field.box.right + x / scale, field.box.bottom + y / scale};
+			const Bool enabled = state != RetailMainMenuButtonState::Disabled;
+			const Painter painter(scale, scale);
+			painter.text(localize(button.caption.data(), button.fallback.data()), box, field.size,
+				enabled ? GameMakeColor(179, 203, 213, alpha) : GameMakeColor(110, 122, 130, alpha),
+				field.font.c_str(), field.alignment == 2, FALSE, GameMakeColor(0, 0, 0, alpha * 230 / 255));
+		});
+	}
+
+	void drawMainMenu(ReturnMenu &menu)
+	{
+		const MainMenuView view = mainMenuView(menu);
+		if (!view)
+			return;
+		if (menu.captionPlayer != view.player)
+		{
+			menu.captionPlayer = view.player;
+			menu.captionPaths.clear();
+		}
+		menu.mainMenu.attach(view.player);
+		menu.mainMenu.setShown("SoloPlayNav/BonusCampaign", menu.canRematch());
+		menu.mainMenu.setAvailable("MyHeroes", RetailHeroEditor::available());
+
+		const ICoord2D mouse = TheMouse->getMouseStatus()->pos;
+		if (mouse.x != menu.mousePosition.x || mouse.y != menu.mousePosition.y)
+		{
+			if (menu.mousePosition.x >= 0)
+				menu.homeFocus = -1;
+			menu.mousePosition = mouse;
+		}
+		if (menu.homeFocus >= 0)
+			menu.mainMenu.setFocus(homeLinkPaths[menu.homeFocus]);
+		else
+		{
+			menu.mainMenu.setFocus({});
+			menu.mainMenu.setPointer(view.stageX(mouse.x), view.stageY(mouse.y));
+		}
+		menu.mainMenu.update([&view](std::string_view path) { return view.bounds(path); },
+			menu.shellFrame->motion().isClosing());
+
+		for (const AptResolved &placement : view.player->displayList())
+		{
+			if (placement.instance != "Text")
+				continue;
+			for (const RetailMainMenuButton &button : RetailMainMenuMotion::Buttons)
+				if (underPath(placement.instancePath, button.path))
+					addCaption(menu, *view.scene, placement.instancePath, button);
+		}
+		view.scene->drawPlayer(*view.player, view.x, view.y, view.scale, view.scale, 1.0f,
+			[](const AptResolved &placement) { return isColumnPlacement(placement.instancePath); });
+	}
+
 	void drawReturnMenu(GameWindow *window, WinInstanceData *)
 	{
 		RetailTestSwitches::returnMenuDrawn(window);
@@ -2153,6 +2272,11 @@ namespace
 		if (menu.setup)
 		{
 			drawSetup(menu, painter);
+			return;
+		}
+		if (mainMenuView(menu))
+		{
+			drawMainMenu(menu);
 			return;
 		}
 		const auto color = [&](HomeLink link) { return menu.homeFocus == link ? 0xFFC8AE77u : white; };
@@ -2226,13 +2350,26 @@ namespace
 			menu.homeFocus = focus;
 			return MSG_HANDLED;
 		}
+		const MainMenuView view = mainMenuView(menu);
+		std::string_view target;
+		if (view && (message == GWM_LEFT_DOWN || click))
+		{
+			target = menu.mainMenu.buttonAt(view.stageX(point & 0xFFFF), view.stageY(point >> 16),
+				[&view](std::string_view path) { return view.bounds(path); });
+			if (menu.mainMenu.stateOf(target) == RetailMainMenuButtonState::Disabled)
+				target = {};
+			menu.mainMenu.setPressed(message == GWM_LEFT_DOWN);
+		}
+		const auto hit = [&](HomeLink link, const Box &flat) {
+			return view ? target == homeLinkPaths[link] : flat.contains(x, y);
+		};
 		if (message == GWM_LEFT_DOWN)
 		{
 			menu.homeFocus = -1;
-			menu.settingsPressed = settingsButton.contains(x, y);
+			menu.settingsPressed = hit(HomeSettings, settingsButton);
 		}
 		const Bool openSettings = (navigate && point == KEY_ENTER && menu.homeFocus == HomeSettings) ||
-			(click && menu.settingsPressed && settingsButton.contains(x, y));
+			(click && menu.settingsPressed && hit(HomeSettings, settingsButton));
 		if (click)
 			menu.settingsPressed = FALSE;
 		if (openSettings)
@@ -2241,16 +2378,16 @@ namespace
 			return MSG_HANDLED;
 		}
 		const Bool activate = message == GWM_CHAR && (state & KEY_STATE_UP) && point == KEY_ENTER;
-		if ((key && point == KEY_ESC) || (activate && menu.homeFocus == HomeExit) || (click && exitButton.contains(x, y)))
+		if ((key && point == KEY_ESC) || (activate && menu.homeFocus == HomeExit) || (click && hit(HomeExit, exitButton)))
 			TheGameEngine->setQuitting(TRUE);
-		else if ((activate && menu.homeFocus == HomeSkirmish) || (click && skirmishButton.contains(x, y)))
+		else if ((activate && menu.homeFocus == HomeSkirmish) || (click && hit(HomeSkirmish, skirmishButton)))
 			menu.openSetup();
-		else if ((key && point == KEY_L) || (activate && menu.homeFocus == HomeLoad) || (click && loadMenuButton.contains(x, y)))
+		else if ((key && point == KEY_L) || (activate && menu.homeFocus == HomeLoad) || (click && hit(HomeLoad, loadMenuButton)))
 			menu.loadPage.show();
-		else if (click && heroMenuButton.contains(x, y) && RetailHeroEditor::available())
+		else if (click && (view ? target == "MyHeroes" : heroMenuButton.contains(x, y)) && RetailHeroEditor::available())
 			menu.heroEditor = std::make_unique<RetailHeroEditor>();
 		else if (menu.canRematch() && ((activate && (menu.homeFocus < 0 || menu.homeFocus == HomeRematch)) ||
-			(click && rematchButton.contains(x, y))))
+			(click && hit(HomeRematch, rematchButton))))
 			menu.startRematch();
 		return MSG_HANDLED;
 	}

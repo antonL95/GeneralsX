@@ -26,6 +26,7 @@ struct AptResolved
 	Real add[4] = {0, 0, 0, 0};
 	Int clipDepth = 0;
 	bool isMask = false;
+	bool hidden = false;
 };
 
 class AptPlayer
@@ -76,7 +77,7 @@ private:
 	void rebuildRest(Node &node);
 	void flushScripted();
 	void stepRamps();
-	void emit(const Node &node, const std::string &prefix, const std::string &namePrefix, const double matrix[4], const double translate[2], const double mul[4], const double add[4], bool masked, std::vector<AptResolved> &out) const;
+	void emit(const Node &node, const std::string &prefix, const std::string &namePrefix, const double matrix[4], const double translate[2], const double mul[4], const double add[4], bool masked, bool hidden, std::vector<AptResolved> &out) const;
 	bool resolveChain(std::string_view instancePath, bool rest, std::vector<Obj *> &chain);
 	std::vector<AptResolved> snapshot(const std::vector<Obj *> &chain) const;
 

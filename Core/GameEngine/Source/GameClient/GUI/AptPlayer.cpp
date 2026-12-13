@@ -504,7 +504,7 @@ std::optional<Real> AptPlayer::alphaRamp(std::string_view instancePath) const
 	return found->second.value;
 }
 
-void AptPlayer::emit(const Node &node, const std::string &prefix, const std::string &namePrefix, const double matrix[4], const double translate[2], const double mul[4], const double add[4], bool masked, std::vector<AptResolved> &out) const
+void AptPlayer::emit(const Node &node, const std::string &prefix, const std::string &namePrefix, const double matrix[4], const double translate[2], const double mul[4], const double add[4], bool masked, bool hidden, std::vector<AptResolved> &out) const
 {
 	for (const auto &[depth, obj] : node.display)
 	{
@@ -537,9 +537,11 @@ void AptPlayer::emit(const Node &node, const std::string &prefix, const std::str
 		const bool isMasked = masked || obj->clipDepth > 0;
 		resolved.clipDepth = obj->clipDepth;
 		resolved.isMask = isMasked;
+		const bool isHidden = hidden || (obj->node && obj->node->timeline->frameCount() > 0 && obj->node->timeline->frame(0).hidesSelf);
+		resolved.hidden = isHidden;
 		out.push_back(resolved);
 		if (obj->node)
-			emit(*obj->node, resolved.depthPath + "/", resolved.instancePath + "/", m, t, cmul, cadd, isMasked, out);
+			emit(*obj->node, resolved.depthPath + "/", resolved.instancePath + "/", m, t, cmul, cadd, isMasked, isHidden, out);
 	}
 }
 
@@ -563,7 +565,7 @@ std::vector<AptResolved> AptPlayer::snapshot(const std::vector<Obj *> &chain) co
 	}
 	const Node &node = chain.empty() ? *m_root : *chain.back()->node;
 	std::vector<AptResolved> out;
-	emit(node, std::string{}, std::string{}, matrix, translate, mul, add, false, out);
+	emit(node, std::string{}, std::string{}, matrix, translate, mul, add, false, false, out);
 	return out;
 }
 

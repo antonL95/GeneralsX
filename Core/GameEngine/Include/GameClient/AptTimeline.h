@@ -40,6 +40,7 @@ struct AptFrame
 	std::vector<Int> removals;
 	std::vector<Int> order;
 	std::vector<AptAction> actions;
+	bool hidesSelf = false;
 };
 
 AptAction classifyAptAction(std::span<const uint8_t> apt, size_t bytecodeOffset, std::span<const uint8_t> constants);

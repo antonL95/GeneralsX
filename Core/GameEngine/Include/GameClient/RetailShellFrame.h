@@ -23,6 +23,8 @@ public:
 	void draw(Int width, Int height) const;
 	bool valid() const { return m_motion.hasTitlePlayer() || m_motion.hasBottomPlayer(); }
 	const RetailShellFrameMotion &motion() const { return m_motion; }
+	AptScene *screenScene() { return m_screenScene.get(); }
+	AptPlayer *screenPlayer() { return m_motion.screenPlayer(); }
 
 private:
 	void ensureBottomLoaded();

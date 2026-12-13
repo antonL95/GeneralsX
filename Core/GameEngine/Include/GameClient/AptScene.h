@@ -49,6 +49,8 @@ public:
 	void drawPlayer(const AptPlayer &player, Real x, Real y, Real scale, Real opacity) const;
 	void drawPlayer(const AptPlayer &player, Real x, Real y, Real sx, Real sy, Real opacity, const AptFilter &filter = {}) const;
 	void setContent(std::string instancePath, AptContent draw);
+	Box playerBounds(const AptPlayer &player, const std::string &instancePrefix) const;
+	Bool textOf(const AptResolved &placement, Text &text) const;
 	Bool valid() const;
 	Box bounds(const std::string &path) const;
 	Coord2D position(const std::string &path, Coord2D fallback) const;

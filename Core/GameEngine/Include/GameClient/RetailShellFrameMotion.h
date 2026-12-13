@@ -72,6 +72,7 @@ public:
 	const AptPlayer *titlePlayer() const { return m_titlePlayer.get(); }
 	const AptPlayer *bottomPlayer() const { return m_bottomPlayer.get(); }
 	const AptPlayer *screenPlayer() const { return m_screenPlayer.get(); }
+	AptPlayer *screenPlayer() { return m_screenPlayer.get(); }
 	RetailShellScreen activeScreen() const { return m_screen; }
 	bool isOpen() const { return m_open; }
 	bool isClosing() const { return m_closing; }

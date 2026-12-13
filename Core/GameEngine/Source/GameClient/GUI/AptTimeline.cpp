@@ -14,7 +14,7 @@ namespace
 
 	enum Op : uint8_t
 	{
-		OpEnd = 0x00, OpPlay = 0x06, OpStop = 0x07, OpStringConcat = 0x21, OpGetProperty = 0x22, OpTrace = 0x26,
+		OpEnd = 0x00, OpPlay = 0x06, OpStop = 0x07, OpSetMember = 0x4F, OpPushFalse = 0x74, OpStringConcat = 0x21, OpGetProperty = 0x22, OpTrace = 0x26,
 		OpAdd2 = 0x47, OpToString = 0x4B, OpPushZero = 0x59, OpPushOne = 0x5A, OpCallFuncPop = 0x5B,
 		OpCallMethodPop = 0x5D, OpPushThisVar = 0x70, OpGotoFrame = 0x81, OpGetUrl = 0x83, OpSetRegister = 0x87,
 		OpConstantPool = 0x88, OpSetTarget = 0x8B, OpGotoLabel = 0x8C, OpDefineFunction2 = 0x8E, OpTry = 0x8F,
@@ -536,6 +536,15 @@ namespace
 		return true;
 	}
 
+	bool hidesThisSprite(const std::vector<Instruction> &ops)
+	{
+		for (size_t i = 0; i + 3 < ops.size(); ++i)
+			if (ops[i].code == OpPushThisVar && ops[i + 1].value.isText && ops[i + 1].value.text == "_visible" &&
+				ops[i + 2].code == OpPushFalse && ops[i + 3].code == OpSetMember)
+				return true;
+		return false;
+	}
+
 	std::vector<AptAction> classifyOps(std::vector<Instruction> ops)
 	{
 		ops.erase(std::remove_if(ops.begin(), ops.end(), [](const Instruction &ins) { return ins.code == OpConstantPool; }), ops.end());
@@ -628,7 +637,9 @@ namespace
 			const uint32_t kind = apt.u32(ptr);
 			if (kind == 1)
 			{
-				auto found = classifyOps(scan(apt, constants, apt.u32(ptr + 4)));
+				std::vector<Instruction> ops = scan(apt, constants, apt.u32(ptr + 4));
+				frame.hidesSelf = frame.hidesSelf || hidesThisSprite(ops);
+				auto found = classifyOps(std::move(ops));
 				frame.actions.insert(frame.actions.end(), found.begin(), found.end());
 			}
 			else if (kind == 3)
