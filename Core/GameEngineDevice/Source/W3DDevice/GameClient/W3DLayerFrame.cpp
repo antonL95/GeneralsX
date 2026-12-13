@@ -164,7 +164,6 @@ void W3DLayerFrame::Prewarm_Scene_Additions(std::span<RenderObjClass *const> obj
 			collectPrewarmMeshes(*object, seen, meshes, BufferTwins.get());
 	if (meshes.empty())
 		return;
-	const bool registerModels = BufferTwins->Has_Map_Mesh_Bindings();
 	for (auto *mesh : meshes)
 	{
 		if (auto *model = mesh->Peek_Model())
@@ -174,7 +173,7 @@ void W3DLayerFrame::Prewarm_Scene_Additions(std::span<RenderObjClass *const> obj
 				ShadowCasters->Prewarm_Mesh(*model);
 			if (MeshDraw)
 				MeshDraw->Prewarm_Fixed_Mesh(*model);
-			RetailFX::prewarmRetailMesh(*mesh, MeshDraw.get(), registerModels);
+			RetailFX::prewarmRetailMesh(*mesh, MeshDraw.get(), false);
 		}
 		mesh->Release_Ref();
 	}
