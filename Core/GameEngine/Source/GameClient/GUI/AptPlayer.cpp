@@ -221,7 +221,7 @@ void AptPlayer::runActions(Node &node, Int index)
 		{
 			++m_scripted;
 			if (m_scriptedHook)
-				m_scriptedQueue.push_back({node.timeline->movieName(), node.path, index + 1});
+				m_scriptedQueue.push_back({m_root->timeline->movieName(), node.path, index + 1});
 			continue;
 		}
 		if (action.kind == AptAction::Kind::Sound || action.kind == AptAction::Kind::EngineCall)
@@ -490,6 +490,8 @@ void AptPlayer::emit(const Node &node, const std::string &prefix, const std::str
 		AptResolved resolved;
 		resolved.depthPath = prefix + std::to_string(depth);
 		resolved.instancePath = namePrefix + (obj->name.empty() ? "@" + std::to_string(depth) : obj->name);
+		if (const auto ramp = m_ramps.find(resolved.instancePath); ramp != m_ramps.end())
+			cmul[3] *= std::clamp(static_cast<double>(ramp->second.value) / 100.0, 0.0, 1.0);
 		resolved.movie = node.timeline->movieName();
 		resolved.character = obj->character;
 		resolved.instance = obj->name;

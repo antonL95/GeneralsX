@@ -22,8 +22,10 @@
 
 #include "GameClient/AptScene.h"
 #include "GameClient/ControlBar.h"
+#include "GameClient/RetailCommandRingMotion.h"
 #include "GameClient/RetailPalantirMotion.h"
 #include "GameClient/UiClock.h"
+#include "GameClient/UiMotionHandlers.h"
 #include "GameClient/Display.h"
 #include "GameClient/DisplayString.h"
 #include "GameClient/DisplayStringManager.h"
@@ -184,6 +186,7 @@ struct PalantirPlayerHost
 	std::unique_ptr<AptScene> scene;
 	std::unique_ptr<AptPlayer> player;
 	RetailPalantirMotion motion;
+	RetailCommandRingMotion ringMotion;
 	Real aspectX = 4.0f / 3.0f;
 	GameWindow *window = nullptr;
 	Bool wasAtCap = FALSE;
@@ -208,6 +211,7 @@ Bool pathIsOrUnder(const std::string &path, std::string_view prefix)
 Bool isPalantirBackPlacement(const AptResolved &placement)
 {
 	return pathIsOrUnder(placement.instancePath, "PalantirBack")
+		|| pathIsOrUnder(placement.instancePath, "CommandBackground")
 		|| pathIsOrUnder(placement.instancePath, "RadarBackground")
 		|| pathIsOrUnder(placement.instancePath, "EmptyGlobe");
 }
@@ -215,6 +219,14 @@ Bool isPalantirBackPlacement(const AptResolved &placement)
 Bool isPalantirFramePlacement(const AptResolved &placement)
 {
 	return pathIsOrUnder(placement.instancePath, "PalantirFrame");
+}
+
+Bool isCommandRingPlacement(const AptResolved &placement)
+{
+	if (placement.instancePath.find("/placeholder") != std::string::npos)
+		return FALSE;
+	return pathIsOrUnder(placement.instancePath, "CommandButtons")
+		|| pathIsOrUnder(placement.instancePath, "AutoAbilityOverlays");
 }
 
 Bool isPalantirOverlayPlacement(const AptResolved &placement)
@@ -370,8 +382,7 @@ void drawRetailPalantirFrame(GameWindow *window, WinInstanceData *)
 		const Real originY = static_cast<Real>(y) - PalantirStageOffsetY * scale;
 		const Real sx = scale * s_palantir.aspectX;
 		s_palantir.scene->drawPlayer(*s_palantir.player, originX, originY, sx, scale, 1.0f, isPalantirFramePlacement);
-		TheControlBar->drawRetailSocketFills();
-		drawDesignImage("UiRetailRingSockets", RingSockets, x, y, scale);
+		s_palantir.scene->drawPlayer(*s_palantir.player, originX, originY, sx, scale, 1.0f, isCommandRingPlacement);
 		s_palantir.scene->drawPlayer(*s_palantir.player, originX, originY, sx, scale, 1.0f, isPalantirOverlayPlacement);
 		TheControlBar->drawRetailRankText();
 		return;
@@ -581,12 +592,19 @@ void retailPalantirTooltip(GameWindow *, WinInstanceData *, UnsignedInt mouse)
 		RetailEdges::showTooltip(x, y);
 }
 
-void drawRetailCommandGlass(CommandAvailability availability, Bool highlighted, const DesignRect &rect, Int x, Int y)
+Color scaleColorAlpha(Color color, Real opacity)
+{
+	const Real clamped = std::clamp(opacity, 0.0f, 1.0f);
+	const UnsignedInt alpha = static_cast<UnsignedInt>(((color >> 24) & 255u) * clamped + 0.5f);
+	return (color & 0x00FFFFFFu) | (alpha << 24);
+}
+
+void drawRetailCommandGlass(CommandAvailability availability, Bool highlighted, const DesignRect &rect, Int x, Int y, Real opacity = 1.0f)
 {
 	if (availability == COMMAND_PASSIVE)
-		drawDesignImage("UiRetailPassiveGlass", rect, x, y, 1.0f);
+		drawDesignImage("UiRetailPassiveGlass", rect, x, y, 1.0f, scaleColorAlpha(0xFFFFFFFF, opacity));
 	else
-		drawDesignImage("UiRetailGlass", rect, x, y, 1.0f, highlighted ? 0xFFFFFFFF : 0xD0FFFFFF);
+		drawDesignImage("UiRetailGlass", rect, x, y, 1.0f, scaleColorAlpha(highlighted ? 0xFFFFFFFF : 0xD0FFFFFF, opacity));
 }
 
 void setRetailRightClick(GameWindow *window, Bool enabled)
@@ -621,17 +639,16 @@ Bool isRetailPurchase(GUICommandType type)
 	}
 }
 
-void drawRetailCommand(GameWindow *window, WinInstanceData *instance)
+void drawRetailButtonContent(GameWindow *window, WinInstanceData *instance, Int x, Int y, Int width, Int height,
+	Real opacity, Bool radial, Bool side, Bool drawGlass, Bool drawSparkles)
 {
-	Int x, y, width, height;
-	windowRect(window, x, y, width, height);
+	const Real clampedOpacity = std::clamp(opacity, 0.0f, 1.0f);
+	if (clampedOpacity <= 0.0f)
+		return;
 	const CommandAvailability availability = TheControlBar->getRetailButtonAvailability(window);
 	const Bool enabled = availability == COMMAND_AVAILABLE || availability == COMMAND_ACTIVE;
 	const Bool highlight = enabled && BitIsSet(instance->getState(), WIN_STATE_HILITED);
 	const Bool pressed = enabled && BitIsSet(instance->getState(), WIN_STATE_SELECTED);
-	const Int slot = TheControlBar->getRetailSlot(window);
-	const Bool radial = TheControlBar->isRetailRadialButton(window);
-	const Bool side = !radial && slot >= RetailRingSlots && slot < MAX_COMMANDS_PER_SET;
 	Int count = 0;
 	Real progress = 0.0f;
 	TheControlBar->getRetailProduction(window, count, progress);
@@ -644,7 +661,7 @@ void drawRetailCommand(GameWindow *window, WinInstanceData *instance)
 		const Int pad = MAX(1, width / 21);
 		const Image *frame = findImage("UiRetailSideFrame");
 		if (TheDisplay->hasImageTexture(frame))
-			TheDisplay->drawImage(frame, x - pad, y - pad, x + width + pad, y + height + pad);
+			TheDisplay->drawImage(frame, x - pad, y - pad, x + width + pad, y + height + pad, scaleColorAlpha(0xFFFFFFFF, clampedOpacity));
 	}
 
 	const Int cx = x + width / 2;
@@ -652,7 +669,8 @@ void drawRetailCommand(GameWindow *window, WinInstanceData *instance)
 	const Int border = radial ? MAX(1, width * 3 / 54) : 0;
 	const Int radius = MIN(width, height) / 2 - border;
 	const Int inset = border + (pressed ? MAX(1, width / 18) : 0);
-	drawFilledCircle(x + border, y + border, width - 2 * border, height - 2 * border, GameMakeColor(6, 6, 6, 255));
+	drawFilledCircle(x + border, y + border, width - 2 * border, height - 2 * border,
+		scaleColorAlpha(GameMakeColor(6, 6, 6, 255), clampedOpacity));
 
 	const Image *image = TheControlBar->getRetailButtonImage(window);
 	TheDisplay->setCircularClip(cx, cy, radius);
@@ -661,38 +679,42 @@ void drawRetailCommand(GameWindow *window, WinInstanceData *instance)
 		Display::DrawImageMode mode = Display::DRAW_IMAGE_ALPHA;
 		if (!colored)
 			mode = Display::DRAW_IMAGE_GRAYSCALE;
-		TheDisplay->drawImage(image, x + inset, y + inset, x + width - inset, y + height - inset, 0xFFFFFFFF, mode);
+		TheDisplay->drawImage(image, x + inset, y + inset, x + width - inset, y + height - inset,
+			scaleColorAlpha(0xFFFFFFFF, clampedOpacity), mode);
 	}
 	if (count > 0)
 	{
 		const Int percent = static_cast<Int>(progress * 100.0f + 0.5f);
-		const Color shade = queued ? GameMakeColor(0, 0, 0, 160) : GameMakeColor(235, 235, 235, 170);
+		const Color shade = scaleColorAlpha(queued ? GameMakeColor(0, 0, 0, 160) : GameMakeColor(235, 235, 235, 170), clampedOpacity);
 		TheDisplay->drawRemainingRectClock(x, y, width, height, percent, shade);
 		if (queued)
 			drawDesignImage("UiRetailProductionRing", {static_cast<Real>(border), static_cast<Real>(border),
-				static_cast<Real>(width - 2 * border), static_cast<Real>(height - 2 * border)}, x, y, 1.0f);
+				static_cast<Real>(width - 2 * border), static_cast<Real>(height - 2 * border)}, x, y, 1.0f,
+				scaleColorAlpha(0xFFFFFFFF, clampedOpacity));
 	}
 	else
 	{
 		const Real ready = TheControlBar->getRetailRecharge(window);
 		if (ready >= 0.0f && ready < 1.0f)
-			TheDisplay->drawRemainingRectClock(x, y, width, height, static_cast<Int>(ready * 100.0f + 0.5f), GameMakeColor(235, 235, 235, 170));
+			TheDisplay->drawRemainingRectClock(x, y, width, height, static_cast<Int>(ready * 100.0f + 0.5f),
+				scaleColorAlpha(GameMakeColor(235, 235, 235, 170), clampedOpacity));
 	}
 	TheDisplay->setCircularClip(0, 0, 0);
 	if (highlight)
-		drawFilledCircle(x + border, y + border, width - 2 * border, height - 2 * border, GameMakeColor(255, 236, 170, 48));
+		drawFilledCircle(x + border, y + border, width - 2 * border, height - 2 * border,
+			scaleColorAlpha(GameMakeColor(255, 236, 170, 48), clampedOpacity));
 
 	const DesignRect whole{ 0.0f, 0.0f, static_cast<Real>(width), static_cast<Real>(height) };
 	if (radial)
 	{
 		const char *ring = pressed && enabled ? "RadialPush" : highlight ? "RadialOver" : "RadialBorder";
-		drawDesignImage(ring, whole, x, y, 1.0f, colored ? 0xFFFFFFFF : GameMakeColor(147, 142, 142, 255));
+		drawDesignImage(ring, whole, x, y, 1.0f, scaleColorAlpha(colored ? 0xFFFFFFFF : GameMakeColor(147, 142, 142, 255), clampedOpacity));
 	}
-	else
+	else if (drawGlass)
 	{
-		drawRetailCommandGlass(availability, highlight, whole, x, y);
+		drawRetailCommandGlass(availability, highlight, whole, x, y, clampedOpacity);
 	}
-	if (!queued && TheControlBar->isRetailAutoAbilityOn(window))
+	if (drawSparkles && !queued && TheControlBar->isRetailAutoAbilityOn(window))
 		drawAutoAbilitySparkles(x, y, width, height);
 
 	if (availability == COMMAND_RESTRICTED && command && !isRetailPurchase(command->getCommandType()))
@@ -700,19 +722,48 @@ void drawRetailCommand(GameWindow *window, WinInstanceData *instance)
 		const Int size = MAX(3, width / 4);
 		const Int left = cx - size / 2;
 		const Int top = cy - size / 2;
-		const Color metal = GameMakeColor(211, 194, 153, 255);
+		const Color metal = scaleColorAlpha(GameMakeColor(211, 194, 153, 255), clampedOpacity);
 		TheDisplay->drawOpenRect(left + size / 4, top, size / 2, size / 2, 1.0f, metal);
 		TheDisplay->drawFillRect(left, top + size / 2, size, size / 2, metal);
 	}
 
 	DisplayString *countText = instance->getTextDisplayString();
 	if (count > 0)
-		drawShadowedText(countText, x, y + height * 5 / 18, width, height, 2, GameMakeColor(255, 255, 255, 255));
+		drawShadowedText(countText, x, y + height * 5 / 18, width, height, 2,
+			scaleColorAlpha(GameMakeColor(255, 255, 255, 255), clampedOpacity));
 	if (availability == COMMAND_CANT_AFFORD)
 	{
 		const Int offset = countText && countText->getTextLength() > 0 ? -height / 4 : height * 5 / 18;
-		drawShadowedText(instance->getTooltipDisplayString(), x, y + offset, width, height, 2, GameMakeColor(255, 89, 72, 255));
+		drawShadowedText(instance->getTooltipDisplayString(), x, y + offset, width, height, 2,
+			scaleColorAlpha(GameMakeColor(255, 89, 72, 255), clampedOpacity));
 	}
+}
+
+void drawInjectedButton(GameWindow *window, const AptResolved &placement, Real originX, Real originY, Real scale, Bool drawGlass)
+{
+	if (!window || window->winIsHidden())
+		return;
+	const Real sx = scale * s_palantir.aspectX;
+	const Real cx = originX + (placement.translate[0] + 50.0f * placement.matrix[0] + 50.0f * placement.matrix[2]) * sx;
+	const Real cy = originY + (placement.translate[1] + 50.0f * placement.matrix[1] + 50.0f * placement.matrix[3]) * scale;
+	const Real w = 100.0f * std::hypot(placement.matrix[0] * sx, placement.matrix[1] * scale);
+	const Real h = 100.0f * std::hypot(placement.matrix[2] * sx, placement.matrix[3] * scale);
+	const Int size = MAX(1, static_cast<Int>(std::round((w + h) * 0.5f)));
+	const Int bx = static_cast<Int>(std::round(cx - size * 0.5f));
+	const Int by = static_cast<Int>(std::round(cy - size * 0.5f));
+	drawRetailButtonContent(window, window->winGetInstanceData(), bx, by, size, size, placement.mul[3], FALSE, FALSE, drawGlass, FALSE);
+}
+
+void drawRetailCommand(GameWindow *window, WinInstanceData *instance)
+{
+	const Int slot = TheControlBar->getRetailSlot(window);
+	const Bool radial = TheControlBar->isRetailRadialButton(window);
+	if (s_palantir.active() && !radial && ((slot >= 0 && slot < RetailRingSlots) || slot >= MAX_COMMANDS_PER_SET))
+		return;
+	Int x, y, width, height;
+	windowRect(window, x, y, width, height);
+	const Bool side = !radial && slot >= RetailRingSlots && slot < MAX_COMMANDS_PER_SET;
+	drawRetailButtonContent(window, instance, x, y, width, height, 1.0f, radial, side, TRUE, TRUE);
 }
 }
 
@@ -730,6 +781,16 @@ Bool ControlBar::isOverRetailSocket(Int px, Int py) const
 			return TRUE;
 	}
 	return FALSE;
+}
+
+GameWindow *ControlBar::getRetailRingWindow(Int slot) const
+{
+	return slot >= 0 && slot < RetailRingSlots ? m_retailVisible[slot] : nullptr;
+}
+
+GameWindow *ControlBar::getRetailTrayWindow(Int choice) const
+{
+	return choice >= 0 && choice < RetailTraySlots ? m_retailTrayButtons[choice] : nullptr;
 }
 
 void ControlBar::drawRetailSocketFills() const
@@ -1320,7 +1381,39 @@ void initPalantirPlayer(GameWindow *palantir)
 		}
 	}
 	s_palantir.motion.reset();
-	s_palantir.motion.attach(*s_palantir.player);
+	s_palantir.ringMotion.reset();
+	s_palantir.player->setScriptedHook(UiMotionHandlers::hookFor([] {
+		UiMotionState state;
+		state.hovered = s_palantir.motion.rimHovered(RetailPalantirRim::PlayerMagic);
+		state.pressed = s_palantir.motion.rimPressed(RetailPalantirRim::PlayerMagic);
+		state.enabled = s_palantir.motion.rimEnabled(RetailPalantirRim::PlayerMagic);
+		const Player *player = ThePlayerList ? ThePlayerList->getLocalPlayer() : nullptr;
+		const bool hasSpellStore = player && player->getRetailSpellStore() != nullptr;
+		state.selected = hasSpellStore && player->getSciencePurchasePoints() > 0;
+		state.count = s_palantir.ringMotion.openTrayCount();
+		return state;
+	}));
+	for (Int slot = 0; slot < RetailRingSlots; ++slot)
+	{
+		s_palantir.scene->setContent("CommandButtons/" + std::to_string(slot),
+			[slot](const AptResolved &placement, Real x, Real y, Real scale) {
+				if (TheControlBar)
+					drawInjectedButton(TheControlBar->getRetailRingWindow(slot), placement, x, y, scale, FALSE);
+			});
+	}
+	for (Int anchor = 0; anchor < RetailTrayAnchors; ++anchor)
+	{
+		for (Int choice = 0; choice < RetailTraySlots; ++choice)
+		{
+			const std::string path = "CommandButtons/subMenu" + std::to_string(anchor)
+				+ "/trays/" + std::to_string(choice) + "/rot/bttnFrame";
+			s_palantir.scene->setContent(path,
+				[anchor, choice](const AptResolved &placement, Real x, Real y, Real scale) {
+					if (TheControlBar && s_palantir.ringMotion.openTrayAnchor() == anchor)
+						drawInjectedButton(TheControlBar->getRetailTrayWindow(choice), placement, x, y, scale, TRUE);
+				});
+		}
+	}
 	s_palantir.scene->setContent("PalantirFrame", [](const AptResolved &placement, Real x, Real y, Real scale) {
 		const Real palantirY = y + PalantirStageOffsetY * scale;
 		const Player *player = ThePlayerList ? ThePlayerList->getLocalPlayer() : nullptr;
@@ -1359,6 +1452,7 @@ void initPalantirPlayer(GameWindow *palantir)
 	s_palantir.motion.setPowerPointsFlash(*s_palantir.player, false);
 	s_palantir.lastPowerPoints = player ? player->getSciencePurchasePoints() : 0;
 	s_palantir.lastClockTick = UiClock::instance().tickCount();
+	s_palantir.ringMotion.setOpen(*s_palantir.player, false);
 	s_palantir.motion.advance(*s_palantir.player, 33);
 }
 
@@ -1515,6 +1609,8 @@ Bool ControlBar::closeRetailTray()
 		return FALSE;
 	m_retailTrayAnchor = nullptr;
 	m_retailTrayCount = 0;
+	if (s_palantir.active())
+		s_palantir.ringMotion.closeTray(*s_palantir.player, false);
 	for (GameWindow *button : m_retailTrayButtons)
 	{
 		button->winHide(TRUE);
@@ -1568,6 +1664,11 @@ Bool ControlBar::toggleRetailTray(GameWindow *control, const CommandButton *comm
 	if (m_retailTrayCount == 0)
 		return FALSE;
 	m_retailTrayAnchor = control;
+	if (s_palantir.active())
+	{
+		s_palantir.ringMotion.openTray(*s_palantir.player, slot, m_retailTrayCount);
+		s_palantir.ringMotion.triggerToggleFlash(*s_palantir.player, slot);
+	}
 	updateRetailTray();
 	return TRUE;
 }
@@ -2246,6 +2347,35 @@ void ControlBar::updateRetailHud()
 		const bool hasSpellStore = player && !m_isObserverCommandBar && player->getRetailSpellStore() != nullptr;
 		const Int powerPoints = player ? player->getSciencePurchasePoints() : 0;
 		const bool hasSelection = m_retailPortrait && !m_retailPortrait->winIsHidden();
+		bool anyRingVisible = false;
+		for (Int slot = 0; slot < RetailRingSlots; ++slot)
+			if (m_retailVisible[slot] && !m_retailVisible[slot]->winIsHidden())
+				anyRingVisible = true;
+		s_palantir.ringMotion.setOpen(*s_palantir.player, hasSelection || anyRingVisible);
+		for (Int slot = 0; slot < RetailRingSlots; ++slot)
+		{
+			GameWindow *w = m_retailVisible[slot];
+			const bool visible = w && !w->winIsHidden();
+			const CommandAvailability avail = visible ? getRetailButtonAvailability(w) : COMMAND_HIDDEN;
+			const bool enabled = visible && (avail == COMMAND_AVAILABLE || avail == COMMAND_ACTIVE);
+			WinInstanceData *inst = w ? w->winGetInstanceData() : nullptr;
+			const bool hovered = enabled && inst && BitIsSet(inst->getState(), WIN_STATE_HILITED);
+			const bool pressed = enabled && inst && BitIsSet(inst->getState(), WIN_STATE_SELECTED);
+			const bool passive = visible && avail == COMMAND_PASSIVE;
+			Int prodCount = 0;
+			Real prodProgress = 0.0f;
+			if (visible)
+				getRetailProduction(w, prodCount, prodProgress);
+			const auto *cmd = visible ? static_cast<const CommandButton *>(GadgetButtonGetData(w)) : nullptr;
+			const bool queued = prodCount > 0 && cmd && cmd->getCommandType() != GUI_COMMAND_DOZER_CONSTRUCT_CANCEL;
+			const bool autoOn = visible && !queued && isRetailAutoAbilityOn(w);
+			s_palantir.ringMotion.setButtonVisible(*s_palantir.player, slot, visible);
+			s_palantir.ringMotion.setButtonEnabled(*s_palantir.player, slot, enabled);
+			s_palantir.ringMotion.setButtonHovered(*s_palantir.player, slot, hovered);
+			s_palantir.ringMotion.setButtonPressed(*s_palantir.player, slot, pressed);
+			s_palantir.ringMotion.setButtonPassive(*s_palantir.player, slot, passive);
+			s_palantir.ringMotion.setAutoAbility(*s_palantir.player, slot, autoOn);
+		}
 		s_palantir.motion.setTheme(*s_palantir.player, playerIsEvil(player) != FALSE, hasSelection || true, hasSpellStore);
 		s_palantir.motion.setRimEnabled(*s_palantir.player, RetailPalantirRim::PlayerMagic, hasSpellStore);
 		s_palantir.motion.setRimHighlighted(*s_palantir.player, RetailPalantirRim::PlayerMagic, hasSpellStore && powerPoints > 0);

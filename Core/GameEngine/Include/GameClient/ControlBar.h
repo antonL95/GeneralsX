@@ -1162,6 +1162,8 @@ public:
 	void drawRetailCommandPointsText(Real opacity) const;
 	void setRetailPowerButtonInput(Bool hovered, Bool pressed);
 	void drawRetailSocketFills() const;
+	GameWindow *getRetailRingWindow(Int slot) const;
+	GameWindow *getRetailTrayWindow(Int choice) const;
 	Bool isOverRetailSocket(Int px, Int py) const;
 	Bool isOverRetailRadial(Int px, Int py) const;
 	Bool isRetailRadialButton(const GameWindow *window) const;
