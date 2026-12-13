@@ -376,6 +376,8 @@ public:
 	void friend_setNextTemplate(WeaponTemplate *nextTemplate) { m_nextTemplate = nextTemplate; }
 	WeaponTemplate *friend_clearNextTemplate() {	WeaponTemplate *ret = m_nextTemplate; m_nextTemplate = nullptr; return ret; }
 	Bool isOverride() { return m_nextTemplate != nullptr; }
+	void markAsMapOverride() { m_mapOverride = TRUE; }
+	Bool isMapOverride() const { return m_mapOverride; }
 	Bool isMeleeWeapon() const { return m_meleeWeapon; }
 
 	/// field table for loading the values from an INI
@@ -575,6 +577,7 @@ private:
 
 	// NOTE: m_nextTemplate will be cleaned up if it is NON-nullptr.
 	WeaponTemplate *m_nextTemplate;
+	Bool m_mapOverride = FALSE;
 
 	static void parseWeaponBonusSet( INI* ini, void *instance, void * /*store*/, const void* /*userData*/ );
 	static void parseScatterTarget( INI* ini, void *instance, void * /*store*/, const void* /*userData*/ );

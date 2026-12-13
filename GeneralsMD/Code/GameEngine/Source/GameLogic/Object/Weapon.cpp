@@ -1860,9 +1860,16 @@ void WeaponStore::resetWeaponTemplates()
 void WeaponStore::reset()
 {
 	// clean up any overrides.
-	for (size_t i = 0; i < m_weaponTemplateVector.size(); ++i)
+	for (size_t i = 0; i < m_weaponTemplateVector.size(); )
 	{
 		WeaponTemplate *wt = m_weaponTemplateVector[i];
+		if (wt->isMapOverride())
+		{
+			m_weaponTemplateHashMap.erase(wt->getNameKey());
+			m_weaponTemplateVector.erase(m_weaponTemplateVector.begin() + static_cast<std::ptrdiff_t>(i));
+			deleteInstance(wt);
+			continue;
+		}
 		if (wt->isOverride())
 		{
 			WeaponTemplate* original = wt->friend_clearNextTemplate();
@@ -1871,6 +1878,7 @@ void WeaponStore::reset()
 			original->m_extraBonus = nullptr;
 			deleteInstance(original);
 		}
+		++i;
 	}
 
 	deleteAllDelayedDamage();
@@ -2098,8 +2106,9 @@ void WeaponStore::postProcessLoad()
 	}
 	else
 	{
-		// no item is present, create a new one
 		weapon = TheWeaponStore->newWeaponTemplate(name);
+		if (weapon && ini->getLoadType() == INI_LOAD_CREATE_OVERRIDES)
+			weapon->markAsMapOverride();
 	}
 
 	{
