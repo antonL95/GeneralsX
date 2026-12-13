@@ -61,6 +61,7 @@
 #include <limits>
 #include "GameClient/RetailEva.h"
 #include "GameClient/RetailMusicScripts.h"
+#include "GameClient/UiMotion.h"
 #include "Common/ThingFactory.h"
 #include "Common/ThingTemplate.h"
 #include "Common/Xfer.h"
@@ -312,6 +313,7 @@ void GameClient::init()
 
 	TheUiFrameCollection = MSGNEW("GameClientSubsystem") UiFrameCollection;
 	TheUiFrameCollection->load();
+	UiMotion::loadDefault();
 
 	// now that we have all the images loaded ... load any animation definitions from those images
 	TheAnim2DCollection = MSGNEW("GameClientSubsystem") Anim2DCollection;

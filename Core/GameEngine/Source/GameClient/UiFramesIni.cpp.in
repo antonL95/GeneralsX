@@ -2,3 +2,4 @@
 
 const char* const UiFramesIniText = R"uiframes(@UI_FRAMES_INI_TEXT@)uiframes";
 extern const char* const RetailHudWndText = R"retailhud(@RETAIL_HUD_WND_TEXT@)retailhud";
+extern const char* const UiMotionIniText = R"uimotion(@UI_MOTION_INI_TEXT@)uimotion";

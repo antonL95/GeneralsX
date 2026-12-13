@@ -6,6 +6,7 @@
 #include <functional>
 #include <map>
 #include <memory>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -45,6 +46,14 @@ public:
 	bool isPlaying(std::string_view instancePath) const;
 	std::vector<AptAction> takeEvents();
 	UnsignedInt scriptedCount() const { return m_scripted; }
+
+	using ScriptedHook = std::function<void(AptPlayer &player, std::string_view movie, std::string_view instancePath, Int frame)>;
+	void setScriptedHook(ScriptedHook hook) { m_scriptedHook = std::move(hook); }
+	void setPlaying(std::string_view instancePath, bool playing);
+	void setVariable(std::string_view instancePath, std::string_view name, Real value);
+	std::optional<Real> variable(std::string_view instancePath, std::string_view name) const;
+	void startAlphaRamp(std::string_view instancePath, Real start, Real step, Real limit);
+	std::optional<Real> alphaRamp(std::string_view instancePath) const;
 	std::vector<std::vector<AptResolved>> playSegment(std::string_view instancePath, std::string_view label, size_t maxFrames);
 
 private:
@@ -58,6 +67,8 @@ private:
 	void runActions(Node &node, Int index);
 	void tick(Node &node);
 	void rebuildRest(Node &node);
+	void flushScripted();
+	void stepRamps();
 	void emit(const Node &node, const std::string &prefix, const std::string &namePrefix, const double matrix[4], const double translate[2], const double mul[4], const double add[4], std::vector<AptResolved> &out) const;
 	bool resolveChain(std::string_view instancePath, bool rest, std::vector<Obj *> &chain);
 	std::vector<AptResolved> snapshot(const std::vector<Obj *> &chain) const;
@@ -68,5 +79,21 @@ private:
 	UnsignedInt m_scripted = 0;
 	uint64_t m_serial = 0;
 	std::vector<AptAction> m_events;
+	struct ScriptedCall
+	{
+		std::string movie;
+		std::string path;
+		Int frame = 0;
+	};
+	struct Ramp
+	{
+		Real value = 0;
+		Real step = 0;
+		Real limit = 0;
+	};
+	ScriptedHook m_scriptedHook;
+	std::vector<ScriptedCall> m_scriptedQueue;
+	std::map<std::string, Real> m_variables;
+	std::map<std::string, Ramp> m_ramps;
 	mutable std::vector<AptResolved> m_cache;
 };

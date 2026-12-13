@@ -93,6 +93,7 @@ struct AptPlayer::Node
 	Int current = -1;
 	bool playing = true;
 	Int pending = -1;
+	std::string path;
 	std::map<Int, std::unique_ptr<Obj>> display;
 };
 
@@ -152,6 +153,7 @@ void AptPlayer::rebuild(Node &node, Int upto)
 				obj->node = std::make_unique<Node>();
 				obj->node->timeline = child;
 				obj->node->holder = &node;
+				obj->node->path = node.path.empty() ? props.name : node.path + "/" + props.name;
 			}
 			created.push_back(obj.get());
 		}
@@ -212,6 +214,8 @@ void AptPlayer::runActions(Node &node, Int index)
 		if (action.kind == AptAction::Kind::Scripted)
 		{
 			++m_scripted;
+			if (m_scriptedHook)
+				m_scriptedQueue.push_back({node.timeline->movieName(), node.path, index + 1});
 			continue;
 		}
 		if (action.kind == AptAction::Kind::Sound || action.kind == AptAction::Kind::EngineCall)
@@ -366,9 +370,68 @@ void AptPlayer::advance(UnsignedInt elapsedMs)
 		m_accumulated -= frameMs;
 		++ticks;
 		tick(*m_root);
+		stepRamps();
+		flushScripted();
 	}
 	if (ticks == kMaxTicksPerAdvance)
 		m_accumulated = 0;
+}
+
+void AptPlayer::flushScripted()
+{
+	if (m_scriptedQueue.empty())
+		return;
+	std::vector<ScriptedCall> calls;
+	calls.swap(m_scriptedQueue);
+	for (const ScriptedCall &call : calls)
+		if (m_scriptedHook)
+			m_scriptedHook(*this, call.movie, call.path, call.frame);
+}
+
+void AptPlayer::stepRamps()
+{
+	for (auto &[path, ramp] : m_ramps)
+	{
+		if (ramp.step > 0)
+			ramp.value = std::min(ramp.limit, ramp.value + ramp.step);
+		else
+			ramp.value = std::max(ramp.limit, ramp.value + ramp.step);
+	}
+}
+
+void AptPlayer::setPlaying(std::string_view instancePath, bool playing)
+{
+	std::vector<Obj *> chain;
+	if (!resolveChain(instancePath, false, chain))
+		return;
+	Node *node = chain.empty() ? m_root.get() : chain.back()->node.get();
+	node->playing = playing;
+}
+
+void AptPlayer::setVariable(std::string_view instancePath, std::string_view name, Real value)
+{
+	m_variables[std::string(instancePath) + "#" + std::string(name)] = value;
+}
+
+std::optional<Real> AptPlayer::variable(std::string_view instancePath, std::string_view name) const
+{
+	const auto found = m_variables.find(std::string(instancePath) + "#" + std::string(name));
+	if (found == m_variables.end())
+		return std::nullopt;
+	return found->second;
+}
+
+void AptPlayer::startAlphaRamp(std::string_view instancePath, Real start, Real step, Real limit)
+{
+	m_ramps[std::string(instancePath)] = Ramp{start, step, limit};
+}
+
+std::optional<Real> AptPlayer::alphaRamp(std::string_view instancePath) const
+{
+	const auto found = m_ramps.find(std::string(instancePath));
+	if (found == m_ramps.end())
+		return std::nullopt;
+	return found->second.value;
 }
 
 void AptPlayer::emit(const Node &node, const std::string &prefix, const std::string &namePrefix, const double matrix[4], const double translate[2], const double mul[4], const double add[4], std::vector<AptResolved> &out) const

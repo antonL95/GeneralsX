@@ -344,6 +344,8 @@ set(GAMEENGINE_SRC
     Include/GameClient/UiFrame.h
     Include/GameClient/UiLayoutDump.h
     Include/GameClient/UiClock.h
+    Include/GameClient/UiMotion.h
+    Include/GameClient/UiMotionHandlers.h
     Include/GameClient/UiNineSlice.h
     Include/GameClient/UiPixelSpace.h
     Include/GameClient/UiRadialRing.h
@@ -865,6 +867,9 @@ set(GAMEENGINE_SRC
     Source/GameClient/GUI/AptPlayer.cpp
     Source/GameClient/GUI/AptTimeline.cpp
     Source/GameClient/GUI/UiClock.cpp
+    Source/GameClient/GUI/UiMotion.cpp
+    Source/GameClient/GUI/UiMotionHandlers.cpp
+    Source/GameClient/GUI/UiMotionLoad.cpp
     Source/GameClient/GUI/RetailMatchScreens.cpp
     Source/GameClient/GUI/RetailHeroProfiles.cpp
     Source/GameClient/GUI/RetailHeroEditor.cpp
@@ -1110,9 +1115,10 @@ add_library(corei_gameengine_public INTERFACE)
 target_sources(corei_gameengine_private INTERFACE ${GAMEENGINE_SRC})
 
 file(READ "${CMAKE_CURRENT_SOURCE_DIR}/Source/GameClient/UiFrames.ini" UI_FRAMES_INI_TEXT)
+file(READ "${CMAKE_CURRENT_SOURCE_DIR}/Source/GameClient/UiMotion.ini" UI_MOTION_INI_TEXT)
 file(READ "${CMAKE_CURRENT_SOURCE_DIR}/Source/GameClient/RetailHud.wnd" RETAIL_HUD_WND_TEXT)
 configure_file(Source/GameClient/UiFramesIni.cpp.in "${CMAKE_CURRENT_BINARY_DIR}/UiFramesIni.cpp" @ONLY)
-set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS Source/GameClient/UiFrames.ini Source/GameClient/RetailHud.wnd)
+set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS Source/GameClient/UiFrames.ini Source/GameClient/UiMotion.ini Source/GameClient/RetailHud.wnd)
 target_sources(corei_gameengine_private INTERFACE "${CMAKE_CURRENT_BINARY_DIR}/UiFramesIni.cpp")
 target_sources(corei_gameengine_private INTERFACE Source/GameClient/RetailHud.wnd)
 
