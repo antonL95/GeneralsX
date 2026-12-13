@@ -218,9 +218,16 @@ struct ReadbackEntry
 	std::atomic<bool> ready{false};
 };
 
+struct TransientChunk
+{
+	std::uint32_t id = 0;
+	std::uint32_t length = 0;
+	std::uint8_t *contents = nullptr;
+};
+
 struct FrameSlot
 {
-	std::vector<std::uint32_t> chunks;
+	std::vector<TransientChunk> chunks;
 	std::size_t chunk = 0;
 	std::uint32_t offset = 0;
 };
@@ -378,6 +385,11 @@ public:
 		const auto found = Buffers.find(buffer.value);
 		if (found == Buffers.end() || Transient.count(buffer.value) != 0)
 			return;
+		if (IndexBuffer.value == buffer.value)
+		{
+			IndexBuffer = {};
+			CurrentIndexBuffer = nil;
+		}
 		OwnedBytes -= found->second.allocatedSize;
 		Buffers.erase(found);
 	}
@@ -757,8 +769,7 @@ public:
 		const std::uint32_t size = Align(bytes, alignment);
 		while (slot.chunk < slot.chunks.size())
 		{
-			id<MTLBuffer> chunk = Buffers[slot.chunks[slot.chunk]];
-			if (std::uint64_t(slot.offset) + size <= chunk.length)
+			if (std::uint64_t(slot.offset) + size <= slot.chunks[slot.chunk].length)
 				break;
 			++slot.chunk;
 			slot.offset = 0;
@@ -774,14 +785,14 @@ public:
 			OwnedBytes += chunk.allocatedSize;
 			TransientHeldBytes += chunk.length;
 			Transient.insert({id, true});
-			slot.chunks.push_back(id);
+			slot.chunks.push_back({id, static_cast<std::uint32_t>(chunk.length), static_cast<std::uint8_t *>(chunk.contents)});
 			slot.offset = 0;
 		}
-		const std::uint32_t id = slot.chunks[slot.chunk];
+		const TransientChunk &current = slot.chunks[slot.chunk];
 		TransientAllocation allocation;
-		allocation.buffer = BufferId{id};
+		allocation.buffer = BufferId{current.id};
 		allocation.offset = slot.offset;
-		allocation.cpu = static_cast<std::uint8_t *>(Buffers[id].contents) + slot.offset;
+		allocation.cpu = current.contents + slot.offset;
 		slot.offset += size;
 		Stats.transientBytes += size;
 		return allocation;
@@ -841,8 +852,13 @@ public:
 		if (desc.label)
 			Encoder.label = @(desc.label);
 		CurrentPipeline = {};
+		CurrentPipelineEntry = nullptr;
+		CurrentIndexBuffer = nil;
+		IndexBuffer = {};
 		Recording.Begin_Pass(Recorder ? desc.label : nullptr, TargetWidth, TargetHeight);
 		RecordedUniforms = {};
+		BoundStorage = {};
+		BoundStorageLength = {};
 		RecordedVertexTextures = {};
 		RecordedPixelTextures = {};
 		++Stats.passes;
@@ -855,6 +871,9 @@ public:
 			[Encoder endEncoding];
 			Encoder = nil;
 		}
+		CurrentPipeline = {};
+		CurrentPipelineEntry = nullptr;
+		CurrentIndexBuffer = nil;
 	}
 
 	void Set_Pipeline(PipelineId pipeline) override
@@ -871,6 +890,7 @@ public:
 		[Encoder setTriangleFillMode:found->second.fill];
 		[Encoder setDepthClipMode:found->second.depthClip];
 		CurrentPipeline = pipeline;
+		CurrentPipelineEntry = &found->second;
 		++Stats.pipelineChanges;
 	}
 
@@ -935,6 +955,11 @@ public:
 
 	void Set_Index_Buffer(BufferId buffer, std::uint32_t offset, IndexFormat format) override
 	{
+		if (IndexBuffer.value != buffer.value)
+		{
+			const auto found = Buffers.find(buffer.value);
+			CurrentIndexBuffer = found == Buffers.end() ? nil : found->second;
+		}
 		IndexBuffer = buffer;
 		IndexOffset = offset;
 		Indices = format;
@@ -944,13 +969,27 @@ public:
 	{
 		if (Encoder == nil)
 			return;
+		const std::size_t slot = stage == ShaderStage::Vertex ? 0 : 1;
+		const UniformBinding &prev = RecordedUniforms[slot];
+		if (binding.buffer.value != 0 && prev.buffer.value == binding.buffer.value)
+		{
+			if (prev.offset != binding.offset)
+			{
+				if (stage == ShaderStage::Vertex)
+					[Encoder setVertexBufferOffset:binding.offset atIndex:VertexUniformBufferIndex];
+				else
+					[Encoder setFragmentBufferOffset:binding.offset atIndex:PixelUniformBufferIndex];
+			}
+			RecordedUniforms[slot] = binding;
+			return;
+		}
 		const auto found = Buffers.find(binding.buffer.value);
 		id<MTLBuffer> buffer = found == Buffers.end() ? nil : found->second;
 		if (stage == ShaderStage::Vertex)
 			[Encoder setVertexBuffer:buffer offset:binding.offset atIndex:VertexUniformBufferIndex];
 		else
 			[Encoder setFragmentBuffer:buffer offset:binding.offset atIndex:PixelUniformBufferIndex];
-		RecordedUniforms[stage == ShaderStage::Vertex ? 0 : 1] = buffer ? binding : UniformBinding{};
+		RecordedUniforms[slot] = buffer ? binding : UniformBinding{};
 	}
 
 	void Set_Instance_Uniforms(ShaderStage stage, const UniformBinding &binding) override
@@ -971,17 +1010,40 @@ public:
 		static_assert(RetailShader::mslStorageBuffer + StorageSlotCount <= VertexStreamBufferBase);
 		if (Encoder == nil || slot >= StorageSlotCount)
 			return;
+		const std::size_t cacheSlot = (stage == ShaderStage::Vertex ? 0 : StorageSlotCount) + slot;
+		const auto index = RetailShader::mslStorageBuffer + slot;
+		const StorageBinding &prev = BoundStorage[cacheSlot];
+		if (binding.buffer.value != 0 && prev.buffer.value == binding.buffer.value &&
+			binding.offset % Capability.storageAlignment == 0 &&
+			binding.offset < BoundStorageLength[cacheSlot] &&
+			binding.bytes <= BoundStorageLength[cacheSlot] - binding.offset)
+		{
+			if (prev.offset != binding.offset)
+			{
+				if (stage == ShaderStage::Vertex)
+					[Encoder setVertexBufferOffset:binding.offset atIndex:index];
+				else
+					[Encoder setFragmentBufferOffset:binding.offset atIndex:index];
+			}
+			BoundStorage[cacheSlot] = binding;
+			return;
+		}
 		const auto found = Buffers.find(binding.buffer.value);
 		id<MTLBuffer> buffer = found == Buffers.end() ? nil : found->second;
-		if (binding.offset % Capability.storageAlignment || binding.offset >= buffer.length ||
-			binding.bytes > buffer.length - binding.offset)
+		std::uint64_t length = buffer ? buffer.length : 0;
+		if (binding.offset % Capability.storageAlignment || binding.offset >= length ||
+			binding.bytes > length - binding.offset)
+		{
 			buffer = nil;
-		const auto index = RetailShader::mslStorageBuffer + slot;
+			length = 0;
+		}
 		const auto offset = buffer ? binding.offset : 0;
 		if (stage == ShaderStage::Vertex)
 			[Encoder setVertexBuffer:buffer offset:offset atIndex:index];
 		else
 			[Encoder setFragmentBuffer:buffer offset:offset atIndex:index];
+		BoundStorage[cacheSlot] = buffer ? binding : StorageBinding{};
+		BoundStorageLength[cacheSlot] = length;
 	}
 
 	bool Set_Textures(ShaderStage stage, std::uint32_t firstSlot, const TextureBinding *bindings, std::uint32_t count) override
@@ -992,8 +1054,12 @@ public:
 		auto *recorded = stage == ShaderStage::Vertex ? RecordedVertexTextures.data() : RecordedPixelTextures.data();
 		for (std::uint32_t i = 0; i < count && firstSlot + i < slots; ++i)
 		{
-			const TextureEntry *entry = Find_Texture(bindings[i].texture);
-			const auto sampler = Samplers.find(bindings[i].sampler.value);
+			const auto &binding = bindings[i];
+			auto &slot = recorded[firstSlot + i];
+			if (binding.texture.value == slot.texture.value && binding.sampler.value == slot.sampler.value)
+				continue;
+			const TextureEntry *entry = binding.texture.value ? Find_Texture(binding.texture) : nullptr;
+			const auto sampler = binding.sampler.value ? Samplers.find(binding.sampler.value) : Samplers.end();
 			if (entry && sampler != Samplers.end() && !Supports_Texture_Filter(Capability, entry->desc.format, sampler->second.linear))
 			{
 				std::fprintf(stderr, "Metal float32 texture does not support linear filtering, slot %u\n", firstSlot + i);
@@ -1011,17 +1077,16 @@ public:
 				[Encoder setFragmentTexture:texture atIndex:firstSlot + i];
 				[Encoder setFragmentSamplerState:state atIndex:firstSlot + i];
 			}
-			recorded[firstSlot + i] = {texture ? bindings[i].texture : TextureId{}, state ? bindings[i].sampler : SamplerId{}};
+			slot = {texture ? binding.texture : TextureId{}, state ? binding.sampler : SamplerId{}};
 		}
 		return true;
 	}
 
 	void Draw(const DrawArguments &arguments) override
 	{
-		const auto pipeline = Pipelines.find(CurrentPipeline.value);
-		if (Encoder == nil || pipeline == Pipelines.end() || arguments.vertexCount == 0)
+		if (Encoder == nil || CurrentPipelineEntry == nullptr || arguments.vertexCount == 0)
 			return;
-		[Encoder drawPrimitives:pipeline->second.primitive vertexStart:arguments.firstVertex vertexCount:arguments.vertexCount
+		[Encoder drawPrimitives:CurrentPipelineEntry->primitive vertexStart:arguments.firstVertex vertexCount:arguments.vertexCount
 			instanceCount:arguments.instanceCount baseInstance:arguments.firstInstance];
 		++Stats.draws;
 		++DrawSequence;
@@ -1029,7 +1094,7 @@ public:
 		{
 			DrawRecord record;
 			record.drawArguments = arguments;
-			Record_Draw(record, pipeline->second);
+			Record_Draw(record, *CurrentPipelineEntry);
 		}
 	}
 
@@ -1040,13 +1105,11 @@ public:
 
 	bool Try_Draw_Indexed(const DrawIndexedArguments &arguments) override
 	{
-		const auto pipeline = Pipelines.find(CurrentPipeline.value);
-		const auto indices = Buffers.find(IndexBuffer.value);
-		if (Encoder == nil || pipeline == Pipelines.end() || indices == Buffers.end() || arguments.indexCount == 0)
+		if (Encoder == nil || CurrentPipelineEntry == nullptr || CurrentIndexBuffer == nil || arguments.indexCount == 0)
 			return false;
 		const bool wide = Indices == IndexFormat::UInt32;
-		[Encoder drawIndexedPrimitives:pipeline->second.primitive indexCount:arguments.indexCount
-			indexType:wide ? MTLIndexTypeUInt32 : MTLIndexTypeUInt16 indexBuffer:indices->second
+		[Encoder drawIndexedPrimitives:CurrentPipelineEntry->primitive indexCount:arguments.indexCount
+			indexType:wide ? MTLIndexTypeUInt32 : MTLIndexTypeUInt16 indexBuffer:CurrentIndexBuffer
 			indexBufferOffset:IndexOffset + arguments.firstIndex * (wide ? 4 : 2) instanceCount:arguments.instanceCount
 			baseVertex:arguments.baseVertex baseInstance:arguments.firstInstance];
 		++Stats.draws;
@@ -1059,7 +1122,7 @@ public:
 			record.indexOffset = IndexOffset;
 			record.indexFormat = Indices;
 			record.arguments = arguments;
-			Record_Draw(record, pipeline->second);
+			Record_Draw(record, *CurrentPipelineEntry);
 		}
 		return true;
 	}
@@ -1540,13 +1603,17 @@ private:
 	std::uint32_t TargetWidth = 0;
 	std::uint32_t TargetHeight = 0;
 	PipelineId CurrentPipeline;
+	const PipelineEntry *CurrentPipelineEntry = nullptr;
 	BufferId IndexBuffer;
+	id<MTLBuffer> CurrentIndexBuffer = nil;
 	std::uint32_t IndexOffset = 0;
 	IndexFormat Indices = IndexFormat::UInt16;
 	std::vector<bool> LabelOnEncoder;
 	DrawRecorder *Recorder = nullptr;
 	DrawRecording Recording;
 	std::array<UniformBinding, 2> RecordedUniforms{};
+	std::array<StorageBinding, StorageSlotCount * 2> BoundStorage{};
+	std::array<std::uint64_t, StorageSlotCount * 2> BoundStorageLength{};
 	std::array<TextureBinding, MaxVertexTextures> RecordedVertexTextures{};
 	std::array<TextureBinding, MaxPixelTextures> RecordedPixelTextures{};
 	FrameStats Stats;

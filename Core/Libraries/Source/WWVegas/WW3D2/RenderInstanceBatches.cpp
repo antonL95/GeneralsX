@@ -62,6 +62,7 @@ InstanceBatches::Batch &InstanceBatches::Add_Batch(const InstanceDraw &draw, std
 	batch.pixelSize = pixelFloats;
 	batch.uniformStamp = draw.uniformStamp;
 	batch.skinned = draw.palette.has_value();
+	batch.ordered = draw.ordered;
 	batch.members = 0;
 	return batch;
 }
@@ -131,9 +132,88 @@ std::optional<InstanceRecords> InstanceBatches::Open_Record(const InstanceDraw &
 
 bool InstanceBatches::Flush(Device &device, const StorageBinding &palettes)
 {
-	bool success = true;
-	for (const Batch &batch : std::span(Pending).first(Used))
+	if (Used == 0)
 	{
+		Clear();
+		return true;
+	}
+	FlushOrder.resize(Used);
+	for (std::size_t i = 0; i < Used; ++i)
+		FlushOrder[i] = i;
+
+	const auto batchLess = [&](std::size_t a, std::size_t b) {
+		const Batch &left = Pending[a];
+		const Batch &right = Pending[b];
+		if (left.state.pipeline.value != right.state.pipeline.value)
+			return left.state.pipeline.value < right.state.pipeline.value;
+		if (left.state.stencilReference != right.state.stencilReference)
+			return left.state.stencilReference < right.state.stencilReference;
+		for (std::size_t i = 0; i < MaxPixelTextures; ++i)
+		{
+			if (left.state.textures[i].texture.value != right.state.textures[i].texture.value)
+				return left.state.textures[i].texture.value < right.state.textures[i].texture.value;
+			if (left.state.textures[i].sampler.value != right.state.textures[i].sampler.value)
+				return left.state.textures[i].sampler.value < right.state.textures[i].sampler.value;
+		}
+		if (left.skinned != right.skinned)
+			return left.skinned < right.skinned;
+		if (left.mesh.vertices.value != right.mesh.vertices.value)
+			return left.mesh.vertices.value < right.mesh.vertices.value;
+		if (left.mesh.skin.value != right.mesh.skin.value)
+			return left.mesh.skin.value < right.mesh.skin.value;
+		if (left.mesh.indices.value != right.mesh.indices.value)
+			return left.mesh.indices.value < right.mesh.indices.value;
+		if (left.firstIndex != right.firstIndex)
+			return left.firstIndex < right.firstIndex;
+		return a < b;
+	};
+
+	for (std::size_t i = 0; i < Used;)
+	{
+		if (Pending[FlushOrder[i]].ordered)
+		{
+			++i;
+			continue;
+		}
+		std::size_t end = i + 1;
+		while (end < Used && !Pending[FlushOrder[end]].ordered)
+			++end;
+		if (end - i > 1)
+			std::sort(FlushOrder.begin() + static_cast<std::ptrdiff_t>(i),
+				FlushOrder.begin() + static_cast<std::ptrdiff_t>(end), batchLess);
+		i = end;
+	}
+
+	const auto sameViewport = [](const Viewport &a, const Viewport &b) {
+		return a.x == b.x && a.y == b.y && a.width == b.width && a.height == b.height &&
+			a.minDepth == b.minDepth && a.maxDepth == b.maxDepth;
+	};
+	const auto sameTextures = [](const std::array<TextureBinding, MaxPixelTextures> &a,
+								 const std::array<TextureBinding, MaxPixelTextures> &b) {
+		for (std::size_t i = 0; i < MaxPixelTextures; ++i)
+		{
+			if (a[i].texture.value != b[i].texture.value || a[i].sampler.value != b[i].sampler.value)
+				return false;
+		}
+		return true;
+	};
+
+	bool success = true;
+	bool stateBound = false;
+	PipelineId boundPipeline{};
+	Viewport boundViewport{};
+	std::uint8_t boundStencil = 0;
+	bool boundSkinned = false;
+	BufferId boundVertices{};
+	BufferId boundSkin{};
+	BufferId boundIndices{};
+	IndexFormat boundFormat = IndexFormat::UInt16;
+	std::array<TextureBinding, MaxPixelTextures> boundTextures{};
+	bool texturesBound = false;
+
+	for (const std::size_t index : FlushOrder)
+	{
+		const Batch &batch = Pending[index];
 		const auto vs = Upload(device, BufferUsage::Uniform, std::as_bytes(std::span(batch.vertexUniforms)));
 		const auto ps = Upload(device, BufferUsage::Uniform, std::as_bytes(std::span(batch.pixelUniforms)));
 		const auto vertex = Upload(device, BufferUsage::Storage, std::as_bytes(std::span(batch.vertexRecords)));
@@ -146,24 +226,64 @@ bool InstanceBatches::Flush(Device &device, const StorageBinding &palettes)
 			success = false;
 			continue;
 		}
-		device.Set_Pipeline(batch.state.pipeline);
-		device.Set_Viewport(batch.state.viewport);
-		device.Set_Scissor({static_cast<std::int32_t>(batch.state.viewport.x), static_cast<std::int32_t>(batch.state.viewport.y),
-			static_cast<std::uint32_t>(batch.state.viewport.width), static_cast<std::uint32_t>(batch.state.viewport.height)});
-		device.Set_Depth_Bias({});
-		device.Set_Stencil_Reference(batch.state.stencilReference);
-		const VertexBufferBinding streams[] = {{batch.mesh.vertices, 0}, {batch.skinned ? batch.mesh.skin : BufferId{}, 0}};
-		device.Set_Vertex_Buffers(0, streams, batch.skinned ? 2 : 1);
-		device.Set_Index_Buffer(batch.mesh.indices, 0, batch.mesh.format);
+		if (!stateBound)
+			device.Set_Depth_Bias({});
+		if (!stateBound || batch.state.pipeline.value != boundPipeline.value)
+		{
+			device.Set_Pipeline(batch.state.pipeline);
+			boundPipeline = batch.state.pipeline;
+		}
+		if (!stateBound || !sameViewport(batch.state.viewport, boundViewport))
+		{
+			device.Set_Viewport(batch.state.viewport);
+			device.Set_Scissor({static_cast<std::int32_t>(batch.state.viewport.x), static_cast<std::int32_t>(batch.state.viewport.y),
+				static_cast<std::uint32_t>(batch.state.viewport.width), static_cast<std::uint32_t>(batch.state.viewport.height)});
+			boundViewport = batch.state.viewport;
+		}
+		if (!stateBound || batch.state.stencilReference != boundStencil)
+		{
+			device.Set_Stencil_Reference(batch.state.stencilReference);
+			boundStencil = batch.state.stencilReference;
+		}
+		const BufferId skinBuffer = batch.skinned ? batch.mesh.skin : BufferId{};
+		if (!stateBound || batch.mesh.vertices.value != boundVertices.value || skinBuffer.value != boundSkin.value ||
+			batch.skinned != boundSkinned)
+		{
+			const VertexBufferBinding streams[] = {{batch.mesh.vertices, 0}, {skinBuffer, 0}};
+			device.Set_Vertex_Buffers(0, streams, batch.skinned ? 2 : 1);
+			boundVertices = batch.mesh.vertices;
+			boundSkin = skinBuffer;
+		}
+		if (!stateBound || batch.mesh.indices.value != boundIndices.value || batch.mesh.format != boundFormat)
+		{
+			device.Set_Index_Buffer(batch.mesh.indices, 0, batch.mesh.format);
+			boundIndices = batch.mesh.indices;
+			boundFormat = batch.mesh.format;
+		}
 		device.Set_Uniforms(ShaderStage::Vertex, {vs.buffer, vs.offset, static_cast<std::uint32_t>(batch.vertexUniforms.size())});
 		device.Set_Uniforms(ShaderStage::Pixel, {ps.buffer, ps.offset, static_cast<std::uint32_t>(batch.pixelUniforms.size())});
-		device.Set_Storage(ShaderStage::Vertex, PaletteStorageSlot, batch.skinned ? palettes : StorageBinding{});
+		if (!stateBound || batch.skinned != boundSkinned)
+		{
+			device.Set_Storage(ShaderStage::Vertex, PaletteStorageSlot, batch.skinned ? palettes : StorageBinding{});
+			boundSkinned = batch.skinned;
+		}
 		device.Set_Storage(ShaderStage::Vertex, InstanceStorageSlot,
 			{vertex.buffer, vertex.offset, static_cast<std::uint32_t>(batch.vertexRecords.size() * sizeof(float))});
 		device.Set_Storage(ShaderStage::Pixel, InstanceStorageSlot,
 			{pixel.buffer, pixel.offset, static_cast<std::uint32_t>(batch.pixelRecords.size() * sizeof(float))});
-		if (!device.Set_Textures(ShaderStage::Pixel, 0, batch.state.textures.data(), batch.state.textures.size()) ||
-			!device.Try_Draw_Indexed({batch.indexCount, batch.firstIndex, 0, batch.members}))
+		stateBound = true;
+		if (!texturesBound || !sameTextures(batch.state.textures, boundTextures))
+		{
+			if (!device.Set_Textures(ShaderStage::Pixel, 0, batch.state.textures.data(), batch.state.textures.size()))
+			{
+				Stats.refused += batch.members;
+				success = false;
+				continue;
+			}
+			boundTextures = batch.state.textures;
+			texturesBound = true;
+		}
+		if (!device.Try_Draw_Indexed({batch.indexCount, batch.firstIndex, 0, batch.members}))
 		{
 			Stats.refused += batch.members;
 			success = false;

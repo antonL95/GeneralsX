@@ -57,6 +57,7 @@ private:
 		std::size_t vertexSize, pixelSize;
 		std::uint64_t uniformStamp = 0;
 		bool skinned;
+		bool ordered = false;
 		std::uint32_t members = 0;
 	};
 
@@ -69,6 +70,7 @@ private:
 	Batch &Add_Batch(const InstanceDraw &draw, std::size_t vertexFloats, std::size_t pixelFloats);
 
 	std::vector<Batch> Pending;
+	std::vector<std::size_t> FlushOrder;
 	std::size_t Used = 0;
 	std::unordered_map<const StaticMesh *, OpenBatches> Open;
 	std::uint64_t Generation = 1;
