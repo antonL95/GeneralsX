@@ -43,6 +43,7 @@
 #include "Common/INI.h"
 #include "Common/OptionPreferences.h"
 
+#include "GameClient/AptScene.h"
 #include "GameClient/Display.h"
 #include "GameClient/DisplayStringManager.h"
 #include "GameClient/GameClient.h"
@@ -55,6 +56,8 @@
 #include "GameClient/GlobalLanguage.h"
 #include "GameClient/GameFont.h"
 #include "GameClient/RetailHudSettings.h"
+#include "GameClient/RetailOverlayMotion.h"
+#include "GameClient/UiClock.h"
 #include "GameClient/UiHudRules.h"
 #include "GameClient/UiScale.h"
 
@@ -694,6 +697,56 @@ void Mouse::onGamePaused(Bool paused)
 //-------------------------------------------------------------------------------------------------
 /** Reset mouse system */
 //-------------------------------------------------------------------------------------------------
+namespace
+{
+struct RetailHelpPlayerHost
+{
+	std::unique_ptr<AptScene> scene;
+	std::unique_ptr<AptPlayer> player;
+	RetailTooltipMotion motion;
+	uint64_t lastClockTick = 0;
+	Bool initialized = FALSE;
+	Bool replaced = FALSE;
+	std::function<void(Real)> drawText;
+
+	Bool active() const
+	{
+		return scene && scene->valid() && player != nullptr;
+	}
+
+	void ensureInit()
+	{
+		if (initialized)
+			return;
+		initialized = TRUE;
+		scene = std::make_unique<AptScene>("InGameHelpBox", AptScene::PlayerMovie{});
+		player = scene->valid() ? scene->createPlayer() : nullptr;
+		motion.reset();
+		lastClockTick = UiClock::instance().tickCount();
+		if (active())
+		{
+			motion.attach(*player);
+			scene->setContent("box/content", [this](const AptResolved &placement, Real, Real, Real) {
+				if (drawText)
+					drawText(placement.mul[3]);
+			});
+		}
+	}
+
+	void reset()
+	{
+		motion.reset();
+		replaced = FALSE;
+		drawText = {};
+		if (active())
+			motion.hide(*player);
+		lastClockTick = UiClock::instance().tickCount();
+	}
+};
+
+RetailHelpPlayerHost s_helpPlayer;
+}
+
 void Mouse::reset()
 {
 
@@ -704,18 +757,31 @@ void Mouse::reset()
   	m_cursorTextDisplayString->reset();
 
 	blockCapture(CursorCaptureBlockReason_NoInit);
+	s_helpPlayer.reset();
 
 }
 
-//-------------------------------------------------------------------------------------------------
-/** Update the states of the mouse position and buttons */
-//-------------------------------------------------------------------------------------------------
 void Mouse::update()
 {
-
-	// update the mouse data
 	updateMouseData();
-
+	if (s_helpPlayer.initialized && s_helpPlayer.active())
+	{
+		const Bool showing = m_displayTooltip && m_retailCommandTooltip && !m_isTooltipEmpty;
+		if (showing)
+		{
+			s_helpPlayer.motion.show(*s_helpPlayer.player, s_helpPlayer.replaced);
+			s_helpPlayer.replaced = FALSE;
+		}
+		else
+		{
+			s_helpPlayer.motion.hide(*s_helpPlayer.player);
+			s_helpPlayer.replaced = FALSE;
+		}
+		const uint64_t clockTick = UiClock::instance().tickCount();
+		const UnsignedInt elapsed = clockTick != s_helpPlayer.lastClockTick ? UiClock::instance().elapsedSinceLastTick() : 0;
+		s_helpPlayer.lastClockTick = clockTick;
+		s_helpPlayer.motion.advance(*s_helpPlayer.player, elapsed);
+	}
 }
 
 //-------------------------------------------------------------------------------------------------
@@ -982,6 +1048,7 @@ void Mouse::setRetailTooltip(const RetailTooltip &tooltip, Int delay)
 	{
 		m_retailTooltip = tooltip;
 		m_retailLayoutDirty = TRUE;
+		s_helpPlayer.replaced = TRUE;
 	}
 	setCursorTooltip(tooltip.title, delay, nullptr, 1.0f);
 	m_retailCommandTooltip = TRUE;
@@ -1263,6 +1330,40 @@ void Mouse::resetTooltipDelay()
 
 namespace
 {
+Bool isHelpGlow(const AptResolved &placement)
+{
+	return placement.instancePath.find("/glow") != std::string::npos;
+}
+
+Bool isHelpMiddleBand(const AptResolved &placement, Bool glow)
+{
+	if (isHelpGlow(placement) != glow)
+		return FALSE;
+	return placement.instancePath == "box/screen" || placement.instancePath.starts_with("box/screen/")
+		|| placement.instancePath == "box/middle" || placement.instancePath.starts_with("box/middle/");
+}
+
+Bool isHelpBottomBand(const AptResolved &placement, Bool glow)
+{
+	if (isHelpGlow(placement) != glow)
+		return FALSE;
+	return placement.instancePath == "box/bottom" || placement.instancePath.starts_with("box/bottom/")
+		|| placement.instancePath == "box/sliver2" || placement.instancePath.starts_with("box/sliver2/");
+}
+
+Bool isHelpTopBand(const AptResolved &placement, Bool glow)
+{
+	if (isHelpGlow(placement) != glow)
+		return FALSE;
+	return placement.instancePath == "box/top" || placement.instancePath.starts_with("box/top/")
+		|| placement.instancePath == "box/sliver1" || placement.instancePath.starts_with("box/sliver1/");
+}
+
+Bool isHelpContentSlot(const AptResolved &placement)
+{
+	return placement.instancePath == "box/content";
+}
+
 constexpr Real RetailHelpBoxScale = 0.6935f;
 constexpr Real RetailHelpWidth = 405.0f;
 constexpr Real RetailHelpContentWidth = 342.0f;
@@ -1391,15 +1492,24 @@ void Mouse::layoutRetailTooltip(Real scale)
 
 Bool Mouse::drawRetailCommandTooltip()
 {
-	if (!TheMappedImageCollection)
-		return FALSE;
-	const Image *top = TheMappedImageCollection->findImageByName("UiRetailHelpTop");
-	const Image *left = TheMappedImageCollection->findImageByName("UiRetailHelpLeft");
-	const Image *right = TheMappedImageCollection->findImageByName("UiRetailHelpRight");
-	const Image *bottom = TheMappedImageCollection->findImageByName("UiRetailHelpBottom");
-	if (!TheDisplay->hasImageTexture(top) || !TheDisplay->hasImageTexture(left)
-		|| !TheDisplay->hasImageTexture(right) || !TheDisplay->hasImageTexture(bottom))
-		return FALSE;
+	s_helpPlayer.ensureInit();
+	const Bool usePlayer = s_helpPlayer.active();
+	const Image *top = nullptr;
+	const Image *left = nullptr;
+	const Image *right = nullptr;
+	const Image *bottom = nullptr;
+	if (!usePlayer)
+	{
+		if (!TheMappedImageCollection)
+			return FALSE;
+		top = TheMappedImageCollection->findImageByName("UiRetailHelpTop");
+		left = TheMappedImageCollection->findImageByName("UiRetailHelpLeft");
+		right = TheMappedImageCollection->findImageByName("UiRetailHelpRight");
+		bottom = TheMappedImageCollection->findImageByName("UiRetailHelpBottom");
+		if (!TheDisplay->hasImageTexture(top) || !TheDisplay->hasImageTexture(left)
+			|| !TheDisplay->hasImageTexture(right) || !TheDisplay->hasImageTexture(bottom))
+			return FALSE;
+	}
 
 	const Real uiScale = static_cast<Real>(UiScale::scale(TheDisplay->getWidth(), TheDisplay->getHeight()));
 	const Real scale = uiScale * RetailHelpBoxScale;
@@ -1426,6 +1536,100 @@ Bool Mouse::drawRetailCommandTooltip()
 	const Int middleY = y + topHeight;
 	const Int bottomY = MAX(middleY, y + height - bottomHeight);
 
+	auto drawTextContent = [&](Real textAlpha)
+	{
+		if (textAlpha <= 0.0f)
+			return;
+		ICoord2D lo = { 0, 0 };
+		ICoord2D hi = { static_cast<Int>(TheDisplay->getWidth()), static_cast<Int>(TheDisplay->getHeight()) };
+		IRegion2D clipRegion = { lo, hi };
+		const Int centerX = x + width / 2;
+		const Color shadow = alphaOf(GameMakeColor(0, 0, 0, 255), textAlpha);
+		const Color nameColor = alphaOf(retailStyle(&RetailHudSettings::helpBoxName).color | 0xFF000000, textAlpha);
+		const Color costColor = alphaOf(retailStyle(&RetailHudSettings::helpBoxCost).color | 0xFF000000, textAlpha);
+		const Color shortcutColor = alphaOf(retailStyle(&RetailHudSettings::helpBoxShortcut).color | 0xFF000000, textAlpha);
+		const Color bodyColor = alphaOf(retailStyle(&RetailHudSettings::helpBoxDescription).color | 0xFF000000, textAlpha);
+		Int lineY = y + textTop;
+		auto drawRow = [&]()
+		{
+			Int costWidth = 0, shortcutWidth = 0, unused = 0;
+			if (m_retailCost)
+				m_retailCost->getSize(&costWidth, &unused);
+			if (m_retailShortcut)
+				m_retailShortcut->getSize(&shortcutWidth, &unused);
+			const Int rowHeight = MAX(lineHeight(m_retailCost), lineHeight(m_retailShortcut));
+			const Int half = static_cast<Int>(RetailHelpContentWidth * scale * 0.25f);
+			const Image *coin = TheMappedImageCollection ? TheMappedImageCollection->findImageByName("Resource_Icon") : nullptr;
+			const Int coinSize = TheDisplay->hasImageTexture(coin) ? lineHeight(m_retailCost) : 0;
+			if (m_retailCost)
+			{
+				const Int groupWidth = coinSize + costWidth;
+				const Int costCenter = m_retailShortcut ? centerX - half : centerX;
+				const Int leftPos = costCenter - groupWidth / 2;
+				if (coinSize > 0)
+					TheDisplay->drawImage(coin, leftPos, lineY, leftPos + coinSize * 19 / 21, lineY + coinSize, alphaOf(GameMakeColor(255, 255, 255, 255), textAlpha));
+				m_retailCost->setClipRegion(&clipRegion);
+				m_retailCost->draw(leftPos + coinSize, lineY, costColor, shadow);
+			}
+			if (m_retailShortcut)
+			{
+				const Int shortcutCenter = m_retailCost ? centerX + half : centerX;
+				m_retailShortcut->setClipRegion(&clipRegion);
+				m_retailShortcut->draw(shortcutCenter - shortcutWidth / 2, lineY, shortcutColor, shadow);
+			}
+			lineY += rowHeight;
+		};
+		if (m_retailTitleLines == 0 && (m_retailCost || m_retailShortcut))
+			drawRow();
+		for (Int i = 0; i < m_retailLineCount; ++i)
+		{
+			Int lineWidth, extentHeight;
+			m_retailLines[i]->getSize(&lineWidth, &extentHeight);
+			m_retailLines[i]->setClipRegion(&clipRegion);
+			m_retailLines[i]->draw(centerX - lineWidth / 2, lineY, i < m_retailTitleLines ? nameColor : bodyColor, shadow);
+			lineY += lineHeight(m_retailLines[i]);
+			if (i + 1 == m_retailTitleLines && (m_retailCost || m_retailShortcut))
+				drawRow();
+		}
+	};
+
+	if (usePlayer)
+	{
+		if (!s_helpPlayer.motion.isVisible() || s_helpPlayer.replaced)
+		{
+			s_helpPlayer.motion.show(*s_helpPlayer.player, s_helpPlayer.replaced);
+			s_helpPlayer.replaced = FALSE;
+		}
+		const Real frameAlpha = s_helpPlayer.motion.frameAlpha();
+		const Real textAlpha = s_helpPlayer.motion.textAlpha();
+		const Real glowAlpha = s_helpPlayer.motion.glowAlpha(*s_helpPlayer.player);
+		const Real originX = x + width * 0.5f;
+		const Real bottomOriginY = y + height - 29.0f * scale;
+		const Real middleTargetHeight = MAX(1.0f, static_cast<Real>(height) / scale - 66.0f);
+		const Real middleScaleY = middleTargetHeight / 78.0f;
+		const Real topOriginY = bottomOriginY - (middleTargetHeight - 78.0f) * scale;
+		s_helpPlayer.scene->drawPlayer(*s_helpPlayer.player, originX, bottomOriginY, scale, scale * middleScaleY, frameAlpha,
+			[](const AptResolved &p) { return isHelpMiddleBand(p, FALSE); });
+		s_helpPlayer.scene->drawPlayer(*s_helpPlayer.player, originX, bottomOriginY, scale, scale, frameAlpha,
+			[](const AptResolved &p) { return isHelpBottomBand(p, FALSE); });
+		s_helpPlayer.scene->drawPlayer(*s_helpPlayer.player, originX, topOriginY, scale, scale, frameAlpha,
+			[](const AptResolved &p) { return isHelpTopBand(p, FALSE); });
+		if (glowAlpha > 0.0f)
+		{
+			const Real glow = frameAlpha * glowAlpha;
+			s_helpPlayer.scene->drawPlayer(*s_helpPlayer.player, originX, bottomOriginY, scale, scale * middleScaleY, glow,
+				[](const AptResolved &p) { return isHelpMiddleBand(p, TRUE); });
+			s_helpPlayer.scene->drawPlayer(*s_helpPlayer.player, originX, bottomOriginY, scale, scale, glow,
+				[](const AptResolved &p) { return isHelpBottomBand(p, TRUE); });
+			s_helpPlayer.scene->drawPlayer(*s_helpPlayer.player, originX, topOriginY, scale, scale, glow,
+				[](const AptResolved &p) { return isHelpTopBand(p, TRUE); });
+		}
+		s_helpPlayer.drawText = [&](Real mulAlpha) { drawTextContent(textAlpha * mulAlpha); };
+		s_helpPlayer.scene->drawPlayer(*s_helpPlayer.player, originX, bottomOriginY, scale, scale, textAlpha, isHelpContentSlot);
+		s_helpPlayer.drawText = {};
+		return TRUE;
+	}
+
 	const UnsignedInt elapsed = timeGetTime() - m_highlightUpdateStart;
 	const Real frameAlpha = MIN(1.0f, static_cast<Real>(elapsed) / RetailHelpFrameMs);
 	const Real textAlpha = elapsed <= RetailHelpFrameMs ? 0.0f : MIN(1.0f, static_cast<Real>(elapsed - RetailHelpFrameMs) / RetailHelpTextMs);
@@ -1436,60 +1640,7 @@ Bool Mouse::drawRetailCommandTooltip()
 	TheDisplay->drawImage(right, x + width - rightWidth, middleY, x + width, bottomY, art);
 	TheDisplay->drawImage(top, x, y, x + width, middleY, art);
 	TheDisplay->drawImage(bottom, x, bottomY, x + width, y + height, art);
-	if (textAlpha <= 0.0f)
-		return TRUE;
-
-	ICoord2D lo = { 0, 0 };
-	ICoord2D hi = { static_cast<Int>(TheDisplay->getWidth()), static_cast<Int>(TheDisplay->getHeight()) };
-	IRegion2D clipRegion = { lo, hi };
-	const Int centerX = x + width / 2;
-	const Color shadow = alphaOf(GameMakeColor(0, 0, 0, 255), textAlpha);
-	const Color nameColor = alphaOf(retailStyle(&RetailHudSettings::helpBoxName).color | 0xFF000000, textAlpha);
-	const Color costColor = alphaOf(retailStyle(&RetailHudSettings::helpBoxCost).color | 0xFF000000, textAlpha);
-	const Color shortcutColor = alphaOf(retailStyle(&RetailHudSettings::helpBoxShortcut).color | 0xFF000000, textAlpha);
-	const Color bodyColor = alphaOf(retailStyle(&RetailHudSettings::helpBoxDescription).color | 0xFF000000, textAlpha);
-	Int lineY = y + textTop;
-	auto drawRow = [&]()
-	{
-		Int costWidth = 0, shortcutWidth = 0, unused = 0;
-		if (m_retailCost)
-			m_retailCost->getSize(&costWidth, &unused);
-		if (m_retailShortcut)
-			m_retailShortcut->getSize(&shortcutWidth, &unused);
-		const Int rowHeight = MAX(lineHeight(m_retailCost), lineHeight(m_retailShortcut));
-		const Int half = static_cast<Int>(RetailHelpContentWidth * scale * 0.25f);
-		const Image *coin = TheMappedImageCollection->findImageByName("Resource_Icon");
-		const Int coinSize = TheDisplay->hasImageTexture(coin) ? lineHeight(m_retailCost) : 0;
-		if (m_retailCost)
-		{
-			const Int groupWidth = coinSize + costWidth;
-			const Int costCenter = m_retailShortcut ? centerX - half : centerX;
-			const Int left = costCenter - groupWidth / 2;
-			if (coinSize > 0)
-				TheDisplay->drawImage(coin, left, lineY, left + coinSize * 19 / 21, lineY + coinSize, alphaOf(GameMakeColor(255, 255, 255, 255), textAlpha));
-			m_retailCost->setClipRegion(&clipRegion);
-			m_retailCost->draw(left + coinSize, lineY, costColor, shadow);
-		}
-		if (m_retailShortcut)
-		{
-			const Int shortcutCenter = m_retailCost ? centerX + half : centerX;
-			m_retailShortcut->setClipRegion(&clipRegion);
-			m_retailShortcut->draw(shortcutCenter - shortcutWidth / 2, lineY, shortcutColor, shadow);
-		}
-		lineY += rowHeight;
-	};
-	if (m_retailTitleLines == 0 && (m_retailCost || m_retailShortcut))
-		drawRow();
-	for (Int i = 0; i < m_retailLineCount; ++i)
-	{
-		Int lineWidth, extentHeight;
-		m_retailLines[i]->getSize(&lineWidth, &extentHeight);
-		m_retailLines[i]->setClipRegion(&clipRegion);
-		m_retailLines[i]->draw(centerX - lineWidth / 2, lineY, i < m_retailTitleLines ? nameColor : bodyColor, shadow);
-		lineY += lineHeight(m_retailLines[i]);
-		if (i + 1 == m_retailTitleLines && (m_retailCost || m_retailShortcut))
-			drawRow();
-	}
+	drawTextContent(textAlpha);
 	return TRUE;
 }
 

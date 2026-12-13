@@ -41,7 +41,7 @@ public:
 	AptScene(const char *movie, AnimatedExport exported);
 	struct AnimatedPath { std::initializer_list<const char *> path; const char *loopLabel = nullptr; };
 	AptScene(const char *movie, AnimatedPath target);
-	struct PlayerMovie { };
+	struct PlayerMovie { const char *exportName = nullptr; };
 	AptScene(const char *movie, PlayerMovie player);
 	~AptScene();
 	using AptFilter = std::function<Bool(const AptResolved &)>;

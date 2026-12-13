@@ -379,6 +379,7 @@ public:
 	size_t vertices = 0;
 	AptMovies timelines;
 	std::string rootName;
+	Int rootCharacter = 0;
 
 	Movie *load(const std::string &name)
 	{
@@ -846,15 +847,26 @@ AptScene::AptScene(const char *movie, const char *frame,
 
 AptScene::~AptScene() = default;
 
-AptScene::AptScene(const char *movie, PlayerMovie)
+AptScene::AptScene(const char *movie, PlayerMovie player)
 {
 	try
 	{
 		auto data = std::make_unique<Data>();
 		Movie *root = data->load(movie);
-		if (!root || !data->timelines.timeline(movie))
+		if (!root)
+			return;
+		Int character = 0;
+		if (player.exportName)
+		{
+			const auto entry = root->exports.find(player.exportName);
+			if (entry == root->exports.end())
+				return;
+			character = static_cast<Int>(entry->second);
+		}
+		if (!data->timelines.timeline(movie, character))
 			return;
 		data->rootName = movie;
+		data->rootCharacter = character;
 		data->width = root->apt.number(root->root + 28);
 		data->height = root->apt.number(root->root + 32);
 		if (data->width <= 0 || data->width > 8192 || data->height <= 0 || data->height > 8192)
@@ -871,7 +883,7 @@ std::unique_ptr<AptPlayer> AptScene::createPlayer() const
 {
 	if (!m_data)
 		return nullptr;
-	const AptTimeline *root = m_data->timelines.timeline(m_data->rootName);
+	const AptTimeline *root = m_data->timelines.timeline(m_data->rootName, m_data->rootCharacter);
 	return root ? std::make_unique<AptPlayer>(*root, AptPlayer::Resolve{}) : nullptr;
 }
 

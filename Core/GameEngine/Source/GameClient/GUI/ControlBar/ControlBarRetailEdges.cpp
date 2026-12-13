@@ -36,6 +36,7 @@
 #include "GameClient/Mouse.h"
 #include "GameClient/RetailHudExtras.h"
 #include "GameClient/RetailHudSettings.h"
+#include "GameClient/RetailOverlayMotion.h"
 #include "GameClient/RetailSpellbookMotion.h"
 #include "GameClient/UiClock.h"
 #include "GameClient/UiHudRules.h"
@@ -149,6 +150,12 @@ struct NoteState
 	GameWindow *window = nullptr;
 	GameWindow *hudParent = nullptr;
 	std::unique_ptr<AptScene> scene;
+	std::unique_ptr<AptScene> playerScene;
+	std::unique_ptr<AptPlayer> player;
+	RetailNotificationMotion motion;
+	uint64_t lastClockTick = 0;
+	UnsignedInt shownMs = 0;
+	Real drawOpacity = 1.0f;
 	AptScene::Box artBounds;
 	AptScene::Box topBounds;
 	AptScene::Box bottomBounds;
@@ -165,10 +172,31 @@ struct NoteState
 	UnsignedInt holdMs = 0;
 	Bool open = FALSE;
 	Bool pressed = FALSE;
+
+	Bool playerActive() const
+	{
+		return playerScene && playerScene->valid() && player != nullptr;
+	}
+};
+
+struct ClockPlayerHost
+{
+	std::unique_ptr<AptScene> scene;
+	std::unique_ptr<AptPlayer> player;
+	RetailClockMotion motion;
+	uint64_t lastClockTick = 0;
+	Real offsetX = 0.0f;
+	Real offsetY = 0.0f;
+
+	Bool active() const
+	{
+		return scene && scene->valid() && player != nullptr;
+	}
 };
 
 EdgeState s_edges;
 NoteState s_note;
+ClockPlayerHost s_clock;
 
 struct SpellbookPlayerHost
 {
@@ -513,20 +541,81 @@ void drawOutlinedText(DisplayString *text, Int centerX, Int centerY, Color color
 	text->draw(x, y, color, black, 0, 0);
 }
 
+void drawClockGlyph(Int slot, char ch, Real centerX, Real centerY, Real alpha)
+{
+	if (slot < 0 || slot >= static_cast<Int>(s_edges.clockChars.size()) || ch == '\0')
+		return;
+	DisplayString *glyph = ensureString(s_edges.clockChars[slot], s_edges.clockFont);
+	if (!glyph)
+		return;
+	const WideChar wc = static_cast<WideChar>(ch);
+	if (glyph->getTextLength() != 1 || glyph->getText().getCharAt(0) != wc)
+	{
+		UnicodeString text;
+		text.concat(wc);
+		glyph->setText(text);
+	}
+	Int glyphWidth, glyphHeight;
+	glyph->getSize(&glyphWidth, &glyphHeight);
+	glyph->draw(roundPixel(centerX) - glyphWidth / 2, roundPixel(centerY) - glyphHeight / 2,
+		alphaColor(255, 255, 255, alpha), alphaColor(0, 0, 0, alpha), 1, 1);
+}
+
+void initClockPlayer()
+{
+	s_clock.scene = std::make_unique<AptScene>("acttime", AptScene::PlayerMovie{"tensec"});
+	s_clock.player = s_clock.scene->valid() ? s_clock.scene->createPlayer() : nullptr;
+	s_clock.motion.reset();
+	s_clock.lastClockTick = UiClock::instance().tickCount();
+	s_clock.offsetX = 0.0f;
+	s_clock.offsetY = 0.0f;
+	if (!s_clock.active())
+		return;
+	if (s_clock.player->frameOf("") < 0)
+		s_clock.player->advance(33);
+	for (const AptResolved &placement : s_clock.player->displayList())
+	{
+		if (placement.instancePath == "doubledot")
+		{
+			s_clock.offsetX = 55.0f - placement.translate[0];
+			s_clock.offsetY = 12.0f - placement.translate[1];
+			break;
+		}
+	}
+	static constexpr std::array<const char *, 5> ClockSlots = {"time4", "time3", "doubledot", "time2", "time1"};
+	for (Int i = 0; i < static_cast<Int>(ClockSlots.size()); ++i)
+	{
+		const char *name = ClockSlots[static_cast<size_t>(i)];
+		s_clock.scene->setContent(name, [i, name](const AptResolved &placement, Real x, Real y, Real scale) {
+			const char ch = s_clock.motion.digitFor(name);
+			const Real cx = x + (placement.translate[0] + 5.0f) * scale;
+			const Real cy = y + (placement.translate[1] + 7.0f) * scale;
+			drawClockGlyph(i, ch, cx, cy, placement.mul[3]);
+		});
+	}
+}
+
 void drawClock(GameWindow *window, WinInstanceData *)
 {
 	if (!TheGameLogic)
 		return;
 	const Real scale = uiScale();
 	refreshFonts(scale);
-	drawBox(findImage("UiRetailClock"), windowBox(window, scale, 0.0f, 0.0f, 119.0f, 39.0f));
-	const std::wstring time = UiHudRules::clockText(TheGameLogic->getFrame() / LOGICFRAMES_PER_SECOND);
-	const Int count = MIN(static_cast<Int>(time.size()), static_cast<Int>(s_edges.clockChars.size()));
-	const Bool changed = time != s_edges.clockShown;
-	s_edges.clockShown = time;
 	Int left, top, width, height;
 	window->winGetScreenPosition(&left, &top);
 	window->winGetSize(&width, &height);
+	const UnsignedInt seconds = TheGameLogic->getFrame() / LOGICFRAMES_PER_SECOND;
+	if (s_clock.active() && seconds < 6000u)
+	{
+		s_clock.motion.setElapsedSeconds(seconds);
+		s_clock.scene->drawPlayer(*s_clock.player, left + s_clock.offsetX * scale, top + s_clock.offsetY * scale, scale, 1.0f);
+		return;
+	}
+	drawBox(findImage("UiRetailClock"), windowBox(window, scale, 0.0f, 0.0f, 119.0f, 39.0f));
+	const std::wstring time = UiHudRules::clockText(seconds);
+	const Int count = MIN(static_cast<Int>(time.size()), static_cast<Int>(s_edges.clockChars.size()));
+	const Bool changed = time != s_edges.clockShown;
+	s_edges.clockShown = time;
 	const Real center = left + width * 0.5f;
 	for (Int i = 0; i < count; ++i)
 	{
@@ -596,15 +685,49 @@ void drawNoteFrame(Real scale, Real alpha)
 		drawBox(right, noteBox(scale, {middle.right - right->getImageWidth(), middle.top, middle.right, middle.bottom}), art);
 }
 
+Bool isNoteGlowPlacement(const AptResolved &placement)
+{
+	return placement.instancePath.find("/glow") != std::string::npos;
+}
+
+Bool isNoteBasePlacement(const AptResolved &placement)
+{
+	if (isNoteGlowPlacement(placement))
+		return FALSE;
+	if (placement.instancePath.starts_with("box/content/")
+		|| placement.instancePath.starts_with("box/IconClip/icon/"))
+		return FALSE;
+	if (!TheDisplay->hasImageTexture(s_note.portrait)
+		&& (placement.instancePath == "box/IconClip" || placement.instancePath.starts_with("box/IconClip/")))
+		return FALSE;
+	return TRUE;
+}
+
 void drawNotification(GameWindow *, WinInstanceData *)
 {
 	if (!s_note.open)
 		return;
+	const Real scale = uiScale();
+	if (s_note.playerActive())
+	{
+		const Real alpha = s_note.motion.boxOpacity(*s_note.player);
+		if (alpha <= 0.0f)
+			return;
+		s_note.drawOpacity = alpha;
+		Int left, top;
+		s_note.window->winGetScreenPosition(&left, &top);
+		const Real originX = left - s_note.artBounds.left * scale * NoteAspect;
+		const Real originY = top - s_note.artBounds.top * scale;
+		s_note.playerScene->drawPlayer(*s_note.player, originX, originY, scale * NoteAspect, scale, alpha, isNoteBasePlacement);
+		const Real glow = s_note.motion.glowAlpha(*s_note.player);
+		if (glow > 0.0f)
+			s_note.playerScene->drawPlayer(*s_note.player, originX, originY, scale * NoteAspect, scale, alpha * glow, isNoteGlowPlacement);
+		return;
+	}
 	const UnsignedInt now = timeGetTime();
 	const Real alpha = noteAlpha(now);
 	if (alpha <= 0.0f)
 		return;
-	const Real scale = uiScale();
 	const Color art = alphaColor(255, 255, 255, alpha);
 	drawNoteFrame(scale, alpha);
 
@@ -659,6 +782,7 @@ void init(GameWindow *master)
 		s_edges.sideBar->winSetDrawFunc(drawSideVine);
 	if (s_edges.clock)
 		s_edges.clock->winSetDrawFunc(drawClock);
+	initClockPlayer();
 }
 
 void reset()
@@ -673,6 +797,11 @@ void reset()
 		s_spellbook.motion.reset();
 		s_spellbook.motion.setVisibleCount(*s_spellbook.player, 0);
 		s_spellbook.lastClockTick = UiClock::instance().tickCount();
+	}
+	if (s_clock.active())
+	{
+		s_clock.motion.reset();
+		s_clock.lastClockTick = UiClock::instance().tickCount();
 	}
 	if (s_edges.clock)
 		s_edges.clock->winHide(TRUE);
@@ -721,8 +850,19 @@ void update()
 			}
 		}
 	}
+	const Bool clockVisible = player && TheGameLogic && TheGameLogic->isInGame();
 	if (s_edges.clock)
-		s_edges.clock->winHide(!player || !TheGameLogic || !TheGameLogic->isInGame());
+		s_edges.clock->winHide(!clockVisible);
+	if (s_clock.active())
+	{
+		s_clock.motion.setVisible(clockVisible);
+		if (clockVisible)
+			s_clock.motion.setElapsedSeconds(TheGameLogic->getFrame() / LOGICFRAMES_PER_SECOND);
+		const uint64_t clockTick = UiClock::instance().tickCount();
+		const UnsignedInt elapsed = clockTick != s_clock.lastClockTick ? UiClock::instance().elapsedSinceLastTick() : 0;
+		s_clock.lastClockTick = clockTick;
+		s_clock.motion.advance(*s_clock.player, elapsed);
+	}
 }
 
 void drawSideColumnVine(GameWindow *sideBar)
@@ -906,6 +1046,38 @@ void init(GameWindow *master)
 	s_note.closeBounds = s_note.scene->bounds("_root.box.closeButton.@7");
 	s_note.window->winSetDrawFunc(drawNotification);
 	s_note.window->winSetInputFunc(notificationInput);
+	s_note.playerScene = std::make_unique<AptScene>("InGameNotificationBox", AptScene::PlayerMovie{});
+	s_note.player = s_note.playerScene->valid() ? s_note.playerScene->createPlayer() : nullptr;
+	s_note.motion.reset();
+	s_note.lastClockTick = UiClock::instance().tickCount();
+	if (s_note.playerActive())
+	{
+		s_note.motion.attach(*s_note.player);
+		s_note.playerScene->setContent("box/IconClip/icon", [](const AptResolved &placement, Real, Real, Real scale) {
+			if (!TheDisplay->hasImageTexture(s_note.portrait))
+				return;
+			const Real alpha = s_note.drawOpacity * placement.mul[3];
+			const Box portrait = noteBox(scale, s_note.iconBounds);
+			const Int radius = MIN(portrait.width(), portrait.height()) / 2;
+			TheDisplay->setCircularClip((portrait.x0 + portrait.x1) / 2, (portrait.y0 + portrait.y1) / 2, radius);
+			TheDisplay->drawImage(s_note.portrait, portrait.x0, portrait.y0, portrait.x1, portrait.y1, alphaColor(255, 255, 255, alpha));
+			TheDisplay->setCircularClip(0, 0, 0);
+		});
+		s_note.playerScene->setContent("box/content", [](const AptResolved &placement, Real, Real, Real scale) {
+			const Real alpha = s_note.drawOpacity * placement.mul[3];
+			if (alpha <= 0.0f)
+				return;
+			const RGBColor &rgb = noteSettings().color;
+			const Color color = alphaColor(static_cast<Int>(rgb.red * 255), static_cast<Int>(rgb.green * 255), static_cast<Int>(rgb.blue * 255), alpha);
+			const Color shadow = alphaColor(0, 0, 0, alpha);
+			AptScene::Box message = s_note.messageBounds;
+			if (s_note.title && s_note.title->getTextLength() > 0)
+				drawNoteText(s_note.title, noteBox(scale, s_note.headingBounds), color, shadow);
+			else
+				message.top = s_note.headingBounds.top;
+			drawNoteText(s_note.text, noteBox(scale, message), color, shadow);
+		});
+	}
 }
 
 static void dismiss()
@@ -913,6 +1085,9 @@ static void dismiss()
 	s_note.open = FALSE;
 	s_note.pressed = FALSE;
 	s_note.portrait = nullptr;
+	s_note.shownMs = 0;
+	if (s_note.playerActive())
+		s_note.motion.hideImmediate(*s_note.player);
 	if (s_note.window)
 		s_note.window->winHide(TRUE);
 	if (s_note.hudParent)
@@ -949,9 +1124,13 @@ static void openNext()
 		heading->setText(note.title);
 	s_note.portrait = note.portrait;
 	s_note.start = timeGetTime();
+	s_note.shownMs = 0;
 	s_note.holdMs = note.holdMs;
 	s_note.open = TRUE;
 	s_note.pressed = FALSE;
+	s_note.lastClockTick = UiClock::instance().tickCount();
+	if (s_note.playerActive())
+		s_note.motion.open(*s_note.player, true);
 	s_note.window->winHide(FALSE);
 	if (TheAudio && !noteSettings().audio.isEmpty())
 	{
@@ -1043,6 +1222,27 @@ void update()
 {
 	if (!s_note.window)
 		return;
+	if (s_note.playerActive())
+	{
+		const uint64_t clockTick = UiClock::instance().tickCount();
+		const UnsignedInt elapsed = clockTick != s_note.lastClockTick ? UiClock::instance().elapsedSinceLastTick() : 0;
+		s_note.lastClockTick = clockTick;
+		if (s_note.open)
+		{
+			s_note.shownMs += elapsed;
+			if (s_note.holdMs != NoteUntilDismissed && s_note.shownMs >= s_note.holdMs && !s_note.motion.isClosing())
+				s_note.motion.close(*s_note.player);
+			const ICoord2D mouse = TheMouse ? TheMouse->getMouseStatus()->pos : ICoord2D{};
+			const Bool over = noteBox(uiScale(), s_note.closeBounds).contains(mouse.x, mouse.y);
+			s_note.motion.setCloseButton(*s_note.player, !s_note.motion.isClosing(), over, s_note.pressed);
+			s_note.motion.advance(*s_note.player, elapsed);
+			if (!s_note.motion.isVisible())
+				dismiss();
+		}
+		if (!s_note.open && !s_note.pending.empty())
+			openNext();
+		return;
+	}
 	if (s_note.open && s_note.holdMs != NoteUntilDismissed && timeGetTime() - s_note.start >= s_note.holdMs + NoteFadeMs)
 		dismiss();
 	if (!s_note.open && !s_note.pending.empty())
@@ -1065,7 +1265,12 @@ Bool handleInput(UnsignedInt msg, Int x, Int y)
 		const Bool used = s_note.pressed || over;
 		s_note.pressed = FALSE;
 		if (close)
-			dismiss();
+		{
+			if (s_note.playerActive())
+				s_note.motion.close(*s_note.player);
+			else
+				dismiss();
+		}
 		return used;
 	}
 	return over && (msg == GWM_MOUSE_POS || msg == GWM_LEFT_DRAG || msg == GWM_LEFT_DOUBLE_CLICK);
