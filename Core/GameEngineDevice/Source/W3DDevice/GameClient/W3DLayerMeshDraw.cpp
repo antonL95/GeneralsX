@@ -983,6 +983,25 @@ void W3DLayerMeshDraw::Ensure_Sorted_Program_Loaded()
 	}
 }
 
+void W3DLayerMeshDraw::Prewarm_Effect_Mesh(const std::shared_ptr<const Render::SkinGeometry> &skin,
+	const std::shared_ptr<const void> &rigid, std::span<const std::byte> vertices,
+	std::span<const std::uint32_t> indices)
+{
+	if (vertices.empty() || indices.empty())
+		return;
+	if (skin)
+		(void)SkinMeshes.Find_Detailed(skin, vertices, indices);
+	else if (rigid)
+		(void)SkinMeshes.Find_Rigid(rigid, vertices, indices);
+}
+
+void W3DLayerMeshDraw::Prewarm_Fixed_Mesh(MeshModelClass &model)
+{
+	if (model.Get_Vertex_Count() <= 0 || model.Get_Polygon_Count() <= 0)
+		return;
+	(void)Fixed_Static_Mesh(model, model.Get_Flag(MeshGeometryClass::SKIN) != 0, false);
+}
+
 bool W3DLayerMeshDraw::Draw_Sorted_Effect(const DX8MeshDraw &draw, const Geometry &geometry,
 	unsigned indexCount, unsigned stride)
 {

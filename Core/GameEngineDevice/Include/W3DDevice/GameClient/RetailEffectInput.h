@@ -11,10 +11,14 @@
 #include <bit>
 #include <cstdio>
 
+class MeshClass;
+class W3DLayerMeshDraw;
+
 namespace RetailFX
 {
 
 void prepareRetailMeshPasses();
+void prewarmRetailMesh(MeshClass &mesh, W3DLayerMeshDraw *meshDraw, bool registerModel);
 
 inline std::optional<Effect> loadEffectFile(const char *name)
 {

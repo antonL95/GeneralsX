@@ -1,4 +1,5 @@
 #include "W3DDevice/GameClient/RetailEffectInput.h"
+#include "W3DDevice/GameClient/W3DLayerMeshDraw.h"
 
 #include "WW3D2/RenderSkinGeometry.h"
 #include "Common/ThingTemplate.h"
@@ -1149,6 +1150,58 @@ void prepareRetailMeshPasses()
 	ensureRetailPass(device, true, "NormalMapped Default_M");
 	ensureRetailPass(device, false, "DefaultW3D Default");
 	ensureRetailShadowPasses(device);
+}
+
+void prewarmRetailMesh(MeshClass &mesh, W3DLayerMeshDraw *meshDraw, bool registerModel)
+{
+	if (mesh.Class_ID() != RenderObjClass::CLASSID_MESH || mesh.Has_Skin_Decal())
+		return;
+	auto *model = mesh.Peek_Model();
+	if (!model || model->Get_Pass_Count() != 1 || model->Get_Vertex_Count() <= 0 || model->Get_Polygon_Count() <= 0)
+		return;
+	if (!model->Has_Polygon_Renderers())
+	{
+		if (!registerModel)
+			return;
+		model->Register_For_Rendering();
+	}
+	const auto *fx = model->Peek_Fx_Materials();
+	const bool normalMapped = fx && !fx->materials.empty();
+	const bool skinned = model->Get_Flag(MeshGeometryClass::SKIN) != 0;
+	auto &renderers = model->Peek_Polygon_Renderers();
+	for (DX8PolygonRendererListIterator it(&renderers); !it.Is_Done(); it.Next())
+	{
+		auto *renderer = it.Peek_Obj();
+		if (!renderer)
+			continue;
+		const unsigned meshPass = renderer->Get_Pass();
+		if (meshPass != 0)
+			continue;
+		const VertexMaterialClass *vertexMaterial = model->Has_Material_Array(meshPass)
+			? model->Peek_Material(0, meshPass) : model->Peek_Single_Material(meshPass);
+		const auto materialId = normalMapped ? selectMaterial(*model, *fx, meshPass, vertexMaterial) : std::optional(0u);
+		if (!materialId || (normalMapped && (*materialId >= fx->materials.size() ||
+			fx->materials[*materialId].effect != "normalmapped.fx")))
+			continue;
+		auto &stored = renderer->Effect_Mesh();
+		if (!stored)
+			stored = std::make_shared<PackedMesh>();
+		if (!fillMesh(*model, normalMapped ? fx : nullptr, *stored, *renderer, *materialId))
+			continue;
+		if (!meshDraw)
+			continue;
+		if (skinned)
+		{
+			if (const auto skin = prepareEffectSkin(mesh, *model, *stored); skin && skin->geometry)
+				meshDraw->Prewarm_Effect_Mesh(skin->geometry, {}, std::as_bytes(std::span(stored->vertices)), stored->indices);
+		}
+		else
+		{
+			if (!stored->rigidStorage)
+				stored->rigidStorage = std::make_shared<const std::uint8_t>(0);
+			meshDraw->Prewarm_Effect_Mesh({}, stored->rigidStorage, std::as_bytes(std::span(stored->vertices)), stored->indices);
+		}
+	}
 }
 
 void installRetailMeshDraw()

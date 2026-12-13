@@ -2551,6 +2551,13 @@ void W3DDisplay::prepareDraw()
 		m_layerFrame->Set_Samples(static_cast<std::uint32_t>(WW3D::Get_MSAA_Mode()));
 		m_layerFrame->Prewarm_Effects();
 		m_layerFrame->Buffers().Prewarm_Map_Meshes(*m_3DScene, TheGameLogic->getFrame());
+		auto added = m_3DScene->takeAddedForPrewarm();
+		if (!added.empty())
+		{
+			m_layerFrame->Prewarm_Scene_Additions(added);
+			for (RenderObjClass *object : added)
+				REF_PTR_RELEASE(object);
+		}
 	}
 	TheTerrainRenderObject->prepareDraw();
 	if (m_layerFrame && TheGameLogic)
@@ -5300,7 +5307,7 @@ void W3DDisplay::preloadRenderObjectGpu( RenderObjClass& robj )
 {
 	if( Preload_Gpu_Off() || !m_layerFrame )
 		return;
-	m_layerFrame->Buffers().Prewarm_Render_Object( robj );
+	m_layerFrame->Prewarm_Render_Object( robj );
 }
 
 //-------------------------------------------------------------------------------------------------

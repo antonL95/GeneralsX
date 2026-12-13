@@ -60,6 +60,10 @@ public:
 	bool Effect_Gpu_Particle_Draw(const RetailFX::LayerGpuParticleDraw &draw) override;
 	bool Wants_Sort_Snapshot() const override { return Active && Wants_Picture(); }
 	void Ensure_Sorted_Program_Loaded();
+	void Prewarm_Effect_Mesh(const std::shared_ptr<const Render::SkinGeometry> &skin,
+		const std::shared_ptr<const void> &rigid, std::span<const std::byte> vertices,
+		std::span<const std::uint32_t> indices);
+	void Prewarm_Fixed_Mesh(MeshModelClass &model);
 
 private:
 	struct SortedProgram;

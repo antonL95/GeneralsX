@@ -171,6 +171,8 @@ public:
 	void Prewarm_Mesh(MeshModelClass &model);
 	void Prewarm_Texture(TextureClass &texture);
 	void Prewarm_Render_Object(RenderObjClass &object);
+	bool Has_Map_Mesh_Bindings() const { return MapMeshBindings; }
+	bool Has_Prepared_Mesh(const MeshModelClass &model) const { return MeshTwins.contains(&model); }
 	const PreloadTotals &Preload_Totals() const { return PreloadSums; }
 	void Prewarm_Map_Meshes(SceneClass &scene, unsigned frame);
 	void Reset_Map_Meshes();

@@ -8,6 +8,8 @@
 #include "W3DDevice/GameClient/W3DLayerMeshDraw.h"
 #include "W3DDevice/GameClient/W3DLayerRenderCache.h"
 #include "W3DDevice/GameClient/W3DLayerShadows.h"
+#include "WW3D2/mesh.h"
+#include "WW3D2/meshmdl.h"
 #include "WW3D2/renderstats.h"
 #include "W3DDevice/GameClient/W3DLayerTerrainScene.h"
 #include "W3DDevice/GameClient/W3DLayerTextures.h"
@@ -20,6 +22,7 @@
 #include <cstdlib>
 #include <string_view>
 #include <thread>
+#include <unordered_set>
 #include <vector>
 
 std::unique_ptr<W3DLayerFrame> W3DLayerFrame::Create(Render::Backend backend, void *nativeWindow, std::string *error)
@@ -99,6 +102,83 @@ void W3DLayerFrame::Prewarm_Effects()
 			TerrainScene->Prewarm_Decals(formats);
 		PrewarmedSamples = WantedSamples;
 	}
+}
+
+namespace
+{
+void collectPrewarmMeshes(RenderObjClass &object, std::unordered_set<MeshModelClass *> &seen,
+	std::vector<MeshClass *> &meshes, const W3DLayerBuffers *skipPrepared)
+{
+	if (object.Class_ID() == RenderObjClass::CLASSID_MESH)
+	{
+		auto &mesh = static_cast<MeshClass &>(object);
+		if (auto *model = mesh.Peek_Model())
+		{
+			if ((!skipPrepared || !skipPrepared->Has_Prepared_Mesh(*model)) && seen.insert(model).second)
+			{
+				mesh.Add_Ref();
+				meshes.push_back(&mesh);
+			}
+		}
+	}
+	for (int index = 0; index < object.Get_Num_Sub_Objects(); ++index)
+	{
+		if (auto *child = object.Get_Sub_Object(index))
+		{
+			collectPrewarmMeshes(*child, seen, meshes, skipPrepared);
+			child->Release_Ref();
+		}
+	}
+}
+}
+
+void W3DLayerFrame::Prewarm_Render_Object(RenderObjClass &object)
+{
+	std::unordered_set<MeshModelClass *> seen;
+	std::vector<MeshClass *> meshes;
+	collectPrewarmMeshes(object, seen, meshes, nullptr);
+	const bool registerModels = BufferTwins->Has_Map_Mesh_Bindings();
+	for (auto *mesh : meshes)
+	{
+		if (auto *model = mesh->Peek_Model())
+		{
+			BufferTwins->Prewarm_Mesh(*model);
+			if (ShadowCasters)
+				ShadowCasters->Prewarm_Mesh(*model);
+			if (MeshDraw)
+				MeshDraw->Prewarm_Fixed_Mesh(*model);
+			RetailFX::prewarmRetailMesh(*mesh, MeshDraw.get(), registerModels);
+		}
+		mesh->Release_Ref();
+	}
+}
+
+void W3DLayerFrame::Prewarm_Scene_Additions(std::span<RenderObjClass *const> objects)
+{
+	if (objects.empty())
+		return;
+	std::unordered_set<MeshModelClass *> seen;
+	std::vector<MeshClass *> meshes;
+	for (auto *object : objects)
+		if (object)
+			collectPrewarmMeshes(*object, seen, meshes, BufferTwins.get());
+	if (meshes.empty())
+		return;
+	const bool registerModels = BufferTwins->Has_Map_Mesh_Bindings();
+	for (auto *mesh : meshes)
+	{
+		if (auto *model = mesh->Peek_Model())
+		{
+			BufferTwins->Prewarm_Mesh(*model);
+			if (ShadowCasters)
+				ShadowCasters->Prewarm_Mesh(*model);
+			if (MeshDraw)
+				MeshDraw->Prewarm_Fixed_Mesh(*model);
+			RetailFX::prewarmRetailMesh(*mesh, MeshDraw.get(), registerModels);
+		}
+		mesh->Release_Ref();
+	}
+	Layer->Flush_Uploads();
 }
 
 void W3DLayerFrame::Set_Gamma(float gamma, float bright, float contrast)

@@ -112,6 +112,7 @@ public:
 	virtual void draw() override;
 	virtual void reset() override {}
 	void prepareDraw(UnsignedInt cameraLockObjectID = 0, CameraClass *camera = nullptr);
+	std::vector<RenderObjClass *> takeAddedForPrewarm();
 	Bool isObjectDrawVisible(const RenderObjClass *robj) const;
 	Bool castsRetailShadow(const RenderObjClass *robj) const;
 	void setSkipCameraLockObjects(Bool skip) { m_skipCameraLockObjects = skip; }
@@ -202,6 +203,7 @@ protected:
 	Int m_numNonOccluderOrOccludee;
 
 	CameraClass *m_camera;
+	std::vector<RenderObjClass *> m_addedForPrewarm;
 };
 
 //-----------------------------------------------------------------------------

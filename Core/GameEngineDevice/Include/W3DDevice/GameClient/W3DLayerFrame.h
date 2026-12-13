@@ -18,6 +18,7 @@ struct SmudgeLayerVertex;
 using SmudgeLayerFan = std::array<SmudgeLayerVertex, 5>;
 }
 
+class RenderObjClass;
 class W3DLayerBuffers;
 class W3DLayerMeshDraw;
 class W3DLayerRenderCache;
@@ -99,6 +100,8 @@ public:
 	Render::LayerParticles *Particles() { return ParticlePass.get(); }
 	Render::LayerParticleMotion *Particle_Motion() { return ParticleMotion.get(); }
 	void Prewarm_Effects();
+	void Prewarm_Render_Object(RenderObjClass &object);
+	void Prewarm_Scene_Additions(std::span<RenderObjClass *const> objects);
 
 private:
 	W3DLayerFrame(std::unique_ptr<Render::Device> device, bool liveDefaultMesh, bool nativeWorld);

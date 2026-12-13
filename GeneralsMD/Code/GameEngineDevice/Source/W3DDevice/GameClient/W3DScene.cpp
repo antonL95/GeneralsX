@@ -227,6 +227,9 @@ RTS3DScene::RTS3DScene()
 //=============================================================================
 RTS3DScene::~RTS3DScene()
 {
+	for (RenderObjClass *object : m_addedForPrewarm)
+		REF_PTR_RELEASE(object);
+	m_addedForPrewarm.clear();
 	Int i=0;
 	for (; i<LightEnvironmentClass::MAX_LIGHTS; i++)
 	{
@@ -338,6 +341,11 @@ void RTS3DScene::Add_Render_Object(RenderObjClass* object)
 		SceneClass::Add_Render_Object(object);
 		RenderList.Add_After(object, m_floorsDrawnFirst.front());
 	}
+	if (object)
+	{
+		object->Add_Ref();
+		m_addedForPrewarm.push_back(object);
+	}
 }
 
 void RTS3DScene::Remove_Render_Object(RenderObjClass* object)
@@ -369,6 +377,11 @@ void RTS3DScene::addFloorRenderObject(RenderObjClass* object, Bool forceToBack)
 		publishRenderObjTree(object);
 		SimpleSceneClass::Add_Render_Object(object);
 		m_floorsDrawnFirst.push_back(object);
+		if (object)
+		{
+			object->Add_Ref();
+			m_addedForPrewarm.push_back(object);
+		}
 	}
 	else
 		Add_Render_Object(object);
@@ -379,9 +392,19 @@ void RTS3DScene::Remove_All_Render_Objects()
 	m_pendingSceneOps.flush(
 		[](DeferredListOps<RenderObjClass*>::Kind, RenderObjClass* object, bool) { REF_PTR_RELEASE(object); },
 		[](RenderObjClass* object) { REF_PTR_RELEASE(object); });
+	for (RenderObjClass *object : m_addedForPrewarm)
+		REF_PTR_RELEASE(object);
+	m_addedForPrewarm.clear();
 	m_floorsDrawnFirst.clear();
 	m_floorObjects.clear();
 	SimpleSceneClass::Remove_All_Render_Objects();
+}
+
+std::vector<RenderObjClass *> RTS3DScene::takeAddedForPrewarm()
+{
+	std::vector<RenderObjClass *> result;
+	result.swap(m_addedForPrewarm);
+	return result;
 }
 
 void RTS3DScene::setGlobalLight(LightClass *pLight, Int lightIndex)

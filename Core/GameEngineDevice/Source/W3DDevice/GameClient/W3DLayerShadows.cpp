@@ -207,6 +207,11 @@ void W3DLayerShadows::Prewarm()
 			Prepare_Program(skinned, cutout, error);
 }
 
+void W3DLayerShadows::Prewarm_Mesh(const MeshModelClass &model)
+{
+	(void)Meshes.Find(model);
+}
+
 void W3DLayerShadows::Draw_Casters(unsigned frame)
 {
 	if (!PendingSize)

@@ -22,6 +22,7 @@ public:
 	W3DLayerShadows &operator=(const W3DLayerShadows &) = delete;
 
 	void Prewarm();
+	void Prewarm_Mesh(const MeshModelClass &model);
 	void Begin_Frame();
 	Render::BonePalettes &Palette_Cache() { return Palettes; }
 	void Queue_Caster(const MeshModelClass &model, const HTreeClass *tree, const Matrix3D &world, const void *cutout);
