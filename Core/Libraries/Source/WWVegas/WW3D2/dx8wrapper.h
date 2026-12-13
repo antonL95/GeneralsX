@@ -300,6 +300,7 @@ public:
 	Matrix4x4 world;
 	Matrix4x4 view;
 	std::optional<D3DLIGHT8> lights[4];
+	std::uint64_t viewBlockVersion = 1;
 
 protected:
 	~DX8MeshDrawObserver() = default;
@@ -1199,9 +1200,15 @@ WWINLINE void DX8Wrapper::_Set_DX8_Transform(D3DTRANSFORMSTATETYPE transform, co
 			else if (transform == D3DTS_VIEW)
 				MeshDrawObserver->view = m;
 			else if (transform == D3DTS_PROJECTION)
+			{
 				MeshDrawObserver->projection = m;
+				++MeshDrawObserver->viewBlockVersion;
+			}
 			else if (transform >= D3DTS_TEXTURE0 && transform <= D3DTS_TEXTURE7)
+			{
 				MeshDrawObserver->textureTransforms[transform - D3DTS_TEXTURE0] = m;
+				++MeshDrawObserver->viewBlockVersion;
+			}
 		}
 	}
 }
@@ -1654,9 +1661,15 @@ WWINLINE void DX8Wrapper::Set_Immediate_Transform(D3DTRANSFORMSTATETYPE transfor
 	if (!MeshDrawObserver || FAILED(result))
 		return;
 	if (transform == D3DTS_PROJECTION)
+	{
 		MeshDrawObserver->projection = matrix;
+		++MeshDrawObserver->viewBlockVersion;
+	}
 	else if (transform >= D3DTS_TEXTURE0 && transform <= D3DTS_TEXTURE7)
+	{
 		MeshDrawObserver->textureTransforms[transform - D3DTS_TEXTURE0] = matrix;
+		++MeshDrawObserver->viewBlockVersion;
+	}
 }
 
 WWINLINE void DX8Wrapper::Set_Projection_Transform_With_Z_Bias(const Matrix4x4& matrix, float znear, float zfar)

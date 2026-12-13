@@ -2708,7 +2708,10 @@ void DX8Wrapper::Set_Viewport(CONST D3DVIEWPORT8* pViewport)
 	HRESULT result;
 	DX8CALL_HRES(SetViewport(pViewport), result);
 	if (MeshDrawObserver && pViewport && SUCCEEDED(result))
+	{
 		MeshDrawObserver->viewport = *pViewport;
+		++MeshDrawObserver->viewBlockVersion;
+	}
 }
 
 // ----------------------------------------------------------------------------

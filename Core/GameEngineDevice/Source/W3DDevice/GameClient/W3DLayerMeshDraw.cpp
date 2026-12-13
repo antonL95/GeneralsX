@@ -606,16 +606,24 @@ W3DLayerMeshDraw::~W3DLayerMeshDraw()
 void W3DLayerMeshDraw::Begin(const Render::TargetFormats &formats, unsigned frame, bool reflection)
 {
 	Targets = formats;
-	Groups.Clear();
-	MemberEffectRecipes.Clear();
-	MemberFixedRecipes.Clear();
-	FixedViews.Clear();
+	const std::size_t expiredFixed = std::erase_if(FixedStaticMeshes, [](const auto &mesh) { return mesh.first.expired(); });
+	if (expiredFixed > 0 || Groups.Size() > 2048 || MemberEffectRecipes.Size() > 4096)
+	{
+		Groups.Clear();
+		MemberEffectRecipes.Clear();
+	}
+	if (expiredFixed > 0 || MemberFixedRecipes.Size() > 4096 || FixedViews.Size() > 512 || FixedStates.Size() > 512)
+	{
+		MemberFixedRecipes.Clear();
+		FixedViews.Clear();
+		FixedStates.Clear();
+		CachedFixedViewVersion = 0;
+		CachedFixedStateValid = false;
+	}
 	MemberEffectDraws = MemberEffectFallbacks = MemberFixedDraws = 0;
-	ViewRegisters.valid = false;
 	Frame = frame;
 	Reflection = reflection;
 	Active = true;
-	std::erase_if(FixedStaticMeshes, [](const auto &mesh) { return mesh.first.expired(); });
 	SkinMeshes.Begin_Frame();
 	Palettes.Begin_Frame(Device.Frame_Index());
 	Instances.Reset_Counters();
@@ -1570,8 +1578,7 @@ bool W3DLayerMeshDraw::Pack_Effect_Member(const Render::StaticMesh &mesh, const 
 	const auto &shader = *group.recipe;
 	auto &key = MemberEffectKey;
 	key.clear();
-	for (const void *identity : {static_cast<const void *>(&mesh), static_cast<const void *>(&group),
-		static_cast<const void *>(params.material)})
+	for (const void *identity : {static_cast<const void *>(&group), static_cast<const void *>(params.material)})
 		key.push_back(reinterpret_cast<std::uintptr_t>(identity));
 	key.push_back(ViewRegisters.stamp);
 	const auto add = [&](const auto &values) {
@@ -1635,6 +1642,7 @@ bool W3DLayerMeshDraw::Effect_Mesh_Draw(const RetailFX::LayerMeshDraw &draw)
 			return Refuse("normalmapped-texture-source");
 	}
 	GroupKey.clear();
+	GroupKey.push_back(Targets_Key());
 	GroupKey.push_back(reinterpret_cast<std::uintptr_t>(&draw.vertex));
 	GroupKey.push_back(reinterpret_cast<std::uintptr_t>(&draw.pixel));
 	GroupKey.push_back(draw.defaultMesh);
@@ -2162,11 +2170,24 @@ bool W3DLayerMeshDraw::Prepare_Fixed_Pipeline(const DX8MeshDraw &draw, RetailSha
 	return true;
 }
 
+std::uint64_t W3DLayerMeshDraw::Targets_Key() const
+{
+	std::uint64_t key = (static_cast<std::uint64_t>(Targets.colorCount) << 24) |
+		(static_cast<std::uint64_t>(Targets.samples) << 16) |
+		static_cast<std::uint64_t>(Targets.depth);
+	for (std::uint32_t i = 0; i < Targets.colorCount && i < Render::MaxColorTargets; ++i)
+		key = (key * 1099511628211ull) ^ static_cast<std::uint64_t>(Targets.color[i]);
+	return key;
+}
+
 std::array<std::uint32_t, W3DLayerMeshDraw::ViewBlockWords> W3DLayerMeshDraw::View_Block() const
 {
 	static_assert(sizeof(Matrix4x4) == 16 * sizeof(std::uint32_t));
 	std::array<std::uint32_t, ViewBlockWords> block{};
 	auto *word = block.data();
+	*word++ = (Targets.colorCount << 24) | (Targets.samples << 16) | static_cast<std::uint32_t>(Targets.depth);
+	for (std::uint32_t i = 0; i < Render::MaxColorTargets; ++i)
+		*word++ = i < Targets.colorCount ? static_cast<std::uint32_t>(Targets.color[i]) : 0u;
 	for (const auto value : {viewport.X, viewport.Y, viewport.Width, viewport.Height})
 		*word++ = value;
 	*word++ = std::bit_cast<std::uint32_t>(viewport.MinZ);
@@ -2179,6 +2200,41 @@ std::array<std::uint32_t, W3DLayerMeshDraw::ViewBlockWords> W3DLayerMeshDraw::Vi
 	for (unsigned stage = 0; stage < RetailShader::fixedStageCount; ++stage)
 		addMatrix(textureTransforms[stage]);
 	return block;
+}
+
+std::uint32_t W3DLayerMeshDraw::Fixed_View_Id()
+{
+	const std::uint64_t targetsKey = Targets_Key();
+	if (CachedFixedViewVersion == viewBlockVersion && CachedFixedViewTargets == targetsKey)
+		return CachedFixedViewId;
+	CachedFixedViewId = FixedViews.Id(View_Block());
+	CachedFixedViewVersion = viewBlockVersion;
+	CachedFixedViewTargets = targetsKey;
+	return CachedFixedViewId;
+}
+
+std::uint32_t W3DLayerMeshDraw::Fixed_State_Id(const Render::StateBlock &states)
+{
+	const std::uint64_t version = DX8Wrapper::Mesh_Group_State_Version();
+	if (CachedFixedStateValid && CachedFixedStateVersion == version)
+		return CachedFixedStateId;
+	static const auto defaults = Default_Render_States();
+	FixedStateScratch.resize(Render::SnapshotRenderStates + RetailShader::fixedStageCount * Render::SnapshotStageStates);
+	auto *out = FixedStateScratch.data();
+	for (unsigned i = 0; i < Render::SnapshotRenderStates; ++i)
+		out[i] = i == D3DRS_AMBIENT ? 0u : states.Value(Render::Render_State_Slot(i)).value_or(defaults[i]);
+	out += Render::SnapshotRenderStates;
+	for (unsigned stage = 0; stage < RetailShader::fixedStageCount; ++stage)
+	{
+		const auto stageDefaults = Default_Stage_States(stage);
+		for (unsigned i = 0; i < Render::SnapshotStageStates; ++i)
+			out[i] = states.Value(Render::Stage_State_Slot(stage, i)).value_or(stageDefaults[i]);
+		out += Render::SnapshotStageStates;
+	}
+	CachedFixedStateId = FixedStates.Id(FixedStateScratch);
+	CachedFixedStateVersion = version;
+	CachedFixedStateValid = true;
+	return CachedFixedStateId;
 }
 
 bool W3DLayerMeshDraw::Draw_Fixed_Instance(const DX8MeshDraw &draw, unsigned indexCount, unsigned fvf, unsigned stride)
@@ -2197,7 +2253,7 @@ bool W3DLayerMeshDraw::Draw_Fixed_Instance(const DX8MeshDraw &draw, unsigned ind
 	}
 	auto &key = MemberFixedKey;
 	key.clear();
-	key.push_back(DX8Wrapper::Mesh_Group_State_Version());
+	key.push_back(Fixed_State_Id(draw.states));
 	key.push_back(reinterpret_cast<std::uintptr_t>(&model));
 	key.push_back(draw.firstIndex);
 	key.push_back(indexCount);
@@ -2207,7 +2263,7 @@ bool W3DLayerMeshDraw::Draw_Fixed_Instance(const DX8MeshDraw &draw, unsigned ind
 		key.push_back(reinterpret_cast<std::uintptr_t>(draw.textures[stage]));
 	for (unsigned i = 0; i < std::size(draw.bindings.Lights); ++i)
 		key.push_back(draw.bindings.LightEnable[i] ? draw.bindings.Lights[i].Type : 0);
-	key.push_back(FixedViews.Id(View_Block()));
+	key.push_back(Fixed_View_Id());
 
 	static thread_local RetailShader::FixedDrawState fixed;
 	auto *entry = MemberFixedRecipes.Find(key);

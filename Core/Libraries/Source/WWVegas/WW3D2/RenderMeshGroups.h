@@ -114,6 +114,7 @@ public:
 	}
 
 	void Clear() { m_blocks.Clear(); }
+	std::size_t Size() const { return m_blocks.Size(); }
 
 private:
 	FirstSeenTable<std::vector<std::uint32_t>, std::uint32_t, WordHash> m_blocks;
