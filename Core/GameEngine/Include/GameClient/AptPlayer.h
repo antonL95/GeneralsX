@@ -42,6 +42,8 @@ public:
 	void play(std::string_view instancePath, std::string_view label);
 	void gotoAndStop(std::string_view instancePath, std::string_view label);
 	void gotoFrameAndStop(std::string_view instancePath, Int frame);
+	void gotoFrameAndPlay(std::string_view instancePath, Int frame);
+	void emitSound(std::string_view name);
 	void setProgress(std::string_view instancePath, Real fraction);
 	void advance(UnsignedInt elapsedMs);
 	const std::vector<AptResolved> &displayList() const;

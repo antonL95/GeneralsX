@@ -126,8 +126,93 @@ namespace
 		player.play(state.path, argAt(state, 1));
 	}
 
+	std::string parentOf(std::string_view path)
+	{
+		if (path.empty() || path == ".")
+			return {};
+		const size_t slash = path.rfind('/');
+		if (slash == std::string_view::npos)
+			return {};
+		return std::string(path.substr(0, slash));
+	}
+
 	void stopThenCallback(AptPlayer &player, const UiMotionState &state)
 	{
+		player.setPlaying(state.path, false);
+	}
+
+	void playSound(AptPlayer &player, const UiMotionState &state)
+	{
+		player.emitSound(argAt(state, 0));
+	}
+
+	void buttonReleaseEnd(AptPlayer &player, const UiMotionState &state)
+	{
+		if (state.label == "stop")
+		{
+			player.setPlaying(state.path, false);
+			return;
+		}
+		if (!state.label.empty())
+		{
+			player.play(state.path, state.label);
+			return;
+		}
+		if (state.selected)
+		{
+			player.play(state.path, state.hovered ? argAt(state, 0) : argAt(state, 1));
+			return;
+		}
+		player.setPlaying(state.path, false);
+	}
+
+	void playChildOnceThenStop(AptPlayer &player, const UiMotionState &state)
+	{
+		const bool initialized = player.variable(state.path, "Init").value_or(0) != 0;
+		if (!initialized)
+			player.setVariable(state.path, "Init", 1);
+		player.play(child(state.path, argAt(state, 0)), initialized ? argAt(state, 2) : argAt(state, 1));
+		player.setPlaying(state.path, false);
+	}
+
+	void playChildAndHideSiblings(AptPlayer &player, const UiMotionState &state)
+	{
+		player.play(child(state.path, argAt(state, 0)), argAt(state, 1));
+		const std::string hideLabel = argAt(state, 2);
+		const std::string parent = parentOf(state.path);
+		for (size_t i = 3; state.args && i < state.args->size(); ++i)
+			player.gotoAndStop(child(parent, (*state.args)[i]), hideLabel);
+	}
+
+	void gotoIfSelected(AptPlayer &player, const UiMotionState &state)
+	{
+		const std::string target = state.selected ? argAt(state, 0) : argAt(state, 1);
+		if (target == "continue" || target.empty())
+			return;
+		if (target == "stop")
+			player.setPlaying(state.path, false);
+		else
+			player.play(state.path, target);
+	}
+
+	void playChildrenIfEmptyLabel(AptPlayer &player, const UiMotionState &state)
+	{
+		if (!state.label.empty())
+			return;
+		const std::string label = argAt(state, 0);
+		for (size_t i = 1; state.args && i < state.args->size(); ++i)
+			player.play(child(state.path, (*state.args)[i]), label);
+	}
+
+	void playChildFrame(AptPlayer &player, const UiMotionState &state)
+	{
+		const Int frame = std::max<Int>(0, static_cast<Int>(number(argAt(state, 1))) - 1);
+		player.gotoFrameAndPlay(child(state.path, argAt(state, 0)), frame);
+	}
+
+	void waitFrames(AptPlayer &player, const UiMotionState &state)
+	{
+		player.setVariable(state.path, argAt(state, 0), number(argAt(state, 1)));
 		player.setPlaying(state.path, false);
 	}
 
@@ -144,6 +229,10 @@ namespace
 			{"LoopWhileCounter", loopWhileCounter}, {"DecrementLoopCounter", decrementLoopCounter},
 			{"FadeLoop", fadeLoop}, {"FadeStep", fadeStep}, {"AlphaRamp", alphaRamp},
 			{"NotifyThenGoto", notifyThenGoto}, {"StopThenCallback", stopThenCallback},
+			{"PlaySound", playSound}, {"ButtonReleaseEnd", buttonReleaseEnd},
+			{"PlayChildOnceThenStop", playChildOnceThenStop}, {"PlayChildAndHideSiblings", playChildAndHideSiblings},
+			{"GotoIfSelected", gotoIfSelected}, {"PlayChildrenIfEmptyLabel", playChildrenIfEmptyLabel},
+			{"PlayChildFrame", playChildFrame}, {"WaitFrames", waitFrames},
 			{"ChildLabelSetters", triggerDriven}, {"ButtonEventLabels", triggerDriven}, {"GlobeUiStack", triggerDriven},
 		};
 		return handlers;

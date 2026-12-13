@@ -214,3 +214,114 @@ TEST_F(UiMotionHandlersTest, UnboundOrApproximatedActionsAreSkipped)
 	player.advance(33 * 3);
 	EXPECT_EQ(player.scriptedCount(), 1u);
 }
+
+TEST_F(UiMotionHandlersTest, ShellButtonReleaseEndAndPlaySound)
+{
+	FrameBuilder clip(10);
+	clip.label("_up", 1).label("_over", 4).label("_exit", 7);
+	clip.act(2, AptAction::Kind::Stop).act(5, AptAction::Kind::Stop).act(8, AptAction::Kind::Stop);
+	const AptTimeline built = clip.build("mainmenu");
+	AptPlayer player(built, resolver({}));
+	const std::vector<std::string> soundArgs = {"Gui_ShellMapSelect"};
+	UiMotionState state;
+	state.args = &soundArgs;
+	(*UiMotionHandlers::find("PlaySound"))(player, state);
+	const auto events = player.takeEvents();
+	ASSERT_EQ(events.size(), 1u);
+	EXPECT_EQ(events[0].kind, AptAction::Kind::Sound);
+	EXPECT_EQ(events[0].name, "Gui_ShellMapSelect");
+
+	const std::vector<std::string> releaseArgs = {"_over", "_up", "_exit"};
+	state.args = &releaseArgs;
+	state.selected = true;
+	state.hovered = true;
+	(*UiMotionHandlers::find("ButtonReleaseEnd"))(player, state);
+	player.advance(33 * 10);
+	EXPECT_EQ(player.frameOf(""), 5);
+
+	state.hovered = false;
+	(*UiMotionHandlers::find("ButtonReleaseEnd"))(player, state);
+	player.advance(33 * 10);
+	EXPECT_EQ(player.frameOf(""), 2);
+
+	state.label = "_exit";
+	(*UiMotionHandlers::find("ButtonReleaseEnd"))(player, state);
+	player.advance(33 * 10);
+	EXPECT_EQ(player.frameOf(""), 8);
+}
+
+TEST_F(UiMotionHandlersTest, ShellNavHandlersFirstRevealAndHideSiblings)
+{
+	FrameBuilder childClip(8);
+	childClip.label("_reveal", 1).label("_up", 4).label("_over", 6);
+	childClip.act(2, AptAction::Kind::Stop).act(5, AptAction::Kind::Stop).act(7, AptAction::Kind::Stop);
+	const AptTimeline button = childClip.build("mainmenu");
+
+	FrameBuilder navClip(4);
+	navClip.label("_hide", 2);
+	navClip.put(0, place(1, 3, "OpenButton", 0));
+	navClip.act(3, AptAction::Kind::Stop);
+	const AptTimeline nav = navClip.build("mainmenu");
+
+	FrameBuilder rootClip(2);
+	rootClip.put(0, place(1, 4, "SoloPlayNav", 0));
+	rootClip.put(0, place(2, 4, "OptionsNav", 0));
+	const AptTimeline root = rootClip.build("mainmenu");
+
+	AptPlayer player(root, resolver({{3, &button}, {4, &nav}}));
+	player.advance(33);
+
+	const std::vector<std::string> onceArgs = {"OpenButton", "_reveal", "_up"};
+	UiMotionState state;
+	state.path = "SoloPlayNav";
+	state.args = &onceArgs;
+	(*UiMotionHandlers::find("PlayChildOnceThenStop"))(player, state);
+	player.advance(33 * 6);
+	EXPECT_EQ(player.frameOf("SoloPlayNav/OpenButton"), 2);
+	EXPECT_FALSE(player.isPlaying("SoloPlayNav"));
+
+	(*UiMotionHandlers::find("PlayChildOnceThenStop"))(player, state);
+	player.advance(33 * 6);
+	EXPECT_EQ(player.frameOf("SoloPlayNav/OpenButton"), 5);
+
+	const std::vector<std::string> openArgs = {"OpenButton", "_over", "_hide", "OptionsNav"};
+	state.args = &openArgs;
+	(*UiMotionHandlers::find("PlayChildAndHideSiblings"))(player, state);
+	player.advance(33 * 6);
+	EXPECT_EQ(player.frameOf("SoloPlayNav/OpenButton"), 7);
+	EXPECT_EQ(player.frameOf("OptionsNav"), 2);
+	EXPECT_FALSE(player.isPlaying("OptionsNav"));
+}
+
+TEST_F(UiMotionHandlersTest, ShellConditionalGotoAndEmptyLabelClose)
+{
+	const AptTimeline child = segmentClip();
+	FrameBuilder root(8);
+	root.label("_noTip", 4).label("_save", 6);
+	root.put(0, place(1, 3, "Title", 0));
+	root.act(5, AptAction::Kind::Stop).act(7, AptAction::Kind::Stop);
+	const AptTimeline rootBuilt = root.build("options");
+	AptPlayer player(rootBuilt, resolver({{3, &child}}));
+	player.advance(33);
+
+	const std::vector<std::string> tipArgs = {"continue", "_noTip"};
+	UiMotionState state;
+	state.selected = false;
+	state.args = &tipArgs;
+	(*UiMotionHandlers::find("GotoIfSelected"))(player, state);
+	player.advance(33 * 6);
+	EXPECT_EQ(player.frameOf(""), 5);
+
+	const std::vector<std::string> closeArgs = {"_hide", "Title"};
+	state.label = "";
+	state.args = &closeArgs;
+	(*UiMotionHandlers::find("PlayChildrenIfEmptyLabel"))(player, state);
+	player.advance(33 * 6);
+	EXPECT_EQ(player.frameOf("Title"), 2);
+
+	const std::vector<std::string> waitArgs = {"Count", "300"};
+	state.args = &waitArgs;
+	(*UiMotionHandlers::find("WaitFrames"))(player, state);
+	EXPECT_FLOAT_EQ(player.variable("", "Count").value_or(0), 300.0f);
+	EXPECT_FALSE(player.isPlaying(""));
+}

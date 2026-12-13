@@ -382,6 +382,29 @@ void AptPlayer::gotoFrameAndStop(std::string_view instancePath, Int frame)
 	node->playing = false;
 }
 
+void AptPlayer::gotoFrameAndPlay(std::string_view instancePath, Int frame)
+{
+	std::vector<Obj *> chain;
+	if (!resolveChain(instancePath, false, chain))
+		return;
+	Node *node = chain.empty() ? m_root.get() : chain.back()->node.get();
+	const Int count = node->timeline->frameCount();
+	if (count <= 0)
+		return;
+	node->pending = std::clamp(frame, 0, count - 1);
+	node->playing = true;
+}
+
+void AptPlayer::emitSound(std::string_view name)
+{
+	if (name.empty())
+		return;
+	AptAction event;
+	event.kind = AptAction::Kind::Sound;
+	event.name = std::string(name);
+	m_events.push_back(std::move(event));
+}
+
 void AptPlayer::setProgress(std::string_view instancePath, Real fraction)
 {
 	std::vector<Obj *> chain;
