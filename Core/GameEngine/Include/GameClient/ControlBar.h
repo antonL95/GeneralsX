@@ -1157,6 +1157,10 @@ public:
 	Int getRetailHeroIndex(const GameWindow *window) const;
 	const ThingTemplate *getRetailHero(const GameWindow *window) const;
 	void drawRetailTexts() const;
+	void drawRetailRankText() const;
+	void drawRetailResourceText(Real opacity) const;
+	void drawRetailCommandPointsText(Real opacity) const;
+	void setRetailPowerButtonInput(Bool hovered, Bool pressed);
 	void drawRetailSocketFills() const;
 	Bool isOverRetailSocket(Int px, Int py) const;
 	Bool isOverRetailRadial(Int px, Int py) const;

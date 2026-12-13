@@ -38,6 +38,7 @@ void reset();
 void update();
 void drawSideColumnVine(GameWindow *sideBar);
 void drawPalantirTop(GameWindow *palantir);
+void drawPalantirPowerText(GameWindow *palantir, Real opacity = 1.0f);
 Bool handleInput(UnsignedInt msg, Int x, Int y);
 Bool showTooltip(Int x, Int y);
 }

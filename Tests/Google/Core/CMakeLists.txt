@@ -77,6 +77,7 @@ set(COREI_GOOGLETEST_SRC
     GameEngine/Common/AptPlayerTest.cpp
     GameEngine/Common/AptSceneContentTest.cpp
     GameEngine/Common/AptTimelineTest.cpp
+    GameEngine/Common/RetailHudMotionPalantirTest.cpp
     GameEngine/Common/UiAnchorTest.cpp
     GameEngine/Common/UiClockTest.cpp
     GameEngine/Common/UiHudRulesTest.cpp

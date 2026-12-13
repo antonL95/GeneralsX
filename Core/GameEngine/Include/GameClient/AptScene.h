@@ -44,8 +44,10 @@ public:
 	struct PlayerMovie { };
 	AptScene(const char *movie, PlayerMovie player);
 	~AptScene();
+	using AptFilter = std::function<Bool(const AptResolved &)>;
 	std::unique_ptr<AptPlayer> createPlayer() const;
 	void drawPlayer(const AptPlayer &player, Real x, Real y, Real scale, Real opacity) const;
+	void drawPlayer(const AptPlayer &player, Real x, Real y, Real sx, Real sy, Real opacity, const AptFilter &filter = {}) const;
 	void setContent(std::string instancePath, AptContent draw);
 	Bool valid() const;
 	Box bounds(const std::string &path) const;

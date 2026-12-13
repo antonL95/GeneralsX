@@ -585,6 +585,29 @@ void drawSideColumnVine(GameWindow *sideBar)
 	drawBox(curl, Box{ last.x0, last.y0 + roundPixel(22.0f * unit), last.x1, last.y0 + roundPixel(85.0f * unit) });
 }
 
+void drawPalantirPowerText(GameWindow *palantir, Real opacity)
+{
+	const Player *player = localPlayer();
+	if (!player || !palantir)
+		return;
+	Int x, y, width, height;
+	palantir->winGetScreenPosition(&x, &y);
+	palantir->winGetSize(&width, &height);
+	const Real scale = width / PalantirDesignWidth;
+	refreshFonts(uiScale());
+	DisplayString *text = ensureString(s_edges.powerText, s_edges.powerFont);
+	const Int points = player->getSciencePurchasePoints();
+	if (text && points != s_edges.powerShown)
+	{
+		UnicodeString number;
+		number.format(L"%d", points);
+		text->setText(number);
+		s_edges.powerShown = points;
+	}
+	const UnsignedInt alpha = static_cast<UnsignedInt>(std::clamp(opacity, 0.0f, 1.0f) * 255.0f);
+	drawOutlinedText(text, x + roundPixel(PowerTextX * scale), y + roundPixel(PowerTextY * scale), GameMakeColor(255, 255, 255, alpha));
+}
+
 void drawPalantirTop(GameWindow *palantir)
 {
 	const Player *player = localPlayer();
@@ -602,16 +625,7 @@ void drawPalantirTop(GameWindow *palantir)
 	drawBox(findImage("UiRetailPowerGlyph"), Box{ x + roundPixel(110.0f * scale), y + roundPixel(66.1f * scale),
 		x + roundPixel(147.0f * scale), y + roundPixel(103.1f * scale) });
 	TheDisplay->setCircularClip(0, 0, 0);
-	DisplayString *text = ensureString(s_edges.powerText, s_edges.powerFont);
-	const Int points = player->getSciencePurchasePoints();
-	if (text && points != s_edges.powerShown)
-	{
-		UnicodeString number;
-		number.format(L"%d", points);
-		text->setText(number);
-		s_edges.powerShown = points;
-	}
-	drawOutlinedText(text, x + roundPixel(PowerTextX * scale), y + roundPixel(PowerTextY * scale), GameMakeColor(255, 255, 255, 255));
+	drawPalantirPowerText(palantir, 1.0f);
 }
 
 Bool handleInput(UnsignedInt msg, Int x, Int y)

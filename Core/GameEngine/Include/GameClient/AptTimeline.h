@@ -31,6 +31,7 @@ struct AptPlace
 	Real mul[4] = {1, 1, 1, 1};
 	Real add[4] = {0, 0, 0, 0};
 	UnsignedInt flags = 0;
+	Int clipDepth = 0;
 };
 
 struct AptFrame

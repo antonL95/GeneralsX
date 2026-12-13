@@ -696,8 +696,29 @@ WindowMsgHandledType overlayInput(GameWindow*, UnsignedInt msg, WindowMsgData po
 
 WindowMsgHandledType counterInput(GameWindow*, UnsignedInt msg, WindowMsgData, WindowMsgData)
 {
-	if (msg == GWM_LEFT_UP)
-		TheControlBar->showRetailPowers(TRUE);
+	static Bool counterPressed = FALSE;
+	switch (msg)
+	{
+		case GWM_MOUSE_ENTERING:
+		case GWM_MOUSE_POS:
+			TheControlBar->setRetailPowerButtonInput(TRUE, counterPressed);
+			break;
+		case GWM_MOUSE_LEAVING:
+			counterPressed = FALSE;
+			TheControlBar->setRetailPowerButtonInput(FALSE, FALSE);
+			break;
+		case GWM_LEFT_DOWN:
+			counterPressed = TRUE;
+			TheControlBar->setRetailPowerButtonInput(TRUE, TRUE);
+			break;
+		case GWM_LEFT_UP:
+			counterPressed = FALSE;
+			TheControlBar->setRetailPowerButtonInput(TRUE, FALSE);
+			TheControlBar->showRetailPowers(TRUE);
+			break;
+		default:
+			break;
+	}
 	return MSG_HANDLED;
 }
 

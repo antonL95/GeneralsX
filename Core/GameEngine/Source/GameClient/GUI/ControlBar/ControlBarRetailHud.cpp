@@ -5,6 +5,8 @@
 #include <string>
 #include <vector>
 
+#include "Common/AudioEventRTS.h"
+#include "Common/GameAudio.h"
 #include "Common/INIException.h"
 #include "Common/BuildAssistant.h"
 #include "Common/MessageStream.h"
@@ -20,6 +22,8 @@
 
 #include "GameClient/AptScene.h"
 #include "GameClient/ControlBar.h"
+#include "GameClient/RetailPalantirMotion.h"
+#include "GameClient/UiClock.h"
 #include "GameClient/Display.h"
 #include "GameClient/DisplayString.h"
 #include "GameClient/DisplayStringManager.h"
@@ -70,6 +74,7 @@ constexpr Int RetailRingSlots = CommandButtonRules::RETAIL_PALANTIR_SLOTS;
 constexpr Int RetailTraySlots = 3;
 constexpr Int RetailTrayAnchors = 4;
 constexpr Real PalantirDesignWidth = 470.0f;
+constexpr Real PalantirStageOffsetY = 468.0f;
 constexpr Real RingButtonDesignDiameter = 36.0f;
 constexpr UnsignedInt CounterInterval = 15;
 
@@ -174,6 +179,62 @@ RetailRankInfo resolveRetailRankInfo(const Object *portraitObject, ControlBarCon
 enum { RimNone = -1, RimOptions = 0, RimObjectives = 1 };
 Int s_rimButton = RimNone;
 
+struct PalantirPlayerHost
+{
+	std::unique_ptr<AptScene> scene;
+	std::unique_ptr<AptPlayer> player;
+	RetailPalantirMotion motion;
+	Real aspectX = 4.0f / 3.0f;
+	GameWindow *window = nullptr;
+	Bool wasAtCap = FALSE;
+
+	Bool active() const
+	{
+		return scene && scene->valid() && player != nullptr;
+	}
+};
+
+PalantirPlayerHost s_palantir;
+
+Bool pathIsOrUnder(const std::string &path, std::string_view prefix)
+{
+	if (path == prefix)
+		return TRUE;
+	return path.size() > prefix.size() && path.compare(0, prefix.size(), prefix) == 0 && path[prefix.size()] == '/';
+}
+
+Bool isPalantirBackPlacement(const AptResolved &placement)
+{
+	return pathIsOrUnder(placement.instancePath, "PalantirBack")
+		|| pathIsOrUnder(placement.instancePath, "RadarBackground")
+		|| pathIsOrUnder(placement.instancePath, "EmptyGlobe");
+}
+
+Bool isPalantirFramePlacement(const AptResolved &placement)
+{
+	return pathIsOrUnder(placement.instancePath, "PalantirFrame");
+}
+
+Bool isPalantirOverlayPlacement(const AptResolved &placement)
+{
+	if (pathIsOrUnder(placement.instancePath, "PalantirButtons/Buttons/PlayerMagic/rankText")
+		&& placement.instancePath != "PalantirButtons/Buttons/PlayerMagic/rankText")
+		return FALSE;
+	if (pathIsOrUnder(placement.instancePath, "ResourceBar/Resources")
+		&& placement.instancePath != "ResourceBar/Resources")
+		return FALSE;
+	if (pathIsOrUnder(placement.instancePath, "ResourceBar/CommandPoints")
+		&& placement.instancePath != "ResourceBar/CommandPoints")
+		return FALSE;
+	if (pathIsOrUnder(placement.instancePath, "ResourceBar/ResourceMultiplier"))
+		return FALSE;
+	return pathIsOrUnder(placement.instancePath, "PalantirSpectralHighlight")
+		|| pathIsOrUnder(placement.instancePath, "PalantirButtons")
+		|| pathIsOrUnder(placement.instancePath, "ResourceBar")
+		|| pathIsOrUnder(placement.instancePath, "CommandPointsFlash")
+		|| pathIsOrUnder(placement.instancePath, "messengerButton");
+}
+
 constexpr Coord2D RetailTrayPair[RetailTrayAnchors][2] = {
 	{ {263.2f, 54.2f}, {320.9f, 57.3f} },
 	{ {350.0f, 68.0f}, {394.8f, 104.4f} },
@@ -258,6 +319,10 @@ void drawRetailPalantirBack(GameWindow *window, WinInstanceData *)
 	Int x, y, width, height;
 	windowRect(window, x, y, width, height);
 	const Real scale = width / PalantirDesignWidth;
+	if (s_palantir.active())
+		s_palantir.scene->drawPlayer(*s_palantir.player, static_cast<Real>(x),
+			static_cast<Real>(y) - PalantirStageOffsetY * scale, scale * s_palantir.aspectX, scale, 1.0f,
+			isPalantirBackPlacement);
 	const Int discX = x + static_cast<Int>(std::floor(CommandDisc.x * scale + 0.5f));
 	const Int discY = y + static_cast<Int>(std::floor(CommandDisc.y * scale + 0.5f));
 	const Int discSize = static_cast<Int>(std::floor(CommandDisc.width * scale + 0.5f));
@@ -297,6 +362,18 @@ void drawRetailPalantirFrame(GameWindow *window, WinInstanceData *)
 	window->winGetParent()->winGetScreenPosition(&x, &y);
 	window->winGetParent()->winGetSize(&width, &height);
 	const Real scale = width / PalantirDesignWidth;
+	if (s_palantir.active())
+	{
+		const Real originX = static_cast<Real>(x);
+		const Real originY = static_cast<Real>(y) - PalantirStageOffsetY * scale;
+		const Real sx = scale * s_palantir.aspectX;
+		s_palantir.scene->drawPlayer(*s_palantir.player, originX, originY, sx, scale, 1.0f, isPalantirFramePlacement);
+		TheControlBar->drawRetailSocketFills();
+		drawDesignImage("UiRetailRingSockets", RingSockets, x, y, scale);
+		s_palantir.scene->drawPlayer(*s_palantir.player, originX, originY, sx, scale, 1.0f, isPalantirOverlayPlacement);
+		TheControlBar->drawRetailRankText();
+		return;
+	}
 	const Player *player = ThePlayerList ? ThePlayerList->getLocalPlayer() : nullptr;
 	if (const AptScene *frame = findFactionFrame(player))
 		frame->drawFrameAt(0, x + FrameExportOrigin.x * scale, y + FrameExportOrigin.y * scale, scale, scale);
@@ -370,23 +447,39 @@ Bool isMouseMessage(UnsignedInt msg)
 Bool handleRimInput(GameWindow *palantir, UnsignedInt msg, Int px, Int py)
 {
 	if (msg == GWM_MOUSE_LEAVING)
+	{
 		s_rimButton = RimNone;
+		if (s_palantir.active())
+		{
+			s_palantir.motion.setRimHovered(*s_palantir.player, RetailPalantirRim::Objectives, false);
+			s_palantir.motion.setRimPressed(*s_palantir.player, RetailPalantirRim::Objectives, false);
+		}
+		return FALSE;
+	}
 	if (msg == GWM_LEFT_DRAG)
 		return s_rimButton != RimNone;
-	if (msg != GWM_LEFT_DOWN && msg != GWM_LEFT_UP)
+	if (msg != GWM_LEFT_DOWN && msg != GWM_LEFT_UP && msg != GWM_MOUSE_POS)
 		return FALSE;
 	Int x, y, width, height;
 	windowRect(palantir, x, y, width, height);
 	const Real scale = width / PalantirDesignWidth;
 	const Bool overOptions = insideRect(px, py, x, y, scale, OptionsKey);
 	const Bool overObjectives = insideRect(px, py, x, y, scale, Objectives);
+	if (s_palantir.active())
+		s_palantir.motion.setRimHovered(*s_palantir.player, RetailPalantirRim::Objectives, overObjectives != FALSE);
+	if (msg == GWM_MOUSE_POS)
+		return FALSE;
 	if (msg == GWM_LEFT_DOWN)
 	{
 		s_rimButton = overOptions ? RimOptions : overObjectives ? RimObjectives : RimNone;
+		if (s_palantir.active())
+			s_palantir.motion.setRimPressed(*s_palantir.player, RetailPalantirRim::Objectives, s_rimButton == RimObjectives);
 		return s_rimButton != RimNone;
 	}
 	const Int pressed = s_rimButton;
 	s_rimButton = RimNone;
+	if (s_palantir.active())
+		s_palantir.motion.setRimPressed(*s_palantir.player, RetailPalantirRim::Objectives, false);
 	if (pressed == RimOptions && overOptions)
 		ToggleQuitMenu();
 	else if (pressed == RimObjectives && overObjectives)
@@ -678,11 +771,36 @@ void ControlBar::drawRetailSocketFills() const
 	}
 }
 
+void ControlBar::drawRetailResourceText(Real opacity) const
+{
+	const UnsignedInt alpha = static_cast<UnsignedInt>(std::clamp(opacity, 0.0f, 1.0f) * 255.0f);
+	drawTextWindow(m_retailResources, 0, GameMakeColor(236, 228, 206, alpha));
+}
+
+void ControlBar::drawRetailCommandPointsText(Real opacity) const
+{
+	const UnsignedInt alpha = static_cast<UnsignedInt>(std::clamp(opacity, 0.0f, 1.0f) * 255.0f);
+	drawTextWindow(m_retailCommandPoints, 1, GameMakeColor(236, 228, 206, alpha));
+}
+
+void ControlBar::setRetailPowerButtonInput(Bool hovered, Bool pressed)
+{
+	if (!s_palantir.active())
+		return;
+	s_palantir.motion.setRimHovered(*s_palantir.player, RetailPalantirRim::PlayerMagic, hovered != FALSE);
+	s_palantir.motion.setRimPressed(*s_palantir.player, RetailPalantirRim::PlayerMagic, pressed != FALSE);
+}
+
 void ControlBar::drawRetailTexts() const
 {
+	drawRetailResourceText(1.0f);
+	drawRetailCommandPointsText(1.0f);
+	drawRetailRankText();
+}
+
+void ControlBar::drawRetailRankText() const
+{
 	const Color text = GameMakeColor(236, 228, 206, 255);
-	drawTextWindow(m_retailResources, 0, text);
-	drawTextWindow(m_retailCommandPoints, 1, text);
 	if (!m_retailPortrait->winIsHidden())
 	{
 		const Object* object = getRetailPortraitObject();
@@ -1178,6 +1296,61 @@ void ControlBar::reportRetailCommands(std::vector<RetailCommandReport> &out)
 	std::sort(out.begin(), out.end(), [](const RetailCommandReport &a, const RetailCommandReport &b) { return a.entry < b.entry; });
 }
 
+void initPalantirPlayer(GameWindow *palantir)
+{
+	s_palantir = PalantirPlayerHost{};
+	s_palantir.window = palantir;
+	s_palantir.scene = std::make_unique<AptScene>("Palantir", AptScene::PlayerMovie{});
+	if (!s_palantir.scene->valid())
+		return;
+	s_palantir.player = s_palantir.scene->createPlayer();
+	if (!s_palantir.player)
+		return;
+	s_palantir.player->placeAtRest("");
+	s_palantir.aspectX = 1.0f;
+	for (const AptResolved &placement : s_palantir.player->displayList())
+	{
+		if ((placement.instancePath == "PalantirFrame" || placement.instancePath == "PalantirButtons")
+			&& std::fabs(placement.matrix[0] - 0.75f) < 0.05f)
+		{
+			s_palantir.aspectX = 4.0f / 3.0f;
+			break;
+		}
+	}
+	s_palantir.motion.reset();
+	s_palantir.motion.attach(*s_palantir.player);
+	s_palantir.scene->setContent("PalantirFrame", [](const AptResolved &placement, Real x, Real y, Real scale) {
+		const Real palantirY = y + PalantirStageOffsetY * scale;
+		const Player *player = ThePlayerList ? ThePlayerList->getLocalPlayer() : nullptr;
+		if (const AptScene *frame = findFactionFrame(player))
+			frame->drawFrameAt(0, x + FrameExportOrigin.x * scale, palantirY + FrameExportOrigin.y * scale, scale, scale);
+		else
+		{
+			const UnsignedInt alpha = static_cast<UnsignedInt>(std::clamp(placement.mul[3], 0.0f, 1.0f) * 255.0f);
+			drawDesignImage(playerIsEvil(player) ? "UiRetailFrameEvil" : "UiRetailFrameGood", Frame,
+				static_cast<Int>(std::round(x)), static_cast<Int>(std::round(palantirY)), scale,
+				GameMakeColor(255, 255, 255, alpha));
+		}
+	});
+	s_palantir.scene->setContent("PalantirButtons/Buttons/PlayerMagic/rankText", [](const AptResolved &placement, Real, Real, Real) {
+		if (s_palantir.window)
+			RetailEdges::drawPalantirPowerText(s_palantir.window, placement.mul[3]);
+	});
+	s_palantir.scene->setContent("ResourceBar/Resources", [](const AptResolved &placement, Real, Real, Real) {
+		if (TheControlBar)
+			TheControlBar->drawRetailResourceText(placement.mul[3]);
+	});
+	s_palantir.scene->setContent("ResourceBar/CommandPoints", [](const AptResolved &placement, Real, Real, Real) {
+		if (TheControlBar)
+			TheControlBar->drawRetailCommandPointsText(placement.mul[3]);
+	});
+	const Player *player = ThePlayerList ? ThePlayerList->getLocalPlayer() : nullptr;
+	const bool hasSpellStore = player && player->getRetailSpellStore() != nullptr;
+	s_palantir.motion.setTheme(*s_palantir.player, playerIsEvil(player) != FALSE, true, hasSpellStore);
+	s_palantir.motion.setCountersVisible(*s_palantir.player, true, true);
+	s_palantir.motion.advance(*s_palantir.player, 33);
+}
+
 void ControlBar::initRetailHud()
 {
 	s_rimButton = RimNone;
@@ -1212,6 +1385,7 @@ void ControlBar::initRetailHud()
 	m_retailPortrait->winSetInputFunc(retailPortraitInput);
 	m_retailPortrait->winSetTooltipFunc(retailLevelTooltip);
 	initRetailPowers(palantir);
+	initPalantirPlayer(palantir);
 
 	for (Int i = 0; i < MAX_COMMANDS_PER_SET; ++i)
 	{
@@ -2055,6 +2229,34 @@ void ControlBar::updateRetailHud()
 		}
 	}
 	updateRetailCounters();
+	if (s_palantir.active())
+	{
+		const Player *player = ThePlayerList ? ThePlayerList->getLocalPlayer() : nullptr;
+		const bool hasSpellStore = player && !m_isObserverCommandBar && player->getRetailSpellStore() != nullptr;
+		const Int powerPoints = player ? player->getSciencePurchasePoints() : 0;
+		const bool hasSelection = m_retailPortrait && !m_retailPortrait->winIsHidden();
+		s_palantir.motion.setTheme(*s_palantir.player, playerIsEvil(player) != FALSE, hasSelection || true, hasSpellStore);
+		s_palantir.motion.setRimEnabled(*s_palantir.player, RetailPalantirRim::PlayerMagic, hasSpellStore);
+		s_palantir.motion.setRimHighlighted(*s_palantir.player, RetailPalantirRim::PlayerMagic, hasSpellStore && powerPoints > 0);
+		s_palantir.motion.setPowerPointsFlash(*s_palantir.player, hasSpellStore && powerPoints > 0);
+		s_palantir.motion.setCountersVisible(*s_palantir.player, true, true);
+		const Bool atCap = m_retailMaxPoints > 0 && m_retailUsedPoints >= m_retailMaxPoints;
+		if (atCap && !s_palantir.wasAtCap)
+			s_palantir.motion.triggerCommandPointsFlash(*s_palantir.player);
+		s_palantir.wasAtCap = atCap;
+		const std::vector<AptAction> events = s_palantir.motion.advance(*s_palantir.player, UiClock::instance().elapsedSinceLastTick());
+		if (TheAudio)
+		{
+			for (const AptAction &action : events)
+			{
+				if (action.kind == AptAction::Kind::Sound && !action.name.empty())
+				{
+					AudioEventRTS sound(action.name.c_str());
+					TheAudio->addAudioEvent(&sound);
+				}
+			}
+		}
+	}
 	updateRetailRadial();
 	RetailHeroBar::update();
 	RetailEdges::update();

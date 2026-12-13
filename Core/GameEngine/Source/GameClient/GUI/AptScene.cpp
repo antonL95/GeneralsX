@@ -882,10 +882,51 @@ void AptScene::setContent(std::string instancePath, AptContent draw)
 
 void AptScene::drawPlayer(const AptPlayer &player, Real x, Real y, Real scale, Real opacity) const
 {
+	drawPlayer(player, x, y, scale, scale, opacity, {});
+}
+
+void AptScene::drawPlayer(const AptPlayer &player, Real x, Real y, Real sx, Real sy, Real opacity, const AptFilter &filter) const
+{
 	if (!m_data)
 		return;
+	std::vector<AptResolved> filtered;
+	const std::vector<AptResolved> *source = &player.displayList();
+	if (filter)
+	{
+		for (const AptResolved &placement : *source)
+			if (filter(placement))
+				filtered.push_back(placement);
+		source = &filtered;
+	}
 	std::vector<Coord2D> points;
-	m_content.dispatch(player.displayList(), x, y, scale, [&](const AptResolved &placement) {
+	auto drawShape = [&](Movie &movie, size_t index, const Transform &m, const Tint &tint) {
+		if (index >= movie.characters.size() || !movie.characters[index])
+			return;
+		const size_t p = movie.characters[index];
+		const Reader &r = movie.apt;
+		if (r.number(p + 4) != 0x09876543 || r.number(p) != 1)
+			return;
+		for (const Geometry &shape : m_data->getGeometry(movie, r.number(p + 24)))
+		{
+			if (shape.points.empty())
+				continue;
+			points.clear();
+			std::vector<Coord2D> uv;
+			for (const Coord2D &point : shape.points)
+			{
+				const Coord2D local = m.apply(point.x, point.y);
+				points.push_back({x + local.x * sx, y + local.y * sy});
+				uv.push_back(shape.uv.apply(point.x, point.y));
+			}
+			const Color base = tint.color(shape.rgba[0], shape.rgba[1], shape.rgba[2], shape.rgba[3]);
+			const Color color = (base & 0x00FFFFFF) | (static_cast<UnsignedInt>(((base >> 24) & 255) * opacity) << 24);
+			TheDisplay->drawImageTriangles(shape.texture.empty() ? nullptr : shape.texture.c_str(), points.data(),
+				uv.data(), static_cast<Int>(points.size()), color);
+		}
+	};
+	m_content.dispatch(*source, x, y, sy, [&](const AptResolved &placement) {
+		if (placement.clipDepth > 0)
+			return;
 		Movie *movie = m_data->load(placement.movie);
 		size_t index = static_cast<size_t>(placement.character);
 		for (Int hops = 0; movie && hops < 4; ++hops)
@@ -910,7 +951,7 @@ void AptScene::drawPlayer(const AptPlayer &player, Real x, Real y, Real scale, R
 			return;
 		const size_t p = movie->characters[index];
 		const Reader &r = movie->apt;
-		if (r.number(p + 4) != 0x09876543 || r.number(p) != 1)
+		if (r.number(p + 4) != 0x09876543)
 			return;
 		const Transform m{placement.matrix[0], placement.matrix[1], placement.matrix[2], placement.matrix[3],
 			placement.translate[0], placement.translate[1]};
@@ -920,22 +961,20 @@ void AptScene::drawPlayer(const AptPlayer &player, Real x, Real y, Real scale, R
 			tint.multiply[i] = placement.mul[i];
 			tint.add[i] = placement.add[i] * 255.0f;
 		}
-		for (const Geometry &shape : m_data->getGeometry(*movie, r.number(p + 24)))
+		const uint32_t kind = r.number(p);
+		if (kind == 1)
 		{
-			if (shape.points.empty())
-				continue;
-			points.clear();
-			std::vector<Coord2D> uv;
-			for (const Coord2D &point : shape.points)
+			drawShape(*movie, index, m, tint);
+		}
+		else if (kind == 4)
+		{
+			const auto [count, table] = r.list(p + 44, 68);
+			for (size_t i = 0; i < count; ++i)
 			{
-				const Coord2D local = m.apply(point.x, point.y);
-				points.push_back({x + local.x * scale, y + local.y * scale});
-				uv.push_back(shape.uv.apply(point.x, point.y));
+				const size_t q = table + 68 * i;
+				if (r.number(q) & 1)
+					drawShape(*movie, r.number(q + 4), m.compose(matrix(r, q + 12)), tint);
 			}
-			const Color base = tint.color(shape.rgba[0], shape.rgba[1], shape.rgba[2], shape.rgba[3]);
-			const Color color = (base & 0x00FFFFFF) | (static_cast<UnsignedInt>(((base >> 24) & 255) * opacity) << 24);
-			TheDisplay->drawImageTriangles(shape.texture.empty() ? nullptr : shape.texture.c_str(), points.data(),
-				uv.data(), static_cast<Int>(points.size()), color);
 		}
 	});
 }

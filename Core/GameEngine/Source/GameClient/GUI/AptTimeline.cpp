@@ -657,6 +657,8 @@ namespace
 				}
 				if (flags & 32)
 					place.instance = apt.string(at + 48);
+				if (flags & 64)
+					place.clipDepth = static_cast<Int>(apt.u32(at + 52));
 				frame.order.push_back(static_cast<Int>(frame.places.size()));
 				frame.places.push_back(std::move(place));
 			}

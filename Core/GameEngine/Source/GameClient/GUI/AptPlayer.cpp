@@ -19,6 +19,7 @@ namespace
 		std::array<Real, 4> mul{1, 1, 1, 1};
 		std::array<Real, 4> add{0, 0, 0, 0};
 		std::string name;
+		Int clipDepth = 0;
 	};
 
 	void applyPlace(Props &props, const AptPlace &place)
@@ -42,6 +43,8 @@ namespace
 		}
 		if (place.flags & 32)
 			props.name = place.instance;
+		if (place.flags & 64)
+			props.clipDepth = place.clipDepth;
 	}
 
 	void applyFrame(std::map<Int, Props> &placed, const AptFrame &frame)
@@ -107,6 +110,7 @@ struct AptPlayer::Obj
 	std::array<Real, 2> translate{0, 0};
 	std::array<Real, 4> mul{1, 1, 1, 1};
 	std::array<Real, 4> add{0, 0, 0, 0};
+	Int clipDepth = 0;
 	std::unique_ptr<Node> node;
 };
 
@@ -162,6 +166,7 @@ void AptPlayer::rebuild(Node &node, Int upto)
 		obj->translate = props.translate;
 		obj->mul = props.mul;
 		obj->add = props.add;
+		obj->clipDepth = props.clipDepth;
 		fresh[depth] = std::move(obj);
 	}
 	node.display = std::move(fresh);
@@ -434,7 +439,7 @@ std::optional<Real> AptPlayer::alphaRamp(std::string_view instancePath) const
 	return found->second.value;
 }
 
-void AptPlayer::emit(const Node &node, const std::string &prefix, const std::string &namePrefix, const double matrix[4], const double translate[2], const double mul[4], const double add[4], std::vector<AptResolved> &out) const
+void AptPlayer::emit(const Node &node, const std::string &prefix, const std::string &namePrefix, const double matrix[4], const double translate[2], const double mul[4], const double add[4], bool masked, std::vector<AptResolved> &out) const
 {
 	for (const auto &[depth, obj] : node.display)
 	{
@@ -462,9 +467,11 @@ void AptPlayer::emit(const Node &node, const std::string &prefix, const std::str
 		}
 		resolved.translate[0] = static_cast<Real>(t[0]);
 		resolved.translate[1] = static_cast<Real>(t[1]);
+		const bool isMasked = masked || obj->clipDepth > 0;
+		resolved.clipDepth = isMasked ? std::max(1, obj->clipDepth) : 0;
 		out.push_back(resolved);
 		if (obj->node)
-			emit(*obj->node, resolved.depthPath + "/", resolved.instancePath + "/", m, t, cmul, cadd, out);
+			emit(*obj->node, resolved.depthPath + "/", resolved.instancePath + "/", m, t, cmul, cadd, isMasked, out);
 	}
 }
 
@@ -488,7 +495,7 @@ std::vector<AptResolved> AptPlayer::snapshot(const std::vector<Obj *> &chain) co
 	}
 	const Node &node = chain.empty() ? *m_root : *chain.back()->node;
 	std::vector<AptResolved> out;
-	emit(node, std::string{}, std::string{}, matrix, translate, mul, add, out);
+	emit(node, std::string{}, std::string{}, matrix, translate, mul, add, false, out);
 	return out;
 }
 
