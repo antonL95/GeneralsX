@@ -75,7 +75,7 @@ void probeAndRestoreFog(const RetailTestCommands::Context& ctx)
 	const Bool fogBefore = ThePartitionManager->isLogicFogEnabled();
 
 	CellShroudStatus afterFogOn = current;
-	if (ctx.frame == 256)
+	if (ctx.frame == 256 || (ctx.argument && std::strcmp(ctx.argument, "restore") == 0))
 	{
 		if (ScriptAction* action = actionNamed("SET_LOGIC_FOG_STATE"))
 		{

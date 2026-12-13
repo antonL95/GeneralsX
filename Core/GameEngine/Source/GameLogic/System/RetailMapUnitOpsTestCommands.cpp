@@ -116,7 +116,7 @@ void threatProbe(const RetailTestCommands::Context& ctx)
 		enemy->setRetailThreatRank(team->getTemplateInfo()->m_unitsInfo[0].experienceLevel);
 		deleteInstance(team);
 	}
-	const Real radius = ctx.frame == 242 ? 30.0f : 1.0f;
+	const Real radius = (ctx.frame == 242 || ctx.frame == 20) ? 30.0f : 1.0f;
 	const Bool match = unitThreatCondition("MapScriptThreatAnchor", 2, 24.0f, radius);
 	const Bool reject = !unitThreatCondition("MapScriptThreatAnchor", 2, 40.0f, 30.0f) &&
 		!unitThreatCondition("MapScriptThreatMissing", 2, 0.0f, 30.0f);
@@ -162,7 +162,7 @@ void namedAttackPathProbe(const RetailTestCommands::Context& ctx)
 	{
 		auto* action = newInstance(ScriptAction)(static_cast<ScriptAction::ScriptActionType>(type));
 		action->getParameter(0)->friend_setString(unit->getName());
-		if (ctx.frame == 243)
+		if (ctx.frame == 243 || ctx.frame == 21)
 		{
 			action->getParameter(1)->friend_setString("MapScriptAttackPath");
 			TheScriptEngine->friend_executeAction(action, nullptr);
@@ -285,7 +285,7 @@ void teamAttackPathProbe(const RetailTestCommands::Context& ctx)
 			return point && first->getAI()->getCurrentStateID() == state && second->getAI()->getCurrentStateID() == state &&
 				hasWaypointGoal(first->getAI(), point) && hasWaypointGoal(second->getAI(), point);
 		};
-		if (ctx.frame == 243)
+		if (ctx.frame == 243 || ctx.frame == 21)
 		{
 			action->getParameter(2)->friend_setInt(0);
 			action->getParameter(3)->friend_setInt(0);
@@ -294,7 +294,7 @@ void teamAttackPathProbe(const RetailTestCommands::Context& ctx)
 		ordered = follows(AI_ATTACKFOLLOW_WAYPOINT_PATH_AS_INDIVIDUALS);
 		action->getParameter(2)->friend_setInt(1);
 		action->getParameter(3)->friend_setInt(0);
-		if (ctx.frame == 245)
+		if (ctx.frame == 245 || ctx.frame == 23)
 		{
 			TheScriptEngine->friend_executeAction(action, team);
 			modes = follows(AI_ATTACKFOLLOW_WAYPOINT_PATH_AS_TEAM);
@@ -352,7 +352,7 @@ Bool killedTypeCondition(const char* player, Int count, const char* typeName)
 
 void killCountProbe(const RetailTestCommands::Context& ctx)
 {
-	const Int firstCount = ctx.frame == 243 ? 1 : 2;
+	const Int firstCount = (ctx.frame == 243 || ctx.frame == 21) ? 1 : 2;
 	const char* first = "MapScriptScoreTarget";
 	const char* second = "MapScriptScoreBuilding";
 	const char* list = "MapScriptScoreTypes";
@@ -604,7 +604,7 @@ End
 )", INI_LOAD_OVERWRITE, "ExperienceLevel", ExperienceLevelStore::parseDefinition);
 	auto* from = source->getExperienceTracker();
 	auto* to = receiver->getExperienceTracker();
-	const Bool first = ctx.frame == 242;
+	const Bool first = ctx.frame == 242 || ctx.frame == 20;
 	if (first)
 	{
 		source->setName("MapScriptAbsoluteXPSource");
@@ -649,7 +649,7 @@ void experienceCapProbe(const RetailTestCommands::Context& ctx)
 	Object* receiver = ctx.findTarget();
 	if (!source || !receiver)
 		return;
-	const Bool first = ctx.frame == 243;
+	const Bool first = ctx.frame == 243 || ctx.frame == 21;
 	auto* recipient = receiver->getExperienceTracker();
 	if (first)
 	{
@@ -783,7 +783,7 @@ void teamTeleportProbe(const RetailTestCommands::Context& ctx)
 		action->getParameter(1)->friend_setString(waypoint);
 		TheScriptEngine->friend_executeAction(action, team);
 		missing = missing && at(first, firstOrigin) && at(second, secondOrigin);
-		if (ctx.frame == 242)
+		if (ctx.frame == 242 || ctx.frame == 20)
 		{
 			action->getParameter(0)->friend_setString("<This Team>");
 			TheScriptEngine->friend_executeAction(action, team);
@@ -806,7 +806,7 @@ void teamGarrisonProbe(const RetailTestCommands::Context& ctx)
 	if (!first || !second || !firstBuilding || !secondBuilding)
 		return;
 	Bool missing = TRUE;
-	if (ctx.frame == 242)
+	if (ctx.frame == 242 || ctx.frame == 20)
 	{
 		const Int type = ScriptEngine::findRotwkActionByRetailIndex(573);
 		const Template* definition = type >= 0 ? TheScriptEngine->getActionTemplate(type) : nullptr;
@@ -847,7 +847,7 @@ void teamGuardProbe(const RetailTestCommands::Context& ctx)
 		return;
 	AIUpdateInterface* ai = unit->getAI();
 	Bool missing = TRUE;
-	if (ctx.frame == 242)
+	if (ctx.frame == 242 || ctx.frame == 20)
 	{
 		const Int type = ScriptEngine::findRotwkActionByRetailIndex(399);
 		const Template* definition = type >= 0 ? TheScriptEngine->getActionTemplate(type) : nullptr;
