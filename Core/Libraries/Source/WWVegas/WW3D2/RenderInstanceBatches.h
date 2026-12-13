@@ -18,6 +18,7 @@ struct InstanceDraw
 	std::span<const std::uint8_t> vertexUniforms, pixelUniforms;
 	std::span<const float> vertexInstance, pixelInstance;
 	std::optional<std::uint32_t> palette;
+	std::uint64_t uniformStamp = 0;
 	bool ordered = false;
 };
 
@@ -54,6 +55,7 @@ private:
 		std::vector<std::uint8_t> vertexUniforms, pixelUniforms;
 		std::vector<float> vertexRecords, pixelRecords;
 		std::size_t vertexSize, pixelSize;
+		std::uint64_t uniformStamp = 0;
 		bool skinned;
 		std::uint32_t members = 0;
 	};

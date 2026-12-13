@@ -153,12 +153,14 @@ private:
 		RetailFX::FixedMeshRecipe constants;
 		Render::MeshRunState state;
 		const Render::StaticMesh *mesh;
+		std::uint64_t uniformStamp = 0;
 		bool ordered;
 	};
 
 	struct MemberEffectRecipe
 	{
 		RetailFX::RetailMeshRecipe recipe;
+		std::uint64_t uniformStamp = 0;
 		bool usable = false;
 	};
 
@@ -169,6 +171,7 @@ private:
 		std::array<RetailFX::Register, 4> view{};
 		std::array<RetailFX::Register, 4> projection{};
 		std::array<RetailFX::Register, 4> inverseView{};
+		std::uint64_t stamp = 0;
 		bool valid = false;
 	};
 
@@ -230,6 +233,7 @@ private:
 	std::vector<std::uint64_t> MemberFixedKey;
 	Render::BlockIds FixedViews;
 	Render::FirstSeenTable<std::vector<std::uint64_t>, FixedInstanceRecipe, Render::WordHash> MemberFixedRecipes;
+	std::uint64_t NextUniformStamp = 0;
 	unsigned MemberEffectDraws = 0, MemberEffectFallbacks = 0, MemberFixedDraws = 0;
 	Render::MeshRuns Runs;
 	Render::StaticMeshes SkinMeshes{Device};

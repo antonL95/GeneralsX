@@ -32,11 +32,12 @@ bool RetailMeshRecipe::Stage::Pack(const MeshEffectParams &member, std::vector<f
 	static thread_local Registers registers;
 	if (!program.Pack(member, registers))
 		return false;
-	record.clear();
+	record.resize(slots.size() * 4);
+	auto out = record.begin();
 	for (unsigned reg : slots)
 	{
 		const auto &value = registers.floats[reg];
-		record.insert(record.end(), value.begin(), value.end());
+		out = std::copy(value.begin(), value.end(), out);
 	}
 	return true;
 }

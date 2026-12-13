@@ -60,6 +60,7 @@ InstanceBatches::Batch &InstanceBatches::Add_Batch(const InstanceDraw &draw, std
 	batch.pixelRecords.clear();
 	batch.vertexSize = vertexFloats;
 	batch.pixelSize = pixelFloats;
+	batch.uniformStamp = draw.uniformStamp;
 	batch.skinned = draw.palette.has_value();
 	batch.members = 0;
 	return batch;
@@ -100,8 +101,9 @@ std::optional<InstanceRecords> InstanceBatches::Open_Record(const InstanceDraw &
 		return batch.firstIndex == draw.firstIndex && batch.indexCount == draw.indexCount &&
 			batch.skinned == draw.palette.has_value() && batch.vertexSize == vertexFloats &&
 			batch.pixelSize == pixelFloats && Same_Mesh_Run_State(batch.state, draw.state) &&
-			std::ranges::equal(batch.vertexUniforms, draw.vertexUniforms) &&
-			std::ranges::equal(batch.pixelUniforms, draw.pixelUniforms);
+			((draw.uniformStamp != 0 && batch.uniformStamp == draw.uniformStamp) ||
+				(std::ranges::equal(batch.vertexUniforms, draw.vertexUniforms) &&
+					std::ranges::equal(batch.pixelUniforms, draw.pixelUniforms)));
 	});
 	Batch *batch;
 	if (match == open.indices.end())

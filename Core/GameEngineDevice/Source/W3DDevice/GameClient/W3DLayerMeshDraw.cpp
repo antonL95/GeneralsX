@@ -1559,6 +1559,7 @@ bool W3DLayerMeshDraw::View_Cache_Current()
 	ViewRegisters.view = RetailFX::matrixRegisters(viewMatrix);
 	ViewRegisters.projection = RetailFX::matrixRegisters(projectionMatrix);
 	ViewRegisters.inverseView = RetailFX::matrixRegisters(inverseView);
+	++ViewRegisters.stamp;
 	ViewRegisters.valid = true;
 	return true;
 }
@@ -1572,13 +1573,11 @@ bool W3DLayerMeshDraw::Pack_Effect_Member(const Render::StaticMesh &mesh, const 
 	for (const void *identity : {static_cast<const void *>(&mesh), static_cast<const void *>(&group),
 		static_cast<const void *>(params.material)})
 		key.push_back(reinterpret_cast<std::uintptr_t>(identity));
+	key.push_back(ViewRegisters.stamp);
 	const auto add = [&](const auto &values) {
 		for (float value : values)
 			key.push_back(std::bit_cast<std::uint32_t>(value));
 	};
-	for (const auto *matrix : {&params.view, &params.inverseView, &params.projection})
-		for (const auto &row : *matrix)
-			add(row);
 	add(params.shroud);
 	add(params.cloud);
 	add(params.diffuseColor);
@@ -1597,8 +1596,9 @@ bool W3DLayerMeshDraw::Pack_Effect_Member(const Render::StaticMesh &mesh, const 
 		const RetailFX::RecipeStage pixelStage{draw.pixel, shader.pixelPlan, shader.pixelLayout, shader.pixelSlots};
 		entry = &MemberEffectRecipes.Recycle(key);
 		entry->state.usable = entry->state.recipe.Rebuild(vertexStage, pixelStage, shader.fixed, params);
+		entry->state.uniformStamp = entry->state.usable ? ++NextUniformStamp : 0;
 	}
-	const auto &[recipe, usable] = entry->state;
+	const auto &[recipe, uniformStamp, usable] = entry->state;
 	if (!usable || !recipe.Pack(params, InstanceScratch))
 	{
 		++MemberEffectFallbacks;
@@ -1607,6 +1607,7 @@ bool W3DLayerMeshDraw::Pack_Effect_Member(const Render::StaticMesh &mesh, const 
 	++MemberEffectDraws;
 	instance.vertexUniforms = recipe.Vertex_Uniforms();
 	instance.pixelUniforms = recipe.Pixel_Uniforms();
+	instance.uniformStamp = uniformStamp;
 	return true;
 }
 
@@ -1707,11 +1708,11 @@ bool W3DLayerMeshDraw::Effect_Mesh_Draw(const RetailFX::LayerMeshDraw &draw)
 	static thread_local RetailFX::Registers vertexScratch, pixelScratch;
 	RetailFX::Registers &vertexRegisters = vertexScratch;
 	RetailFX::Registers &pixelRegisters = pixelScratch;
-	const RetailFX::ClearedRegisters clearVertex(vertexRegisters, recipe->vertexPlan.registerExtent);
-	const RetailFX::ClearedRegisters clearPixel(pixelRegisters, recipe->pixelPlan.registerExtent);
 	auto &vertexUniforms = UniformScratch[0];
 	auto &pixelUniforms = UniformScratch[1];
 	const auto packFull = [&] {
+		const RetailFX::ClearedRegisters clearVertex(vertexRegisters, recipe->vertexPlan.registerExtent);
+		const RetailFX::ClearedRegisters clearPixel(pixelRegisters, recipe->pixelPlan.registerExtent);
 		if (!RetailFX::fillRegisters(draw.vertex, recipe->vertexPlan, params, vertexRegisters) ||
 			!RetailFX::fillRegisters(draw.pixel, recipe->pixelPlan, params, pixelRegisters))
 			return false;
@@ -2259,6 +2260,7 @@ bool W3DLayerMeshDraw::Draw_Fixed_Instance(const DX8MeshDraw &draw, unsigned ind
 			RetailShader::uniformLayout(*pixelInterface), instanced.registers);
 		entry->state.state = state;
 		entry->state.mesh = mesh;
+		entry->state.uniformStamp = ++NextUniformStamp;
 		entry->state.ordered = !desc.depthStencil.depthWrite || desc.depthStencil.stencilTest || desc.blend[0].enabled;
 	}
 	else
@@ -2284,6 +2286,7 @@ bool W3DLayerMeshDraw::Draw_Fixed_Instance(const DX8MeshDraw &draw, unsigned ind
 	instance.palette = palette;
 	instance.vertexUniforms = recipe.constants.Vertex_Uniforms();
 	instance.pixelUniforms = recipe.constants.Pixel_Uniforms();
+	instance.uniformStamp = recipe.uniformStamp;
 	instance.ordered = recipe.ordered;
 	++MemberFixedDraws;
 	if (draw.sortedInstance)
