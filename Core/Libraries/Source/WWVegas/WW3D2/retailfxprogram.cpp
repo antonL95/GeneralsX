@@ -4,6 +4,7 @@
 #include <algorithm>
 #include <bit>
 #include <cmath>
+#include <cstring>
 
 namespace RetailFX
 {
@@ -915,6 +916,8 @@ bool RegisterRecipe::Reset(const Program &source, const ParamPlan &plan, const M
 	program = &source;
 	registerExtent = plan.registerExtent;
 	inputExtent = plan.inputExtent;
+	dynamicInputExtent = 0;
+	readsBank4 = false;
 	memberInstructions = 0;
 	base = {};
 	inputs = {};
@@ -996,6 +999,15 @@ bool RegisterRecipe::Reset(const Program &source, const ParamPlan &plan, const M
 		}
 		if (dynamic)
 		{
+			for (unsigned j = 0; j < inputCount(ins.operation); ++j)
+			{
+				const auto [bank, offset] = ins.inputs[j];
+				const unsigned end = offset + (j == 0 && ins.scalar ? 1 : ins.components);
+				if (bank == 2)
+					dynamicInputExtent = std::max(dynamicInputExtent, (end + 3) / 4);
+				else if (bank == 4)
+					readsBank4 = true;
+			}
 			instructions.push_back({&ins, std::nullopt});
 			++memberInstructions;
 		}
@@ -1073,6 +1085,72 @@ bool RegisterRecipe::Pack(const MeshEffectParams &member, Registers &registers) 
 				return false;
 			storeInstruction(ins, result, registers, temps);
 		}
+	}
+	return true;
+}
+
+bool RegisterRecipe::PackSlots(const MeshEffectParams &member, std::span<const unsigned> slots,
+	std::vector<float> &record) const
+{
+	if (slots.empty())
+	{
+		record.clear();
+		return true;
+	}
+	struct PackScratch
+	{
+		Registers registers;
+		Registers memberValues;
+		std::array<float, 1024> temps;
+	};
+	static thread_local PackScratch scratch;
+	const auto apply = [&](const std::vector<BindingEntry> &bindings, Registers &target) {
+		for (const auto &entry : bindings)
+			applyBinding(*entry.binding, [&](const Binding &binding, std::span<Register> values, std::span<int>) {
+				writeParameter(entry.parameter, binding, member, values);
+			}, target);
+	};
+	if (instructions.empty())
+	{
+		for (const unsigned reg : slots)
+			scratch.registers.floats[reg] = base.floats[reg];
+		apply(memberBindings, scratch.registers);
+	}
+	else
+	{
+		if (readsBank4)
+			std::copy_n(base.floats.begin(), registerExtent, scratch.registers.floats.begin());
+		else
+			for (const unsigned reg : slots)
+				scratch.registers.floats[reg] = base.floats[reg];
+		apply(memberBindings, scratch.registers);
+		if (dynamicInputExtent > 0)
+			std::copy_n(inputs.floats.begin(), dynamicInputExtent, scratch.memberValues.floats.begin());
+		apply(memberInputs, scratch.memberValues);
+		const std::size_t tempCount = std::min<std::size_t>(program->tempWords, scratch.temps.size());
+		if (tempCount > 0)
+			std::fill_n(scratch.temps.begin(), tempCount, 0.0f);
+		for (const auto &entry : instructions)
+		{
+			const auto &ins = *entry.instruction;
+			if (entry.shared)
+				storeInstruction(ins, *entry.shared, scratch.registers, scratch.temps);
+			else
+			{
+				Register result;
+				if (!evaluateInstruction(*program, ins, scratch.memberValues, scratch.registers, scratch.temps, result))
+					return false;
+				storeInstruction(ins, result, scratch.registers, scratch.temps);
+			}
+		}
+	}
+	record.resize(slots.size() * 4);
+	float *out = record.data();
+	for (const unsigned reg : slots)
+	{
+		const auto &value = scratch.registers.floats[reg];
+		std::memcpy(out, value.data(), sizeof(value));
+		out += 4;
 	}
 	return true;
 }

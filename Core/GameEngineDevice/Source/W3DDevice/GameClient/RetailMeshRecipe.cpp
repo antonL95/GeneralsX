@@ -29,17 +29,7 @@ bool RetailMeshRecipe::Stage::Rebuild(const RecipeStage &stage, const RetailShad
 
 bool RetailMeshRecipe::Stage::Pack(const MeshEffectParams &member, std::vector<float> &record) const
 {
-	static thread_local Registers registers;
-	if (!program.Pack(member, registers))
-		return false;
-	record.resize(slots.size() * 4);
-	auto out = record.begin();
-	for (unsigned reg : slots)
-	{
-		const auto &value = registers.floats[reg];
-		out = std::copy(value.begin(), value.end(), out);
-	}
-	return true;
+	return program.PackSlots(member, slots, record);
 }
 
 std::optional<RetailMeshRecipe> RetailMeshRecipe::Build(const RecipeStage &vertexStage, const RecipeStage &pixelStage,

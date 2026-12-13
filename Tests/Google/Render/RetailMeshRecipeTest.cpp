@@ -54,6 +54,12 @@ TEST(RetailMeshRecipe, RecordEqualsTheFullEffectPath)
 		ASSERT_TRUE(fillRegisters(program, plan, member, full));
 		ASSERT_TRUE(recipe->Pack(member, packed));
 		EXPECT_EQ(std::memcmp(&full, &packed, sizeof(full)), 0) << i;
+		const unsigned slots[] = {0, 4, 6, 11};
+		std::vector<float> slotRecord;
+		ASSERT_TRUE(recipe->PackSlots(member, slots, slotRecord));
+		ASSERT_EQ(slotRecord.size(), 16u);
+		for (std::size_t s = 0; s < 4; ++s)
+			EXPECT_EQ(std::memcmp(&full.floats[slots[s]], &slotRecord[s * 4], sizeof(Register)), 0) << i << ":" << s;
 	}
 }
 
