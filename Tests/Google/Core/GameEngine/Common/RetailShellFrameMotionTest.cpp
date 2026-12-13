@@ -253,3 +253,29 @@ TEST_F(RetailShellFrameMotionTest, CornerPiecesAnchorToTheWindowEdgesInsteadOfTi
 	EXPECT_FLOAT_EQ(RetailShellFrameMotion::sideOriginX(fourByThree, -1, 1024), fourByThree.centerX);
 	EXPECT_FLOAT_EQ(RetailShellFrameMotion::sideOriginX(fourByThree, 1, 1024), fourByThree.centerX);
 }
+
+TEST_F(RetailShellFrameMotionTest, AnchorRunsKeepTheMovieDepthOrder)
+{
+	const auto placed = [](const char *depthPath, Real x) {
+		AptResolved p;
+		p.depthPath = depthPath;
+		p.translate[0] = x;
+		return p;
+	};
+	const std::vector<AptResolved> list = {
+		placed("1/1", 128.0f), placed("1/3", 896.0f), placed("1/5", 511.0f), placed("1/8", 511.0f),
+		placed("1/9", 128.0f), placed("2/1", 511.0f),
+	};
+	const auto runs = RetailShellFrameMotion::anchorRuns(list, [](const AptResolved &p) -> std::optional<RetailShellAnchor> {
+		if (p.depthPath == "2/1")
+			return std::nullopt;
+		const Int side = RetailShellFrameMotion::sideOf(p.translate[0]);
+		return side < 0 ? RetailShellAnchor::Left : (side > 0 ? RetailShellAnchor::Right : RetailShellAnchor::Tiled);
+	});
+	ASSERT_EQ(runs.size(), 4u);
+	EXPECT_EQ(runs[0].anchor, RetailShellAnchor::Left);
+	EXPECT_EQ(runs[1].anchor, RetailShellAnchor::Right);
+	EXPECT_EQ(runs[2].anchor, RetailShellAnchor::Tiled);
+	EXPECT_EQ(runs[2].depthPaths, (std::vector<std::string>{"1/5", "1/8"}));
+	EXPECT_EQ(runs[3].anchor, RetailShellAnchor::Left);
+}

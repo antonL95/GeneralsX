@@ -5,6 +5,7 @@
 
 #include <functional>
 #include <memory>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -31,12 +32,28 @@ struct RetailShellTileLayout
 	Int lastTile = 0;
 };
 
+enum class RetailShellAnchor
+{
+	Tiled,
+	Left,
+	Right,
+	Once,
+};
+
+struct RetailShellRun
+{
+	RetailShellAnchor anchor;
+	std::vector<std::string> depthPaths;
+};
+
 class RetailShellFrameMotion
 {
 public:
 	static RetailShellTileLayout computeLayout(Int width, Int height);
 	static Int sideOf(Real stageX);
 	static Real sideOriginX(const RetailShellTileLayout &layout, Int side, Int width);
+	static std::vector<RetailShellRun> anchorRuns(const std::vector<AptResolved> &placements,
+		const std::function<std::optional<RetailShellAnchor>(const AptResolved &)> &anchorOf);
 	static std::string_view screenName(RetailShellScreen screen);
 	static std::string_view movieName(RetailShellScreen screen);
 	static bool isTitlePlacement(std::string_view instancePath);

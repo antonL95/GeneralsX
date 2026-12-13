@@ -52,6 +52,22 @@ Real RetailShellFrameMotion::sideOriginX(const RetailShellTileLayout &layout, In
 	return side < 0 ? 0.0f : static_cast<Real>(width) - layout.tileWidth;
 }
 
+std::vector<RetailShellRun> RetailShellFrameMotion::anchorRuns(const std::vector<AptResolved> &placements,
+	const std::function<std::optional<RetailShellAnchor>(const AptResolved &)> &anchorOf)
+{
+	std::vector<RetailShellRun> runs;
+	for (const AptResolved &placement : placements)
+	{
+		const std::optional<RetailShellAnchor> anchor = anchorOf(placement);
+		if (!anchor)
+			continue;
+		if (runs.empty() || runs.back().anchor != *anchor)
+			runs.push_back({*anchor, {}});
+		runs.back().depthPaths.push_back(placement.depthPath);
+	}
+	return runs;
+}
+
 std::string_view RetailShellFrameMotion::screenName(RetailShellScreen screen)
 {
 	switch (screen)

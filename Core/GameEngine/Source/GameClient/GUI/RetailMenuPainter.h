@@ -43,6 +43,8 @@ namespace RetailMenuPainter
 	public:
 		explicit Painter(const AptScene &scene) : sx(scene.xScale()), sy(scene.yScale()),
 			m_text(TheDisplayStringManager->newDisplayString()) {}
+		Painter(Real xScale, Real yScale) : sx(xScale), sy(yScale),
+			m_text(TheDisplayStringManager->newDisplayString()) {}
 		~Painter() { TheDisplayStringManager->freeDisplayString(m_text); }
 
 		const Real sx, sy;
@@ -62,7 +64,8 @@ namespace RetailMenuPainter
 		}
 
 		void text(UnicodeString value, const Box &box, Real size, Color color = white,
-			const char *fontName = "Albertus MT", Bool centered = TRUE, Bool wrap = FALSE) const
+			const char *fontName = "Albertus MT", Bool centered = TRUE, Bool wrap = FALSE,
+			Color shadow = GameMakeColor(0, 0, 0, 230)) const
 		{
 			if (value.isEmpty() || !box.valid())
 				return;
@@ -84,7 +87,7 @@ namespace RetailMenuPainter
 			const Int y = Int(box.top * sy) + (wrap ? 0 : std::max(0, (Int((box.bottom - box.top) * sy) - height) / 2));
 			IRegion2D clip{{left, Int(box.top * sy)}, {left + maxWidth, Int(box.bottom * sy)}};
 			m_text->setClipRegion(&clip);
-			m_text->draw(x, y, color, GameMakeColor(0, 0, 0, 230));
+			m_text->draw(x, y, color, shadow);
 		}
 
 		void label(UnicodeString value, const AptScene::Text &label, Color color) const

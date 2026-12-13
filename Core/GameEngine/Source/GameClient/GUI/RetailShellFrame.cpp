@@ -4,11 +4,8 @@
 
 #include "Common/AudioEventRTS.h"
 #include "Common/GameAudio.h"
-#include "GameClient/Display.h"
-#include "GameClient/DisplayString.h"
-#include "GameClient/DisplayStringManager.h"
-#include "GameClient/GameFont.h"
 #include "GameClient/UiClock.h"
+#include "RetailMenuPainter.h"
 
 #include <algorithm>
 #include <string>
@@ -92,33 +89,24 @@ void RetailShellFrame::loadTitleFor(RetailShellScreen screen)
 		m_motion.attachTitlePlayer(nullptr, key, key);
 		return;
 	}
-	scene->setContent("Title/Title_Text", [this](const AptResolved &placement, Real x, Real y, Real scale) {
-		if (m_pageTitle.isEmpty())
-			return;
+	const AptScene rest(scene->valid() ? titleMovieAsset(screen) : "Skirmish");
+	AptScene::Text field{};
+	rest.draw([](const std::string &path) { return RetailMenuPainter::childOf(path, "_root.Title.Title_Text"); },
+		[&](const std::string &, const AptScene::Text &label) {
+			if (label.value == "$PAGETITLE")
+				field = label;
+		});
+	const Coord2D anchor = rest.position("_root.Title.Title_Text", {0.0f, 0.0f});
+	scene->setContent("Title/Title_Text", [this, field, anchor](const AptResolved &placement, Real x, Real y, Real scale) {
 		const Real alpha = std::clamp(placement.mul[3], 0.0f, 1.0f);
-		if (alpha <= 0.01f)
+		if (alpha <= 0.0f || !field.box.valid())
 			return;
-		GameFont *font = TheFontLibrary->getFontPixels("Omnia LT Std", std::max(1, Int(30.0f * scale + 0.5f)), FALSE);
-		if (!font)
-			font = TheFontLibrary->getFontPixels("Albertus MT", std::max(1, Int(30.0f * scale + 0.5f)), FALSE);
-		if (!font)
-			return;
-		DisplayString *ds = TheDisplayStringManager->newDisplayString();
-		if (!ds)
-			return;
-		ds->setFont(font);
-		ds->setText(m_pageTitle);
-		Int textW = 0, textH = 0;
-		ds->getSize(&textW, &textH);
-		const Real centerX = x + placement.translate[0] * scale;
-		const Real topY = y + (placement.translate[1] + 18.0f) * scale;
-		const Real boxH = 60.0f * scale;
-		const Int drawX = Int(centerX - textW * 0.5f + 0.5f);
-		const Int drawY = Int(topY + std::max(0.0f, (boxH - textH) * 0.5f) + 0.5f);
-		const Int a = static_cast<Int>(alpha * 255.0f + 0.5f);
-		const Int shadowA = static_cast<Int>(alpha * 230.0f + 0.5f);
-		ds->draw(drawX, drawY, GameMakeColor(179, 203, 213, a), GameMakeColor(0, 0, 0, shadowA));
-		TheDisplayStringManager->freeDisplayString(ds);
+		const Real dx = x / scale + placement.translate[0] - anchor.x;
+		const Real dy = y / scale + placement.translate[1] - anchor.y;
+		const AptScene::Box box{field.box.left + dx, field.box.top + dy, field.box.right + dx, field.box.bottom + dy};
+		const RetailMenuPainter::Painter painter(scale, scale);
+		painter.text(m_pageTitle, box, field.size, GameMakeColor(179, 203, 213, Int(alpha * 255.0f + 0.5f)),
+			field.font.c_str(), field.alignment == 2, FALSE, GameMakeColor(0, 0, 0, Int(alpha * 230.0f + 0.5f)));
 	});
 	m_titleScene = std::move(scene);
 	m_titleLoadedFor = screen;
@@ -200,47 +188,47 @@ void RetailShellFrame::advance(UnsignedInt elapsedMs)
 void RetailShellFrame::draw(Int width, Int height) const
 {
 	const RetailShellTileLayout layout = RetailShellFrameMotion::computeLayout(width, height);
-	const auto drawSides = [&](const AptScene &scene, const AptPlayer &player, Real y, bool (*belongs)(const AptResolved &)) {
-		for (Int side : {-1, 1})
-			scene.drawPlayer(player, RetailShellFrameMotion::sideOriginX(layout, side, width), y, layout.scale, layout.scale, 1.0f,
-				[belongs, side](const AptResolved &p) -> Bool {
-					return belongs(p) && RetailShellFrameMotion::sideOf(p.translate[0]) == side;
-				});
+	const auto sideAnchor = [](const AptResolved &p) {
+		const Int side = RetailShellFrameMotion::sideOf(p.translate[0]);
+		return side < 0 ? RetailShellAnchor::Left : (side > 0 ? RetailShellAnchor::Right : RetailShellAnchor::Tiled);
 	};
-	const auto titleBand = [](const AptResolved &p) -> bool {
-		return RetailShellFrameMotion::isTitleBandPlacement(p.instancePath, p.depthPath);
-	};
-	const auto bottom = [](const AptResolved &p) -> bool {
-		return RetailShellFrameMotion::isBottomPlacement(p.instancePath);
+	const auto drawRuns = [&](const AptScene &scene, const AptPlayer &player, Real y,
+		const std::function<std::optional<RetailShellAnchor>(const AptResolved &)> &anchorOf) {
+		for (const RetailShellRun &run : RetailShellFrameMotion::anchorRuns(player.displayList(), anchorOf))
+		{
+			const auto inRun = [&run](const AptResolved &p) -> Bool {
+				return std::find(run.depthPaths.begin(), run.depthPaths.end(), p.depthPath) != run.depthPaths.end();
+			};
+			const auto drawAt = [&](Real x) {
+				scene.drawPlayer(player, x, y, layout.scale, layout.scale, 1.0f, inRun);
+			};
+			if (run.anchor == RetailShellAnchor::Tiled)
+			{
+				for (Int tile = layout.firstTile; tile <= layout.lastTile; ++tile)
+					drawAt(layout.centerX + tile * layout.tileWidth);
+			}
+			else if (run.anchor == RetailShellAnchor::Once)
+				drawAt(layout.centerX);
+			else
+				drawAt(RetailShellFrameMotion::sideOriginX(layout, run.anchor == RetailShellAnchor::Left ? -1 : 1, width));
+		}
 	};
 	if (m_titleScene && m_motion.titlePlayer())
 	{
-		for (Int tile = layout.firstTile; tile <= layout.lastTile; ++tile)
-		{
-			if (tile == 0)
-				continue;
-			m_titleScene->drawPlayer(*m_motion.titlePlayer(), layout.centerX + tile * layout.tileWidth, layout.topY, layout.scale, layout.scale, 1.0f,
-				[titleBand](const AptResolved &p) -> Bool {
-					return titleBand(p) && RetailShellFrameMotion::sideOf(p.translate[0]) == 0;
-				});
-		}
-		drawSides(*m_titleScene, *m_motion.titlePlayer(), layout.topY, titleBand);
-		m_titleScene->drawPlayer(*m_motion.titlePlayer(), layout.centerX, layout.topY, layout.scale, layout.scale, 1.0f,
-			[titleBand](const AptResolved &p) -> Bool {
-				return RetailShellFrameMotion::isTitlePlacement(p.instancePath) &&
-					!RetailShellFrameMotion::isTitleTextPath(p.instancePath) &&
-					!(titleBand(p) && RetailShellFrameMotion::sideOf(p.translate[0]) != 0);
-			});
+		drawRuns(*m_titleScene, *m_motion.titlePlayer(), layout.topY, [&](const AptResolved &p) -> std::optional<RetailShellAnchor> {
+			if (RetailShellFrameMotion::isTitleBandPlacement(p.instancePath, p.depthPath))
+				return sideAnchor(p);
+			if (RetailShellFrameMotion::isTitlePlacement(p.instancePath) && !RetailShellFrameMotion::isTitleTextPath(p.instancePath))
+				return RetailShellAnchor::Once;
+			return std::nullopt;
+		});
 	}
 	if (m_bottomScene && m_motion.bottomPlayer())
 	{
-		for (Int tile = layout.firstTile; tile <= layout.lastTile; ++tile)
-		{
-			m_bottomScene->drawPlayer(*m_motion.bottomPlayer(), layout.centerX + tile * layout.tileWidth, layout.bottomY, layout.scale, layout.scale, 1.0f,
-				[bottom](const AptResolved &p) -> Bool {
-					return bottom(p) && RetailShellFrameMotion::sideOf(p.translate[0]) == 0;
-				});
-		}
-		drawSides(*m_bottomScene, *m_motion.bottomPlayer(), layout.bottomY, bottom);
+		drawRuns(*m_bottomScene, *m_motion.bottomPlayer(), layout.bottomY, [&](const AptResolved &p) -> std::optional<RetailShellAnchor> {
+			if (RetailShellFrameMotion::isBottomPlacement(p.instancePath))
+				return sideAnchor(p);
+			return std::nullopt;
+		});
 	}
 }
