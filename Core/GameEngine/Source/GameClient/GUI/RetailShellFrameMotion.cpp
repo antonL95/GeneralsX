@@ -40,6 +40,18 @@ RetailShellTileLayout RetailShellFrameMotion::computeLayout(Int width, Int heigh
 	return layout;
 }
 
+Int RetailShellFrameMotion::sideOf(Real stageX)
+{
+	if (stageX < kStageWidth * 0.25f)
+		return -1;
+	return stageX > kStageWidth * 0.75f ? 1 : 0;
+}
+
+Real RetailShellFrameMotion::sideOriginX(const RetailShellTileLayout &layout, Int side, Int width)
+{
+	return side < 0 ? 0.0f : static_cast<Real>(width) - layout.tileWidth;
+}
+
 std::string_view RetailShellFrameMotion::screenName(RetailShellScreen screen)
 {
 	switch (screen)

@@ -35,6 +35,8 @@ class RetailShellFrameMotion
 {
 public:
 	static RetailShellTileLayout computeLayout(Int width, Int height);
+	static Int sideOf(Real stageX);
+	static Real sideOriginX(const RetailShellTileLayout &layout, Int side, Int width);
 	static std::string_view screenName(RetailShellScreen screen);
 	static std::string_view movieName(RetailShellScreen screen);
 	static bool isTitlePlacement(std::string_view instancePath);

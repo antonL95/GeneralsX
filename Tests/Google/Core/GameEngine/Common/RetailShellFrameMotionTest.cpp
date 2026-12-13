@@ -238,3 +238,18 @@ TEST_F(RetailShellFrameMotionTest, ReturningToTheClosingScreenReopensItAtOnce)
 	EXPECT_EQ(motion.request(RetailShellScreen::Options), RetailShellScreen::None);
 	EXPECT_EQ(motion.request(RetailShellScreen::MainMenu), RetailShellScreen::MainMenu);
 }
+
+TEST_F(RetailShellFrameMotionTest, CornerPiecesAnchorToTheWindowEdgesInsteadOfTiling)
+{
+	EXPECT_EQ(RetailShellFrameMotion::sideOf(128.0f), -1);
+	EXPECT_EQ(RetailShellFrameMotion::sideOf(511.7f), 0);
+	EXPECT_EQ(RetailShellFrameMotion::sideOf(896.0f), 1);
+
+	const auto ultrawide = RetailShellFrameMotion::computeLayout(3440, 1440);
+	EXPECT_FLOAT_EQ(RetailShellFrameMotion::sideOriginX(ultrawide, -1, 3440), 0.0f);
+	EXPECT_NEAR(RetailShellFrameMotion::sideOriginX(ultrawide, 1, 3440), 1520.0f, 0.1f);
+
+	const auto fourByThree = RetailShellFrameMotion::computeLayout(1024, 768);
+	EXPECT_FLOAT_EQ(RetailShellFrameMotion::sideOriginX(fourByThree, -1, 1024), fourByThree.centerX);
+	EXPECT_FLOAT_EQ(RetailShellFrameMotion::sideOriginX(fourByThree, 1, 1024), fourByThree.centerX);
+}

@@ -200,33 +200,47 @@ void RetailShellFrame::advance(UnsignedInt elapsedMs)
 void RetailShellFrame::draw(Int width, Int height) const
 {
 	const RetailShellTileLayout layout = RetailShellFrameMotion::computeLayout(width, height);
+	const auto drawSides = [&](const AptScene &scene, const AptPlayer &player, Real y, bool (*belongs)(const AptResolved &)) {
+		for (Int side : {-1, 1})
+			scene.drawPlayer(player, RetailShellFrameMotion::sideOriginX(layout, side, width), y, layout.scale, layout.scale, 1.0f,
+				[belongs, side](const AptResolved &p) -> Bool {
+					return belongs(p) && RetailShellFrameMotion::sideOf(p.translate[0]) == side;
+				});
+	};
+	const auto titleBand = [](const AptResolved &p) -> bool {
+		return RetailShellFrameMotion::isTitleBandPlacement(p.instancePath, p.depthPath);
+	};
+	const auto bottom = [](const AptResolved &p) -> bool {
+		return RetailShellFrameMotion::isBottomPlacement(p.instancePath);
+	};
 	if (m_titleScene && m_motion.titlePlayer())
 	{
 		for (Int tile = layout.firstTile; tile <= layout.lastTile; ++tile)
 		{
 			if (tile == 0)
 				continue;
-			const Real tileX = layout.centerX + tile * layout.tileWidth;
-			m_titleScene->drawPlayer(*m_motion.titlePlayer(), tileX, layout.topY, layout.scale, layout.scale, 1.0f,
-				[](const AptResolved &p) -> Bool {
-					return RetailShellFrameMotion::isTitleBandPlacement(p.instancePath, p.depthPath);
+			m_titleScene->drawPlayer(*m_motion.titlePlayer(), layout.centerX + tile * layout.tileWidth, layout.topY, layout.scale, layout.scale, 1.0f,
+				[titleBand](const AptResolved &p) -> Bool {
+					return titleBand(p) && RetailShellFrameMotion::sideOf(p.translate[0]) == 0;
 				});
 		}
+		drawSides(*m_titleScene, *m_motion.titlePlayer(), layout.topY, titleBand);
 		m_titleScene->drawPlayer(*m_motion.titlePlayer(), layout.centerX, layout.topY, layout.scale, layout.scale, 1.0f,
-			[](const AptResolved &p) -> Bool {
+			[titleBand](const AptResolved &p) -> Bool {
 				return RetailShellFrameMotion::isTitlePlacement(p.instancePath) &&
-					!RetailShellFrameMotion::isTitleTextPath(p.instancePath);
+					!RetailShellFrameMotion::isTitleTextPath(p.instancePath) &&
+					!(titleBand(p) && RetailShellFrameMotion::sideOf(p.translate[0]) != 0);
 			});
 	}
 	if (m_bottomScene && m_motion.bottomPlayer())
 	{
 		for (Int tile = layout.firstTile; tile <= layout.lastTile; ++tile)
 		{
-			const Real tileX = layout.centerX + tile * layout.tileWidth;
-			m_bottomScene->drawPlayer(*m_motion.bottomPlayer(), tileX, layout.bottomY, layout.scale, layout.scale, 1.0f,
-				[](const AptResolved &p) -> Bool {
-					return RetailShellFrameMotion::isBottomPlacement(p.instancePath);
+			m_bottomScene->drawPlayer(*m_motion.bottomPlayer(), layout.centerX + tile * layout.tileWidth, layout.bottomY, layout.scale, layout.scale, 1.0f,
+				[bottom](const AptResolved &p) -> Bool {
+					return bottom(p) && RetailShellFrameMotion::sideOf(p.translate[0]) == 0;
 				});
 		}
+		drawSides(*m_bottomScene, *m_motion.bottomPlayer(), layout.bottomY, bottom);
 	}
 }
