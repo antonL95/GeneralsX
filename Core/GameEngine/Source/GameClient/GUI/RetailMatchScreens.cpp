@@ -24,6 +24,7 @@
 #include "Common/PlayerTemplate.h"
 #include "Common/UserPreferences.h"
 #include "GameClient/AptScene.h"
+#include <chrono>
 #include "GameClient/CampaignManager.h"
 #include "GameClient/Display.h"
 #include "GameClient/DisplayString.h"
@@ -623,6 +624,14 @@ void reset()
 
 }
 
+namespace
+{
+	Bool underPath(std::string_view path, std::string_view prefix)
+	{
+		return path.starts_with(prefix) && (path.size() == prefix.size() || path[prefix.size()] == '/');
+	}
+}
+
 class RetailLoadingScreen::Data
 {
 public:
@@ -636,6 +645,9 @@ public:
 	};
 
 	AptScene scene{"LoadScreen", "#11"};
+	AptScene motion{"LoadScreen", AptScene::PlayerMovie{}};
+	std::unique_ptr<AptPlayer> player = motion.valid() ? motion.createPlayer() : nullptr;
+	mutable std::chrono::steady_clock::time_point advanced = std::chrono::steady_clock::now();
 	OwnedImage background = menuBackground();
 	OwnedImage landscape;
 	OwnedImage previewFile;
@@ -648,6 +660,12 @@ public:
 
 	explicit Data(GameInfo &game)
 	{
+		if (player)
+		{
+			player->play("", "_internetAdv");
+			player->play("Title", "_open");
+			player->step();
+		}
 		if (!scene.valid())
 			return;
 
@@ -744,7 +762,21 @@ public:
 		const Box previewBox = scene.bounds("_root.frames.@1.CurrentMap");
 		painter.background(background.get());
 
+		if (player)
+		{
+			const auto now = std::chrono::steady_clock::now();
+			const auto elapsed = std::chrono::duration_cast<std::chrono::milliseconds>(now - advanced);
+			advanced = now;
+			player->advance(UnsignedInt(elapsed.count()));
+			motion.drawPlayer(*player, 0.0f, 0.0f, painter.sx, painter.sy, 1.0f, [](const AptResolved &placement) {
+				return underPath(placement.instancePath, "frames") || underPath(placement.instancePath, "Title");
+			});
+		}
+
 		scene.draw([&](const std::string &path) -> Bool {
+			if (player && (childOf(path, "_root.frames") ||
+				(childOf(path, "_root.Title") && !childOf(path, "_root.Title.Title_Text"))))
+				return FALSE;
 			for (const char *hidden : {"_root.frames.@1.CurrentMap", "_root.frames.@1.AptMapPreview::Picture",
 				"_root.UIClip.Fellowship", "_root.UIClip.Level", "_root.UIClip.@109"})
 				if (childOf(path, hidden))
@@ -1163,18 +1195,28 @@ namespace
 
 	struct ShellLoadPage
 	{
-		static constexpr Int visibleRows = 9;
+		Int visibleRows = 9;
 
 		std::vector<AvailableGameInfo> saves;
 		Int first = 0;
 		Int selected = -1;
 		Bool open = FALSE;
 		Bool failed = FALSE;
+		Bool confirming = FALSE;
+		Bool confirmShown = FALSE;
+		const AptPlayer *player = nullptr;
+		RetailButtonSet buttons{"saveload", {{"MainButtons/Cancel", true, true}, {"MainButtons/Load", true, true},
+			{"MainButtons/Delete", true, true}, {"MessageBox/ConfirmationOk", true, true},
+			{"MessageBox/ConfirmationCancel", true, true}}};
 
 		void show()
 		{
 			open = TRUE;
 			failed = FALSE;
+			confirming = FALSE;
+			confirmShown = FALSE;
+			player = nullptr;
+			buttons.attach(nullptr);
 			first = 0;
 			selected = -1;
 			saves.clear();
@@ -1194,6 +1236,19 @@ namespace
 		void scroll(Int direction)
 		{
 			first = std::clamp(first + direction, 0, std::max(0, Int(saves.size()) - visibleRows));
+		}
+
+		void removeSelected()
+		{
+			confirming = FALSE;
+			if (selected < 0 || selected >= Int(saves.size()))
+				return;
+			const AsciiString path = TheGameState->getFilePathInSaveDirectory(saves[selected].filename);
+			DeleteFile(path.str());
+			const Int keep = selected;
+			show();
+			confirmShown = TRUE;
+			selected = saves.empty() ? -1 : std::min(keep, Int(saves.size()) - 1);
 		}
 	};
 
@@ -1219,6 +1274,7 @@ namespace
 		Bool setup = FALSE;
 		AudioHandle shellMusic = AHSV_NoSound;
 		Int homeFocus = -1;
+		std::unique_ptr<RetailLoadingScreen> loadingPreview;
 		Bool quitting = FALSE;
 		Bool settingsPressed = FALSE;
 		RetailMainMenuMotion mainMenu;
@@ -1505,16 +1561,22 @@ namespace
 
 		void play()
 		{
+			if (prepareGame())
+				startRematch();
+		}
+
+		Bool prepareGame()
+		{
 			const MapMetaData *map = currentMap();
 			if (!map || factions.empty())
-				return;
+				return FALSE;
 			const Int count = slotCount();
 			const Bool solo = std::none_of(slots.begin() + 1, slots.begin() + count,
 				[](const SetupSlot &slot) { return slot.occupied(); });
 			if (solo && !sandboxConfirmed)
 			{
 				sandboxConfirmed = TRUE;
-				return;
+				return FALSE;
 			}
 
 			if (!TheSkirmishGameInfo)
@@ -1556,7 +1618,7 @@ namespace
 			TheSkirmishGameInfo->setMap(map->m_fileName);
 			TheSkirmishGameInfo->setMapCRC(map->m_CRC);
 			TheSkirmishGameInfo->setMapSize(map->m_filesize);
-			startRematch();
+			return TRUE;
 		}
 
 		void assignUnique(Int SetupSlot::*property, Int row, Int value)
@@ -1711,6 +1773,16 @@ namespace
 		return save.saveGameInfo.description.isEmpty() ? translated(save.filename.str()) : save.saveGameInfo.description;
 	}
 
+	UnicodeString saveMapName(const SaveGameInfo &save)
+	{
+		UnicodeString map = localize(save.mapLabel.str(), "");
+		if (map.isEmpty() && save.mapLabel.endsWithNoCase(".map"))
+			map = localize(mapCatalogueKey(save.mapLabel).c_str(), "");
+		if (map.isEmpty())
+			map = translated(save.mapLabel.str());
+		return map;
+	}
+
 	void drawShellLoad(const ShellLoadPage &page, const Painter &p)
 	{
 		fill(p, loadCard, 0xFF233A48);
@@ -1738,11 +1810,7 @@ namespace
 			const SaveDate &date = save.date;
 			const SYSTEMTIME time{date.year, date.month, date.dayOfWeek, date.day, date.hour,
 				date.minute, date.second, date.milliseconds};
-			UnicodeString map = localize(save.mapLabel.str(), "");
-			if (map.isEmpty() && save.mapLabel.endsWithNoCase(".map"))
-				map = localize(mapCatalogueKey(save.mapLabel).c_str(), "");
-			if (map.isEmpty())
-				map = translated(save.mapLabel.str());
+			const UnicodeString map = saveMapName(save);
 			p.text(saveName(page.saves[page.selected]), {638, 224, 864, 280}, 21, white, "Albertus MT", FALSE, TRUE);
 			p.text(localize("APT:Map", "Map"), {638, 293, 864, 318}, 16, muted, "Albertus MT", FALSE);
 			p.text(map, {638, 319, 864, 384}, 18, white, "Albertus MT", FALSE, TRUE);
@@ -1920,10 +1988,6 @@ namespace
 		return {x - 10, y - 10, x + 10, y + 10};
 	}
 
-	Bool underPath(std::string_view path, std::string_view prefix)
-	{
-		return path.starts_with(prefix) && (path.size() == prefix.size() || path[prefix.size()] == '/');
-	}
 
 	Bool setupPart(const ReturnMenu &menu, const Painter &p, const std::string &path, const Box &box)
 	{
@@ -2581,6 +2645,228 @@ namespace
 		menu.shellFrame->close([] { TheGameEngine->setQuitting(TRUE); });
 	}
 
+	MainMenuView saveLoadView(ReturnMenu &menu)
+	{
+		MainMenuView view;
+		if (menu.shellFrame->motion().activeScreen() != RetailShellScreen::SaveLoad)
+			return view;
+		view.scene = menu.shellFrame->screenScene();
+		view.player = menu.shellFrame->screenPlayer();
+		const RetailShellTileLayout layout =
+			RetailShellFrameMotion::computeLayout(TheDisplay->getWidth(), TheDisplay->getHeight());
+		view.scale = layout.scale;
+		view.x = layout.centerX;
+		view.y = layout.bottomY * 0.5f;
+		return view;
+	}
+
+	struct SaveList
+	{
+		AptScene::Box list;
+		AptScene::Box columns[4];
+		AptScene::Box title;
+		Real row = 0.0f;
+
+		explicit operator bool() const { return list.valid() && row > 0.0f; }
+
+		AptScene::Box line(Int index) const
+		{
+			const Real top = list.top + index * row;
+			return {list.left, top, list.right, top + row};
+		}
+	};
+
+	constexpr const char *saveColumnNames[4] = {"MISSION", "NAME", "TIME", "DATE"};
+
+	SaveList saveListOf(const MainMenuView &view)
+	{
+		SaveList out;
+		if (!view)
+			return out;
+		for (const AptResolved &placement : view.player->displayList())
+		{
+			if (!underPath(placement.instancePath, "UI"))
+				continue;
+			AptScene::Text field{};
+			if (!view.scene->textOf(placement, field))
+				continue;
+			for (Int i = 0; i < 4; ++i)
+				if (field.value == saveColumnNames[i])
+					out.columns[i] = field.box;
+			if (field.value == "$HeaderSavedFiles")
+				out.title = field.box;
+		}
+		out.list = view.scene->playerBounds(*view.player, "UI/2~GameList");
+		out.row = out.columns[0].bottom - out.columns[0].top;
+		return out;
+	}
+
+	void updateSaveButtons(ReturnMenu &menu, const MainMenuView &view)
+	{
+		ShellLoadPage &page = menu.loadPage;
+		RetailButtonSet &buttons = page.buttons;
+		buttons.attach(view.player);
+		if (page.player != view.player)
+		{
+			page.player = view.player;
+			view.player->gotoAndStop("UI", "_loadGame");
+			view.player->gotoAndStop("MainButtons", "_load");
+			view.player->step();
+		}
+		if (page.confirming != page.confirmShown)
+		{
+			view.player->play("MessageBox", page.confirming ? "_open" : "_close");
+			view.player->step();
+			page.confirmShown = page.confirming;
+		}
+		const Bool chosen = page.selected >= 0 && !pendingShellLoad;
+		buttons.setAvailable("MainButtons/Cancel", !page.confirming);
+		buttons.setAvailable("MainButtons/Load", chosen && !page.confirming);
+		buttons.setAvailable("MainButtons/Delete", chosen && !page.confirming);
+		buttons.setShown("MessageBox/ConfirmationOk", page.confirming);
+		buttons.setShown("MessageBox/ConfirmationCancel", page.confirming);
+		const ICoord2D mouse = TheMouse->getMouseStatus()->pos;
+		buttons.setPointer(view.stageX(mouse.x), view.stageY(mouse.y));
+		buttons.update([&view](std::string_view path) { return view.bounds(path); },
+			menu.shellFrame->motion().isClosing());
+	}
+
+	Bool drawShellLoadMovie(ReturnMenu &menu)
+	{
+		const MainMenuView view = saveLoadView(menu);
+		if (!view)
+			return FALSE;
+		ShellLoadPage &page = menu.loadPage;
+		updateSaveButtons(menu, view);
+		const SaveList list = saveListOf(view);
+		if (!list)
+			return FALSE;
+		page.visibleRows = std::max(1, Int((list.list.bottom - list.list.top) / list.row));
+		const Bool boxVisible = page.confirming || view.player->isPlaying("MessageBox");
+		view.scene->drawPlayer(*view.player, view.x, view.y, view.scale, view.scale, 1.0f,
+			[](const AptResolved &placement) {
+				const std::string &path = placement.instancePath;
+				return (underPath(path, "UI") && path.find("List") == std::string::npos) || underPath(path, "MainButtons");
+			});
+		const Painter painter(view.scale, view.scale);
+		const Real left = view.x / view.scale;
+		const Real top = view.y / view.scale;
+		const auto stage = [left, top](const AptScene::Box &box) {
+			return AptScene::Box{box.left + left, box.top + top, box.right + left, box.bottom + top};
+		};
+		painter.text(localize("APT:HeaderSavedFiles", "Saved Games"), stage(list.title), 18, muted);
+		constexpr const char *keys[4] = {"APT:Mission", "APT:Name", "APT:Time", "APT:Date"};
+		constexpr const char *fallbacks[4] = {"Mission", "Name", "Time", "Date"};
+		for (Int i = 0; i < 4; ++i)
+			painter.text(localize(keys[i], fallbacks[i]), stage(list.columns[i]), 16, muted, "Albertus MT", FALSE);
+		const auto column = [&list](Int i, const AptScene::Box &line) {
+			const Real right = i < 3 ? list.columns[i + 1].left : list.list.right;
+			return AptScene::Box{list.columns[i].left, line.top, right, line.bottom};
+		};
+		for (Int row = 0; row < page.visibleRows && page.first + row < Int(page.saves.size()); ++row)
+		{
+			const Int index = page.first + row;
+			const auto &save = page.saves[index];
+			const AptScene::Box line = list.line(row);
+			if (index == page.selected)
+				fill(painter, stage(line), 0x804A6A7A);
+			const SaveDate &date = save.saveGameInfo.date;
+			const SYSTEMTIME time{date.year, date.month, date.dayOfWeek, date.day, date.hour,
+				date.minute, date.second, date.milliseconds};
+			const UnicodeString cells[4] = {saveMapName(save.saveGameInfo), saveName(save),
+				getUnicodeTimeBuffer(time), getUnicodeDateBuffer(time)};
+			for (Int i = 0; i < 4; ++i)
+				painter.text(cells[i], stage(column(i, line)), 15, white, "Albertus MT", FALSE);
+		}
+		if (page.saves.empty())
+			painter.text(localize("GUI:NoSavedGames", "No saved games"), stage(list.list), 18, muted);
+		if (page.failed)
+			painter.text(localize("GUI:SaveGameLoadFailed", "Could not load the saved game."),
+				stage({list.list.left, list.list.bottom, list.list.right, list.list.bottom + list.row}), 16, 0xFFFFC6A2);
+		const auto caption = [&](const char *path, const char *key, const char *fallback) {
+			const RetailButtonBox box = view.bounds(path);
+			const RetailButtonState state = page.buttons.stateOf(path);
+			if (box.valid() && state != RetailButtonState::Hidden)
+				painter.text(localize(key, fallback), stage({box.left, box.top, box.right, box.bottom}), 16,
+					state == RetailButtonState::Disabled ? GameMakeColor(110, 122, 130, 255) : GameMakeColor(179, 203, 213, 255));
+		};
+		caption("MainButtons/Cancel", "APT:Cancel", "Cancel");
+		caption("MainButtons/Load", "APT:Load", "Load");
+		caption("MainButtons/Delete", "APT:Delete", "Delete");
+		if (!boxVisible)
+			return TRUE;
+		view.scene->drawPlayer(*view.player, view.x, view.y, view.scale, view.scale, 1.0f,
+			[](const AptResolved &placement) { return underPath(placement.instancePath, "MessageBox"); });
+		if (!page.confirming)
+			return TRUE;
+		AptScene::Box message{};
+		for (const AptResolved &placement : view.player->displayList())
+		{
+			AptScene::Text field{};
+			if (underPath(placement.instancePath, "MessageBox/ConfirmTextClip") && view.scene->textOf(placement, field))
+				message = field.box;
+		}
+		painter.text(localize("GUI:ConfirmDeleteSave", "Delete this saved game?"), stage(message), 18, white,
+			"Albertus MT", TRUE, TRUE);
+		caption("MessageBox/ConfirmationOk", "APT:Delete", "Delete");
+		caption("MessageBox/ConfirmationCancel", "APT:Cancel", "Cancel");
+		return TRUE;
+	}
+
+	void shellLoadMovieInput(ReturnMenu &menu, const MainMenuView &view, UnsignedInt message, WindowMsgData point, Bool key)
+	{
+		ShellLoadPage &page = menu.loadPage;
+		if (pendingShellLoad)
+			return;
+		const Real x = view.stageX(point & 0xFFFF);
+		const Real y = view.stageY(point >> 16);
+		std::string_view target;
+		if (message == GWM_LEFT_DOWN || message == GWM_LEFT_UP)
+		{
+			page.buttons.setPressed(message == GWM_LEFT_DOWN);
+			target = page.buttons.buttonAt(x, y, [&view](std::string_view path) { return view.bounds(path); });
+			if (page.buttons.stateOf(target) == RetailButtonState::Disabled ||
+				page.buttons.stateOf(target) == RetailButtonState::Hidden)
+				target = {};
+		}
+		const Bool click = message == GWM_LEFT_UP;
+		const auto load = [&] {
+			if (page.selected >= 0)
+				pendingShellLoad = page.saves[page.selected];
+		};
+		if (page.confirming)
+		{
+			if ((key && point == KEY_ENTER) || (click && target == "MessageBox/ConfirmationOk"))
+				page.removeSelected();
+			else if ((key && point == KEY_ESC) || (click && target == "MessageBox/ConfirmationCancel"))
+				page.confirming = FALSE;
+			return;
+		}
+		const SaveList list = saveListOf(view);
+		if ((key && point == KEY_ESC) || (click && target == "MainButtons/Cancel"))
+			page.open = FALSE;
+		else if ((key && point == KEY_ENTER) || (click && target == "MainButtons/Load"))
+			load();
+		else if (((key && point == KEY_DEL) || (click && target == "MainButtons/Delete")) && page.selected >= 0)
+			page.confirming = TRUE;
+		else if (key && (point == KEY_UP || point == KEY_DOWN))
+			page.moveSelection(point == KEY_UP ? -1 : 1);
+		else if (message == GWM_WHEEL_UP)
+			page.scroll(-1);
+		else if (message == GWM_WHEEL_DOWN)
+			page.scroll(1);
+		else if (click && list)
+			for (Int row = 0; row < page.visibleRows && page.first + row < Int(page.saves.size()); ++row)
+			{
+				const AptScene::Box line = list.line(row);
+				if (x >= line.left && x < line.right && y >= line.top && y < line.bottom)
+				{
+					page.selected = page.first + row;
+					page.failed = FALSE;
+				}
+			}
+	}
+
 	void drawMainMenu(ReturnMenu &menu)
 	{
 		const MainMenuView view = mainMenuView(menu);
@@ -2628,6 +2914,11 @@ namespace
 		auto &menu = *static_cast<ReturnMenu *>(window->winGetUserData());
 		const Painter painter(menu.scene);
 		painter.background(menu.background.get());
+		if (menu.loadingPreview)
+		{
+			menu.loadingPreview->draw();
+			return;
+		}
 		if (menu.heroEditor)
 		{
 			menu.heroEditor->draw(painter);
@@ -2662,7 +2953,8 @@ namespace
 			return;
 		if (menu.loadPage.open)
 		{
-			drawShellLoad(menu.loadPage, painter);
+			if (!drawShellLoadMovie(menu))
+				drawShellLoad(menu.loadPage, painter);
 			return;
 		}
 		if (menu.setup)
@@ -2717,7 +3009,10 @@ namespace
 			TheWindowManager->winSetFocus(window);
 		if (menu.loadPage.open)
 		{
-			shellLoadInput(menu.loadPage, message, point, key, x, y);
+			if (const MainMenuView saves = saveLoadView(menu))
+				shellLoadMovieInput(menu, saves, message, point, key);
+			else
+				shellLoadInput(menu.loadPage, message, point, key, x, y);
 			return MSG_HANDLED;
 		}
 		if (menu.heroEditor)
@@ -2904,6 +3199,24 @@ Bool showRetailReturnMenuPage(GameWindow *window, const char *page)
 		return FALSE;
 	auto &menu = *static_cast<ReturnMenu *>(window->winGetUserData());
 	const std::string_view name(page);
+	if (name == "load" || name == "load-delete")
+	{
+		menu.loadPage.show();
+		if (name == "load-delete")
+		{
+			menu.loadPage.selected = 0;
+			menu.loadPage.confirming = TRUE;
+		}
+		return TRUE;
+	}
+	if (name == "loading")
+	{
+		menu.openSetup();
+		menu.sandboxConfirmed = TRUE;
+		if (menu.prepareGame())
+			menu.loadingPreview = std::make_unique<RetailLoadingScreen>(*TheSkirmishGameInfo);
+		return menu.loadingPreview != nullptr;
+	}
 	if (name.starts_with("options"))
 		return openRetailOptions(window, FALSE, name == "options-advanced");
 	if (!name.starts_with("skirmish"))
