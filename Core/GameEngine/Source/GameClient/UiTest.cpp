@@ -432,7 +432,10 @@ namespace
 		data.m_decoratedNameString = "UiTest:Player";
 		GameWindow* root = TheWindowManager->winCreate(nullptr, WIN_STATUS_ENABLED, 0, 0, width, height, nullptr, &data);
 		if (root)
+		{
 			root->winSetDrawFunc(drawPlayerScene);
+			root->winSetStatus(WIN_STATUS_ABOVE);
+		}
 		std::fprintf(stderr, "UI test: player '%s' %s at frame %s, display list %d\n", parts[0].c_str(), parts[2].c_str(), parts[3].c_str(),
 			static_cast<int>(current.player->displayList(path).size()));
 	}
