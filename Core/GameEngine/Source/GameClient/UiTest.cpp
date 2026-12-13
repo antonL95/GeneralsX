@@ -13,9 +13,11 @@
 #include "GameClient/GadgetPushButton.h"
 #include "GameClient/GadgetStaticText.h"
 #include "GameClient/GameFont.h"
+#include "GameClient/GameText.h"
 #include "GameClient/GameWindow.h"
 #include "GameClient/GameWindowManager.h"
 #include "GameClient/Image.h"
+#include "GameClient/RetailShellFrame.h"
 #include "GameClient/UiFrame.h"
 #include "GameClient/UiLayoutDump.h"
 #include "GameClient/UiResolution.h"
@@ -440,6 +442,92 @@ namespace
 			static_cast<int>(current.player->displayList(path).size()));
 	}
 
+	struct ShellFrameSpecimen
+	{
+		RetailShellFrame frame;
+		UnicodeString title;
+		Bool active = FALSE;
+	};
+
+	ShellFrameSpecimen& shellFrameSpecimen()
+	{
+		static ShellFrameSpecimen instance;
+		return instance;
+	}
+
+	void drawShellFrameSpecimen(GameWindow*, WinInstanceData*)
+	{
+		ShellFrameSpecimen& current = shellFrameSpecimen();
+		if (!current.active)
+			return;
+		const Int width = TheDisplay->getWidth();
+		const Int height = TheDisplay->getHeight();
+		TheDisplay->drawFillRect(0, 0, width, height, GameMakeColor(19, 29, 30, 255));
+		current.frame.draw(width, height, current.title);
+	}
+
+	void createShellFrameSpecimen(const char* spec)
+	{
+		const std::string text(spec);
+		const size_t colon = text.find(':');
+		const std::string screenText = colon == std::string::npos ? text : text.substr(0, colon);
+		const UnsignedInt frames = colon == std::string::npos ? 20u :
+			static_cast<UnsignedInt>(std::strtoul(text.substr(colon + 1).c_str(), nullptr, 10));
+		RetailShellScreen screen = RetailShellScreen::MainMenu;
+		const char* titleKey = "APT:MainMenu";
+		const char* titleFallback = "Main Menu";
+		if (screenText == "skirmish")
+		{
+			screen = RetailShellScreen::Skirmish;
+			titleKey = "APT:Skirmish";
+			titleFallback = "Skirmish";
+		}
+		else if (screenText == "options")
+		{
+			screen = RetailShellScreen::Options;
+			titleKey = "APT:Options";
+			titleFallback = "Options";
+		}
+		else if (screenText == "saveload")
+		{
+			screen = RetailShellScreen::SaveLoad;
+			titleKey = "APT:LoadSavedGame";
+			titleFallback = "Load Saved Game";
+		}
+		else if (screenText == "loadscreen")
+		{
+			screen = RetailShellScreen::LoadScreen;
+			titleKey = "APT:Loading";
+			titleFallback = "Loading";
+		}
+		else if (screenText == "campaignmenu")
+		{
+			screen = RetailShellScreen::CampaignMenu;
+			titleKey = "APT:Campaign";
+			titleFallback = "Campaign";
+		}
+		ShellFrameSpecimen& current = shellFrameSpecimen();
+		current.frame.open(screen);
+		current.frame.advance(frames * 33u);
+		Bool exists = FALSE;
+		current.title = TheGameText ? TheGameText->fetch(titleKey, &exists) : UnicodeString();
+		if (!exists)
+			current.title.translate(titleFallback);
+		current.active = TRUE;
+		const Int width = TheDisplay->getWidth();
+		const Int height = TheDisplay->getHeight();
+		WinInstanceData data;
+		data.m_style = GWS_USER_WINDOW;
+		data.m_decoratedNameString = "UiTest:ShellFrame";
+		GameWindow* root = TheWindowManager->winCreate(nullptr, WIN_STATUS_ENABLED, 0, 0, width, height, nullptr, &data);
+		if (root)
+		{
+			root->winSetDrawFunc(drawShellFrameSpecimen);
+			root->winSetStatus(WIN_STATUS_ABOVE);
+		}
+		std::fprintf(stderr, "UI test: shell '%s' at frame %u, valid=%d\n", screenText.c_str(), frames, current.frame.valid() ? 1 : 0);
+	}
+
 	void createWindows()
 	{
 		TheWritableGlobalData->m_breakTheMovie = FALSE;
@@ -463,6 +551,8 @@ namespace
 			createFrameSpecimen(spec);
 		if (const char* spec = environment("GENERALSX_UITEST_PLAYER"))
 			createPlayerScene(spec);
+		if (const char* spec = environment("GENERALSX_UITEST_SHELL"))
+			createShellFrameSpecimen(spec);
 		if (const char* spec = environment("GENERALSX_UITEST_WINDOW_FRAMES"))
 			attachWindowFrames(spec);
 		if (const char* spec = environment("GENERALSX_UITEST_WINDOW_TEXT"))

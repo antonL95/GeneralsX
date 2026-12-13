@@ -16,7 +16,9 @@
 #include "GameClient/GameText.h"
 #include "GameClient/GameWindowManager.h"
 #include "GameClient/Keyboard.h"
+#include "GameClient/RetailShellFrame.h"
 #include "GameClient/RetailWorldUI.h"
+#include "GameClient/UiClock.h"
 #include "GameClient/UiResolution.h"
 
 #include <algorithm>
@@ -166,9 +168,12 @@ struct Options
 	const Real originalAmbient = TheAudio->getAmbientVolume();
 	const Real originalMovie = TheAudio->getMovieVolume();
 	const Real originalGamma = TheGlobalData->m_displayGamma;
+	RetailShellFrame shellFrame;
 
 	Options(GameWindow *parent, Bool match) : returnWindow(parent), inMatch(match)
 	{
+		if (!inMatch)
+			shellFrame.open(RetailShellScreen::Options);
 		const Mode current = currentMode();
 		modes.push_back(current);
 		if (!inMatch)
@@ -558,6 +563,11 @@ void drawOptions(GameWindow *window, WinInstanceData *)
 		options.syncResolution();
 	}
 	TheDisplay->drawFillRect(0, 0, width, height, 0xAE060C10);
+	if (!options.inMatch && options.shellFrame.valid())
+	{
+		options.shellFrame.advance(UiClock::instance().elapsedSinceLastTick());
+		options.shellFrame.draw(width, height, Label{"APT:Options", L"Options"}.text());
+	}
 	const Painter p(Layout{});
 	p.fill(panel, panelColor);
 	p.fill({132, 145, 207, 431}, sidebarColor);

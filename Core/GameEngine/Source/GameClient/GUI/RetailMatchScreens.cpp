@@ -37,7 +37,9 @@
 #include "GameClient/Mouse.h"
 #include "GameClient/RetailHudExtras.h"
 #include "GameClient/RetailHeroProfiles.h"
+#include "GameClient/RetailShellFrame.h"
 #include "GameClient/Shell.h"
+#include "GameClient/UiClock.h"
 #include "GameClient/UiFrame.h"
 #include "GameClient/WindowLayout.h"
 #include "GameNetwork/GameInfo.h"
@@ -1158,6 +1160,7 @@ namespace
 		AptScene scene{"LoadScreen", "#11"};
 		AptScene skirmishArt{"Skirmish", "#14"};
 		AptScene setupArt{"SkirmishOpenPlay", "#20"};
+		RetailShellFrame shellFrame;
 		OwnedImage background = menuBackground();
 		OwnedImage previewFile;
 		const Image *preview = nullptr;
@@ -1270,6 +1273,18 @@ namespace
 			activeProfile = Int(profiles.size()) - 1;
 			profilePage = ProfilePage::None;
 			saveProfiles();
+		}
+
+		void syncShellFrame()
+		{
+			const RetailShellScreen desired = loadPage.open ? RetailShellScreen::SaveLoad :
+				(setup ? RetailShellScreen::Skirmish : RetailShellScreen::MainMenu);
+			if (shellFrame.motion().activeScreen() != desired)
+			{
+				const bool reshow = desired == RetailShellScreen::MainMenu &&
+					shellFrame.motion().activeScreen() != RetailShellScreen::None;
+				shellFrame.open(desired, reshow);
+			}
 		}
 
 		void openSetup()
@@ -2111,27 +2126,37 @@ namespace
 	void drawReturnMenu(GameWindow *window, WinInstanceData *)
 	{
 		RetailTestSwitches::returnMenuDrawn(window);
-		const auto &menu = *static_cast<ReturnMenu *>(window->winGetUserData());
+		auto &menu = *static_cast<ReturnMenu *>(window->winGetUserData());
 		const Painter painter(menu.scene);
 		painter.background(menu.background.get());
-		if (menu.loadPage.open)
-		{
-			drawShellLoad(menu.loadPage, painter);
-			return;
-		}
 		if (menu.heroEditor)
 		{
 			menu.heroEditor->draw(painter);
 			return;
 		}
-		const auto &shellArt = menu.setup && menu.skirmishArt.bounds("_root.Title").valid() ? menu.skirmishArt : menu.scene;
-		shellArt.draw([](const std::string &path) {
-			return childOf(path, "_root.Title") || childOf(path, "_root.patternShell");
-		}, [&](const std::string &, const AptScene::Text &label) {
-			if (label.value == "$PAGETITLE")
-				painter.label(menu.setup ? localize("APT:Skirmish", "Skirmish") :
-					localize("APT:MainMenu", "Main Menu"), label, muted);
-		});
+		menu.syncShellFrame();
+		menu.shellFrame.advance(UiClock::instance().elapsedSinceLastTick());
+		const UnicodeString pageTitle = menu.loadPage.open ? localize("APT:LoadSavedGame", "Load Saved Game") :
+			(menu.setup ? localize("APT:Skirmish", "Skirmish") : localize("APT:MainMenu", "Main Menu"));
+		if (menu.shellFrame.valid())
+		{
+			menu.shellFrame.draw(TheDisplay->getWidth(), TheDisplay->getHeight(), pageTitle);
+		}
+		else if (!menu.loadPage.open)
+		{
+			const auto &shellArt = menu.setup && menu.skirmishArt.bounds("_root.Title").valid() ? menu.skirmishArt : menu.scene;
+			shellArt.draw([](const std::string &path) {
+				return childOf(path, "_root.Title") || childOf(path, "_root.patternShell");
+			}, [&](const std::string &, const AptScene::Text &label) {
+				if (label.value == "$PAGETITLE")
+					painter.label(pageTitle, label, muted);
+			});
+		}
+		if (menu.loadPage.open)
+		{
+			drawShellLoad(menu.loadPage, painter);
+			return;
+		}
 		if (menu.setup)
 		{
 			drawSetup(menu, painter);
