@@ -680,31 +680,7 @@ uint32 TimeCodedMotionChannelClass::binary_search_index(uint32 timecode)
  *=============================================================================================*/
 uint32 TimeCodedMotionChannelClass::get_index(uint32 timecode)
 {
-	assert(CachedIdx <= LastTimeCodeIdx);
-
-	uint32	time;
-
-	time = Data[CachedIdx] & ~W3D_TIMECODED_BINARY_MOVEMENT_FLAG;
-
-	if (timecode >= time) {
-		// possibly in the current packet
-
-		// special case for end packets
-		if (CachedIdx == LastTimeCodeIdx) return(CachedIdx);
-		time = Data[CachedIdx + PacketSize]	& ~W3D_TIMECODED_BINARY_MOVEMENT_FLAG;
-		if (timecode < time) return(CachedIdx);
-
-		// Do one time look-ahead before reverting to a search
-		CachedIdx+=PacketSize;
-		if (CachedIdx == LastTimeCodeIdx) return(CachedIdx);
-		time = Data[CachedIdx + PacketSize]	& ~W3D_TIMECODED_BINARY_MOVEMENT_FLAG;
-		if (timecode < time) return(CachedIdx);
-	}
-
-	CachedIdx = binary_search_index( timecode );
-
-	return(CachedIdx);
-
+	return binary_search_index(timecode);
 }
 
 /***********************************************************************************************
@@ -860,37 +836,21 @@ bool TimeCodedBitChannelClass::Load_W3D(ChunkLoadClass & cload)
 int TimeCodedBitChannelClass::Get_Bit(int frame)
 {
 	assert(frame >= 0);
-	assert(CachedIdx < NumTimeCodes);
 
-	int time;
-	int idx=0;
-
-	time = Bits[CachedIdx] & ~W3D_TIMECODED_BIT_MASK;
-
-
-	if (frame >= time) {
-
-		// start from here
-		idx = CachedIdx+1;
-
+	int lo = 0;
+	int hi = static_cast<int>(NumTimeCodes);
+	while (lo < hi)
+	{
+		const int mid = lo + ((hi - lo) >> 1);
+		const int time = static_cast<int>(Bits[mid] & ~W3D_TIMECODED_BIT_MASK);
+		if (frame < time)
+			hi = mid;
+		else
+			lo = mid + 1;
 	}
-
-	for (;idx < (int) NumTimeCodes ; idx++)  {
-
-		time = Bits[idx] &~W3D_TIMECODED_BIT_MASK;
-
-		if (frame < time) break;
-
-	}
-
-	idx--;
-
-	if (idx < 0) idx = 0;
-
-	CachedIdx = idx;
+	const int idx = lo > 0 ? lo - 1 : 0;
 
 	return (((Bits[idx] & W3D_TIMECODED_BIT_MASK) == W3D_TIMECODED_BIT_MASK));
-
 }
 
 

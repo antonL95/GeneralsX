@@ -38,6 +38,7 @@
 // USER INCLUDES //////////////////////////////////////////////////////////////
 #include "Common/GameUtility.h"
 #include "Common/GlobalData.h"
+#include "Common/JobPool.h"
 #include "Common/PerfTimer.h"
 #include "Common/Player.h"
 #include "Common/PlayerList.h"
@@ -1281,6 +1282,9 @@ void RTS3DScene::prepareDraw(UnsignedInt cameraLockObjectID, CameraClass *camera
 
 	m_sceneSnapshots.clear();
 	m_preparedCameraLockObjects.clear();
+	std::vector<RenderObjClass *> parallelPrepare;
+	parallelPrepare.reserve(256);
+	const bool canParallelPrepare = TheClientJobs().workers() > 0;
 
 	RefRenderObjListIterator renderIt(&RenderList);
 	for (renderIt.First(); !renderIt.Is_Done(); renderIt.Next())
@@ -1375,11 +1379,23 @@ void RTS3DScene::prepareDraw(UnsignedInt cameraLockObjectID, CameraClass *camera
 			(snap.hasDrawable && (snap.renderHidden || (!snap.isSkybox && snap.fullyObscuredByShroud)));
 		const Bool visible = !hidden && (!camera || robj->Is_Force_Visible() || !camera->Cull_Sphere(robj->Get_Bounding_Sphere()));
 		if (visible)
-			robj->Prepare_Render();
+		{
+			if (canParallelPrepare && robj->Can_Prepare_Render_Parallel())
+				parallelPrepare.push_back(robj);
+			else
+				robj->Prepare_Render();
+		}
 		robj->Set_Visible(visible ? 1 : 0);
 		snap.drawNotHidden = notHiddenAtAll;
 		snap.drawVisible = visible;
 		m_sceneSnapshots.emplace(robj, snap);
+	}
+	if (!parallelPrepare.empty())
+	{
+		TheClientJobs().parallelFor(parallelPrepare.size(), 16, [&parallelPrepare](std::size_t begin, std::size_t end) {
+			for (std::size_t i = begin; i < end; ++i)
+				parallelPrepare[i]->Prepare_Render();
+		});
 	}
 }
 

@@ -110,6 +110,7 @@ public:
 	virtual bool							Has_Visibility (int pividx) override;
 	NodeMotionStruct				*Get_Node_Motion_Array() {return NodeMotion;}
 	virtual int					Class_ID()	const override { return CLASSID_HRAWANIM; }
+	virtual bool				Is_Parallel_Read_Safe() const override { return true; }
 
 private:
 

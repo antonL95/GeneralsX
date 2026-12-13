@@ -2124,6 +2124,32 @@ int HLodClass::Get_Num_Polys() const
  * HISTORY:                                                                                    *
  *   1/26/00    gth : Created.                                                                 *
  *=============================================================================================*/
+bool HLodClass::Can_Prepare_Render_Parallel() const
+{
+	if (!Animatable3DObjClass::Can_Prepare_Render_Parallel())
+		return false;
+	const auto isLeaf = [](const RenderObjClass *model) {
+		if (!model)
+			return false;
+		const int id = model->Class_ID();
+		return id == CLASSID_MESH || id == CLASSID_OBBOX || id == CLASSID_NULL;
+	};
+	for (int lod = 0; lod < LodCount; ++lod)
+	{
+		for (int i = 0; i < Lod[lod].Count(); ++i)
+		{
+			if (!isLeaf(Lod[lod][i].Model))
+				return false;
+		}
+	}
+	for (int i = 0; i < AdditionalModels.Count(); ++i)
+	{
+		if (!isLeaf(AdditionalModels[i].Model))
+			return false;
+	}
+	return true;
+}
+
 void HLodClass::Prepare_Render()
 {
 	if (Is_Not_Hidden_At_All() == false)

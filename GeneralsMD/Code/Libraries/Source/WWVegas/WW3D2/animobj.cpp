@@ -286,6 +286,27 @@ void Animatable3DObjClass::Release()
  * HISTORY:                                                                                    *
  *   12/8/98    GTH : Created.                                                                 *
  *=============================================================================================*/
+bool Animatable3DObjClass::Can_Prepare_Render_Parallel() const
+{
+	if (Get_Container() != nullptr || HTree == nullptr)
+		return false;
+	if (BlendSource.Motion != nullptr || QueuedBlend.Motion != nullptr)
+		return false;
+	switch (CurMotionMode)
+	{
+	case BASE_POSE:
+		return true;
+	case SINGLE_ANIM:
+		return ModeAnim.Motion != nullptr && !ModeAnim.Motion->Has_Embedded_Sounds() && ModeAnim.Motion->Is_Parallel_Read_Safe();
+	case DOUBLE_ANIM:
+		return ModeInterp.Motion0 != nullptr && ModeInterp.Motion1 != nullptr &&
+			!ModeInterp.Motion0->Has_Embedded_Sounds() && ModeInterp.Motion0->Is_Parallel_Read_Safe() &&
+			!ModeInterp.Motion1->Has_Embedded_Sounds() && ModeInterp.Motion1->Is_Parallel_Read_Safe();
+	default:
+		return false;
+	}
+}
+
 void Animatable3DObjClass::Prepare_Render()
 {
 	if (HTree == nullptr || !Is_Not_Hidden_At_All())

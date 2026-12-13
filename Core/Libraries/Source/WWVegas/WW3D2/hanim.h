@@ -107,6 +107,7 @@ public:
 
 	// Animated sound-triggering support
 	virtual bool				Has_Embedded_Sounds () const			{ if (EmbeddedSoundBoneIndex < 0) return false; return true;}
+	virtual bool				Is_Parallel_Read_Safe() const			{ return false; }
 	virtual void				Set_Embedded_Sound_Bone_Index (int bone)	{ EmbeddedSoundBoneIndex = bone; }
 	virtual int					Get_Embedded_Sound_Bone_Index() {return EmbeddedSoundBoneIndex;}
 
