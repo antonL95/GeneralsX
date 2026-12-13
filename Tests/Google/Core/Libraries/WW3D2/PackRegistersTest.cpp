@@ -3,6 +3,7 @@
 #include <cstring>
 
 #include "RetailShader/PackRegisters.h"
+#include "W3DDevice/GameClient/RetailMeshRecipe.h"
 #include "WW3D2/retailfxprogram.h"
 
 TEST(PackRegisters, MatchesTheLayoutOfAConstantsBlock)
@@ -92,4 +93,44 @@ TEST(PackRegisters, ConstantsResetEqualsAFreshBlock)
 	used.reset();
 	static const RetailShader::Constants fresh;
 	EXPECT_EQ(std::memcmp(&used, &fresh, sizeof(fresh)), 0);
+}
+
+TEST(PackRegisters, PackStageFullGathersSlotsBeforeClearingScratch)
+{
+	RetailFX::Program program;
+	program.bindings.push_back({"World", 2, 0, 4, {}});
+	program.bindings.push_back({"DiffuseColor", 2, 4, 1, {}});
+	const RetailFX::ParamPlan plan = RetailFX::planFor(program);
+	RetailFX::MeshEffectParams params;
+	for (unsigned row = 0; row < 4; ++row)
+		params.world[row] = {float(row + 1), float(row + 2), float(row + 3), float(row + 4)};
+	params.diffuseColor = {0.25f, 0.5f, 0.75f, 1.0f};
+	RetailShader::UniformLayout layout;
+	layout.floatRegisters = 5;
+	const std::array<unsigned, 2> slots{0u, 3u};
+	const RetailFX::RecipeStage stage{program, plan, layout, slots};
+	const RetailShader::FixedState fixed;
+	RetailFX::Registers scratch;
+	std::vector<std::uint8_t> uniforms;
+	std::vector<float> instanceValues;
+
+	ASSERT_TRUE(RetailFX::packStageFull(stage, fixed, params, scratch, uniforms, &instanceValues, true));
+
+	const std::vector<float> expectedInstance{1.0f, 2.0f, 3.0f, 4.0f, 4.0f, 5.0f, 6.0f, 7.0f};
+	EXPECT_EQ(instanceValues, expectedInstance);
+	EXPECT_EQ(scratch.floats[0], (RetailFX::Register{}));
+	EXPECT_EQ(scratch.floats[3], (RetailFX::Register{}));
+	EXPECT_EQ(scratch.floats[4], (RetailFX::Register{}));
+
+	std::array<float, 4> packedSlot0{};
+	std::array<float, 4> packedSlot4{};
+	std::memcpy(packedSlot0.data(), uniforms.data(), sizeof(packedSlot0));
+	std::memcpy(packedSlot4.data(), uniforms.data() + 4 * RetailShader::uniformRegisterBytes, sizeof(packedSlot4));
+	EXPECT_EQ(packedSlot0, (std::array<float, 4>{0.0f, 0.0f, 0.0f, 0.0f}));
+	EXPECT_EQ(packedSlot4, (std::array<float, 4>{0.25f, 0.5f, 0.75f, 1.0f}));
+
+	ASSERT_TRUE(RetailFX::packStageFull(stage, fixed, params, scratch, uniforms, &instanceValues, false));
+	std::memcpy(packedSlot0.data(), uniforms.data(), sizeof(packedSlot0));
+	EXPECT_EQ(packedSlot0, (std::array<float, 4>{1.0f, 2.0f, 3.0f, 4.0f}));
+	EXPECT_EQ(instanceValues, expectedInstance);
 }

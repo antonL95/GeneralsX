@@ -2,6 +2,7 @@
 
 #include "WW3D2/retailfxprogram.h"
 #include "RetailShader/FixedDraw.h"
+#include "RetailShader/PackRegisters.h"
 
 #include <optional>
 #include <span>
@@ -17,6 +18,24 @@ struct RecipeStage
 	const RetailShader::UniformLayout &layout;
 	std::span<const unsigned> slots;
 };
+
+inline bool packStageFull(const RecipeStage &stage, const RetailShader::FixedState &fixed,
+	const MeshEffectParams &params, Registers &scratch, std::vector<std::uint8_t> &uniforms,
+	std::vector<float> *instanceValues, bool zeroInstanceSlots,
+	const Registers *compareWith = nullptr, bool *equal = nullptr)
+{
+	const ClearedRegisters clear(scratch, stage.plan.registerExtent);
+	if (!fillRegisters(stage.program, stage.plan, params, scratch))
+		return false;
+	if (compareWith && equal)
+		*equal = scratch.floats == compareWith->floats && scratch.booleans == compareWith->booleans;
+	RetailShader::packRegistersInto(stage.layout, reinterpret_cast<const float (*)[4]>(scratch.floats.data()),
+		scratch.booleans.data(), fixed, uniforms);
+	if (instanceValues)
+		RetailShader::gatherRegisterSlots(stage.slots, reinterpret_cast<const float (*)[4]>(scratch.floats.data()),
+			*instanceValues, zeroInstanceSlots ? &uniforms : nullptr);
+	return true;
+}
 
 class RetailMeshRecipe
 {

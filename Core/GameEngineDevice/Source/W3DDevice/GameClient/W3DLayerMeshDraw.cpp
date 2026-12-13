@@ -1706,21 +1706,22 @@ bool W3DLayerMeshDraw::Effect_Mesh_Draw(const RetailFX::LayerMeshDraw &draw)
 	params.inverseView = ViewRegisters.inverseView;
 	std::copy(fog.begin(), fog.end(), params.fog.begin());
 	static thread_local RetailFX::Registers vertexScratch, pixelScratch;
-	RetailFX::Registers &vertexRegisters = vertexScratch;
-	RetailFX::Registers &pixelRegisters = pixelScratch;
 	auto &vertexUniforms = UniformScratch[0];
 	auto &pixelUniforms = UniformScratch[1];
-	const auto packFull = [&] {
-		const RetailFX::ClearedRegisters clearVertex(vertexRegisters, recipe->vertexPlan.registerExtent);
-		const RetailFX::ClearedRegisters clearPixel(pixelRegisters, recipe->pixelPlan.registerExtent);
-		if (!RetailFX::fillRegisters(draw.vertex, recipe->vertexPlan, params, vertexRegisters) ||
-			!RetailFX::fillRegisters(draw.pixel, recipe->pixelPlan, params, pixelRegisters))
-			return false;
+	bool legacyStateEqual = false;
+	const auto packFull = [&](std::vector<float> *vertexInstance, std::vector<float> *pixelInstance, bool zeroInstanceSlots, bool checkLegacy) {
 		static const RetailShader::FixedState noFixedState;
-		RetailShader::packRegistersInto(recipe->vertexLayout, reinterpret_cast<const float (*)[4]>(vertexRegisters.floats.data()),
-			vertexRegisters.booleans.data(), noFixedState, vertexUniforms);
-		RetailShader::packRegistersInto(recipe->pixelLayout, reinterpret_cast<const float (*)[4]>(pixelRegisters.floats.data()),
-			pixelRegisters.booleans.data(), recipe->fixed, pixelUniforms);
+		const RetailFX::RecipeStage vertexStage{draw.vertex, recipe->vertexPlan, recipe->vertexLayout, recipe->vertexSlots};
+		const RetailFX::RecipeStage pixelStage{draw.pixel, recipe->pixelPlan, recipe->pixelLayout, recipe->pixelSlots};
+		bool vertexEqual = false;
+		bool pixelEqual = false;
+		if (!RetailFX::packStageFull(vertexStage, noFixedState, params, vertexScratch, vertexUniforms, vertexInstance, zeroInstanceSlots,
+			checkLegacy ? &draw.legacyVertexRegisters : nullptr, checkLegacy ? &vertexEqual : nullptr))
+			return false;
+		if (!RetailFX::packStageFull(pixelStage, recipe->fixed, params, pixelScratch, pixelUniforms, pixelInstance, zeroInstanceSlots,
+			checkLegacy ? &draw.legacyPixelRegisters : nullptr, checkLegacy ? &pixelEqual : nullptr))
+			return false;
+		legacyStateEqual = vertexEqual && pixelEqual;
 		return true;
 	};
 
@@ -1759,20 +1760,8 @@ bool W3DLayerMeshDraw::Effect_Mesh_Draw(const RetailFX::LayerMeshDraw &draw)
 		instance.palette = palette;
 		if (!Pack_Effect_Member(*mesh, draw, groupState, params, instance))
 		{
-			if (!packFull())
+			if (!packFull(&InstanceScratch[0], &InstanceScratch[1], true, false))
 				return Refuse("normalmapped-registers");
-			const auto gather = [](const std::vector<unsigned> &slots, const RetailFX::Registers &registers,
-				std::vector<std::uint8_t> &uniforms, std::vector<float> &values) {
-				values.clear();
-				for (const unsigned reg : slots)
-				{
-					const auto &value = registers.floats[reg];
-					values.insert(values.end(), value.begin(), value.end());
-					std::fill_n(uniforms.begin() + reg * RetailShader::uniformRegisterBytes, RetailShader::uniformRegisterBytes, 0);
-				}
-			};
-			gather(recipe->vertexSlots, vertexRegisters, vertexUniforms, InstanceScratch[0]);
-			gather(recipe->pixelSlots, pixelRegisters, pixelUniforms, InstanceScratch[1]);
 			instance.vertexUniforms = vertexUniforms;
 			instance.pixelUniforms = pixelUniforms;
 		}
@@ -1793,9 +1782,6 @@ bool W3DLayerMeshDraw::Effect_Mesh_Draw(const RetailFX::LayerMeshDraw &draw)
 		return true;
 	}
 
-	if (!packFull())
-		return Refuse("normalmapped-registers");
-
 	Geometry geometry;
 	if (draw.source.heldSerial)
 	{
@@ -1803,22 +1789,17 @@ bool W3DLayerMeshDraw::Effect_Mesh_Draw(const RetailFX::LayerMeshDraw &draw)
 		geometry.indices = Buffers.Find_Rigid_Index(draw.source.heldSerial);
 	}
 	const bool held = geometry.vertices.buffer && geometry.indices;
+	const bool runMesh = Replaces_Retail_Mesh() && !Wants_Picture();
+	if (runMesh && !recipe->instancedTried && !held)
+		Create_Instanced_Effect(*recipe, draw);
 
-	if (Replaces_Retail_Mesh() && !Wants_Picture())
+	if (!packFull(runMesh ? &InstanceScratch[0] : nullptr, runMesh ? &InstanceScratch[1] : nullptr, false, Wants_Picture()))
+		return Refuse("normalmapped-registers");
+
+	if (runMesh)
 	{
-		if (!recipe->instancedTried && !held)
-			Create_Instanced_Effect(*recipe, draw);
 		auto &vertexInstance = InstanceScratch[0];
 		auto &pixelInstance = InstanceScratch[1];
-		vertexInstance.clear();
-		pixelInstance.clear();
-		const auto gather = [](const std::vector<unsigned> &slots, const RetailFX::Registers &registers,
-			std::vector<float> &values) {
-			for (const unsigned reg : slots)
-				values.insert(values.end(), registers.floats[reg].begin(), registers.floats[reg].end());
-		};
-		gather(recipe->vertexSlots, vertexRegisters, vertexInstance);
-		gather(recipe->pixelSlots, pixelRegisters, pixelInstance);
 		Render::MeshRunDraw run;
 		run.state.pipeline = recipe->pipeline;
 		run.state.instancedPipeline = recipe->instancedPipeline;
@@ -1908,10 +1889,7 @@ bool W3DLayerMeshDraw::Effect_Mesh_Draw(const RetailFX::LayerMeshDraw &draw)
 		const auto *indices = reinterpret_cast<const std::uint8_t *>(draw.indices.data());
 		row.vertexBytes.assign(vertices, vertices + draw.vertices.size_bytes());
 		row.indexBytes.assign(indices, indices + draw.indices.size_bytes());
-		row.stateEqual = vertexRegisters.floats == draw.legacyVertexRegisters.floats &&
-			vertexRegisters.booleans == draw.legacyVertexRegisters.booleans &&
-			pixelRegisters.floats == draw.legacyPixelRegisters.floats &&
-			pixelRegisters.booleans == draw.legacyPixelRegisters.booleans;
+		row.stateEqual = legacyStateEqual;
 		prepared.vertexHash = recipe->vertexHash;
 		prepared.pixelHash = recipe->pixelHash;
 		prepared.vertexCount = static_cast<unsigned>(draw.vertices.size());
