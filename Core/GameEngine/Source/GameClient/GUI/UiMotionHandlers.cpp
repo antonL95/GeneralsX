@@ -3,7 +3,7 @@
 #include "GameClient/UiMotion.h"
 
 #include <algorithm>
-#include <charconv>
+#include <cstdlib>
 #include <map>
 
 namespace
@@ -26,9 +26,7 @@ namespace
 
 	Real number(const std::string &text)
 	{
-		Real value = 0;
-		std::from_chars(text.data(), text.data() + text.size(), value);
-		return value;
+		return std::strtof(text.c_str(), nullptr);
 	}
 
 	void stop(AptPlayer &player, const UiMotionState &state)

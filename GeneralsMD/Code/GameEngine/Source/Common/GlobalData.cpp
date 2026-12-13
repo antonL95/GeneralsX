@@ -1295,6 +1295,10 @@ void GlobalData::parseGameDataDefinition( INI* ini )
 	}
 	// If we're multifile, then continue loading stuff into the Global Data as normal.
 
+	const Bool keepCommandLineResolution = TheWritableGlobalData->m_commandLineData.m_hasParsedCommandLineForEngineInit;
+	const Int savedXRes = TheWritableGlobalData->m_xResolution;
+	const Int savedYRes = TheWritableGlobalData->m_yResolution;
+
 	auto parseMultiplayerXP = [](INI* ini, void*, void* store, const void*)
 	{
 		auto* factors = static_cast<Real*>(store);
@@ -1444,11 +1448,19 @@ void GlobalData::parseGameDataDefinition( INI* ini )
 	if (val > 50)
 		TheWritableGlobalData->m_displayGamma=1.0f+(1.0f) * (Real)(val-50)/50.0f;
 
-	Int xres,yres;
-	optionPref.getResolution(&xres, &yres);
+	if (keepCommandLineResolution)
+	{
+		TheWritableGlobalData->m_xResolution = savedXRes;
+		TheWritableGlobalData->m_yResolution = savedYRes;
+	}
+	else
+	{
+		Int xres,yres;
+		optionPref.getResolution(&xres, &yres);
 
-	TheWritableGlobalData->m_xResolution = xres;
-	TheWritableGlobalData->m_yResolution = yres;
+		TheWritableGlobalData->m_xResolution = xres;
+		TheWritableGlobalData->m_yResolution = yres;
+	}
 }
 
 void GlobalData::parseCustomDefinition()
