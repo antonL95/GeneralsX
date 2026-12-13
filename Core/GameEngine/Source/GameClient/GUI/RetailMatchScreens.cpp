@@ -38,6 +38,7 @@
 #include "GameClient/RetailHudExtras.h"
 #include "GameClient/RetailHeroProfiles.h"
 #include "GameClient/RetailButtonSet.h"
+#include "GameClient/UiClock.h"
 #include "GameClient/RetailMainMenuMotion.h"
 #include "GameClient/RetailShellFrame.h"
 #include "GameClient/Shell.h"
@@ -1202,6 +1203,13 @@ namespace
 		AptScene scene{"LoadScreen", "#11"};
 		AptScene skirmishArt{"Skirmish", "#14"};
 		AptScene setupArt{"SkirmishOpenPlay", "#20"};
+		AptScene setupPanel{"MpGameSetup", AptScene::PlayerMovie{"MpMapAndSettings"}};
+		std::unique_ptr<AptPlayer> setupPlayer = setupPanel.createPlayer();
+		RetailButtonSet setupButtons{"skirmish", {
+			{"Reset"}, {"MapsTabSelected/NameTab"}, {"MapsTabSelected/PlayersTab"}}};
+		uint64_t setupTick = 0;
+		Bool setupRulesShown = FALSE;
+		Bool setupStarted = FALSE;
 		std::shared_ptr<RetailShellFrame> shellFrame = RetailShellFrame::shared();
 		OwnedImage background = menuBackground();
 		OwnedImage previewFile;
@@ -1911,6 +1919,37 @@ namespace
 		return {x - 10, y - 10, x + 10, y + 10};
 	}
 
+	Bool underPath(std::string_view path, std::string_view prefix)
+	{
+		return path.starts_with(prefix) && (path.size() == prefix.size() || path[prefix.size()] == '/');
+	}
+
+	Bool setupPart(const ReturnMenu &menu, const Painter &p, const std::string &path, const Box &box)
+	{
+		if (!menu.setupPlayer)
+			return FALSE;
+		const AptScene::Box source = menu.setupPanel.playerBounds(*menu.setupPlayer, path);
+		if (!source.valid())
+			return FALSE;
+		const Real sx = (box.right - box.left) / (source.right - source.left);
+		const Real sy = (box.bottom - box.top) / (source.bottom - source.top);
+		menu.setupPanel.drawPlayer(*menu.setupPlayer, (box.left - source.left * sx) * p.sx,
+			(box.top - source.top * sy) * p.sy, sx * p.sx, sy * p.sy, 1.0f,
+			[&path](const AptResolved &placement) {
+				return underPath(placement.instancePath, path) && placement.instance != "bttn";
+			});
+		return TRUE;
+	}
+
+	void drawSortTab(const ReturnMenu &menu, const Painter &p, const std::string &path, const Box &box,
+		UnicodeString label, Bool selected)
+	{
+		if (setupPart(menu, p, path, box))
+			p.text(label, box, 16, selected ? white : muted);
+		else
+			control(p, box, label, selected);
+	}
+
 	void drawMap(const ReturnMenu &menu, const Painter &p)
 	{
 		const auto *map = menu.currentMap();
@@ -1919,8 +1958,10 @@ namespace
 			p.text(localize("GUI:CantFindMap", "No skirmish maps"), mapPanel, 20);
 			return;
 		}
-		control(p, mapNameSort, localize("APT:MapName", "Map Name"), !menu.sortByPlayers);
-		control(p, mapPlayersSort, localize("APT:Players", "Players"), menu.sortByPlayers);
+		drawSortTab(menu, p, "MapsTabSelected/NameTab", mapNameSort, localize("APT:MapName", "Map Name"),
+			!menu.sortByPlayers);
+		drawSortTab(menu, p, "MapsTabSelected/PlayersTab", mapPlayersSort, localize("APT:Players", "Players"),
+			menu.sortByPlayers);
 		for (Int row = 0; row < ReturnMenu::visibleMaps && menu.mapScroll + row < Int(menu.maps.size()); ++row)
 		{
 			const Int index = menu.mapScroll + row;
@@ -1972,22 +2013,55 @@ namespace
 		checkbox(p, {ringBox.left, ringBox.top, ringBox.left + 29, ringBox.bottom}, menu.rules.ringHeroes);
 		p.text(localize("RULE:AllowCustomHeroes", "Allow custom heroes"), inset(customBox, 40), 18, muted, "Albertus MT", FALSE);
 		p.text(localize("RULE:AllowRingHeroes", "Allow ring heroes"), inset(ringBox, 40), 18, muted, "Albertus MT", FALSE);
-		button(p, resetBox, localize("APT:Reset", "Reset"));
+		if (setupPart(menu, p, "Reset", resetBox))
+			p.text(localize("APT:Reset", "Reset"), resetBox, 16);
+		else
+			button(p, resetBox, localize("APT:Reset", "Reset"));
+	}
+
+	void updateSetupPanel(ReturnMenu &menu)
+	{
+		if (!menu.setupPlayer)
+			return;
+		AptPlayer &player = *menu.setupPlayer;
+		menu.setupButtons.attach(&player);
+		if (!menu.setupStarted || menu.setupRulesShown != menu.rulesTab)
+		{
+			menu.setupStarted = TRUE;
+			menu.setupRulesShown = menu.rulesTab;
+			player.gotoAndStop("", menu.rulesTab ? "_SettingsTabSelected" : "_MapTabSelected");
+			if (!menu.rulesTab)
+				player.gotoAndStop("MapsTabSelected", "_host");
+		}
+		const ICoord2D mouse = TheMouse->getMouseStatus()->pos;
+		const Real x = mouse.x * 1024.0f / TheDisplay->getWidth();
+		const Real y = mouse.y * 768.0f / TheDisplay->getHeight();
+		menu.setupButtons.setFocus(menu.rulesTab && resetBox.contains(x, y) ? "Reset" :
+			!menu.rulesTab && mapNameSort.contains(x, y) ? "MapsTabSelected/NameTab" :
+			!menu.rulesTab && mapPlayersSort.contains(x, y) ? "MapsTabSelected/PlayersTab" : "");
+		menu.setupButtons.setPressed(TheMouse->getMouseStatus()->leftState != MBS_Up);
+		menu.setupButtons.update([](std::string_view) { return RetailButtonBox{}; }, false);
+		const uint64_t tick = UiClock::instance().tickCount();
+		if (tick != menu.setupTick)
+		{
+			menu.setupTick = tick;
+			player.advance(UiClock::instance().elapsedSinceLastTick());
+		}
 	}
 
 	void drawSetup(const ReturnMenu &menu, const Painter &p, Bool movieButtons)
 	{
 		p.text(localize("APT:GameSetup", "Game Setup"), {328, 100, 696, 133}, 23);
 		const std::string settings = "_root.MpMapAndSettings.";
-		const auto tab = [&](const Box &box, UnicodeString label, Bool selected) {
+		const auto tab = [&](const Box &box, UnicodeString label, Bool selected, const char *art) {
 			fill(p, box, 0xE90A141B);
-			if (moviePart(p, menu.setupArt, settings + "TabMap.@2", box, selected ? 1.0f : 0.45f))
+			if (selected ? setupPart(menu, p, art, box) : moviePart(p, menu.setupArt, settings + "TabMap.@2", box, 0.45f))
 				p.text(label, box, 17, selected ? white : muted);
 			else
 				control(p, box, label, selected);
 		};
-		tab(mapTab, localize("APT:Map", "Map"), !menu.rulesTab);
-		tab(rulesTab, localize("APT:Rules", "Rules"), menu.rulesTab);
+		tab(mapTab, localize("APT:Map", "Map"), !menu.rulesTab, "TabMap/@2");
+		tab(rulesTab, localize("APT:Rules", "Rules"), menu.rulesTab, "TabRules/@2");
 		fill(p, mapPanel, 0xEC10191C);
 		moviePart(p, menu.setupArt, settings + "@51", mapPanel, 0.8f);
 		if (menu.rulesTab)
@@ -2261,11 +2335,6 @@ namespace
 
 	constexpr std::string_view homeLinkPaths[HomeLinkCount] = {"SoloPlayNav/Skirmish", "SoloPlayNav/BonusCampaign",
 		"QuitMainMenu", "OptionsNav/Settings", "SoloPlayNav/LoadGame"};
-
-	Bool underPath(std::string_view path, std::string_view prefix)
-	{
-		return path.starts_with(prefix) && (path.size() == prefix.size() || path[prefix.size()] == '/');
-	}
 
 	Bool isColumnPlacement(const std::string &path)
 	{
@@ -2579,6 +2648,7 @@ namespace
 		}
 		if (menu.setup)
 		{
+			updateSetupPanel(menu);
 			drawSetup(menu, painter, Bool(skirmishView(menu)));
 			drawSkirmishButtons(menu);
 			return;
@@ -2818,6 +2888,8 @@ Bool showRetailReturnMenuPage(GameWindow *window, const char *page)
 	menu.openSetup();
 	if (name == "skirmish-change" || name == "skirmish-delete")
 		openChoices(menu, name == "skirmish-change" ? MenuChoice::SelectProfile : MenuChoice::DeleteProfile, profileBox);
+	else if (name == "skirmish-rules")
+		menu.rulesTab = TRUE;
 	else if (name == "skirmish-new")
 	{
 		menu.profilePage = ProfilePage::Create;
