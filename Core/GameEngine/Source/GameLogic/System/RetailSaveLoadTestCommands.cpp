@@ -348,5 +348,70 @@ void registerRetailSaveLoadTestCommands()
 	});
 	MapIniReset::registerActions();
 	ControlBarOverride::registerActions();
+	registerAction("match-footprints", [](const Context& ctx) {
+		Pathfinder* pathfinder = TheAI->pathfinder();
+		std::vector<const Object*> structures;
+		for (const Object* obj = TheGameLogic->getFirstObject(); obj; obj = obj->getNextObject())
+		{
+			if (obj->isEffectivelyDead() || obj->isContained() || !obj->isKindOf(KINDOF_STRUCTURE))
+				continue;
+			if (obj->isKindOf(KINDOF_NO_COLLIDE) || obj->isKindOf(KINDOF_INERT) || obj->isKindOf(KINDOF_BRIDGE) ||
+				obj->isKindOf(KINDOF_WALL_SEGMENT) || obj->isKindOf(KINDOF_WALL_HUB) ||
+				obj->isKindOf(KINDOF_WALL_GATE) || obj->isKindOf(KINDOF_WALK_ON_TOP_OF_WALL) ||
+				obj->isKindOf(KINDOF_BASE_FOUNDATION) || obj->isKindOf(KINDOF_BASE_SITE))
+				continue;
+			const Coord3D* pos = obj->getPosition();
+			const PathfindCell* cell = pathfinder->getCell(LAYER_GROUND,
+				REAL_TO_INT_FLOOR(pos->x / PATHFIND_CELL_SIZE_F), REAL_TO_INT_FLOOR(pos->y / PATHFIND_CELL_SIZE_F));
+			if (cell && cell->getType() == PathfindCell::CELL_OBSTACLE)
+				structures.push_back(obj);
+		}
+		Int structureOverlaps = 0;
+		for (size_t i = 0; i < structures.size(); ++i)
+		{
+			const Object* a = structures[i];
+			const Real ra = std::min(a->getGeometryInfo().getMajorRadius(),
+				a->getGeometryInfo().getMinorRadius() > 0.0f ? a->getGeometryInfo().getMinorRadius() : a->getGeometryInfo().getMajorRadius());
+			for (size_t j = i + 1; j < structures.size(); ++j)
+			{
+				const Object* b = structures[j];
+				if (a->getProducerID() == b->getID() || b->getProducerID() == a->getID())
+					continue;
+				const Real rb = std::min(b->getGeometryInfo().getMajorRadius(),
+					b->getGeometryInfo().getMinorRadius() > 0.0f ? b->getGeometryInfo().getMinorRadius() : b->getGeometryInfo().getMajorRadius());
+				const Real dx = a->getPosition()->x - b->getPosition()->x;
+				const Real dy = a->getPosition()->y - b->getPosition()->y;
+				const Real limit = (ra + rb) * 0.45f;
+				if (limit > 0.0f && dx * dx + dy * dy < limit * limit)
+					++structureOverlaps;
+			}
+		}
+		Int unitInFootprint = 0;
+		for (const Object* obj = TheGameLogic->getFirstObject(); obj; obj = obj->getNextObject())
+		{
+			if (obj->isEffectivelyDead() || obj->isContained() || obj->isKindOf(KINDOF_STRUCTURE) ||
+				!obj->isKindOf(KINDOF_SELECTABLE) || obj->isKindOf(KINDOF_IGNORED_IN_GUI) ||
+				obj->isKindOf(KINDOF_UNATTACKABLE) || obj->isKindOf(KINDOF_AIRCRAFT) ||
+				obj->isKindOf(KINDOF_NO_COLLIDE) || obj->isKindOf(KINDOF_INERT) ||
+				obj->isKindOf(KINDOF_PROJECTILE) || !obj->getAIUpdateInterface() ||
+				obj->getLayer() != LAYER_GROUND || obj->testStatus(OBJECT_STATUS_IS_LEAVING_FACTORY))
+				continue;
+			const Coord3D* pos = obj->getPosition();
+			const PathfindCell* cell = pathfinder->getCell(LAYER_GROUND,
+				REAL_TO_INT_FLOOR(pos->x / PATHFIND_CELL_SIZE_F), REAL_TO_INT_FLOOR(pos->y / PATHFIND_CELL_SIZE_F));
+			if (!cell || cell->getType() != PathfindCell::CELL_OBSTACLE)
+				continue;
+			const Object* owner = TheGameLogic->findObjectByID(cell->getObstacleID());
+			if (!owner || owner->isEffectivelyDead() || !owner->isKindOf(KINDOF_STRUCTURE) ||
+				owner->isKindOf(KINDOF_WALL_GATE) || owner->isKindOf(KINDOF_WALK_ON_TOP_OF_WALL) ||
+				owner->isKindOf(KINDOF_BRIDGE) || owner->isKindOf(KINDOF_BASE_FOUNDATION) ||
+				owner->isKindOf(KINDOF_BASE_SITE) || obj->getProducerID() == owner->getID() ||
+				(owner->testStatus(OBJECT_STATUS_UNDER_CONSTRUCTION) && obj->isKindOf(KINDOF_DOZER)))
+				continue;
+			++unitInFootprint;
+		}
+		std::fprintf(stderr, "TEST match-footprints frame=%u structure_overlaps=%d unit_in_footprint=%d\n",
+			ctx.frame, structureOverlaps, unitInFootprint);
+	});
 }
 }
