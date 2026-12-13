@@ -259,7 +259,7 @@ void AptPlayer::tick(Node &node)
 		index = node.pending;
 		node.pending = -1;
 	}
-	else if (node.playing && count > 1)
+	else if (node.playing && (count > 1 || node.current < 0) && count > 0)
 		index = (node.current + 1) % count;
 	if (index >= 0)
 		enter(node, index);
@@ -371,7 +371,7 @@ void AptPlayer::advance(UnsignedInt elapsedMs)
 		m_accumulated = 0;
 }
 
-void AptPlayer::emit(const Node &node, const std::string &prefix, const double matrix[4], const double translate[2], const double mul[4], const double add[4], std::vector<AptResolved> &out) const
+void AptPlayer::emit(const Node &node, const std::string &prefix, const std::string &namePrefix, const double matrix[4], const double translate[2], const double mul[4], const double add[4], std::vector<AptResolved> &out) const
 {
 	for (const auto &[depth, obj] : node.display)
 	{
@@ -387,6 +387,8 @@ void AptPlayer::emit(const Node &node, const std::string &prefix, const double m
 		}
 		AptResolved resolved;
 		resolved.depthPath = prefix + std::to_string(depth);
+		resolved.instancePath = namePrefix + (obj->name.empty() ? "@" + std::to_string(depth) : obj->name);
+		resolved.movie = node.timeline->movieName();
 		resolved.character = obj->character;
 		resolved.instance = obj->name;
 		for (int i = 0; i < 4; ++i)
@@ -399,7 +401,7 @@ void AptPlayer::emit(const Node &node, const std::string &prefix, const double m
 		resolved.translate[1] = static_cast<Real>(t[1]);
 		out.push_back(resolved);
 		if (obj->node)
-			emit(*obj->node, resolved.depthPath + "/", m, t, cmul, cadd, out);
+			emit(*obj->node, resolved.depthPath + "/", resolved.instancePath + "/", m, t, cmul, cadd, out);
 	}
 }
 
@@ -423,7 +425,7 @@ std::vector<AptResolved> AptPlayer::snapshot(const std::vector<Obj *> &chain) co
 	}
 	const Node &node = chain.empty() ? *m_root : *chain.back()->node;
 	std::vector<AptResolved> out;
-	emit(node, std::string{}, matrix, translate, mul, add, out);
+	emit(node, std::string{}, std::string{}, matrix, translate, mul, add, out);
 	return out;
 }
 

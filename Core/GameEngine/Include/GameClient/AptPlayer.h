@@ -15,6 +15,8 @@
 struct AptResolved
 {
 	std::string depthPath;
+	std::string instancePath;
+	std::string movie;
 	Int character = -1;
 	std::string instance;
 	Real matrix[4] = {1, 0, 0, 1};
@@ -56,7 +58,7 @@ private:
 	void runActions(Node &node, Int index);
 	void tick(Node &node);
 	void rebuildRest(Node &node);
-	void emit(const Node &node, const std::string &prefix, const double matrix[4], const double translate[2], const double mul[4], const double add[4], std::vector<AptResolved> &out) const;
+	void emit(const Node &node, const std::string &prefix, const std::string &namePrefix, const double matrix[4], const double translate[2], const double mul[4], const double add[4], std::vector<AptResolved> &out) const;
 	bool resolveChain(std::string_view instancePath, bool rest, std::vector<Obj *> &chain);
 	std::vector<AptResolved> snapshot(const std::vector<Obj *> &chain) const;
 

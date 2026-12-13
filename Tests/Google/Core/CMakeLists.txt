@@ -74,7 +74,11 @@ set(COREI_GOOGLETEST_SRC
     GameEngine/Common/BfmeAssetPathTest.cpp
     GameEngine/Common/BfmeScriptRulesTest.cpp
     GameEngine/Common/FontSubstitutionTest.cpp
+    GameEngine/Common/AptPlayerTest.cpp
+    GameEngine/Common/AptSceneContentTest.cpp
+    GameEngine/Common/AptTimelineTest.cpp
     GameEngine/Common/UiAnchorTest.cpp
+    GameEngine/Common/UiClockTest.cpp
     GameEngine/Common/UiHudRulesTest.cpp
     GameEngine/Common/UiLayoutDumpTest.cpp
     GameEngine/Common/UiNineSliceTest.cpp

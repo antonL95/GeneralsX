@@ -5,6 +5,9 @@
 #include "Common/GameEngine.h"
 #include "Common/GlobalData.h"
 #include "Common/NameKeyGenerator.h"
+#include "GameClient/AptMovies.h"
+#include "GameClient/AptPlayer.h"
+#include "GameClient/AptScene.h"
 #include "GameClient/Display.h"
 #include "GameClient/Gadget.h"
 #include "GameClient/GadgetPushButton.h"
@@ -23,6 +26,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <memory>
 #include <string>
 #include <vector>
 
@@ -49,6 +53,8 @@ namespace
 	{
 		Bool active = FALSE;
 		std::string layout;
+		std::string motion;
+		Bool motionDone = FALSE;
 		Stage stage = Stage::WaitingForShell;
 		Int framesSinceCreation = 0;
 		Bool captured = FALSE;
@@ -365,6 +371,72 @@ namespace
 			layout ? static_cast<Int>(layout->getTabList().size()) : 0, static_cast<Int>(TheWindowManager->getTabList().size()));
 	}
 
+	struct PlayerScene
+	{
+		std::unique_ptr<AptScene> scene;
+		std::unique_ptr<AptPlayer> player;
+		Real x = 0;
+		Real y = 0;
+	};
+
+	PlayerScene& playerScene()
+	{
+		static PlayerScene instance;
+		return instance;
+	}
+
+	void drawPlayerScene(GameWindow*, WinInstanceData*)
+	{
+		PlayerScene& current = playerScene();
+		if (current.scene && current.player)
+			current.scene->drawPlayer(*current.player, current.x * UiScale::scale(TheDisplay->getWidth(), TheDisplay->getHeight()), current.y * UiScale::scale(TheDisplay->getWidth(), TheDisplay->getHeight()), UiScale::scale(TheDisplay->getWidth(), TheDisplay->getHeight()), 1.0f);
+	}
+
+	void createPlayerScene(const char* spec)
+	{
+		const std::string text(spec);
+		std::vector<std::string> parts;
+		size_t start = 0;
+		while (parts.size() < 6)
+		{
+			const size_t end = text.find(':', start);
+			parts.push_back(text.substr(start, end == std::string::npos ? std::string::npos : end - start));
+			if (end == std::string::npos)
+				break;
+			start = end + 1;
+		}
+		if (parts.size() != 6)
+		{
+			std::fprintf(stderr, "UI test: player needs <movie>:<path>:<label>:<frames>:<x>:<y>\n");
+			return;
+		}
+		PlayerScene& current = playerScene();
+		current.scene = std::make_unique<AptScene>(parts[0].c_str(), AptScene::PlayerMovie{});
+		if (!current.scene->valid())
+		{
+			std::fprintf(stderr, "UI test: player movie '%s' did not load\n", parts[0].c_str());
+			current.scene.reset();
+			return;
+		}
+		current.player = current.scene->createPlayer();
+		const std::string path = parts[1] == "." ? std::string() : parts[1];
+		current.player->placeAtRest(path);
+		current.player->play(path, parts[2]);
+		current.player->advance(static_cast<UnsignedInt>(std::strtoul(parts[3].c_str(), nullptr, 10)) * 33);
+		current.x = static_cast<Real>(std::atof(parts[4].c_str()));
+		current.y = static_cast<Real>(std::atof(parts[5].c_str()));
+		const Int width = TheDisplay->getWidth();
+		const Int height = TheDisplay->getHeight();
+		WinInstanceData data;
+		data.m_style = GWS_USER_WINDOW;
+		data.m_decoratedNameString = "UiTest:Player";
+		GameWindow* root = TheWindowManager->winCreate(nullptr, WIN_STATUS_ENABLED, 0, 0, width, height, nullptr, &data);
+		if (root)
+			root->winSetDrawFunc(drawPlayerScene);
+		std::fprintf(stderr, "UI test: player '%s' %s at frame %s, display list %d\n", parts[0].c_str(), parts[2].c_str(), parts[3].c_str(),
+			static_cast<int>(current.player->displayList(path).size()));
+	}
+
 	void createWindows()
 	{
 		TheWritableGlobalData->m_breakTheMovie = FALSE;
@@ -386,6 +458,8 @@ namespace
 			createSpecimen(spec);
 		if (const char* spec = environment("GENERALSX_UITEST_FRAMES"))
 			createFrameSpecimen(spec);
+		if (const char* spec = environment("GENERALSX_UITEST_PLAYER"))
+			createPlayerScene(spec);
 		if (const char* spec = environment("GENERALSX_UITEST_WINDOW_FRAMES"))
 			attachWindowFrames(spec);
 		if (const char* spec = environment("GENERALSX_UITEST_WINDOW_TEXT"))
@@ -420,6 +494,69 @@ namespace
 		std::fwrite(json.data(), 1, json.size(), file);
 		std::fclose(file);
 		std::fprintf(stderr, "UI test: wrote %s\n", path);
+	}
+
+	void runMotion()
+	{
+		State& current = state();
+		current.motionDone = TRUE;
+		current.stage = Stage::Done;
+		std::vector<std::string> parts;
+		size_t start = 0;
+		for (Int field = 0; field < 4; ++field)
+		{
+			const size_t end = field == 3 ? std::string::npos : current.motion.find(':', start);
+			if (field < 3 && end == std::string::npos)
+				break;
+			parts.push_back(current.motion.substr(start, end == std::string::npos ? std::string::npos : end - start));
+			start = end == std::string::npos ? current.motion.size() : end + 1;
+		}
+		const char* output = environment("GENERALSX_UIMOTION_OUT");
+		if (parts.size() != 4 || !output)
+		{
+			std::fprintf(stderr, "UI test: motion needs <movie>:<sprite_path>:<label>:<frames> and GENERALSX_UIMOTION_OUT\n");
+			TheGameEngine->setQuitting(TRUE);
+			return;
+		}
+		const std::string path = parts[1] == "." ? std::string() : parts[1];
+		const size_t count = static_cast<size_t>(std::strtoul(parts[3].c_str(), nullptr, 10));
+		AptMovies movies;
+		const AptTimeline* root = movies.timeline(parts[0]);
+		if (!root)
+		{
+			std::fprintf(stderr, "UI test: motion movie '%s' did not load\n", parts[0].c_str());
+			TheGameEngine->setQuitting(TRUE);
+			return;
+		}
+		AptPlayer player(*root, movies.resolver(parts[0]));
+		const auto frames = player.playSegment(path, parts[2], count);
+		FILE* file = std::fopen(output, "wb");
+		if (!file)
+		{
+			std::fprintf(stderr, "UI test: cannot write '%s'\n", output);
+			TheGameEngine->setQuitting(TRUE);
+			return;
+		}
+		std::fprintf(file, "frame\tdepth_path\tcharacter\tinstance\ta\tb\tc\td\ttx\tty\tmr\tmg\tmb\tma\tar\tag\tab\taa\n");
+		for (size_t frame = 0; frame < frames.size(); ++frame)
+		{
+			for (const AptResolved& item : frames[frame])
+			{
+				std::fprintf(file, "%zu\t%s\t%d\t%s", frame, item.depthPath.c_str(), static_cast<int>(item.character), item.instance.c_str());
+				for (Int i = 0; i < 4; ++i)
+					std::fprintf(file, "\t%.4f", static_cast<double>(item.matrix[i]));
+				std::fprintf(file, "\t%.4f\t%.4f", static_cast<double>(item.translate[0]), static_cast<double>(item.translate[1]));
+				for (Int i = 0; i < 4; ++i)
+					std::fprintf(file, "\t%.4f", static_cast<double>(item.mul[i]));
+				for (Int i = 0; i < 4; ++i)
+					std::fprintf(file, "\t%.4f", static_cast<double>(item.add[i]));
+				std::fprintf(file, "\n");
+			}
+		}
+		std::fclose(file);
+		std::fprintf(stderr, "UI test: motion wrote %zu frames to %s\n", frames.size(), output);
+		std::fflush(stderr);
+		TheGameEngine->setQuitting(TRUE);
 	}
 
 	Bool atResizeTarget()
@@ -482,6 +619,12 @@ void UiTest::enable(const char* layout)
 		state().resizeViaWindow = std::strcmp(via, "window") == 0 ? TRUE : FALSE;
 }
 
+void UiTest::enableMotion(const char* spec)
+{
+	state().active = TRUE;
+	state().motion = spec ? spec : "";
+}
+
 Bool UiTest::isActive()
 {
 	return state().active;
@@ -492,6 +635,13 @@ void UiTest::update()
 	State& current = state();
 	if (!current.active)
 		return;
+
+	if (!current.motion.empty())
+	{
+		if (!current.motionDone)
+			runMotion();
+		return;
+	}
 
 	if (current.stage == Stage::WaitingForShell)
 	{

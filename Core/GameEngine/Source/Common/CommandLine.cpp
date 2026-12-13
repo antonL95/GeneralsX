@@ -41,6 +41,7 @@
 #include "GameClient/ClientInstance.h"
 #include "GameClient/TerrainVisual.h" // for TERRAIN_LOD_MIN definition
 #include "GameClient/GameText.h"
+#include "GameClient/UiClock.h"
 #include "GameClient/UiTest.h"
 #include "GameLogic/RetailStepCrcLog.h"
 #include "GameNetwork/NetworkDefs.h"
@@ -895,6 +896,30 @@ static Int parseUiTest(char *args[], int num)
 	return layout[0] ? 2 : 1;
 }
 
+static Int parseUiMotion(char *args[], int num)
+{
+	if (num < 2)
+		return 1;
+	UiTest::enableMotion(args[1]);
+	TheWritableGlobalData->m_playIntro = FALSE;
+	TheWritableGlobalData->m_playSizzle = FALSE;
+	TheWritableGlobalData->m_shellMapOn = FALSE;
+	TheWritableGlobalData->m_animateWindows = FALSE;
+
+	return 2;
+}
+
+static Int parseUiClock(char *args[], int num)
+{
+	if (num < 2)
+		return 1;
+	UiClock::Mode mode = UiClock::Mode::Real;
+	UnsignedInt stepMs = 0;
+	if (UiClock::parseMode(args[1], mode, stepMs))
+		UiClock::instance().setMode(mode, stepMs);
+	return 2;
+}
+
 Int parseWinCursors(char *args[], int num)
 {
 	TheWritableGlobalData->m_winCursors = TRUE;
@@ -1300,6 +1325,8 @@ static CommandLineParam paramsForEngineInit[] =
 	{ "-noshellmap", parseNoShellMap },
 	{ "-noShellAnim", parseNoWindowAnimation }, // TheSuperHackers @tweak Is now available in Release builds.
 	{ "-uitest", parseUiTest },
+	{ "-uimotion", parseUiMotion },
+	{ "-uiclock", parseUiClock },
 	{ "-xres", parseXRes },
 	{ "-yres", parseYRes },
 	{ "-fullVersion", parseFullVersion },

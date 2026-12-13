@@ -108,6 +108,7 @@
 #include "GameClient/VideoPlayer.h"
 #include "GameClient/WindowXlat.h"
 #include "GameClient/UiFrame.h"
+#include "GameClient/UiClock.h"
 #include "GameClient/UiTest.h"
 #include "GameLogic/GameLogic.h"
 #include "GameLogic/GhostObject.h"
@@ -666,6 +667,7 @@ void GameClient::update()
 		return;
 	}
 
+	UiClock::instance().tick();
 	UiTest::update();
 
 	// update the window system itself

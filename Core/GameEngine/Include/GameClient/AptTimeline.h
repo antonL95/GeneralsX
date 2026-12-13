@@ -60,6 +60,8 @@ public:
 
 	void setResolver(Resolver resolver) { m_resolver = std::move(resolver); }
 	const Resolver &resolver() const { return m_resolver; }
+	void setMovieName(std::string name) { m_movieName = std::move(name); }
+	const std::string &movieName() const { return m_movieName; }
 
 	static AptTimeline fromFrames(std::vector<AptFrame> frames, UnsignedInt frameTimeMs, std::vector<std::pair<std::string, Int>> labels);
 
@@ -68,4 +70,5 @@ private:
 	std::vector<std::pair<std::string, Int>> m_labels;
 	UnsignedInt m_frameTimeMs = 33;
 	Resolver m_resolver;
+	std::string m_movieName;
 };

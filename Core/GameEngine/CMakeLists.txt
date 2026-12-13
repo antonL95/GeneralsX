@@ -305,6 +305,10 @@ set(GAMEENGINE_SRC
     Include/GameClient/Line2D.h
     Include/GameClient/LoadScreen.h
     Include/GameClient/AptScene.h
+    Include/GameClient/AptContent.h
+    Include/GameClient/AptMovies.h
+    Include/GameClient/AptPlayer.h
+    Include/GameClient/AptTimeline.h
     Include/GameClient/RetailMatchScreens.h
     Include/GameClient/RetailOptions.h
     Include/GameClient/RetailHeroProfiles.h
@@ -339,6 +343,7 @@ set(GAMEENGINE_SRC
     Include/GameClient/UiAnchor.h
     Include/GameClient/UiFrame.h
     Include/GameClient/UiLayoutDump.h
+    Include/GameClient/UiClock.h
     Include/GameClient/UiNineSlice.h
     Include/GameClient/UiPixelSpace.h
     Include/GameClient/UiRadialRing.h
@@ -856,6 +861,10 @@ set(GAMEENGINE_SRC
     Source/GameClient/GUI/IMEManager.cpp
     Source/GameClient/GUI/LoadScreen.cpp
     Source/GameClient/GUI/AptScene.cpp
+    Source/GameClient/GUI/AptMovies.cpp
+    Source/GameClient/GUI/AptPlayer.cpp
+    Source/GameClient/GUI/AptTimeline.cpp
+    Source/GameClient/GUI/UiClock.cpp
     Source/GameClient/GUI/RetailMatchScreens.cpp
     Source/GameClient/GUI/RetailHeroProfiles.cpp
     Source/GameClient/GUI/RetailHeroEditor.cpp

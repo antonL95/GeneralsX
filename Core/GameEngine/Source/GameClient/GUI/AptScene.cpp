@@ -1,5 +1,6 @@
 #include "PreRTS.h"
 
+#include "GameClient/AptMovies.h"
 #include "GameClient/AptScene.h"
 
 #include "Common/file.h"
@@ -376,6 +377,8 @@ public:
 	UnsignedInt frameTimeMs = 0;
 	size_t visits = 0;
 	size_t vertices = 0;
+	AptMovies timelines;
+	std::string rootName;
 
 	Movie *load(const std::string &name)
 	{
@@ -842,6 +845,100 @@ AptScene::AptScene(const char *movie, const char *frame,
 }
 
 AptScene::~AptScene() = default;
+
+AptScene::AptScene(const char *movie, PlayerMovie)
+{
+	try
+	{
+		auto data = std::make_unique<Data>();
+		Movie *root = data->load(movie);
+		if (!root || !data->timelines.timeline(movie))
+			return;
+		data->rootName = movie;
+		data->width = root->apt.number(root->root + 28);
+		data->height = root->apt.number(root->root + 32);
+		if (data->width <= 0 || data->width > 8192 || data->height <= 0 || data->height > 8192)
+			return;
+		m_data = std::move(data);
+	}
+	catch (const std::runtime_error &)
+	{
+		m_data.reset();
+	}
+}
+
+std::unique_ptr<AptPlayer> AptScene::createPlayer() const
+{
+	if (!m_data)
+		return nullptr;
+	const AptTimeline *root = m_data->timelines.timeline(m_data->rootName);
+	return root ? std::make_unique<AptPlayer>(*root, AptPlayer::Resolve{}) : nullptr;
+}
+
+void AptScene::setContent(std::string instancePath, AptContent draw)
+{
+	m_content.set(std::move(instancePath), std::move(draw));
+}
+
+void AptScene::drawPlayer(const AptPlayer &player, Real x, Real y, Real scale, Real opacity) const
+{
+	if (!m_data)
+		return;
+	std::vector<Coord2D> points;
+	m_content.dispatch(player.displayList(), x, y, scale, [&](const AptResolved &placement) {
+		Movie *movie = m_data->load(placement.movie);
+		size_t index = static_cast<size_t>(placement.character);
+		for (Int hops = 0; movie && hops < 4; ++hops)
+		{
+			if (index >= movie->characters.size())
+				return;
+			if (movie->characters[index])
+				break;
+			const auto entry = movie->imports.find(static_cast<uint32_t>(index));
+			if (entry == movie->imports.end())
+				return;
+			Movie *owner = m_data->load(entry->second.first);
+			if (!owner)
+				return;
+			const auto exported = owner->exports.find(entry->second.second);
+			if (exported == owner->exports.end())
+				return;
+			movie = owner;
+			index = exported->second;
+		}
+		if (!movie || index >= movie->characters.size() || !movie->characters[index])
+			return;
+		const size_t p = movie->characters[index];
+		const Reader &r = movie->apt;
+		if (r.number(p + 4) != 0x09876543 || r.number(p) != 1)
+			return;
+		const Transform m{placement.matrix[0], placement.matrix[1], placement.matrix[2], placement.matrix[3],
+			placement.translate[0], placement.translate[1]};
+		Tint tint;
+		for (Int i = 0; i < 4; ++i)
+		{
+			tint.multiply[i] = placement.mul[i];
+			tint.add[i] = placement.add[i] * 255.0f;
+		}
+		for (const Geometry &shape : m_data->getGeometry(*movie, r.number(p + 24)))
+		{
+			if (shape.points.empty())
+				continue;
+			points.clear();
+			std::vector<Coord2D> uv;
+			for (const Coord2D &point : shape.points)
+			{
+				const Coord2D local = m.apply(point.x, point.y);
+				points.push_back({x + local.x * scale, y + local.y * scale});
+				uv.push_back(shape.uv.apply(point.x, point.y));
+			}
+			const Color base = tint.color(shape.rgba[0], shape.rgba[1], shape.rgba[2], shape.rgba[3]);
+			const Color color = (base & 0x00FFFFFF) | (static_cast<UnsignedInt>(((base >> 24) & 255) * opacity) << 24);
+			TheDisplay->drawImageTriangles(shape.texture.empty() ? nullptr : shape.texture.c_str(), points.data(),
+				uv.data(), static_cast<Int>(points.size()), color);
+		}
+	});
+}
 
 AptScene::AptScene(const char *movie, AnimatedExport exported)
 {

@@ -1,5 +1,7 @@
 #pragma once
 
+#include "GameClient/AptContent.h"
+#include "GameClient/AptPlayer.h"
 #include "Lib/BaseType.h"
 #include "Lib/Coord2D.h"
 
@@ -39,7 +41,12 @@ public:
 	AptScene(const char *movie, AnimatedExport exported);
 	struct AnimatedPath { std::initializer_list<const char *> path; const char *loopLabel = nullptr; };
 	AptScene(const char *movie, AnimatedPath target);
+	struct PlayerMovie { };
+	AptScene(const char *movie, PlayerMovie player);
 	~AptScene();
+	std::unique_ptr<AptPlayer> createPlayer() const;
+	void drawPlayer(const AptPlayer &player, Real x, Real y, Real scale, Real opacity) const;
+	void setContent(std::string instancePath, AptContent draw);
 	Bool valid() const;
 	Box bounds(const std::string &path) const;
 	Coord2D position(const std::string &path, Coord2D fallback) const;
@@ -57,4 +64,5 @@ private:
 	void drawArt(const Visibility &visible, const HorizontalScale &scale, Real x, Real y, Real sx, Real sy, Real opacity, Int frame = -1) const;
 	class Data;
 	std::unique_ptr<Data> m_data;
+	AptContentMap m_content;
 };
