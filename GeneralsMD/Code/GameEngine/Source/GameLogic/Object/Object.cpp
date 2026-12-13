@@ -3725,8 +3725,8 @@ ModelConditionFlags CommandButton::getRetailCommandModelConditions(const Object*
 	for (Int i = 0; i < WEAPONSET_COUNT; ++i)
 	{
 		const ModelConditionFlagType condition = TheWeaponSetTypeToModelConditionTypeMap[i];
-		if (condition != MODELCONDITION_INVALID)
-			conditions.set(condition, source->getWeaponSetFlags().test(i));
+		if (condition != MODELCONDITION_INVALID && source->getWeaponSetFlags().test(i))
+			conditions.set(condition);
 	}
 	WeaponSlotType slot = PRIMARY_WEAPON;
 	if (source->isCurWeaponLocked() && source->getCurrentWeapon(&slot) && slot == SECONDARY_WEAPON)
