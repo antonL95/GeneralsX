@@ -111,7 +111,11 @@ public:
 	bool Submit_Retail_Vegetation(std::span<const RetailFX::VegetationVertex> vertices,
 		std::span<const std::uint16_t> indices,
 		const RetailFX::SetBinding &setBinding,
-		const W3DLayerRetailVegetationTextures &textures);
+		const W3DLayerRetailVegetationTextures &textures,
+		int batch = -1,
+		std::uint64_t geometryRevision = 0,
+		std::uint32_t dirtyVertexBegin = 0,
+		std::uint32_t dirtyVertexEnd = 0);
 	bool Submit_Shroud(DX8VertexBufferClass *vb, DX8IndexBufferClass *ib, unsigned indexCount,
 		W3DShroud *shroud, const WorldHeightMap *map, bool alphaFogOfWar, const ShaderClass &shader);
 	bool Submit_Shore(const VertexFormatXYZNDUV2 *vertices, unsigned vertexCount,

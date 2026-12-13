@@ -229,6 +229,7 @@ public:
 	void setBounds(const Region2D &bounds) {m_bounds = bounds;}
 	void update(Real timeScale);
 	void prepareDraw();
+	void cullMainCamera(const CameraClass *camera);
 	/// Draws the trees.  Uses camera for culling.
 	void drawTrees(CameraClass * camera, RefRenderObjListIterator *pDynamicLightsIterator);
 	/// Called when the view changes, and sort key needs to be recalculated.
@@ -264,6 +265,10 @@ private:
 	std::array<std::vector<RetailFX::VegetationVertex>, MAX_BUFFERS> m_retailVertices;
 	std::array<std::vector<uint16_t>, MAX_BUFFERS> m_retailIndices;
 	std::array<std::vector<VertexFormatXYZNDUV1>, MAX_BUFFERS> m_reflectionVertices;
+	std::uint64_t m_retailBufferRevision[MAX_BUFFERS] = {};
+	std::uint64_t m_nextRetailBufferRevision = 1;
+	std::uint32_t m_retailDirtyVertexBegin[MAX_BUFFERS] = {};
+	std::uint32_t m_retailDirtyVertexEnd[MAX_BUFFERS] = {};
 	std::unique_ptr<RetailFX::NativePass> m_vegetationPass;
 	bool m_vegetationInitialized = false;
 	bool m_tracedVegetation = false;
@@ -323,7 +328,7 @@ protected:
 	bool drawRetailVegetation(Int batch, const Vector3 *sway, CameraClass *camera);
 	void drawModelShadows(CameraClass *camera, Real stretchX, Real stretchY); ///< the object trees' shadows
 	Int  addShadowTexture(TextureClass *tex);	///< index of this texture in the shadow list, adding it if new
-	void cull(const CameraClass * camera);						 ///< Culls the trees.
+	void cull(const CameraClass *camera, Int kind);
 	UnsignedInt  doLighting(const Vector3 *normal,
 		const GlobalData::TerrainLighting	*objectLighting,
 		const Vector3 *emissive, UnsignedInt vertexDiffuse, Real scale) const;

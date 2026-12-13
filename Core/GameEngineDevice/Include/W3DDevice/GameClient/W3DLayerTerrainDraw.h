@@ -73,6 +73,11 @@ struct W3DLayerVegetationCall
 {
 	std::span<const W3DLayerVegetationVertex> vertices;
 	std::span<const std::uint16_t> indices;
+	std::uint32_t indexCount = 0;
+	int batch = -1;
+	std::uint64_t geometryRevision = 0;
+	std::uint32_t dirtyVertexBegin = 0;
+	std::uint32_t dirtyVertexEnd = 0;
 	RetailFX::SetBinding setBinding;
 	std::function<Render::TextureId(std::string_view)> getTexture;
 	std::array<std::uint32_t, 8> samplerMaxAnisotropy{};
@@ -304,6 +309,8 @@ public:
 
 	bool Configure_Vegetation_Effect(const RetailFX::Effect &effect, std::string *error = nullptr);
 	bool Vegetation_Effect_Ready() const { return Vegetation.ready; }
+	bool Vegetation_Batch_Current(int batch, std::uint64_t revision, std::uint32_t vertexBytes,
+		std::uint32_t indexBytes) const;
 	bool Draw_Retail_Vegetation(const W3DLayerVegetationCall &call, std::string *error = nullptr);
 
 	bool Draw_Fixed(const W3DLayerFixedTerrainCall &call, std::string *error = nullptr);
@@ -364,9 +371,19 @@ private:
 	Render::TextureId WhiteTexture;
 	Render::ShaderId ShadowReceivePixel;
 	RetailShader::Interface ShadowReceivePixelInterface;
+	struct VegetationBatchBuffer
+	{
+		Render::BufferId vertices;
+		Render::BufferId indices;
+		std::uint32_t vertexCapacity = 0;
+		std::uint32_t indexCapacity = 0;
+		std::uint64_t revision = 0;
+	};
+
 	TerrainVariant PlainTerrain;
 	TerrainVariant ShadowTerrain;
 	TerrainVariant Vegetation;
+	std::array<VegetationBatchBuffer, 8> VegetationBatches;
 	W3DLayerTerrainCounts FrameCounts;
 	bool Active = false;
 };

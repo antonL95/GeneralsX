@@ -2843,6 +2843,13 @@ void BaseHeightMapRenderObjClass::updateTrees(Real timeScale)
 /** Renders (draws) the trees. Since the trees are transparent, this has to be
 called after flush. */
 //=============================================================================
+void BaseHeightMapRenderObjClass::cullTrees(const CameraClass *camera)
+{
+	if (m_treeBuffer) {
+		m_treeBuffer->cullMainCamera(camera);
+	}
+}
+
 void BaseHeightMapRenderObjClass::renderTrees(CameraClass * camera)
 {
 	DrawListLabelScope drawListLabel("terrain-trees");

@@ -460,6 +460,14 @@ W3DLayerTerrainDraw::W3DLayerTerrainDraw(Render::Device &device, const W3DLayerR
 
 W3DLayerTerrainDraw::~W3DLayerTerrainDraw()
 {
+	for (VegetationBatchBuffer &batch : VegetationBatches)
+	{
+		if (batch.vertices)
+			Layer.Release_Buffer(batch.vertices);
+		if (batch.indices)
+			Layer.Release_Buffer(batch.indices);
+		batch = {};
+	}
 	if (WhiteTexture)
 		Layer.Release_Texture(WhiteTexture);
 	WhiteTexture = {};
@@ -1099,9 +1107,28 @@ bool W3DLayerTerrainDraw::Configure_Vegetation_Effect(const RetailFX::Effect &ef
 	return Build_Vegetation_Variant(effect, technique->passes.front(), Vegetation, error);
 }
 
+bool W3DLayerTerrainDraw::Vegetation_Batch_Current(int batch, std::uint64_t revision, std::uint32_t vertexBytes,
+	std::uint32_t indexBytes) const
+{
+	if (batch < 0 || static_cast<std::size_t>(batch) >= VegetationBatches.size() || revision == 0)
+		return false;
+	const VegetationBatchBuffer &cached = VegetationBatches[static_cast<std::size_t>(batch)];
+	return cached.revision == revision && cached.vertices && cached.indices &&
+		cached.vertexCapacity >= vertexBytes && cached.indexCapacity >= indexBytes;
+}
+
 bool W3DLayerTerrainDraw::Draw_Retail_Vegetation(const W3DLayerVegetationCall &call, std::string *error)
 {
-	if (!Active || !Vegetation.ready || call.vertices.empty() || call.indices.empty() || !call.setBinding || !call.getTexture)
+	const std::uint32_t indexCount = call.indexCount ? call.indexCount : static_cast<std::uint32_t>(call.indices.size());
+	const bool cachedEligible = call.batch >= 0 &&
+		static_cast<std::size_t>(call.batch) < VegetationBatches.size() &&
+		call.geometryRevision != 0;
+	const bool cacheHit = cachedEligible &&
+		VegetationBatches[static_cast<std::size_t>(call.batch)].revision == call.geometryRevision &&
+		VegetationBatches[static_cast<std::size_t>(call.batch)].vertices &&
+		VegetationBatches[static_cast<std::size_t>(call.batch)].indices;
+	if (!Active || !Vegetation.ready || indexCount == 0 || (!cacheHit && (call.vertices.empty() || call.indices.empty())) ||
+		!call.setBinding || !call.getTexture)
 	{
 		Safe_Error(error, "retail vegetation draw inactive or incomplete");
 		return false;
@@ -1184,31 +1211,100 @@ bool W3DLayerTerrainDraw::Draw_Retail_Vegetation(const W3DLayerVegetationCall &c
 		return false;
 	}
 
-	const auto vbBytes = static_cast<std::uint32_t>(call.vertices.size_bytes());
-	const auto ibBytes = static_cast<std::uint32_t>(call.indices.size_bytes());
-	const Render::TransientAllocation vb = Layer.Allocate_Transient(Render::BufferUsage::Vertex, vbBytes);
-	const Render::TransientAllocation ib = Layer.Allocate_Transient(Render::BufferUsage::Index, ibBytes);
-	if (!vb || !ib)
+	Render::VertexBufferBinding vertexBinding{};
+	Render::BufferId indexBuffer{};
+	std::uint32_t indexOffset = 0;
+	if (cachedEligible)
 	{
-		Safe_Error(error, "failed to allocate vegetation geometry");
-		return false;
+		VegetationBatchBuffer &cached = VegetationBatches[static_cast<std::size_t>(call.batch)];
+		if (!cacheHit)
+		{
+			const auto vbBytes = static_cast<std::uint32_t>(call.vertices.size_bytes());
+			const auto ibBytes = static_cast<std::uint32_t>(call.indices.size_bytes());
+			const bool recreateVb = !cached.vertices || cached.vertexCapacity < vbBytes;
+			if (recreateVb)
+			{
+				if (cached.vertices)
+					Layer.Release_Buffer(cached.vertices);
+				Render::BufferDesc vbDesc;
+				vbDesc.usage = Render::BufferUsage::Vertex;
+				vbDesc.bytes = vbBytes;
+				vbDesc.initialData = call.vertices.data();
+				vbDesc.label = "terrain vegetation vertices";
+				cached.vertices = Layer.Create_Buffer(vbDesc);
+				cached.vertexCapacity = cached.vertices ? vbBytes : 0;
+			}
+			else if (call.dirtyVertexEnd > call.dirtyVertexBegin && call.dirtyVertexEnd <= call.vertices.size())
+			{
+				const auto offset = static_cast<std::uint32_t>(call.dirtyVertexBegin * sizeof(W3DLayerVegetationVertex));
+				const auto bytes = static_cast<std::uint32_t>((call.dirtyVertexEnd - call.dirtyVertexBegin) *
+					sizeof(W3DLayerVegetationVertex));
+				Layer.Update_Buffer(cached.vertices, offset, call.vertices.data() + call.dirtyVertexBegin, bytes);
+			}
+			else
+			{
+				Layer.Update_Buffer(cached.vertices, 0, call.vertices.data(), vbBytes);
+			}
+
+			const bool recreateIb = !cached.indices || cached.indexCapacity < ibBytes;
+			if (recreateIb)
+			{
+				if (cached.indices)
+					Layer.Release_Buffer(cached.indices);
+				Render::BufferDesc ibDesc;
+				ibDesc.usage = Render::BufferUsage::Index;
+				ibDesc.bytes = ibBytes;
+				ibDesc.initialData = call.indices.data();
+				ibDesc.label = "terrain vegetation indices";
+				cached.indices = Layer.Create_Buffer(ibDesc);
+				cached.indexCapacity = cached.indices ? ibBytes : 0;
+			}
+			else if (call.dirtyVertexEnd == 0)
+			{
+				Layer.Update_Buffer(cached.indices, 0, call.indices.data(), ibBytes);
+			}
+
+			if (!cached.vertices || !cached.indices)
+			{
+				cached.revision = 0;
+				Safe_Error(error, "failed to allocate cached vegetation geometry");
+				return false;
+			}
+			cached.revision = call.geometryRevision;
+		}
+		vertexBinding = {cached.vertices, 0};
+		indexBuffer = cached.indices;
 	}
-	std::memcpy(vb.cpu, call.vertices.data(), vbBytes);
-	std::memcpy(ib.cpu, call.indices.data(), ibBytes);
+	else
+	{
+		const auto vbBytes = static_cast<std::uint32_t>(call.vertices.size_bytes());
+		const auto ibBytes = static_cast<std::uint32_t>(call.indices.size_bytes());
+		const Render::TransientAllocation vb = Layer.Allocate_Transient(Render::BufferUsage::Vertex, vbBytes);
+		const Render::TransientAllocation ib = Layer.Allocate_Transient(Render::BufferUsage::Index, ibBytes);
+		if (!vb || !ib)
+		{
+			Safe_Error(error, "failed to allocate vegetation geometry");
+			return false;
+		}
+		std::memcpy(vb.cpu, call.vertices.data(), vbBytes);
+		std::memcpy(ib.cpu, call.indices.data(), ibBytes);
+		vertexBinding = {vb.buffer, vb.offset};
+		indexBuffer = ib.buffer;
+		indexOffset = ib.offset;
+	}
 
 	Layer.Set_Pipeline(pipeline);
 	Layer.Set_Viewport(CurrentViewport);
 	Layer.Set_Scissor(CurrentScissor);
 	Layer.Set_Depth_Bias({});
-	const Render::VertexBufferBinding vertexBinding{vb.buffer, vb.offset};
 	Layer.Set_Vertex_Buffers(0, &vertexBinding, 1);
-	Layer.Set_Index_Buffer(ib.buffer, ib.offset, Render::IndexFormat::UInt16);
+	Layer.Set_Index_Buffer(indexBuffer, indexOffset, Render::IndexFormat::UInt16);
 	Layer.Set_Uniforms(Render::ShaderStage::Vertex, vsUniform);
 	Layer.Set_Uniforms(Render::ShaderStage::Pixel, psUniform);
 	for (const auto &[slot, binding] : boundTextures)
 		Layer.Set_Textures(Render::ShaderStage::Pixel, slot, &binding, 1);
 	Render::DrawIndexedArguments args;
-	args.indexCount = static_cast<std::uint32_t>(call.indices.size());
+	args.indexCount = indexCount;
 	Layer.Draw_Indexed(args);
 	++FrameCounts.vegetationDraws;
 	return true;

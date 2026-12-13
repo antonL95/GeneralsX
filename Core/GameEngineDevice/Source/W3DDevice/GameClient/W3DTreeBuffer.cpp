@@ -108,7 +108,7 @@ enum
 #include "WW3D2/renderstats.h"
 #include "d3dx8tex.h"
 
-static constexpr Real TREE_CULL_PAD_CELLS = 12.0f;
+static constexpr Real TREE_CULL_PAD_CELLS = 24.0f;
 
 
 // If TEST_AND_BLEND is defined, it will do an alpha test and blend.  Otherwise just alpha test. jba. [5/30/2003]
@@ -325,7 +325,16 @@ static Bool treeShadowStretch(Real &stretchX, Real &stretchY)
 /** Culls the trees, marking the visible flag.  If a tree becomes visible, it sets
 it's sortKey */
 //=============================================================================
-void W3DTreeBuffer::cull(const CameraClass * camera)
+void W3DTreeBuffer::cullMainCamera(const CameraClass *camera)
+{
+	RT_ACCESS_READ("Terrain.trees");
+	if (!camera || !m_initialized || !TheGlobalData->m_useTrees) {
+		return;
+	}
+	cull(camera, 0);
+}
+
+void W3DTreeBuffer::cull(const CameraClass *camera, Int kind)
 {
 	Int curTree;
 
@@ -340,7 +349,6 @@ void W3DTreeBuffer::cull(const CameraClass * camera)
 	view.horizontalFov = camera->Get_Horizontal_FOV();
 	view.verticalFov = camera->Get_Vertical_FOV();
 	view.depth = camera->Get_Depth();
-	const Int kind = ShaderClass::Is_Backface_Culling_Inverted() ? 1 : 0;
 	if (m_cullViewValid[kind] && treeCullViewCovers(m_cullView[kind], view, cullPad)) {
 		return;
 	}
@@ -377,7 +385,9 @@ void W3DTreeBuffer::cull(const CameraClass * camera)
 		visible = m_trees[curTree].viewVisible[0] || m_trees[curTree].viewVisible[1];
 		if (visible != m_trees[curTree].visible) {
 			m_trees[curTree].visible=visible;
-			m_anythingChanged = true;
+			if (visible && m_trees[curTree].bufferNdx < 0) {
+				m_anythingChanged = true;
+			}
 			if (visible) {
 				doKey = true;
 			}
@@ -882,6 +892,62 @@ UnsignedInt W3DTreeBuffer::doLighting(const Vector3 *normal,
 //=============================================================================
 /** Loads the trees into the vertex buffer for drawing. */
 //=============================================================================
+namespace
+{
+struct PrecomputedTreeLight
+{
+	Vector3 ray;
+	Real r;
+	Real g;
+	Real b;
+};
+
+UnsignedInt doLightingPrecomputed(const Vector3 *normal,
+	const PrecomputedTreeLight *lights,
+	const GlobalData::TerrainLighting &ambientLight,
+	const Vector3 *emissive, UnsignedInt vertDiffuse, Real scale)
+{
+	Real shadeR = ambientLight.ambient.red + emissive->X;
+	Real shadeG = ambientLight.ambient.green + emissive->Y;
+	Real shadeB = ambientLight.ambient.blue + emissive->Z;
+
+	for (Int i = 0; i < MAX_GLOBAL_LIGHTS; i++) {
+		Real shade = Vector3::Dot_Product(lights[i].ray, *normal);
+		if (shade > 1.0) shade = 1.0;
+		if (shade < 0.0f) shade = 0.0f;
+		shadeR += shade * lights[i].r;
+		shadeG += shade * lights[i].g;
+		shadeB += shade * lights[i].b;
+	}
+
+	shadeR *= scale;
+	shadeG *= scale;
+	shadeB *= scale;
+
+	if (shadeR > 1.0) shadeR = 1.0;
+	if (shadeR < 0.0f) shadeR = 0.0f;
+	if (shadeG > 1.0) shadeG = 1.0;
+	if (shadeG < 0.0f) shadeG = 0.0f;
+	if (shadeB > 1.0) shadeB = 1.0;
+	if (shadeB < 0.0f) shadeB = 0.0f;
+
+	if (vertDiffuse != 0xFFFFFFFF) {
+		Real shade = vertDiffuse & 0xff;
+		shadeB *= shade / 255.0f;
+		shade = (vertDiffuse >> 8) & 0xFF;
+		shadeG *= shade / 255.0f;
+		shade = (vertDiffuse >> 16) & 0xFF;
+		shadeR *= shade / 255.0f;
+	}
+
+	shadeR *= 255.0f;
+	shadeG *= 255.0f;
+	shadeB *= 255.0f;
+	const Real alpha = 255.0;
+	return REAL_TO_UNSIGNEDINT(shadeB) | (REAL_TO_INT(shadeG) << 8) | (REAL_TO_INT(shadeR) << 16) | ((Int)alpha << 24);
+}
+}
+
 void W3DTreeBuffer::loadTreesInVertexAndIndexBuffers(RefRenderObjListIterator *pDynamicLightsIterator)
 {
 	if (!m_indexTree[0] || !m_vertexTree[0] || !m_initialized) {
@@ -894,7 +960,6 @@ void W3DTreeBuffer::loadTreesInVertexAndIndexBuffers(RefRenderObjListIterator *p
 	RenderStats::add(RenderStats::instance().treeRebuilds);
 	createTreeShadow();
 
-	// TheSuperHackers @bugfix Reset bufferNdx so updateVertexBuffer skips trees absent from this rebuild.
 	for (Int t = 0; t < m_numTrees; t++) {
 		m_trees[t].bufferNdx = -1;
 	}
@@ -902,6 +967,15 @@ void W3DTreeBuffer::loadTreesInVertexAndIndexBuffers(RefRenderObjListIterator *p
 	Int curTree=0;
 	Int bNdx;
 	const GlobalData::TerrainLighting *objectLighting = TheGlobalData->m_terrainObjectsLighting[TheGlobalData->m_timeOfDay];
+	PrecomputedTreeLight precomputedLights[MAX_GLOBAL_LIGHTS];
+	for (Int li = 0; li < MAX_GLOBAL_LIGHTS; li++) {
+		Vector3 lightDirection(objectLighting[li].lightPos.x, objectLighting[li].lightPos.y, objectLighting[li].lightPos.z);
+		lightDirection.Normalize();
+		precomputedLights[li].ray.Set(-lightDirection.X, -lightDirection.Y, -lightDirection.Z);
+		precomputedLights[li].r = objectLighting[li].diffuse.red;
+		precomputedLights[li].g = objectLighting[li].diffuse.green;
+		precomputedLights[li].b = objectLighting[li].diffuse.blue;
+	}
 	for (bNdx=0; bNdx<MAX_BUFFERS && m_vertexTree[bNdx]; bNdx++) {
 		auto &retailVertices = m_retailVertices[bNdx];
 		auto &retailIndices = m_retailIndices[bNdx];
@@ -911,7 +985,10 @@ void W3DTreeBuffer::loadTreesInVertexAndIndexBuffers(RefRenderObjListIterator *p
 		reflectionVertices.clear();
 		m_curNumTreeVertices[bNdx] = 0;
 		m_curNumTreeIndices[bNdx] = 0;
+		m_retailDirtyVertexBegin[bNdx] = 0;
+		m_retailDirtyVertexEnd[bNdx] = 0;
 		if (curTree >= m_numTrees) {
+			m_retailBufferRevision[bNdx] = 0;
 			break;
 		}
 		VertexFormatXYZNDUV1 *vb;
@@ -993,7 +1070,7 @@ void W3DTreeBuffer::loadTreesInVertexAndIndexBuffers(RefRenderObjListIterator *p
 			if (normals == nullptr) {
 				doVertexLighting = false;
 				Vector3 normal(0.0f,0.0f,1.0f);
-				diffuse = doLighting(&normal, objectLighting, &emissive, 0xFFFFFFFF, 1.0f);
+				diffuse = doLightingPrecomputed(&normal, precomputedLights, objectLighting[0], &emissive, 0xFFFFFFFF, 1.0f);
 			}
 
 			Real Uscale = m_treeTypes[type].m_tileWidth * (Real)TILE_PIXEL_EXTENT / (Real)m_textureWidth;
@@ -1062,7 +1139,7 @@ void W3DTreeBuffer::loadTreesInVertexAndIndexBuffers(RefRenderObjListIterator *p
 				}
 				const UnsignedInt vertexDiffuse = vecDiffuse ? vecDiffuse[i] : 0xffffffffu;
 				if (doVertexLighting) {
-					curVb->diffuse = doLighting(&normal, objectLighting, &emissive,
+					curVb->diffuse = doLightingPrecomputed(&normal, precomputedLights, objectLighting[0], &emissive,
 														vertexDiffuse, 1.0f);
 				} else {
 					curVb->diffuse = diffuse;
@@ -1089,17 +1166,31 @@ void W3DTreeBuffer::loadTreesInVertexAndIndexBuffers(RefRenderObjListIterator *p
 		}
 		retailIndices.assign(ib, curIb);
 		reflectionVertices.assign(vb, curVb);
+		m_retailBufferRevision[bNdx] = m_nextRetailBufferRevision++;
 	}
 
 }
-//=============================================================================
-// W3DTreeBuffer::updateVertexBuffer
-//=============================================================================
-/** Updates the push aside offset in vertex buffer. */
-//=============================================================================
+
 void W3DTreeBuffer::updateVertexBuffer()
 {
 	if (!m_indexTree[0] || !m_vertexTree[0] || !m_initialized) {
+		return;
+	}
+	bool batchHasMovers[MAX_BUFFERS] = {};
+	bool anyMover = false;
+	for (Int curTree = 0; curTree < m_numTrees; curTree++) {
+		const Int bNdx = m_trees[curTree].bufferNdx;
+		if (bNdx < 0 || bNdx >= MAX_BUFFERS) {
+			continue;
+		}
+		if (m_trees[curTree].pushAsideDelta == 0.0f && m_trees[curTree].m_toppleState == TOPPLE_UPRIGHT &&
+				!BitIsSet(m_trees[curTree].m_options, W3D_TOPPLE_OPTIONS_EMPTIED)) {
+			continue;
+		}
+		batchHasMovers[bNdx] = true;
+		anyMover = true;
+	}
+	if (!anyMover) {
 		return;
 	}
 	Int bNdx;
@@ -1107,8 +1198,10 @@ void W3DTreeBuffer::updateVertexBuffer()
 		if (m_curNumTreeIndices[bNdx]==0) {
 			break;
 		}
+		if (!batchHasMovers[bNdx]) {
+			continue;
+		}
 		VertexFormatXYZNDUV1 *vb;
-		// Lock the buffers.
 	#ifdef USE_STATIC
 		DX8VertexBufferClass::WriteLockClass lockVtxBuffer(m_vertexTree[bNdx], 0);
 	#else
@@ -1120,6 +1213,10 @@ void W3DTreeBuffer::updateVertexBuffer()
 		}
 
 		VertexFormatXYZNDUV1 *curVb;
+		auto &retailVertices = m_retailVertices[bNdx];
+		auto &reflectionVertices = m_reflectionVertices[bNdx];
+		std::uint32_t dirtyBegin = static_cast<std::uint32_t>(retailVertices.size());
+		std::uint32_t dirtyEnd = 0;
 
 		Int curTree;
 		for (curTree=0; curTree<m_numTrees; curTree++) {
@@ -1127,7 +1224,6 @@ void W3DTreeBuffer::updateVertexBuffer()
 				continue;
 			}
 			Int type = m_trees[curTree].treeType;
-			// GeneralsX @bugfix fbraz3 01/10/2026 Issue #347: Bounds check type and validate m_mesh and m_data
 			if (type<0 || type>=m_numTreeTypes || m_treeTypes[type].m_mesh == nullptr || m_treeTypes[type].m_data == nullptr) {
 				continue;
 			}
@@ -1135,7 +1231,6 @@ void W3DTreeBuffer::updateVertexBuffer()
 					!BitIsSet(m_trees[curTree].m_options, W3D_TOPPLE_OPTIONS_EMPTIED)) {
 				continue;
 			}
-			if (!m_trees[curTree].visible) continue;
 			Real scale = m_trees[curTree].scale;
 			Vector3 loc = m_trees[curTree].location;
 			Real theSin = m_trees[curTree].sin;
@@ -1149,6 +1244,13 @@ void W3DTreeBuffer::updateVertexBuffer()
 			Vector3 *pVert = m_treeTypes[type].m_mesh->Peek_Model()->Get_Vertex_Array();
 			const bool toppled = m_trees[curTree].m_toppleState != TOPPLE_UPRIGHT;
 			const Vector3 *normals = toppled ? m_treeTypes[type].m_mesh->Peek_Model()->Get_Vertex_Normal_Array() : nullptr;
+
+			if (startVertex >= 0 && numVertex > 0) {
+				const auto treeBegin = static_cast<std::uint32_t>(startVertex);
+				const auto treeEnd = static_cast<std::uint32_t>(startVertex + numVertex);
+				if (treeBegin < dirtyBegin) dirtyBegin = treeBegin;
+				if (treeEnd > dirtyEnd) dirtyEnd = treeEnd;
+			}
 
 			for (i=0; i<numVertex; i++) {
 				Real x = pVert[i].X;
@@ -1179,32 +1281,42 @@ void W3DTreeBuffer::updateVertexBuffer()
 				curVb->y = vLoc.Y;
 				curVb->z = vLoc.Z;
 				curVb->ny = 1.0f - m_treeTypes[type].m_data->m_darkening*m_trees[curTree].pushAside;
-				{
-					auto &retailVertices = m_retailVertices[bNdx];
-					const auto index = static_cast<size_t>(startVertex + i);
-					if (index < retailVertices.size()) {
-						auto &vertex = retailVertices[index];
-						vertex.position[0] = vLoc.X;
-						vertex.position[1] = vLoc.Y;
-						vertex.position[2] = vLoc.Z;
-						if (toppled) {
-							vertex.sway[0] = 0.0f;
-							if (normals) {
-								Vector3 normal;
-								Matrix3D::Rotate_Vector(m_trees[curTree].m_mtx, normals[i], &normal);
-								vertex.normal[0] = normal.X;
-								vertex.normal[1] = normal.Y;
-								vertex.normal[2] = normal.Z;
-							}
+				const auto index = static_cast<size_t>(startVertex + i);
+				if (index < reflectionVertices.size()) {
+					reflectionVertices[index].x = vLoc.X;
+					reflectionVertices[index].y = vLoc.Y;
+					reflectionVertices[index].z = vLoc.Z;
+					reflectionVertices[index].ny = curVb->ny;
+				}
+				if (index < retailVertices.size()) {
+					auto &vertex = retailVertices[index];
+					vertex.position[0] = vLoc.X;
+					vertex.position[1] = vLoc.Y;
+					vertex.position[2] = vLoc.Z;
+					if (toppled) {
+						vertex.sway[0] = 0.0f;
+						if (normals) {
+							Vector3 normal;
+							Matrix3D::Rotate_Vector(m_trees[curTree].m_mtx, normals[i], &normal);
+							vertex.normal[0] = normal.X;
+							vertex.normal[1] = normal.Y;
+							vertex.normal[2] = normal.Z;
 						}
 					}
 				}
 				curVb++;
 			}
 		}
-		auto &reflectionVertices = m_reflectionVertices[bNdx];
-		if (!reflectionVertices.empty())
-			std::copy_n(vb, reflectionVertices.size(), reflectionVertices.begin());
+		if (dirtyEnd > dirtyBegin) {
+			if (m_retailDirtyVertexEnd[bNdx] > m_retailDirtyVertexBegin[bNdx]) {
+				m_retailDirtyVertexBegin[bNdx] = std::min(m_retailDirtyVertexBegin[bNdx], dirtyBegin);
+				m_retailDirtyVertexEnd[bNdx] = std::max(m_retailDirtyVertexEnd[bNdx], dirtyEnd);
+			} else {
+				m_retailDirtyVertexBegin[bNdx] = dirtyBegin;
+				m_retailDirtyVertexEnd[bNdx] = dirtyEnd;
+			}
+			m_retailBufferRevision[bNdx] = m_nextRetailBufferRevision++;
+		}
 	}
 }
 
@@ -1297,6 +1409,9 @@ void W3DTreeBuffer::freeTreeBuffers()
 		REF_PTR_RELEASE(m_vertexTree[i]);
 		REF_PTR_RELEASE(m_indexTree[i]);
 		m_reflectionVertices[i].clear();
+		m_retailBufferRevision[i] = 0;
+		m_retailDirtyVertexBegin[i] = 0;
+		m_retailDirtyVertexEnd[i] = 0;
 	}
 
 	if (m_dwTreePixelShader)
@@ -1468,6 +1583,11 @@ void W3DTreeBuffer::clearAllTrees()
 	m_bounds.hi.x = m_bounds.hi.y = 1;
 	REF_PTR_RELEASE(m_treeTexture);
 	m_curNumTreeIndices[0]=0;
+	for (Int b = 0; b < MAX_BUFFERS; b++) {
+		m_retailBufferRevision[b] = 0;
+		m_retailDirtyVertexBegin[b] = 0;
+		m_retailDirtyVertexEnd[b] = 0;
+	}
 	m_anythingChanged = true;
 	m_cullViewValid[0] = m_cullViewValid[1] = false;
 	Int i;
@@ -1901,6 +2021,14 @@ bool W3DTreeBuffer::drawRetailVegetation(Int batch, const Vector3 *sway, CameraC
 	const RetailFX::Register shroudUV{scaleU, scaleV, (shroud->getCellWidth() - shroud->getDrawOriginX()) * scaleU,
 		(shroud->getCellHeight() - shroud->getDrawOriginY()) * scaleV};
 	const auto *lighting = TheGlobalData->m_terrainObjectsLighting[TheGlobalData->m_timeOfDay];
+	RetailFX::Register directionalLights[MAX_GLOBAL_LIGHTS * 2];
+	for (size_t i = 0; i < MAX_GLOBAL_LIGHTS; ++i) {
+		const auto &light = lighting[i];
+		Vector3 direction(-light.lightPos.x, -light.lightPos.y, -light.lightPos.z);
+		direction.Normalize();
+		directionalLights[i * 2] = {light.diffuse.red, light.diffuse.green, light.diffuse.blue, 0.0f};
+		directionalLights[i * 2 + 1] = {direction.X, direction.Y, direction.Z, 0.0f};
+	}
 	const auto setBinding = [&](const RetailFX::Binding &binding, std::span<RetailFX::Register> values, std::span<int>) {
 		if (values.empty())
 			return;
@@ -1920,13 +2048,8 @@ bool W3DTreeBuffer::drawRetailVegetation(Int batch, const Vector3 *sway, CameraC
 		else if (name == "AmbientLightColor")
 			values[0] = {lighting[0].ambient.red, lighting[0].ambient.green, lighting[0].ambient.blue, 0.0f};
 		else if (name == "DirectionalLight") {
-			for (size_t i = 0; i < std::min(values.size() / 2, static_cast<size_t>(MAX_GLOBAL_LIGHTS)); ++i) {
-				const auto &light = lighting[i];
-				Vector3 direction(-light.lightPos.x, -light.lightPos.y, -light.lightPos.z);
-				direction.Normalize();
-				values[i * 2] = {light.diffuse.red, light.diffuse.green, light.diffuse.blue, 0.0f};
-				values[i * 2 + 1] = {direction.X, direction.Y, direction.Z, 0.0f};
-			}
+			const size_t pairs = std::min(values.size() / 2, static_cast<size_t>(MAX_GLOBAL_LIGHTS));
+			std::copy_n(directionalLights, pairs * 2, values.begin());
 		} else if (name == "SwayOffsets") {
 			values[0] = {};
 			for (size_t i = 1; i < std::min(values.size(), static_cast<size_t>(MAX_SWAY_TYPES + 1)); ++i)
@@ -1943,12 +2066,18 @@ bool W3DTreeBuffer::drawRetailVegetation(Int batch, const Vector3 *sway, CameraC
 		if (name == "CloudTexture") return RetailFX::nativeTexture(TheTerrainRenderObject->peekCloudTexture());
 		return nullptr;
 	};
-	const bool drawn = m_vegetationPass->drawVegetation(device, m_retailVertices[batch], m_retailIndices[batch], setBinding, getTexture);
+	static const bool captureDraw = std::getenv("GENERALSX_CAPTURE_RETAIL_DRAW") != nullptr;
+	static const bool traceEffects = std::getenv("GENERALSX_TRACE_RETAIL_EFFECTS") != nullptr;
+	auto *terrainScene = W3DLayerTerrainScene::Active();
+	const bool layerDirect = terrainScene && camera && !captureDraw;
+	bool drawn = layerDirect;
+	if (!layerDirect)
+		drawn = m_vegetationPass->drawVegetation(device, m_retailVertices[batch], m_retailIndices[batch], setBinding, getTexture);
 	if (drawn)
 	{
 		DX8Wrapper::User_Pointer_Drawn("effect-vegetation", {User_Pointer_Span(m_retailVertices[batch])},
 			{User_Pointer_Span(m_retailIndices[batch])});
-		if (auto *terrainScene = W3DLayerTerrainScene::Active(); terrainScene && camera)
+		if (terrainScene && camera)
 		{
 			W3DLayerTerrainScene::ScopedCamera cameraScope(terrainScene, camera);
 			float layerWorld[4][4] = {};
@@ -1979,11 +2108,18 @@ bool W3DTreeBuffer::drawRetailVegetation(Int batch, const Vector3 *sway, CameraC
 			layerTextures.base = m_treeTexture;
 			layerTextures.shroud = shroud->getShroudTexture();
 			layerTextures.cloud = TheTerrainRenderObject->peekCloudTexture();
-			terrainScene->Submit_Retail_Vegetation(m_retailVertices[batch], m_retailIndices[batch],
-				layerSetBinding, layerTextures);
+			if (terrainScene->Submit_Retail_Vegetation(m_retailVertices[batch], m_retailIndices[batch],
+				layerSetBinding, layerTextures, batch, m_retailBufferRevision[batch],
+				m_retailDirtyVertexBegin[batch], m_retailDirtyVertexEnd[batch]))
+			{
+				m_retailDirtyVertexBegin[batch] = 0;
+				m_retailDirtyVertexEnd[batch] = 0;
+			}
+			else if (layerDirect)
+				drawn = false;
 		}
 	}
-	if (!m_tracedVegetation && std::getenv("GENERALSX_TRACE_RETAIL_EFFECTS")) {
+	if (!m_tracedVegetation && traceEffects) {
 		m_tracedVegetation = true;
 		std::fprintf(stderr, "[RetailFX] %s Vegetation Default (%d atlas vertices)\n",
 			drawn ? "Drew" : "Could not draw", m_curNumTreeVertices[batch]);
@@ -2082,7 +2218,7 @@ void W3DTreeBuffer::drawTrees(CameraClass * camera, RefRenderObjListIterator *pD
 		}
 		return;
 	}
-	cull(camera);
+	cull(camera, ShaderClass::Is_Backface_Culling_Inverted() ? 1 : 0);
 
 	Int curTree;
 	// Draw tree shadows.

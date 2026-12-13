@@ -660,7 +660,11 @@ bool W3DLayerTerrainScene::Submit_Retail_Terrain(bool shadowPass, std::uint64_t 
 bool W3DLayerTerrainScene::Submit_Retail_Vegetation(std::span<const RetailFX::VegetationVertex> vertices,
 	std::span<const std::uint16_t> indices,
 	const RetailFX::SetBinding &setBinding,
-	const W3DLayerRetailVegetationTextures &textures)
+	const W3DLayerRetailVegetationTextures &textures,
+	int batch,
+	std::uint64_t geometryRevision,
+	std::uint32_t dirtyVertexBegin,
+	std::uint32_t dirtyVertexEnd)
 {
 	if (!SceneActive || vertices.empty() || indices.empty())
 		return false;
@@ -684,13 +688,22 @@ bool W3DLayerTerrainScene::Submit_Retail_Vegetation(std::span<const RetailFX::Ve
 		return false;
 	}
 
-	auto &vegetationScratch = ScratchData->vegetationVertices;
-	vegetationScratch.resize(vertices.size());
-	std::memcpy(vegetationScratch.data(), vertices.data(), vertices.size_bytes());
-
 	W3DLayerVegetationCall call;
-	call.vertices = vegetationScratch;
-	call.indices = indices;
+	call.indexCount = static_cast<std::uint32_t>(indices.size());
+	call.batch = batch;
+	call.geometryRevision = geometryRevision;
+	call.dirtyVertexBegin = dirtyVertexBegin;
+	call.dirtyVertexEnd = dirtyVertexEnd;
+	const auto vbBytes = static_cast<std::uint32_t>(vertices.size_bytes());
+	const auto ibBytes = static_cast<std::uint32_t>(indices.size_bytes());
+	if (!Draw->Vegetation_Batch_Current(batch, geometryRevision, vbBytes, ibBytes))
+	{
+		auto &vegetationScratch = ScratchData->vegetationVertices;
+		vegetationScratch.resize(vertices.size());
+		std::memcpy(vegetationScratch.data(), vertices.data(), vertices.size_bytes());
+		call.vertices = vegetationScratch;
+		call.indices = indices;
+	}
 	call.setBinding = setBinding;
 	const auto &snapshot = DX8Wrapper::State_Snapshots().Block(DX8Wrapper::Current_State_Snapshot());
 	for (std::size_t slot = 0; slot < call.samplerMaxAnisotropy.size(); ++slot)

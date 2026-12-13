@@ -3583,6 +3583,9 @@ AGAIN:
 
 		if (DX8Wrapper::_Get_D3D_Device8() && (DX8Wrapper::_Get_D3D_Device8()->TestCooperativeLevel()) == D3D_OK)
 		{
+			if (TheTerrainRenderObject)
+				TheTerrainRenderObject->cullTrees(primaryW3DView->getRender3DCamera());
+
 			if (TheWaterRenderObj)
 				TheWaterRenderObj->updateRenderTargetTextures(primaryW3DView->getRender3DCamera());
 
