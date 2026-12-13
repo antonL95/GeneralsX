@@ -917,6 +917,7 @@ bool RegisterRecipe::Reset(const Program &source, const ParamPlan &plan, const M
 	registerExtent = plan.registerExtent;
 	inputExtent = plan.inputExtent;
 	dynamicInputExtent = 0;
+	dynamicTempExtent = 0;
 	readsBank4 = false;
 	memberInstructions = 0;
 	base = {};
@@ -925,6 +926,8 @@ bool RegisterRecipe::Reset(const Program &source, const ParamPlan &plan, const M
 	memberBindings.clear();
 	memberInputs.clear();
 	instructions.clear();
+	packInstructions.clear();
+	sharedInputRegs.clear();
 	const auto prepareBindings = [&](const std::vector<Binding> &bindings, const std::vector<ParamId> &parameters,
 		Registers &base, std::vector<BindingEntry> &member, std::bitset<1024> &memberWords) {
 		std::bitset<256> covered, varying;
@@ -1035,6 +1038,98 @@ bool RegisterRecipe::Reset(const Program &source, const ParamPlan &plan, const M
 		}
 		instructions.clear();
 	}
+	else
+	{
+		std::bitset<1024> dynamicWrittenBank4;
+		std::bitset<256> dynamicReadInputs;
+		for (const auto &entry : instructions)
+		{
+			if (entry.shared)
+				continue;
+			const auto &ins = *entry.instruction;
+			if (ins.output.bank == 4)
+			{
+				for (unsigned c = 0; c < outputComponents(ins); ++c)
+					dynamicWrittenBank4.set(ins.output.offset + c);
+			}
+			for (unsigned j = 0; j < inputCount(ins.operation); ++j)
+			{
+				const auto [bank, offset] = ins.inputs[j];
+				if (bank != 2)
+					continue;
+				const unsigned end = offset + (j == 0 && ins.scalar ? 1 : ins.components);
+				for (unsigned reg = offset / 4; reg < (end + 3) / 4; ++reg)
+					dynamicReadInputs.set(reg);
+			}
+		}
+		for (unsigned reg = 0; reg < dynamicReadInputs.size(); ++reg)
+			if (dynamicReadInputs[reg])
+				sharedInputRegs.push_back(reg);
+
+		std::bitset<1024> liveTemps;
+		std::bitset<1024> writtenBase;
+		for (auto it = instructions.rbegin(); it != instructions.rend(); ++it)
+		{
+			const auto &entry = *it;
+			const auto &ins = *entry.instruction;
+			if (!entry.shared)
+			{
+				packInstructions.push_back(entry);
+				if (ins.output.bank == 5)
+				{
+					const unsigned end = ins.output.offset + outputComponents(ins);
+					dynamicTempExtent = std::max(dynamicTempExtent, end);
+					for (unsigned c = 0; c < outputComponents(ins); ++c)
+						liveTemps.reset(ins.output.offset + c);
+				}
+				for (unsigned j = 0; j < inputCount(ins.operation); ++j)
+				{
+					const auto [bank, offset] = ins.inputs[j];
+					if (bank != 5)
+						continue;
+					const unsigned end = offset + (j == 0 && ins.scalar ? 1 : ins.components);
+					dynamicTempExtent = std::max(dynamicTempExtent, end);
+					for (unsigned word = offset; word < end; ++word)
+						liveTemps.set(word);
+				}
+			}
+			else if (ins.output.bank == 5)
+			{
+				bool needed = false;
+				for (unsigned c = 0; c < outputComponents(ins); ++c)
+					needed |= liveTemps[ins.output.offset + c];
+				if (needed)
+				{
+					packInstructions.push_back(entry);
+					dynamicTempExtent = std::max(dynamicTempExtent, ins.output.offset + outputComponents(ins));
+					for (unsigned c = 0; c < outputComponents(ins); ++c)
+						liveTemps.reset(ins.output.offset + c);
+				}
+			}
+			else if (ins.output.bank == 4)
+			{
+				bool clobbered = false;
+				for (unsigned c = 0; c < outputComponents(ins); ++c)
+					clobbered |= boundMemberOutputs[ins.output.offset + c] || dynamicWrittenBank4[ins.output.offset + c];
+				if (clobbered)
+					packInstructions.push_back(entry);
+				else
+				{
+					const auto offset = ins.output.offset;
+					for (unsigned c = 0; c < outputComponents(ins); ++c)
+					{
+						const unsigned word = offset + c;
+						if (!writtenBase[word])
+						{
+							base.floats[word / 4][word % 4] = (*entry.shared)[c];
+							writtenBase.set(word);
+						}
+					}
+				}
+			}
+		}
+		std::reverse(packInstructions.begin(), packInstructions.end());
+	}
 	return true;
 }
 
@@ -1110,7 +1205,7 @@ bool RegisterRecipe::PackSlots(const MeshEffectParams &member, std::span<const u
 				writeParameter(entry.parameter, binding, member, values);
 			}, target);
 	};
-	if (instructions.empty())
+	if (packInstructions.empty())
 	{
 		for (const unsigned reg : slots)
 			scratch.registers.floats[reg] = base.floats[reg];
@@ -1124,13 +1219,13 @@ bool RegisterRecipe::PackSlots(const MeshEffectParams &member, std::span<const u
 			for (const unsigned reg : slots)
 				scratch.registers.floats[reg] = base.floats[reg];
 		apply(memberBindings, scratch.registers);
-		if (dynamicInputExtent > 0)
-			std::copy_n(inputs.floats.begin(), dynamicInputExtent, scratch.memberValues.floats.begin());
+		for (const unsigned reg : sharedInputRegs)
+			scratch.memberValues.floats[reg] = inputs.floats[reg];
 		apply(memberInputs, scratch.memberValues);
-		const std::size_t tempCount = std::min<std::size_t>(program->tempWords, scratch.temps.size());
+		const std::size_t tempCount = std::min<std::size_t>(dynamicTempExtent, scratch.temps.size());
 		if (tempCount > 0)
 			std::fill_n(scratch.temps.begin(), tempCount, 0.0f);
-		for (const auto &entry : instructions)
+		for (const auto &entry : packInstructions)
 		{
 			const auto &ins = *entry.instruction;
 			if (entry.shared)

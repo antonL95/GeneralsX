@@ -189,10 +189,12 @@ private:
 	const Program *program = nullptr;
 	Registers base, inputs;
 	std::bitset<256> memberRegisters;
-	unsigned registerExtent = 0, inputExtent = 0, dynamicInputExtent = 0, memberInstructions = 0;
+	unsigned registerExtent = 0, inputExtent = 0, dynamicInputExtent = 0, dynamicTempExtent = 0, memberInstructions = 0;
 	bool readsBank4 = false;
 	std::vector<BindingEntry> memberBindings, memberInputs;
 	std::vector<InstructionEntry> instructions;
+	std::vector<InstructionEntry> packInstructions;
+	std::vector<unsigned> sharedInputRegs;
 };
 
 }
