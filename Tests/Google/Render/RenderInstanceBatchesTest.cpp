@@ -58,7 +58,7 @@ struct BatchScene
 		EXPECT_TRUE(mesh.indices);
 	}
 
-	void Add(unsigned member, TextureBinding texture = {}, PipelineId pipelineOverride = {}, bool ordered = false, bool inPlace = false)
+	void Add(unsigned member, TextureBinding texture = {}, PipelineId pipelineOverride = {}, bool ordered = false, bool inPlace = false, std::uint64_t uniformStamp = 0)
 	{
 		const auto vs = Vertex_Constants(member);
 		auto ps = Pixel_Constants(member);
@@ -76,6 +76,7 @@ struct BatchScene
 		draw.vertexInstance = {&vs.c[4][0], 12};
 		draw.pixelInstance = {&ps.c[1][0], 4};
 		draw.palette = member % 2 * 2;
+		draw.uniformStamp = uniformStamp;
 		draw.ordered = ordered;
 		if (!inPlace)
 		{
@@ -114,6 +115,20 @@ TEST(RenderInstanceBatches, TwoEqualMembersAreOneDraw)
 	fixture.Add(0);
 	const auto result = fixture.Finish();
 	EXPECT_EQ(result.counters.instances, 2u);
+	EXPECT_EQ(result.counters.draws, 1u);
+	EXPECT_TRUE(Anything_Drawn(result.pixels, 2));
+}
+
+TEST(RenderInstanceBatches, UniformStampMergesMatchingStampsAndFallsBackToBytes)
+{
+	BatchScene fixture(Route::SpirvWriter);
+	fixture.scene.Begin();
+	fixture.Add(0, {}, {}, false, false, 42);
+	fixture.Add(1, {}, {}, false, false, 42);
+	fixture.Add(0, {}, {}, false, false, 99);
+	fixture.Add(1, {}, {}, false, false, 0);
+	const auto result = fixture.Finish();
+	EXPECT_EQ(result.counters.instances, 4u);
 	EXPECT_EQ(result.counters.draws, 1u);
 	EXPECT_TRUE(Anything_Drawn(result.pixels, 2));
 }
