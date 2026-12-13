@@ -830,6 +830,7 @@ private:
 
 	RefCountPtr<DynamicAudioEventRTS> m_ambientSound;		///< sound module for ambient sound (lazily allocated)
 	std::unique_ptr<RetailClientAudio::Loops> m_retailConditionAudio;
+	Bool m_retailConditionAudioChecked = FALSE;
 	std::unique_ptr<struct DrawableSwirlBones> m_swirlBones;
 
 	Module** m_modules[NUM_DRAWABLE_MODULE_TYPES];

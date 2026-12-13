@@ -1452,8 +1452,12 @@ void Drawable::updateDrawable(Real timeScale)
 	if (obj)
 		RetailClientAudio::cullAnimationEntries(*this);
 
-	if (!m_retailConditionAudio && RetailClientAudio::Loops::hasLoops(*this))
-		m_retailConditionAudio = std::make_unique<RetailClientAudio::Loops>();
+	if (!m_retailConditionAudio && !m_retailConditionAudioChecked)
+	{
+		m_retailConditionAudioChecked = TRUE;
+		if (RetailClientAudio::Loops::hasLoops(*this))
+			m_retailConditionAudio = std::make_unique<RetailClientAudio::Loops>();
+	}
 	if (m_retailConditionAudio)
 		m_retailConditionAudio->update(*this);
 
@@ -4171,6 +4175,7 @@ void Drawable::friend_bindToObject( Object *obj )
 	if (m_object != obj)
 	{
 		m_retailPositionInterpolation.duration = 0;
+		m_retailConditionAudioChecked = FALSE;
 	}
 	m_object = obj;
 	if (!obj)
