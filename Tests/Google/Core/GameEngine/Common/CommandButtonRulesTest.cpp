@@ -134,3 +134,23 @@ TEST(CommandButtonRules, SideColumnRequiresRadialOption)
 	EXPECT_TRUE(CommandButtonRules::isSideColumnEligible(true));
 	EXPECT_FALSE(CommandButtonRules::isSideColumnEligible(false));
 }
+
+TEST(CommandButtonRules, FireWeaponButtonAllowsUnfiredAutoReloadWeapon)
+{
+	EXPECT_TRUE(CommandButtonRules::isFireWeaponButtonReady(false, true, true, 0u, 0u, 10u));
+	EXPECT_TRUE(CommandButtonRules::isFireWeaponButtonReady(false, false, true, 0u, 30u, 10u));
+	EXPECT_TRUE(CommandButtonRules::isFireWeaponButtonReady(true, false, true, 0u, 10u, 10u));
+	EXPECT_FALSE(CommandButtonRules::isFireWeaponButtonReady(false, true, true, 5u, 12u, 10u));
+	EXPECT_FALSE(CommandButtonRules::isFireWeaponButtonReady(false, true, false, 0u, 0u, 10u));
+	EXPECT_TRUE(CommandButtonRules::isFireWeaponButtonReady(true, false, true, 3u, 5u, 10u));
+	EXPECT_FALSE(CommandButtonRules::isFireWeaponButtonReady(true, false, true, 5u, 10u, 10u));
+	EXPECT_FALSE(CommandButtonRules::isFireWeaponButtonReady(true, false, true, 5u, 9u, 10u));
+}
+
+TEST(CommandButtonRules, PassivePowerRespectsPausedModuleAndRank)
+{
+	EXPECT_FALSE(CommandButtonRules::isPassivePowerAvailable(true, true, 1, 1));
+	EXPECT_TRUE(CommandButtonRules::isPassivePowerAvailable(true, false, 1, 1));
+	EXPECT_FALSE(CommandButtonRules::isPassivePowerAvailable(false, false, 2, 1));
+	EXPECT_TRUE(CommandButtonRules::isPassivePowerAvailable(false, false, 1, 1));
+}

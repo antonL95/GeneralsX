@@ -1102,8 +1102,14 @@ CommandAvailability ControlBar::getCommandAvailability( const CommandButton *com
 	}
 
 	if (passive)
-		return ExperienceLevelStore::rankForPower(obj, command->getSpecialPowerTemplate()) >
-			obj->getExperienceTracker()->getRank() ? COMMAND_RESTRICTED : COMMAND_PASSIVE;
+	{
+		const SpecialPowerTemplate *power = command->getSpecialPowerTemplate();
+		const SpecialPowerModuleInterface *mod = power ? obj->getSpecialPowerModule(power) : nullptr;
+		const Int requiredRank = ExperienceLevelStore::rankForPower(obj, power);
+		const Int currentRank = obj->getExperienceTracker()->getRank();
+		return CommandButtonRules::isPassivePowerAvailable(mod != nullptr, mod != nullptr && mod->isPaused(), requiredRank, currentRank)
+			? COMMAND_PASSIVE : COMMAND_RESTRICTED;
+	}
 
 	ProductionUpdateInterface *pu = obj->getProductionUpdateInterface();
 	if( pu && pu->firstProduction() && BitIsSet( command->getOptions(), NOT_QUEUEABLE ) )
@@ -1302,16 +1308,14 @@ CommandAvailability ControlBar::getCommandAvailability( const CommandButton *com
 				return COMMAND_AVAILABLE;
 			}
 
-			if( w == nullptr ||																	// No weapon
-				w->getStatus() != READY_TO_FIRE ||					// Weapon not ready
-				w->getPossibleNextShotFrame() == now ||			// Weapon ready, but could fire this exact frame (handle button flicker since it may be going to fire anyway)
-/// @todo srj -- not sure why this next check is necessary, but the Comanche missile buttons will flicker without it. figure out someday.
-/// @todo ml  -- and note: that the "now-1" below causes zero-clip-reload weapons to never be ready, so I added this
-/// If you make changes to this code, make sure that the DragonTank's firewall weapon can be retargeted while active,
-/// that is, while the tank is squirting out flames all over the floor, you can click the firewall button (or "F"),
-/// and re-target the firewall without having to stop or move in-between.. Thanks for reading
-				(w->getPossibleNextShotFrame()==now-1)
-				)
+			if( w == nullptr ||
+				!CommandButtonRules::isFireWeaponButtonReady(
+					w->getStatus() == READY_TO_FIRE,
+					w->getStatus() == OUT_OF_AMMO,
+					w->getAutoReloadsClip(),
+					w->getLastShotFrame(),
+					w->getPossibleNextShotFrame(),
+					now ) )
 			{
 				if ( w != nullptr )
 				{

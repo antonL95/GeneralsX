@@ -80,6 +80,7 @@ public:
 	virtual void refreshPowerTimer() = 0;
 	virtual const AudioEventRTS& getInitiateSound() const = 0;
 	virtual Bool startsReady() const = 0;
+	virtual Bool isPaused() const { return FALSE; }
 	virtual Bool isScriptOnly() const = 0;
 
 	//If the special power launches a construction site, we need to know the final product for placement purposes.
@@ -193,7 +194,7 @@ public:
 	Bool meetsRequirementsFilter() const override;
 	void refreshRequirementsPause() override;
 	void refreshRequirementsPause(SpecialPowerRequirementsMemo& memo) override;
-	Bool isPaused() const { return m_pausedCount > 0; }
+	Bool isPaused() const override { return m_pausedCount > 0; }
 	Bool wasLastCastAccepted() const override { return m_lastCastAccepted; }
 	void resetLastCastAccepted() override { m_lastCastAccepted = FALSE; }
 	virtual void doSpecialPowerAtObject( Object *obj, UnsignedInt commandOptions ) override;

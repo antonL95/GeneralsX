@@ -181,7 +181,7 @@ HordeContainModuleData::HordeContainModuleData()
 	m_forcedLocomotorSet = -1;
 	m_bannerCarrierMinLevel = 1;
 	m_showPips = FALSE;
-	m_thisFormationIsTheMainFormation = FALSE;
+	m_thisFormationIsTheMainFormation = TRUE;
 	m_bannerCarrierDestroyHordeOnDeath = FALSE;
 	m_isPorcupineFormation = FALSE;
 	m_machineAllowed = FALSE;
@@ -2656,7 +2656,7 @@ const HordeContainModuleData* HordeContain::findAlternateFormation() const
 		return nullptr;
 
 	const ModuleInfo& modules = alternate->getBehaviorModuleInfo();
-	for (Int i = 0; i < modules.getCount(); ++i)
+	for (Int i = modules.getCount() - 1; i >= 0; --i)
 	{
 		const AsciiString module = modules.getNthName(i);
 		if (module.compareNoCase("HordeContain") == 0 || module.compareNoCase("HorseHordeContain") == 0 ||

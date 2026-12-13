@@ -1713,6 +1713,8 @@ CommandAvailability ControlBar::getRetailCommandAvailability(const CommandButton
 		case GUI_COMMAND_TOGGLE_STANCE:
 		case GUI_COMMAND_SET_STANCE:
 			return StancesBehavior::find(obj) ? COMMAND_AVAILABLE : COMMAND_RESTRICTED;
+		case GUI_COMMAND_TOGGLE_NO_AUTO_ACQUIRE:
+			return obj && obj->getAI() ? COMMAND_AVAILABLE : COMMAND_RESTRICTED;
 		case GUI_COMMAND_REVIVE:
 		{
 			if (getRetailSlot(win) < 0)

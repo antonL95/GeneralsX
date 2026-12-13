@@ -255,4 +255,24 @@ inline ClickReactionStep advanceClickReaction(
 	step.nextCountdown = reactionFrames[level - 1];
 	return step;
 }
+
+inline bool isFireWeaponButtonReady(
+	bool readyToFire,
+	bool outOfAmmo,
+	bool autoReloadsClip,
+	unsigned int lastShotFrame,
+	unsigned int possibleNextShotFrame,
+	unsigned int currentFrame)
+{
+	if (lastShotFrame == 0 && (!outOfAmmo || autoReloadsClip))
+		return true;
+	return readyToFire && possibleNextShotFrame != currentFrame && possibleNextShotFrame + 1 != currentFrame;
+}
+
+inline bool isPassivePowerAvailable(bool hasModule, bool isPaused, int requiredRank, int currentRank)
+{
+	if (hasModule && isPaused)
+		return false;
+	return requiredRank <= currentRank;
+}
 }
