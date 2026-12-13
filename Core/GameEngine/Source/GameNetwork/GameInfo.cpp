@@ -1070,13 +1070,9 @@ static AsciiString buildGameInfoAsciiString(const GameInfo& game, const AsciiStr
 		game.getStartingCash().countMoney(), game.oldFactionsOnly() ? 'Y' : 'N' );
 
 	{
-		const auto &rules = game.getRetailSkirmishRules();
-		if (rules.commandPointFactor > 0)
-		{
-			AsciiString options;
-			options.format("RF=%d;RR=%d;RH=%d;", rules.commandPointFactor, Int(rules.ringHeroes), Int(rules.customHeroes));
-			optionsString.concat(options);
-		}
+		const std::string ruleOptions = serializeRetailSkirmishRuleOptions(game.getRetailSkirmishRules());
+		if (!ruleOptions.empty())
+			optionsString.concat(ruleOptions.c_str());
 		AsciiString rateOpt;
 		rateOpt.format("LR=%d;", RetailTestSwitches::replayLogicRate(LOGICFRAMES_PER_SECOND));
 		optionsString.concat(rateOpt);
@@ -1420,16 +1416,9 @@ Bool ParseAsciiStringToGameInfo(GameInfo* game, const AsciiString& options)
       oldFactionsOnly = ( val.compareNoCase( "Y" ) == 0 );
       sawOldFactions = TRUE;
     }
-		else if (key == "RF")
+		else if (applyRetailSkirmishRuleOption(retailRules, key.str(), val.str()))
 		{
-			const long factor = std::strtol(val.str(), nullptr, 10);
-			if (factor >= 1 && factor <= 10000)
-				retailRules.commandPointFactor = Int(factor);
 		}
-		else if (key == "RR")
-			retailRules.ringHeroes = val == "1";
-		else if (key == "RH")
-			retailRules.customHeroes = val == "1";
 		else if (key == "LR")
 		{
 			logicRate = Int(std::strtol(val.str(), nullptr, 10));

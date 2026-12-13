@@ -125,6 +125,7 @@ set(GAMEENGINE_SRC
     Include/GameLogic/Module/CommandPointsUpgrade.h
     Include/GameLogic/Module/ClickReactionBehavior.h
     Include/Common/CommandPointRules.h
+    Include/Common/RetailSkirmishRules.h
     Include/Common/INIAudit.h
     Include/Common/RetailRegistryDump.h
     Include/Common/INIBlockStructure.h

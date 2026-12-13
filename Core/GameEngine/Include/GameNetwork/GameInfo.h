@@ -30,6 +30,7 @@
 
 #include "Common/Snapshot.h"
 #include "Common/Money.h"
+#include "Common/RetailSkirmishRules.h"
 #include "GameNetwork/NetworkDefs.h"
 
 enum SlotState CPP_11(: Int)
@@ -152,13 +153,6 @@ protected:
   * GameInfo class - maintains information about the game setup and
 	* the contents of its slot list throughout the game.
 	*/
-struct RetailSkirmishRules
-{
-	Int commandPointFactor = 0;
-	Bool ringHeroes = FALSE;
-	Bool customHeroes = FALSE;
-};
-
 class GameInfo
 {
 public:

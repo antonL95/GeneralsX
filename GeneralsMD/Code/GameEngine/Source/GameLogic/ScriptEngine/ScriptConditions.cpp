@@ -3128,8 +3128,7 @@ Bool ScriptConditions::evaluateCondition( Condition *pCondition )
 		}
 		case Condition::IS_GAME_MODE_ACTIVE:
 			return TheGameInfo &&
-				TheGameInfo->getRetailSkirmishRules().commandPointFactor > 0 && TheGameInfo->getRetailSkirmishRules().ringHeroes &&
-				pCondition->getParameter(0)->getString().compareNoCase("ringheroes") == 0;
+				isRetailGameModeActive(TheGameInfo->getRetailSkirmishRules(), pCondition->getParameter(0)->getString().str());
 		case Condition::REGION_CAMPS_SHOULD_UNPACK:
 			return false;
 		case Condition::COMPARE_NUM_PLAYERS_IN_GAME:

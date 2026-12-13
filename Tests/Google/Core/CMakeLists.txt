@@ -46,6 +46,7 @@ set(COREI_GOOGLETEST_SRC
     GameEngine/Common/AbilityRulesTest.cpp
     GameEngine/Common/AttributeModifierRulesTest.cpp
     GameEngine/Common/CommandPointRulesTest.cpp
+    GameEngine/Common/RetailSkirmishRulesTest.cpp
     GameEngine/Common/CastleTemplateTest.cpp
     GameEngine/Common/WeaponNuggetRulesTest.cpp
     GameEngine/Common/WeaponSlotSelectionRulesTest.cpp
