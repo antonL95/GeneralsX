@@ -2421,7 +2421,18 @@ namespace
 
 		RetailMainMenuBox bounds(std::string_view path) const
 		{
-			const AptScene::Box box = scene->playerBounds(*player, std::string(path) + "/@1");
+			const AptScene::Box box = scene->hitArea(*player, path);
+			return {box.left, box.top, box.right, box.bottom};
+		}
+
+		RetailButtonBox artBounds(std::string_view path) const
+		{
+			const RetailButtonBox hit = bounds(path);
+			if (hit.valid())
+				return hit;
+			AptScene::Box box = scene->playerBounds(*player, std::string(path) + "/@1");
+			if (!box.valid())
+				box = scene->playerBounds(*player, std::string(path));
 			return {box.left, box.top, box.right, box.bottom};
 		}
 
@@ -2784,7 +2795,7 @@ namespace
 			painter.text(localize("GUI:SaveGameLoadFailed", "Could not load the saved game."),
 				stage({list.list.left, list.list.bottom, list.list.right, list.list.bottom + list.row}), 16, 0xFFFFC6A2);
 		const auto caption = [&](const char *path, const char *key, const char *fallback) {
-			const RetailButtonBox box = view.bounds(path);
+			const RetailButtonBox box = view.artBounds(path);
 			const RetailButtonState state = page.buttons.stateOf(path);
 			if (box.valid() && state != RetailButtonState::Hidden)
 				painter.text(localize(key, fallback), stage({box.left, box.top, box.right, box.bottom}), 16,

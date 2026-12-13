@@ -10,6 +10,7 @@
 #include <initializer_list>
 #include <memory>
 #include <string>
+#include <string_view>
 #include <utility>
 
 class AptScene
@@ -50,6 +51,7 @@ public:
 	void drawPlayer(const AptPlayer &player, Real x, Real y, Real sx, Real sy, Real opacity, const AptFilter &filter = {}) const;
 	void setContent(std::string instancePath, AptContent draw);
 	Box playerBounds(const AptPlayer &player, const std::string &instancePrefix) const;
+	Box hitArea(const AptPlayer &player, std::string_view path) const;
 	Bool textOf(const AptResolved &placement, Text &text) const;
 	Bool valid() const;
 	Box bounds(const std::string &path) const;

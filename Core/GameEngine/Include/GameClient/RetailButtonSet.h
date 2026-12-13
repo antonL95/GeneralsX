@@ -5,6 +5,7 @@
 
 #include <functional>
 #include <map>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -35,7 +36,11 @@ class RetailButtonSet
 public:
 	using Bounds = std::function<RetailButtonBox(std::string_view path)>;
 
+	using HitShape = std::function<std::optional<RetailButtonBox>(const AptResolved &placement)>;
+
 	RetailButtonSet(std::string screen, std::vector<RetailButton> buttons);
+
+	static RetailButtonBox hitArea(const std::vector<AptResolved> &list, std::string_view path, const HitShape &shape);
 
 	void attach(AptPlayer *player);
 	void setAvailable(std::string_view path, bool available);
@@ -43,6 +48,7 @@ public:
 	void setPointer(Real x, Real y);
 	void clearPointer();
 	void setFocus(std::string_view path);
+	void setHeld(std::string_view path) { m_held = path; }
 	void setPressed(bool pressed);
 	void reapplyDisabled() { m_reapplyDisabled = true; }
 	void updateHover(const Bounds &bounds, bool closing);
@@ -54,6 +60,7 @@ public:
 	std::string_view focus() const { return m_focus; }
 	bool hasPointer() const { return m_hasPointer; }
 	Real pointerX() const { return m_x; }
+	Real pointerY() const { return m_y; }
 	bool present(std::string_view path) const;
 	bool isAvailable(std::string_view path) const;
 	bool isShown(std::string_view path) const;
@@ -72,6 +79,7 @@ private:
 	std::map<std::string, bool, std::less<>> m_shown;
 	std::string m_hovered;
 	std::string m_focus;
+	std::string m_held;
 	Real m_x = 0.0f;
 	Real m_y = 0.0f;
 	bool m_hasPointer = false;

@@ -2,6 +2,7 @@
 
 #include "GameClient/AptMovies.h"
 #include "GameClient/AptScene.h"
+#include "GameClient/RetailButtonSet.h"
 
 #include "Common/file.h"
 #include "Common/FileSystem.h"
@@ -963,6 +964,23 @@ AptScene::Box AptScene::playerBounds(const AptPlayer &player, const std::string 
 		}
 	}
 	return total;
+}
+
+AptScene::Box AptScene::hitArea(const AptPlayer &player, std::string_view path) const
+{
+	if (!m_data)
+		return Box{};
+	const RetailButtonBox area = RetailButtonSet::hitArea(player.displayList(), path,
+		[this](const AptResolved &placement) -> std::optional<RetailButtonBox> {
+			const auto [movie, index] = m_data->resolveCharacter(placement);
+			if (!movie || movie->apt.number(movie->characters[index]) != 4)
+				return std::nullopt;
+			const Transform m{placement.matrix[0], placement.matrix[1], placement.matrix[2], placement.matrix[3],
+				placement.translate[0], placement.translate[1]};
+			const Box box = transformBox(movie->apt, movie->characters[index] + 12, m);
+			return RetailButtonBox{box.left, box.top, box.right, box.bottom};
+		});
+	return {area.left, area.top, area.right, area.bottom};
 }
 
 Bool AptScene::textOf(const AptResolved &placement, Text &text) const

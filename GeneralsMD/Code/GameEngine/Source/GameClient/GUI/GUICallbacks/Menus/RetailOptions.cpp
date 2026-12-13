@@ -443,8 +443,16 @@ RetailButtonBox toButtonBox(const AptScene::Box &box)
 	return {box.left, box.top, box.right, box.bottom};
 }
 
+RetailButtonBox buttonHit(const Options &options, std::string_view path)
+{
+	return toButtonBox(options.scene.hitArea(*options.player, path));
+}
+
 RetailButtonBox buttonBounds(const Options &options, std::string_view path)
 {
+	const RetailButtonBox area = buttonHit(options, path);
+	if (area.valid())
+		return area;
 	const std::string base(path);
 	const AptScene::Box hit = options.scene.playerBounds(*options.player, base + "/@1");
 	return toButtonBox(hit.valid() ? hit : options.scene.playerBounds(*options.player, base));
@@ -741,7 +749,7 @@ void updateButtons(Options &options, const Layout &layout)
 	const ICoord2D mouse = TheMouse->getMouseStatus()->pos;
 	if (!options.keyboard)
 		options.buttons.setPointer((mouse.x - layout.x) / layout.scale, (mouse.y - layout.y) / layout.scale);
-	options.buttons.update([&options](std::string_view path) { return buttonBounds(options, path); }, options.closing);
+	options.buttons.update([&options](std::string_view path) { return buttonHit(options, path); }, options.closing);
 }
 
 void destroyOptions(GameWindow *window, Bool restoreFocus);
@@ -962,7 +970,7 @@ void optionsKey(GameWindow *window, Options &options, WindowMsgData key)
 Int clickedButton(const Options &options, Real x, Real y)
 {
 	const std::string_view path = options.buttons.buttonAt(x, y,
-		[&options](std::string_view p) { return buttonBounds(options, p); });
+		[&options](std::string_view p) { return buttonHit(options, p); });
 	const Int id = buttonNamed(path);
 	if (id == ButtonCount || options.buttons.stateOf(path) == RetailButtonState::Disabled)
 		return ButtonCount;
@@ -1030,7 +1038,7 @@ WindowMsgHandledType optionsInput(GameWindow *window, UnsignedInt message, Windo
 		const Int pressY = options.pressedY;
 		options.pressedX = options.pressedY = -1;
 		const Int button = clickedButton(options, x, y);
-		if (button != ButtonCount && buttonBounds(options, buttonInfos[button].path).contains(pressX, pressY))
+		if (button != ButtonCount && buttonHit(options, buttonInfos[button].path).contains(pressX, pressY))
 			buttonAction(window, options, button);
 		else if (options.advanced)
 		{

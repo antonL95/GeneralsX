@@ -1,7 +1,5 @@
 #include "GameClient/RetailMainMenuMotion.h"
 
-#include <algorithm>
-
 namespace
 {
 	bool isOpenButton(const RetailMainMenuButton &button)
@@ -56,23 +54,8 @@ void RetailMainMenuMotion::updateColumn(const Bounds &bounds, bool closing)
 			desired = button->column;
 		else if (!m_open.empty())
 		{
-			RetailMainMenuBox strip;
-			for (const RetailMainMenuButton &entry : Buttons)
-			{
-				if (entry.column != m_open || !m_buttons.present(entry.path))
-					continue;
-				const RetailMainMenuBox box = bounds(entry.path);
-				if (!box.valid())
-					continue;
-				if (!strip.valid())
-					strip = box;
-				else
-				{
-					strip.left = std::min(strip.left, box.left);
-					strip.right = std::max(strip.right, box.right);
-				}
-			}
-			if (strip.valid() && (m_buttons.pointerX() < strip.left || m_buttons.pointerX() >= strip.right))
+			const RetailMainMenuBox area = bounds(m_open);
+			if (area.valid() && !area.contains(m_buttons.pointerX(), m_buttons.pointerY()))
 				desired.clear();
 		}
 	}
@@ -95,6 +78,7 @@ void RetailMainMenuMotion::leave()
 		m_buttons.setShown(button.path, false);
 	m_buttons.clearPointer();
 	m_buttons.setFocus({});
+	m_buttons.setHeld({});
 	if (!m_open.empty())
 		m_buttons.play(m_open, UiMotionEvent::Close, "_close");
 	m_open.clear();
@@ -107,5 +91,6 @@ void RetailMainMenuMotion::update(const Bounds &bounds, bool closing)
 		return;
 	m_buttons.updateHover(bounds, closing);
 	updateColumn(bounds, closing);
+	m_buttons.setHeld(m_open.empty() ? std::string() : m_open + "/OpenButton");
 	m_buttons.updateStates(!m_open.empty() && !m_player->isPlaying(m_open));
 }

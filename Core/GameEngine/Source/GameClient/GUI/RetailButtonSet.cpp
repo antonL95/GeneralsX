@@ -3,10 +3,70 @@
 #include "GameClient/UiMotionHandlers.h"
 
 #include <algorithm>
+#include <cstdlib>
 
 RetailButtonSet::RetailButtonSet(std::string screen, std::vector<RetailButton> buttons)
 	: m_screen(std::move(screen)), m_buttons(std::move(buttons))
 {
+}
+
+RetailButtonBox RetailButtonSet::hitArea(const std::vector<AptResolved> &list, std::string_view path, const HitShape &shape)
+{
+	struct Direct
+	{
+		Int depth = 0;
+		Int count = 0;
+		RetailButtonBox box;
+	};
+	const auto directButtons = [&](std::string_view parent) {
+		Direct direct;
+		const std::string prefix = std::string(parent) + "/";
+		for (const AptResolved &placement : list)
+		{
+			const std::string_view instance = placement.instancePath;
+			if (!instance.starts_with(prefix) || instance.find('/', prefix.size()) != std::string_view::npos)
+				continue;
+			const std::optional<RetailButtonBox> box = shape(placement);
+			if (!box)
+				continue;
+			++direct.count;
+			const Int depth = std::atoi(placement.depthPath.c_str() + placement.depthPath.rfind('/') + 1);
+			if (direct.count == 1 || depth > direct.depth)
+			{
+				direct.depth = depth;
+				direct.box = *box;
+			}
+		}
+		return direct;
+	};
+
+	const std::string openButton = std::string(path) + "/OpenButton";
+	if (std::any_of(list.begin(), list.end(), [&](const AptResolved &p) { return p.instancePath == openButton; }))
+	{
+		const Direct direct = directButtons(path);
+		return direct.count > 1 ? direct.box : RetailButtonBox{};
+	}
+
+	RetailButtonBox total;
+	const std::string prefix = std::string(path) + "/";
+	for (const AptResolved &placement : list)
+	{
+		if (!placement.instancePath.starts_with(prefix))
+			continue;
+		const std::optional<RetailButtonBox> box = shape(placement);
+		if (!box)
+			continue;
+		if (!total.valid())
+			total = *box;
+		else
+			total = {std::min(total.left, box->left), std::min(total.top, box->top),
+				std::max(total.right, box->right), std::max(total.bottom, box->bottom)};
+	}
+	const size_t slash = path.rfind('/');
+	if (total.valid() || slash == std::string_view::npos)
+		return total;
+	const Direct direct = directButtons(path.substr(0, slash));
+	return direct.count == 1 ? direct.box : RetailButtonBox{};
 }
 
 void RetailButtonSet::attach(AptPlayer *player)
@@ -16,6 +76,7 @@ void RetailButtonSet::attach(AptPlayer *player)
 	m_player = player;
 	m_states.clear();
 	m_hovered.clear();
+	m_held.clear();
 	m_pressed = false;
 	m_reapplyDisabled = false;
 	if (!m_player)
@@ -145,6 +206,8 @@ void RetailButtonSet::updateButton(const RetailButton &button)
 		next = RetailButtonState::Disabled;
 	else if (m_hovered == button.path || m_focus == button.path)
 		next = m_pressed ? RetailButtonState::Down : RetailButtonState::Over;
+	else if (m_held == button.path)
+		next = RetailButtonState::Over;
 
 	const auto found = m_states.find(button.path);
 	const bool appeared = found == m_states.end();
