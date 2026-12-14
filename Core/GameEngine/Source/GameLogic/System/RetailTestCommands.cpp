@@ -3475,7 +3475,9 @@ void dispatch(const Command& command, unsigned int frame)
 	else if (command.action == "setstatus")
 	{
 		const ObjectStatusTypes status = command.structure == "WORKER_REPAIRING" ? OBJECT_STATUS_WORKER_REPAIRING :
-			command.structure == "IS_USING_ABILITY" ? OBJECT_STATUS_IS_USING_ABILITY : OBJECT_STATUS_NONE;
+			command.structure == "IS_USING_ABILITY" ? OBJECT_STATUS_IS_USING_ABILITY :
+			command.structure == "NO_HERO_PROPERTIES" ? OBJECT_STATUS_NO_HERO_PROPERTIES :
+			command.structure == "NOT_IN_WORLD" ? OBJECT_STATUS_NOT_IN_WORLD : OBJECT_STATUS_NONE;
 		if (status != OBJECT_STATUS_NONE)
 			obj->setStatus(MAKE_OBJECT_STATUS_MASK(status));
 		std::fprintf(stderr, "TEST frame %u: setstatus %s id=%u %s %d\n", frame, command.target.c_str(),

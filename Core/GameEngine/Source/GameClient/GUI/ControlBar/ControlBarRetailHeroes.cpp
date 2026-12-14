@@ -267,7 +267,7 @@ struct Census
 void collectHero(Object *obj, void *userData)
 {
 	Census &census = *static_cast<Census *>(userData);
-	if (obj->testStatus(OBJECT_STATUS_UNDER_CONSTRUCTION))
+	if (obj->testStatus(OBJECT_STATUS_UNDER_CONSTRUCTION) || obj->testStatus(OBJECT_STATUS_NOT_IN_WORLD))
 		return;
 	const Bool dead = obj->isEffectivelyDead();
 	if (!obj->isKindOf(KINDOF_HERO))
@@ -293,6 +293,8 @@ void collectHero(Object *obj, void *userData)
 		builders.selected = builders.selected || (draw && draw->isSelected());
 		return;
 	}
+	if (obj->testStatus(OBJECT_STATUS_NO_HERO_PROPERTIES))
+		return;
 	const ThingTemplate *identity = obj->getHeroIdentityTemplate();
 	const Int rosterIndex = HeroRoster::findIndex(census.player, identity);
 	const ThingTemplate *hero = rosterIndex >= 0 ? HeroRoster::heroAt(census.player, rosterIndex) : identity;
