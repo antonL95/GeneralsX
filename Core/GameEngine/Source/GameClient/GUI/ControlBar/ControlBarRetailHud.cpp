@@ -848,7 +848,7 @@ GameWindow *ControlBar::getRetailRingWindow(Int slot) const
 GameWindow *ControlBar::getRetailSideWindow(Int slot) const
 {
 	const Int index = RetailRingSlots + slot;
-	return slot >= 0 && index < MAX_COMMANDS_PER_SET ? m_retailVisible[index] : nullptr;
+	return !m_retailRadialMode && slot >= 0 && index < MAX_COMMANDS_PER_SET ? m_retailVisible[index] : nullptr;
 }
 
 GameWindow *ControlBar::getRetailTrayWindow(Int choice) const
