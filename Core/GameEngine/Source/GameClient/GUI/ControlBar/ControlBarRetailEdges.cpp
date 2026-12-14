@@ -49,34 +49,6 @@
 namespace
 {
 constexpr Int SpellSlots = 24;
-constexpr Real SpellButtonX = 12.0f;
-constexpr Real SpellButtonY = 462.0f;
-constexpr Real SpellButtonSize = 42.0f;
-constexpr Real SpellSpacing = 46.0f;
-constexpr Real SpellCapOffset = 34.0f;
-
-struct VinePiece
-{
-	const char *image;
-	Real y;
-	Real width;
-	Real height;
-};
-
-constexpr VinePiece SpellVine[] = {
-	{ "UiRetailSpellVine1", 448.0f, 46.0f, 117.0f },
-	{ "UiRetailSpellVine2", 387.0f, 57.0f, 74.0f },
-	{ "UiRetailSpellVine3", 350.0f, 29.0f, 62.0f },
-	{ "UiRetailSpellVine4", 315.0f, 24.0f, 61.0f },
-	{ "UiRetailSpellVine5", 259.0f, 32.0f, 65.0f },
-	{ "UiRetailSpellVine2", 203.0f, 57.0f, 74.0f },
-	{ "UiRetailSpellVine3", 166.0f, 29.0f, 62.0f },
-	{ "UiRetailSpellVine4", 130.0f, 24.0f, 61.0f },
-	{ "UiRetailSpellVine5", 80.0f, 32.0f, 65.0f },
-	{ "UiRetailSpellVine2", 34.0f, 57.0f, 74.0f },
-	{ "UiRetailSpellVineTop", 0.0f, 33.0f, 82.0f },
-};
-constexpr VinePiece SpellVineCap = { "UiRetailSpellVineTop", 0.0f, 33.0f, 82.0f };
 
 constexpr Real PalantirDesignWidth = 470.0f;
 constexpr Real PowerDiscX = 102.9f;
@@ -203,6 +175,7 @@ struct SpellbookPlayerHost
 	std::unique_ptr<AptScene> scene;
 	std::unique_ptr<AptPlayer> player;
 	RetailSpellbookColumnMotion motion;
+	std::array<AptScene::Box, RetailSpellbookColumnMotion::Slots> hitAreas{};
 	uint64_t lastClockTick = 0;
 
 	Bool active() const
@@ -315,9 +288,8 @@ void collectSpells()
 
 Box spellButton(Real scale, Int slot)
 {
-	const Real spacing = std::min(SpellSpacing, SpellButtonY / std::max(1, static_cast<Int>(s_edges.spells.size()) - 1));
-	const Real size = std::min(SpellButtonSize, spacing - 4.0f);
-	return windowBox(s_edges.spellBook, scale, SpellButtonX, SpellButtonY - spacing * slot, size, size);
+	const AptScene::Box &area = s_spellbook.hitAreas[static_cast<size_t>(slot)];
+	return windowBox(s_edges.spellBook, scale, area.left, area.top, area.right - area.left, area.bottom - area.top);
 }
 
 Int spellAt(Int x, Int y)
@@ -335,24 +307,6 @@ Int spellAt(Int x, Int y)
 			return i;
 	}
 	return -1;
-}
-
-void drawRoundButton(const Box &box, const Image *image, Bool hovered, Real ready)
-{
-	const Int rim = std::max(1, box.width() / 21);
-	drawBox(findImage("UiRetailSideFrame"), Box{box.x0 - rim, box.y0 - rim, box.x1 + rim, box.y1 + rim});
-	const Int radius = box.width() / 2;
-	TheDisplay->setCircularClip(box.x0 + radius, box.y0 + radius, radius);
-	TheDisplay->drawFillRect(box.x0, box.y0, box.width(), box.height(), GameMakeColor(6, 6, 6, 255));
-	if (TheDisplay->hasImageTexture(image))
-		TheDisplay->drawImage(image, box.x0, box.y0, box.x1, box.y1, ready >= 1.0f ? 0xFFFFFFFF : 0xFF737E87);
-	if (ready < 1.0f)
-		TheDisplay->drawRemainingRectClock(box.x0, box.y0, box.width(), box.height(),
-			static_cast<Int>(ready * 100.0f), GameMakeColor(19, 48, 73, 175));
-	if (hovered && ready >= 1.0f)
-		TheDisplay->drawFillRect(box.x0, box.y0, box.width(), box.height(), GameMakeColor(255, 236, 170, 48));
-	TheDisplay->setCircularClip(0, 0, 0);
-	drawBox(findImage("UiRetailGlass"), box, hovered ? 0xFFFFFFFF : 0xD0FFFFFF);
 }
 
 void drawInjectedSpellIcon(Int slot, const AptResolved &placement, Real originX, Real originY, Real scale)
@@ -415,6 +369,21 @@ void drawInjectedSpellTimer(Int slot, const AptResolved &placement, Real originX
 	TheDisplay->setCircularClip(0, 0, 0);
 }
 
+void readSpellHitAreas()
+{
+	const std::unique_ptr<AptPlayer> layout = s_spellbook.scene->createPlayer();
+	if (!layout)
+		return;
+	layout->placeAtRest("");
+	layout->play("", "_show");
+	for (Int slot = 0; slot < RetailSpellbookColumnMotion::Slots; ++slot)
+		layout->gotoAndStop("Spell" + std::to_string(slot + 1), "_up");
+	for (Int step = 0; step < 200 && layout->isPlaying(""); ++step)
+		layout->step();
+	for (Int slot = 0; slot < RetailSpellbookColumnMotion::Slots; ++slot)
+		s_spellbook.hitAreas[static_cast<size_t>(slot)] = s_spellbook.scene->hitArea(*layout, "Spell" + std::to_string(slot + 1));
+}
+
 void initSpellbookPlayer()
 {
 	s_spellbook = SpellbookPlayerHost{};
@@ -446,44 +415,18 @@ void initSpellbookPlayer()
 	s_spellbook.lastClockTick = UiClock::instance().tickCount();
 	s_spellbook.motion.setVisibleCount(*s_spellbook.player, 0);
 	s_spellbook.player->advance(33);
+	readSpellHitAreas();
 }
 
 void drawSpellBook(GameWindow *window, WinInstanceData *)
 {
-	const Int count = static_cast<Int>(s_edges.spells.size());
-	if (count == 0)
+	if (s_edges.spells.empty() || !s_spellbook.active())
 		return;
 	const Real scale = uiScale();
-	if (s_spellbook.active())
-	{
-		Int left, top;
-		window->winGetScreenPosition(&left, &top);
-		s_spellbook.scene->drawPlayer(*s_spellbook.player, static_cast<Real>(left), static_cast<Real>(top),
-			scale, scale, 1.0f, isSpellbookPlacement);
-		return;
-	}
-	const Int vineCount = std::min(count, static_cast<Int>(std::size(SpellVine)));
-	for (Int i = 0; i < vineCount; ++i)
-	{
-		const VinePiece &piece = SpellVine[i];
-		drawBox(findImage(piece.image), windowBox(window, scale, 0.0f, piece.y, piece.width, piece.height));
-	}
-	if (vineCount < static_cast<Int>(std::size(SpellVine)))
-	{
-		const Real capY = SpellVine[count - 1].y - SpellCapOffset;
-		drawBox(findImage(SpellVineCap.image), windowBox(window, scale, 0.0f, capY, SpellVineCap.width, SpellVineCap.height));
-	}
-	const ICoord2D mouse = TheMouse->getMouseStatus()->pos;
-	const Int hovered = spellAt(mouse.x, mouse.y);
-	const Player* player = localPlayer();
-	const Object* book = player ? player->getRetailSpellBook() : nullptr;
-	for (Int i = 0; i < count; ++i)
-	{
-		const SpellEntry& entry = s_edges.spells[i];
-		const auto* power = book ? book->getSpecialPowerModule(entry.command->getSpecialPowerTemplate()) : nullptr;
-		const Real ready = power && !power->isReady() ? std::clamp(power->getPercentReady(), 0.0f, 1.0f) : 1.0f;
-		drawRoundButton(spellButton(scale, i), entry.command->getButtonImage(), hovered == i, ready);
-	}
+	Int left, top;
+	window->winGetScreenPosition(&left, &top);
+	s_spellbook.scene->drawPlayer(*s_spellbook.player, static_cast<Real>(left), static_cast<Real>(top),
+		scale, scale, 1.0f, isSpellbookPlacement);
 }
 
 WindowMsgHandledType spellBookInput(GameWindow *, UnsignedInt msg, WindowMsgData mData1, WindowMsgData)
