@@ -223,7 +223,6 @@ knowledge_base:
     enabled: true
     file_patterns:
       - "AGENTS.md"
-      - ".github/instructions/**/*.md"
       - "CONTRIBUTING.md"
   learnings:
     scope: "local"

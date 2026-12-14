@@ -30,5 +30,3 @@ gh issue create \
   --label "bug" \
   --label "Linux"
 ```
-
-See `.github/instructions/docs.instructions.md` for issue creation guidelines.
