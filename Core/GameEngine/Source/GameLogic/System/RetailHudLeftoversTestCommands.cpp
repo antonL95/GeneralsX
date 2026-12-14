@@ -13,6 +13,7 @@
 #include "GameClient/ControlBar.h"
 #include "GameClient/Drawable.h"
 #include "GameClient/GameWindow.h"
+#include "GameClient/InGameUI.h"
 #include "GameClient/GameWindowManager.h"
 #include "GameClient/Image.h"
 #include "GameClient/Keyboard.h"
@@ -57,11 +58,13 @@ void probeHudCommand(const RetailTestCommands::Context& ctx)
 		if (side && !side->winIsHidden())
 			++sideColumn;
 	}
-	std::fprintf(stderr, "TEST hud-state %u %s portrait=%s rank=%d selectable=%d hidden=%d selected=%d camera=%.2f,%.2f powers=%s column=%d\n",
+	const CommandButton* pending = TheInGameUI->getGUICommand();
+	std::fprintf(stderr, "TEST hud-state %u %s portrait=%s rank=%d selectable=%d hidden=%d selected=%d camera=%.2f,%.2f powers=%s column=%d pending=%s\n",
 		ctx.frame, object->getTemplate()->getName().str(), portrait ? portrait->getName().str() : "none",
 		object->getExperienceTracker()->getRank(), object->isSelectable(), drawable && drawable->isDrawableEffectivelyHidden(),
 		drawable && drawable->isSelected(), camera.x, camera.y,
-		TheControlBar ? TheControlBar->getRetailPowersState() : "none", sideColumn);
+		TheControlBar ? TheControlBar->getRetailPowersState() : "none", sideColumn,
+		pending ? pending->getName().str() : "none");
 }
 
 void probeBuilderCommand(const RetailTestCommands::Context& ctx)
