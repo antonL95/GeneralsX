@@ -550,3 +550,30 @@ TEST(RetailHudMotionSpellbook, SpellStoreNeverDrawsTheAuthoringBackground)
 	EXPECT_TRUE(RetailSpellStoreMotion::drawsPlacement("SpellStore/@1"));
 	EXPECT_TRUE(RetailSpellStoreMotion::drawsPlacement("Title/Title_Text"));
 }
+
+TEST(RetailHudMotionSpellbook, StaticSpellSlotShowsPassiveGlassAndIgnoresHover)
+{
+	loadUiMotionIni();
+	SyntheticSpellbookColumn synth;
+	AptPlayer player = synth.makePlayer();
+	player.placeAtRest("");
+	RetailSpellbookColumnMotion motion;
+	motion.attach(player);
+
+	motion.setVisibleCount(player, 2);
+	motion.setSpellState(player, 0, RetailSpellColumnSlotState::Static);
+	motion.setSpellState(player, 1, RetailSpellColumnSlotState::Up);
+	for (int i = 0; i < 20; ++i)
+		player.advance(33);
+
+	EXPECT_EQ(player.frameOf("Spell1"), 30);
+	EXPECT_EQ(player.frameOf("Spell1/Glass"), 19);
+	EXPECT_EQ(player.frameOf("Spell2"), 52);
+	EXPECT_EQ(player.frameOf("Spell2/Glass"), 9);
+
+	motion.setSpellState(player, 0, RetailSpellColumnSlotState::Static);
+	for (int i = 0; i < 10; ++i)
+		player.advance(33);
+	EXPECT_EQ(player.frameOf("Spell1"), 30);
+	EXPECT_EQ(player.frameOf("Spell1/Glass"), 19);
+}

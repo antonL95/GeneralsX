@@ -764,15 +764,20 @@ void update()
 		for (Int i = 0; i < count; ++i)
 		{
 			const SpellEntry &entry = s_edges.spells[i];
-			const auto *power = book ? book->getSpecialPowerModule(entry.command->getSpecialPowerTemplate()) : nullptr;
-			const Bool ready = !power || power->isReady();
 			RetailSpellColumnSlotState state = RetailSpellColumnSlotState::Up;
-			if (!ready)
-				state = RetailSpellColumnSlotState::NotReady;
-			else if (s_edges.pressed == i)
-				state = RetailSpellColumnSlotState::Down;
-			else if (hovered == i)
-				state = RetailSpellColumnSlotState::Over;
+			if (entry.command->isRetailPassive())
+				state = RetailSpellColumnSlotState::Static;
+			else
+			{
+				const auto *power = book ? book->getSpecialPowerModule(entry.command->getSpecialPowerTemplate()) : nullptr;
+				const Bool ready = !power || power->isReady();
+				if (!ready)
+					state = RetailSpellColumnSlotState::NotReady;
+				else if (s_edges.pressed == i)
+					state = RetailSpellColumnSlotState::Down;
+				else if (hovered == i)
+					state = RetailSpellColumnSlotState::Over;
+			}
 			s_spellbook.motion.setSpellState(*s_spellbook.player, i, state);
 		}
 		const uint64_t clockTick = UiClock::instance().tickCount();
@@ -887,15 +892,18 @@ void drawPalantirTop(GameWindow *palantir)
 Bool handleInput(UnsignedInt msg, Int x, Int y)
 {
 	const Int spell = spellAt(x, y);
+	const Bool passive = spell >= 0 && s_edges.spells[spell].command->isRetailPassive();
 	switch (msg)
 	{
 		case GWM_LEFT_DOWN:
+			if (passive)
+				return TRUE;
 			s_edges.pressed = spell;
 			return spell >= 0;
 		case GWM_LEFT_UP:
 		{
 			const Bool used = spell >= 0 || s_edges.pressed >= 0;
-			if (spell >= 0 && spell == s_edges.pressed)
+			if (!passive && spell >= 0 && spell == s_edges.pressed)
 				TheControlBar->clickRetailSpellButton(s_edges.spells[spell].command);
 			s_edges.pressed = -1;
 			return used;
