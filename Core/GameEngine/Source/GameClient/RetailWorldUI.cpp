@@ -433,6 +433,46 @@ Real RetailWorldUI::healthBarFraction(const Object& object)
 		? std::clamp(body->getHealth() / body->getMaxHealth(), 0.0f, 1.0f) : 0.0f;
 }
 
+void RetailWorldUI::drawShadedBar(Int x, Int y, Int width, Int height, Int edge, Int gap, Real fraction, const ShadedBarColors& colors)
+{
+	const Int inset = edge + gap;
+	TheDisplay->drawFillRect(x, y, width, height, colors.outline);
+	if (width > 2 * edge && height > 2 * edge)
+		TheDisplay->drawFillRect(x + edge, y + edge, width - 2 * edge, height - 2 * edge, colors.background);
+	const Int innerWidth = width - 2 * inset;
+	const Int fillHeight = height - 2 * inset;
+	const Int fillWidth = static_cast<Int>(std::max(0, innerWidth) * std::clamp(fraction, 0.0f, 1.0f));
+	if (fillWidth <= 0 || fillHeight <= 0)
+		return;
+	const Int fillX = x + inset;
+	const Int fillY = y + inset;
+	auto lerpChannel = [](UnsignedByte a, UnsignedByte b, Real t) -> UnsignedByte {
+		return static_cast<UnsignedByte>(std::clamp(a + (b - a) * t + 0.5f, 0.0f, 255.0f));
+	};
+	for (Int row = 0; row < fillHeight; ++row)
+	{
+		const Real t = fillHeight > 1 ? static_cast<Real>(row) / static_cast<Real>(fillHeight - 1) : 0.5f;
+		UnsignedByte r;
+		UnsignedByte g;
+		UnsignedByte b;
+		if (t <= 0.5f)
+		{
+			const Real u = t * 2.0f;
+			r = lerpChannel(colors.topR, colors.midR, u);
+			g = lerpChannel(colors.topG, colors.midG, u);
+			b = lerpChannel(colors.topB, colors.midB, u);
+		}
+		else
+		{
+			const Real u = (t - 0.5f) * 2.0f;
+			r = lerpChannel(colors.midR, colors.bottomR, u);
+			g = lerpChannel(colors.midG, colors.bottomG, u);
+			b = lerpChannel(colors.midB, colors.bottomB, u);
+		}
+		TheDisplay->drawFillRect(fillX, fillY + row, fillWidth, 1, GameMakeColor(r, g, b, 255));
+	}
+}
+
 Bool RetailWorldUI::showAllHealthBars = FALSE;
 
 void RetailWorldUI::drawUnitStatus(Drawable& drawable)
@@ -488,25 +528,16 @@ void RetailWorldUI::drawUnitStatus(Drawable& drawable)
 		const Real fraction = building ? std::clamp(obj->getConstructionPercent() * 0.01f, 0.0f, 1.0f) : health;
 		const Int x = screen.x - width / 2;
 		const Int y = barTop;
-		const Bool healthy = !building && health > TheGlobalData->m_unitDamagedThresh;
-		const Color fill = building ? GameMakeColor(97, 209, 244, 255) :
-			health > TheGlobalData->m_unitReallyDamagedThresh ? GameMakeColor(239, 196, 84, 255) : GameMakeColor(220, 76, 36, 255);
-		TheDisplay->drawFillRect(x - edge, y - edge, width + 2 * edge, height + 2 * edge, GameMakeColor(0, 0, 0, 128));
-		TheDisplay->drawFillRect(x, y, width, height, GameMakeColor(186, 146, 82, 255));
-		TheDisplay->drawFillRect(x + edge, y + edge, width - 2 * edge, height - 2 * edge, GameMakeColor(0, 0, 0, 255));
-		const Int fillWidth = static_cast<Int>(std::max(0, width - 4 * edge) * fraction);
-		const Int fillX = x + 2 * edge;
-		const Int fillY = y + 2 * edge;
-		const Int fillHeight = height - 4 * edge;
-		const Int shadeHeight = fillHeight / 3;
-		if (fillWidth > 0 && healthy)
-		{
-			TheDisplay->drawFillRect(fillX, fillY, fillWidth, shadeHeight, GameMakeColor(12, 156, 36, 255));
-			TheDisplay->drawFillRect(fillX, fillY + shadeHeight, fillWidth, fillHeight - 2 * shadeHeight, GameMakeColor(221, 245, 142, 255));
-			TheDisplay->drawFillRect(fillX, fillY + fillHeight - shadeHeight, fillWidth, shadeHeight, GameMakeColor(5, 113, 22, 255));
-		}
-		else if (fillWidth > 0)
-			TheDisplay->drawFillRect(fillX, fillY, fillWidth, fillHeight, fill);
+		const Color outline = GameMakeColor(145, 150, 125, 255);
+		const Color black = GameMakeColor(0, 0, 0, 255);
+		ShadedBarColors colors{ 82, 137, 56, 203, 255, 155, 52, 94, 36, outline, GameMakeColor(0, 18, 0, 255) };
+		if (building)
+			colors = { 39, 84, 98, 97, 209, 244, 39, 84, 98, outline, black };
+		else if (health <= TheGlobalData->m_unitReallyDamagedThresh)
+			colors = { 88, 30, 14, 220, 76, 36, 88, 30, 14, outline, black };
+		else if (health <= TheGlobalData->m_unitDamagedThresh)
+			colors = { 96, 78, 34, 239, 196, 84, 96, 78, 34, outline, black };
+		drawShadedBar(x, y, width, height, edge, edge, fraction, colors);
 	}
 	if (showRank)
 		drawRank(rankObject, rank, screen.x, barTop);

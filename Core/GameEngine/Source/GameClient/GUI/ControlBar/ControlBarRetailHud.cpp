@@ -988,13 +988,13 @@ void ControlBar::drawRetailRankText() const
 			const Int barHeight = std::max(4, bottom - top);
 			if (timed || rank < rankInfo.maximumRank)
 			{
-				const Real progress = rankInfo.progress;
-				const Int fill = static_cast<Int>((barWidth - 2) * progress);
+				const RetailWorldUI::ShadedBarColors barColors{
+					93, 73, 20, 232, 183, 51, 93, 73, 20,
+					GameMakeColor(145, 150, 125, 255),
+					GameMakeColor(29, 21, 10, 240)
+				};
 				TheDisplay->setCircularClip(x + width / 2, y + height / 2, MIN(width, height) / 2);
-				TheDisplay->drawFillRect(left, top, barWidth, barHeight, GameMakeColor(29, 21, 10, 240));
-				if (fill > 0)
-					TheDisplay->drawFillRect(left + 1, top + 1, fill, barHeight - 2, GameMakeColor(232, 183, 51, 255));
-				TheDisplay->drawOpenRect(left, top, barWidth, barHeight, 1.0f, GameMakeColor(199, 164, 94, 255));
+				RetailWorldUI::drawShadedBar(left, top, barWidth, barHeight, 1, 0, rankInfo.progress, barColors);
 				TheDisplay->setCircularClip(0, 0, 0);
 			}
 			if (!m_retailLevelLabel)

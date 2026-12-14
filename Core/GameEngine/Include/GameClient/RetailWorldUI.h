@@ -21,6 +21,21 @@ namespace RetailWorldUI
 extern Bool showAllHealthBars;
 void drawUnitStatus(Drawable& drawable);
 Real healthBarFraction(const Object& object);
+struct ShadedBarColors
+{
+	UnsignedByte topR;
+	UnsignedByte topG;
+	UnsignedByte topB;
+	UnsignedByte midR;
+	UnsignedByte midG;
+	UnsignedByte midB;
+	UnsignedByte bottomR;
+	UnsignedByte bottomG;
+	UnsignedByte bottomB;
+	Color outline;
+	Color background;
+};
+void drawShadedBar(Int x, Int y, Int width, Int height, Int edge, Int gap, Real fraction, const ShadedBarColors& colors);
 Real remainingLifetime(const Object& object);
 void showPayout(const Object& source, Int amount, Bool bounty);
 void updateSelection(std::map<DrawableID, WorldGroundDecal>& decals);
