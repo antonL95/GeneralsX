@@ -60,6 +60,7 @@ public:
 	static bool isTitleBandPlacement(std::string_view instancePath, std::string_view depthPath);
 	static bool isBottomPlacement(std::string_view instancePath);
 	static bool isTitleTextPath(std::string_view instancePath);
+	static bool drawsShellFrame(RetailShellScreen screen);
 
 	void attachTitlePlayer(std::unique_ptr<AptPlayer> player, std::string screen, std::string movie);
 	void attachBottomPlayer(std::unique_ptr<AptPlayer> player);
@@ -77,6 +78,7 @@ public:
 	bool isOpen() const { return m_open; }
 	bool isClosing() const { return m_closing; }
 	Real fallbackOpacity() const { return m_fallbackOpacity; }
+	const std::string &background() const { return m_background; }
 
 	RetailShellScreen request(RetailShellScreen desired);
 	void open(RetailShellScreen screen, bool reshow = false);
@@ -98,4 +100,5 @@ private:
 	bool m_closing = false;
 	Real m_fallbackOpacity = 0.0f;
 	std::function<void()> m_onClosed;
+	std::string m_background;
 };

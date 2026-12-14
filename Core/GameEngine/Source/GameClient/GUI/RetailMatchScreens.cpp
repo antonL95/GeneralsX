@@ -2924,7 +2924,10 @@ namespace
 		RetailTestSwitches::returnMenuDrawn(window);
 		auto &menu = *static_cast<ReturnMenu *>(window->winGetUserData());
 		const Painter painter(menu.scene);
-		painter.background(menu.background.get());
+		if (menu.shellFrame->motion().activeScreen() == RetailShellScreen::MainMenu)
+			TheDisplay->drawFillRect(0, 0, TheDisplay->getWidth(), TheDisplay->getHeight(), GameMakeColor(0, 0, 0, 255));
+		else
+			painter.background(menu.background.get());
 		if (menu.loadingPreview)
 		{
 			menu.loadingPreview->draw();

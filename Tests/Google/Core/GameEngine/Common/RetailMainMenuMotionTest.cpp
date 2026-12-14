@@ -384,3 +384,33 @@ TEST(RetailMainMenuMotion, AButtonWithoutItsOwnHitShapeUsesTheOneHitButtonBeside
 	EXPECT_TRUE(area.valid());
 	EXPECT_EQ(area.right, 96.0f);
 }
+
+TEST(RetailMainMenuMotion, EveryCaptionIsTheMoviesOwnTextVariable)
+{
+	const std::map<std::string, std::string> variables{
+		{"SoloPlayNav/OpenButton", "$SoloPlay"},
+		{"SoloPlayNav/Skirmish", "$Skirmish"},
+		{"SoloPlayNav/WarOfTheRing", "$WarOfTheRing"},
+		{"SoloPlayNav/Expansion1Campaign", "$Expansion1Campaign"},
+		{"SoloPlayNav/BonusCampaign", "$PlayAgain"},
+		{"SoloPlayNav/LoadGame", "$MainMenuLoadGame"},
+		{"MultiPlayNav/OpenButton", "$Multiplayer"},
+		{"MultiPlayNav/Online", "$Online"},
+		{"MultiPlayNav/LocalNetwork", "$Network"},
+		{"MultiPlayNav/Replay", "$Replays"},
+		{"OptionsNav/OpenButton", "$Options"},
+		{"OptionsNav/Settings", "$Settings"},
+		{"OptionsNav/AdvancedSettings", "$AdvancedSettings"},
+		{"OptionsNav/Credits", "$Credits"},
+		{"MyHeroes", "$MyHeroes"},
+		{"QuitMainMenu", "$Quit"},
+	};
+	ASSERT_EQ(RetailMainMenuMotion::Buttons.size(), variables.size());
+	for (const RetailMainMenuButton &button : RetailMainMenuMotion::Buttons)
+	{
+		const auto variable = variables.find(std::string(button.path));
+		ASSERT_NE(variable, variables.end()) << button.path;
+		const std::string table = button.path == "SoloPlayNav/BonusCampaign" ? "GUI:" : "APT:";
+		EXPECT_EQ(std::string(button.caption), table + variable->second.substr(1)) << button.path;
+	}
+}

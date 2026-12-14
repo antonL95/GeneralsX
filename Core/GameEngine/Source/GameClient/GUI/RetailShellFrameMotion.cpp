@@ -108,6 +108,11 @@ bool RetailShellFrameMotion::isBottomPlacement(std::string_view instancePath)
 	return matchesPrefix(instancePath, "patternShell");
 }
 
+bool RetailShellFrameMotion::drawsShellFrame(RetailShellScreen screen)
+{
+	return screen != RetailShellScreen::MainMenu;
+}
+
 bool RetailShellFrameMotion::isTitleTextPath(std::string_view instancePath)
 {
 	return instancePath == "Title/Title_Text/Text";
@@ -315,5 +320,8 @@ std::vector<AptAction> RetailShellFrameMotion::takeEvents()
 	append(m_titlePlayer.get());
 	append(m_bottomPlayer.get());
 	append(m_screenPlayer.get());
+	for (const AptAction &event : out)
+		if (event.kind == AptAction::Kind::EngineCall && event.name == "SetBackground")
+			m_background = event.label;
 	return out;
 }

@@ -29,7 +29,7 @@ public:
 		{"SoloPlayNav/WarOfTheRing", "SoloPlayNav", "APT:WarOfTheRing", "War of the Ring", false},
 		{"SoloPlayNav/Expansion1Campaign", "SoloPlayNav", "APT:Expansion1Campaign", "Campaign", false},
 		{"SoloPlayNav/BonusCampaign", "SoloPlayNav", "GUI:PlayAgain", "Play Again", true},
-		{"SoloPlayNav/LoadGame", "SoloPlayNav", "APT:LoadGame", "Load", true},
+		{"SoloPlayNav/LoadGame", "SoloPlayNav", "APT:MainMenuLoadGame", "Load Game", true},
 		{"MultiPlayNav/OpenButton", "MultiPlayNav", "APT:Multiplayer", "Multiplayer", false},
 		{"MultiPlayNav/Online", "MultiPlayNav", "APT:Online", "Online", false},
 		{"MultiPlayNav/LocalNetwork", "MultiPlayNav", "APT:Network", "Network", false},
@@ -38,8 +38,8 @@ public:
 		{"OptionsNav/Settings", "OptionsNav", "APT:Settings", "Settings", true},
 		{"OptionsNav/AdvancedSettings", "OptionsNav", "APT:AdvancedSettings", "Advanced Settings", false},
 		{"OptionsNav/Credits", "OptionsNav", "APT:Credits", "Credits", false},
-		{"MyHeroes", "", "APT:CreateAHero", "Create a Hero", true},
-		{"QuitMainMenu", "", "APT:ExitGame", "Exit Game", true},
+		{"MyHeroes", "", "APT:MyHeroes", "My Captains", true},
+		{"QuitMainMenu", "", "APT:Quit", "Quit", true},
 	}};
 
 	RetailMainMenuMotion();

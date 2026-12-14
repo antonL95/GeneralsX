@@ -279,3 +279,29 @@ TEST_F(RetailShellFrameMotionTest, AnchorRunsKeepTheMovieDepthOrder)
 	EXPECT_EQ(runs[2].depthPaths, (std::vector<std::string>{"1/5", "1/8"}));
 	EXPECT_EQ(runs[3].anchor, RetailShellAnchor::Left);
 }
+
+TEST_F(RetailShellFrameMotionTest, OnlyTheMainMenuHasNoShellFrame)
+{
+	EXPECT_FALSE(RetailShellFrameMotion::drawsShellFrame(RetailShellScreen::MainMenu));
+	EXPECT_TRUE(RetailShellFrameMotion::drawsShellFrame(RetailShellScreen::Skirmish));
+	EXPECT_TRUE(RetailShellFrameMotion::drawsShellFrame(RetailShellScreen::SaveLoad));
+	EXPECT_TRUE(RetailShellFrameMotion::drawsShellFrame(RetailShellScreen::Options));
+}
+
+TEST_F(RetailShellFrameMotionTest, TheMenuMoviesBackgroundCommandIsKeptAsState)
+{
+	AptAction command;
+	command.kind = AptAction::Kind::EngineCall;
+	command.name = "SetBackground";
+	command.label = "fadein";
+	AptFrame first;
+	first.actions.push_back(command);
+	AptTimeline withCommand = AptTimeline::fromFrames({ first, AptFrame{} }, 33, {});
+	withCommand.setMovieName("mainmenu");
+
+	RetailShellFrameMotion motion;
+	motion.attachScreenPlayer(RetailShellScreen::MainMenu, std::make_unique<AptPlayer>(withCommand, resolver({})));
+	motion.open(RetailShellScreen::MainMenu);
+	motion.takeEvents();
+	EXPECT_EQ(motion.background(), "fadein");
+}

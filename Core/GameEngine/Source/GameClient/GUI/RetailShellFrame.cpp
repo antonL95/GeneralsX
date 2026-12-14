@@ -187,6 +187,8 @@ void RetailShellFrame::advance(UnsignedInt elapsedMs)
 
 void RetailShellFrame::draw(Int width, Int height) const
 {
+	if (!RetailShellFrameMotion::drawsShellFrame(m_motion.activeScreen()))
+		return;
 	const RetailShellTileLayout layout = RetailShellFrameMotion::computeLayout(width, height);
 	const auto sideAnchor = [](const AptResolved &p) {
 		const Int side = RetailShellFrameMotion::sideOf(p.translate[0]);
