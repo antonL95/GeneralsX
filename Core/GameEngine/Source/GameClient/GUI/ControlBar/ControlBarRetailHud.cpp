@@ -1411,9 +1411,13 @@ Bool ControlBar::describeRetailCommand(GameWindow *window, RetailCommandReport &
 		}
 	}
 	if (selected && requiredRank > selected->getExperienceTracker()->getRank())
-		reason.format(L"Requires Level %d", requiredRank);
+	{
+		const UnicodeString format = TheGameText->fetchOrSubstitute("ToolTip:CAHRequiresLevel", L"");
+		if (!format.isEmpty())
+			reason.format(format.str(), requiredRank);
+	}
 	else if (availability == COMMAND_CANT_AFFORD)
-		reason = TheGameText->fetchOrSubstitute("TOOLTIP:TooltipNotEnoughMoneyToBuild", L"Not enough resources");
+		reason = TheGameText->fetchOrSubstitute("TOOLTIP:TooltipNotEnoughMoneyToBuild", L"");
 	else if (availability == COMMAND_RESTRICTED)
 	{
 		Object *obj = m_currentSelectedDrawable ? m_currentSelectedDrawable->getObject() : nullptr;
@@ -1421,22 +1425,11 @@ Bool ControlBar::describeRetailCommand(GameWindow *window, RetailCommandReport &
 		if (obj && unit && (command->getCommandType() == GUI_COMMAND_UNIT_BUILD || command->getCommandType() == GUI_COMMAND_REVIVE))
 			makeType = TheBuildAssistant->canMakeUnit(obj, unit);
 		if (makeType == CANMAKE_QUEUE_FULL)
-			reason = TheGameText->fetchOrSubstitute("TOOLTIP:TooltipCannotPurchaseBecauseQueueFull", L"Production queue is full");
+			reason = TheGameText->fetchOrSubstitute("TOOLTIP:TooltipCannotPurchaseBecauseQueueFull", L"");
 		else if (makeType == CANMAKE_NO_COMMAND_POINTS)
-			reason = TheGameText->fetchOrSubstitute("TOOLTIP:TooltipNoMoreCommandPoints", L"Not enough command points");
-		else if (makeType == CANMAKE_MAXED_OUT_FOR_PLAYER || makeType == CANMAKE_PARKING_PLACES_FULL)
-			reason.set(L"Unit limit reached");
-		else
-		{
+			reason = TheGameText->fetchOrSubstitute("TOOLTIP:TooltipNoMoreCommandPoints", L"");
+		else if (makeType != CANMAKE_MAXED_OUT_FOR_PLAYER && makeType != CANMAKE_PARKING_PLACES_FULL)
 			reason = TheGameText->fetchOrSubstitute(command->getLacksPrerequisiteLabel().str(), L"");
-			if (reason.isEmpty() && !heroSlot)
-			{
-				if (makeType == CANMAKE_NO_PREREQ || !command->getNeededUpgrades().empty() || (obj && unit && !obj->getControllingPlayer()->canBuild(unit)))
-					reason.set(L"Prerequisite missing");
-				else
-					reason.set(L"Unavailable");
-			}
-		}
 	}
 	out.title = tooltip.title;
 	out.shortcut = tooltip.shortcut;
