@@ -125,6 +125,7 @@ struct SpellStorePlayerHost
 	const Player *drawPlayerPtr = nullptr;
 	const ScienceVec *drawPendingPtr = nullptr;
 	std::array<Int, StoreSlots> drawStates{};
+	std::map<std::string, Int> connectorStates;
 	Real drawSx = 1.0f;
 	Real drawSy = 1.0f;
 	GameFont *drawCostFont = nullptr;
@@ -699,22 +700,33 @@ std::vector<StoreConnector> prerequisiteClips(const Player* player)
 	return clips;
 }
 
-void drawConnectorFill(const StoreConnector& connector, const Layout& layout, Real artX, Real sx, Real sy, Color color)
+void syncConnectorClips(const Player* player, const ScienceVec& pending)
 {
-	const auto box = storeArt->bounds(std::string(ConnectorPath) + connector.name);
-	if (!box.valid())
+	if (!player || !s_storePlayer.active())
 		return;
-	const Bool pointsLeft = layout.node(connector.toSlot).x < layout.node(connector.fromSlot).x;
-	const Real left = artX + box.left * sx;
-	const Real right = artX + box.right * sx;
-	const Real top = layout.y + box.top * sy;
-	const Real bottom = layout.y + box.bottom * sy;
-	const Real fromX = pointsLeft ? right : left;
-	const Real toX = pointsLeft ? left : right;
-	const Real insetX = (toX - fromX) / 8.0f;
-	const Real insetY = (bottom - top) / 8.0f;
-	TheDisplay->drawLine(static_cast<Int>(fromX + insetX), static_cast<Int>(top + insetY),
-		static_cast<Int>(toX - insetX), static_cast<Int>(bottom - insetY), (right - left) / 8.0f, color);
+	std::array<StoreState, StoreSlots> states{};
+	for (Int i = 0; i < StoreSlots; ++i)
+	{
+		const ScienceType science = storeScience(player, i);
+		if (science != SCIENCE_INVALID)
+			states[i] = storeState(player, science, pending);
+	}
+	for (const StoreConnector& clip : prerequisiteClips(player))
+	{
+		const StoreState state = states[clip.fromSlot];
+		const Int rawState = static_cast<Int>(state);
+		const auto found = s_storePlayer.connectorStates.find(clip.name);
+		if (found != s_storePlayer.connectorStates.end() && found->second == rawState)
+			continue;
+		s_storePlayer.connectorStates[clip.name] = rawState;
+		const std::string path = "SpellStore/Buttons/Connectors/" + clip.name;
+		if (state == StoreState::Queued)
+			s_storePlayer.player->playFrame(path, 2);
+		else if (state == StoreState::Purchased)
+			s_storePlayer.player->stopFrame(path, 30);
+		else
+			s_storePlayer.player->stopFrame(path, 1);
+	}
 }
 
 WindowMsgHandledType overlaySystem(GameWindow*, UnsignedInt msg, WindowMsgData state, WindowMsgData data)
@@ -1052,9 +1064,11 @@ Bool ControlBar::showRetailPowers(Bool show, Bool immediate)
 			s_storePlayer.hoveredReset = FALSE;
 			s_storePlayer.pressedAccept = FALSE;
 			s_storePlayer.pressedReset = FALSE;
+			s_storePlayer.connectorStates.clear();
 			s_storePlayer.motion.open(*s_storePlayer.player, RetailSpellStoreMode::Multiplayer);
 			s_storePlayer.lastClockTick = UiClock::instance().tickCount();
 			s_storePlayer.player->advance(33);
+			syncConnectorClips(player, m_retailPendingSciences);
 		}
 		m_retailPowersScreen->winSetSize(TheDisplay->getWidth(), TheDisplay->getHeight());
 		m_retailPowersScreen->winHide(FALSE);
@@ -1081,6 +1095,7 @@ void ControlBar::hideRetailPowersScreen()
 {
 	m_retailPowersScreen->winHide(TRUE);
 	m_retailPendingSciences.clear();
+	s_storePlayer.connectorStates.clear();
 	if (s_storePlayer.active())
 		s_storePlayer.motion.reset();
 }
@@ -1128,6 +1143,7 @@ void ControlBar::updateRetailPowers()
 				s_storePlayer.motion.setActionHovered(*s_storePlayer.player, RetailSpellStoreAction::Reset, s_storePlayer.hoveredReset != FALSE);
 				s_storePlayer.motion.setActionPressed(*s_storePlayer.player, RetailSpellStoreAction::Accept, s_storePlayer.pressedAccept != FALSE);
 				s_storePlayer.motion.setActionPressed(*s_storePlayer.player, RetailSpellStoreAction::Reset, s_storePlayer.pressedReset != FALSE);
+				syncConnectorClips(player, m_retailPendingSciences);
 			}
 			const uint64_t clockTick = UiClock::instance().tickCount();
 			const UnsignedInt elapsed = clockTick != s_storePlayer.lastClockTick ? UiClock::instance().elapsedSinceLastTick() : 0;
@@ -1286,16 +1302,6 @@ void ControlBar::drawRetailPowers(GameWindow* window) const
 				}
 				return TRUE;
 			});
-		if (storeArt && storeArt->valid())
-		{
-			for (const StoreConnector &clip : clips)
-			{
-				if (states[clip.fromSlot] == StoreState::Purchased)
-					drawConnectorFill(clip, layout, artX, sx, sy, fade(Cyan));
-				else if (states[clip.fromSlot] == StoreState::Queued)
-					drawConnectorFill(clip, layout, artX, sx, sy, fade(Gold));
-			}
-		}
 		const Real titleXScale = storeArt && storeArt->valid() ? storeArt->xScale() : sx;
 		s_storePlayer.scene->drawPlayer(*s_storePlayer.player, 0.0f, 0.0f, titleXScale, sy, 1.0f,
 			[](const AptResolved &placement) {
@@ -1365,13 +1371,6 @@ void ControlBar::drawRetailPowers(GameWindow* window) const
 				return clip.name == name;
 			});
 		}, artX, layout.y, sx, sy, opening);
-		for (const StoreConnector& clip : clips)
-		{
-			if (states[clip.fromSlot] == StoreState::Purchased)
-				drawConnectorFill(clip, layout, artX, sx, sy, fade(Cyan));
-			else if (states[clip.fromSlot] == StoreState::Queued)
-				drawConnectorFill(clip, layout, artX, sx, sy, fade(Gold));
-		}
 		storeArt->drawAt([](const std::string& path) { return path.starts_with("_root.Title."); },
 			0, openingOffset, storeArt->xScale(), sy, opening);
 		const AptScene::Box title = storeArt->bounds("_root.Title.Title_Text.Text");

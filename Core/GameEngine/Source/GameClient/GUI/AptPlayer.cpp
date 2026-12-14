@@ -381,7 +381,7 @@ void AptPlayer::request(std::string_view instancePath, std::string_view label, b
 	Node *node = placedNode(instancePath);
 	if (!node)
 	{
-		m_pending.insert_or_assign(std::string(instancePath), Pending{std::string(label), playing});
+		m_pending.insert_or_assign(std::string(instancePath), Pending{std::string(label), -1, playing});
 		return;
 	}
 	if (const auto found = m_pending.find(instancePath); found != m_pending.end())
@@ -391,6 +391,39 @@ void AptPlayer::request(std::string_view instancePath, std::string_view label, b
 		return;
 	node->requested = label;
 	node->pending = *frame;
+	node->playing = playing;
+}
+
+void AptPlayer::playFrame(std::string_view instancePath, Int frame)
+{
+	requestFrame(instancePath, frame, true);
+}
+
+void AptPlayer::stopFrame(std::string_view instancePath, Int frame)
+{
+	requestFrame(instancePath, frame, false);
+}
+
+void AptPlayer::requestFrame(std::string_view instancePath, Int frame, bool playing)
+{
+	if (frame < 1)
+		return;
+	const Int index = frame - 1;
+	dropPendingBelow(instancePath);
+	Node *node = placedNode(instancePath);
+	if (!node)
+	{
+		m_pending.insert_or_assign(std::string(instancePath), Pending{{}, index, playing});
+		return;
+	}
+	if (const auto found = m_pending.find(instancePath); found != m_pending.end())
+		m_pending.erase(found);
+	const Int count = node->timeline->frameCount();
+	if (count <= 0)
+		return;
+	const Int clamped = std::clamp(index, 0, count - 1);
+	node->requested.clear();
+	node->pending = clamped;
 	node->playing = playing;
 }
 
@@ -407,6 +440,18 @@ void AptPlayer::applyPending()
 			continue;
 		const Pending pending = found->second;
 		m_pending.erase(found);
+		if (pending.frame >= 0)
+		{
+			const Int count = node->timeline->frameCount();
+			if (count <= 0)
+				continue;
+			const Int clamped = std::clamp(pending.frame, 0, count - 1);
+			node->requested.clear();
+			node->playing = pending.playing;
+			node->pending = -1;
+			enter(*node, clamped);
+			continue;
+		}
 		const auto frame = node->timeline->labelFrame(pending.label);
 		if (!frame)
 			continue;

@@ -46,6 +46,8 @@ public:
 	std::string_view requestedLabel(std::string_view instancePath) const;
 	void gotoFrameAndStop(std::string_view instancePath, Int frame);
 	void gotoFrameAndPlay(std::string_view instancePath, Int frame);
+	void playFrame(std::string_view instancePath, Int frame);
+	void stopFrame(std::string_view instancePath, Int frame);
 	void emitSound(std::string_view name);
 	void setProgress(std::string_view instancePath, Real fraction);
 	void advance(UnsignedInt elapsedMs);
@@ -77,6 +79,7 @@ private:
 	Node *findAction(Node *node, const std::string &target) const;
 	const AptTimeline *childTimeline(const Node &node, Int character) const;
 	void request(std::string_view instancePath, std::string_view label, bool playing);
+	void requestFrame(std::string_view instancePath, Int frame, bool playing);
 	void applyPending();
 	void dropPendingBelow(std::string_view instancePath);
 	Node *placedNode(std::string_view instancePath) const;
@@ -113,6 +116,7 @@ private:
 	struct Pending
 	{
 		std::string label;
+		Int frame = -1;
 		bool playing = true;
 	};
 	std::map<std::string, Pending, std::less<>> m_pending;

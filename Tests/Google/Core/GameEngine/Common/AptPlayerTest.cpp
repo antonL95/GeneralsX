@@ -306,3 +306,35 @@ TEST(AptPlayer, AStateRequestDoesNotRestartAndReplaysOnANewSprite)
 	steps(player, 20);
 	EXPECT_EQ(player.frameOf("holder/kid"), 7);
 }
+
+TEST(AptPlayer, PlayFrameAndStopFrameDriveUnlabelledClips)
+{
+	FrameBuilder arrow(30);
+	arrow.act(0, action(AptAction::Kind::Stop)).act(29, action(AptAction::Kind::Stop));
+	const AptTimeline arrowTimeline = arrow.build();
+	FrameBuilder holder(4);
+	holder.label("_hide", 0).label("_show", 1);
+	holder.put(2, place(1, 3, "arrow", 0, false));
+	holder.act(0, action(AptAction::Kind::Stop)).act(3, action(AptAction::Kind::Stop));
+	const AptTimeline holderTimeline = holder.build();
+	FrameBuilder root(1);
+	root.put(0, place(1, 2, "holder", 0, false));
+	root.act(0, action(AptAction::Kind::Stop));
+	const AptTimeline rootTimeline = root.build();
+
+	AptPlayer player(rootTimeline, resolver({{2, &holderTimeline}, {3, &arrowTimeline}}));
+	player.play("holder", "_show");
+	player.playFrame("holder/arrow", 2);
+	steps(player, 40);
+	EXPECT_EQ(player.frameOf("holder/arrow"), 29);
+	EXPECT_FALSE(player.isPlaying("holder/arrow"));
+
+	player.stopFrame("holder/arrow", 1);
+	steps(player, 1);
+	EXPECT_EQ(player.frameOf("holder/arrow"), 0);
+	EXPECT_FALSE(player.isPlaying("holder/arrow"));
+
+	player.playFrame("holder/arrow", 2);
+	steps(player, 40);
+	EXPECT_EQ(player.frameOf("holder/arrow"), 29);
+}
