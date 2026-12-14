@@ -3759,6 +3759,18 @@ void watchClientFrames(std::function<bool()> watcher)
 
 void runClientFrame()
 {
+	static bool s_shellDispatched = false;
+	if (!s_loaded)
+		load();
+	if (!s_shellDispatched && (!TheGameLogic || !TheGameLogic->isInGame()))
+	{
+		s_shellDispatched = true;
+		for (const Command& command : s_commands)
+		{
+			if (command.frame == 0 && (command.action == "sdl-mouse" || command.action == "client-quit"))
+				execute(command, 0);
+		}
+	}
 	if (s_clientFrameWatchers.empty())
 		return;
 	std::vector<std::function<bool()>> active;

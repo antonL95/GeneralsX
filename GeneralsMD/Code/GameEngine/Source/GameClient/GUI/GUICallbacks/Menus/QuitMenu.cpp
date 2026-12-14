@@ -561,6 +561,12 @@ void activatePauseButton(std::string_view path)
 {
 	if (path.empty() || pauseMotion.stateOf(path) == RetailButtonState::Disabled)
 		return;
+	if (Mouse::isTestTraceEnabled())
+	{
+		fprintf(stderr, "TEST sdl-mouse pause-action path=%s page=%d\n",
+			std::string(path).c_str(), static_cast<int>(pausePage));
+		fflush(stderr);
+	}
 	if (path == RetailQuitMenuMotion::No)
 		showPauseMain();
 	else if (path == RetailQuitMenuMotion::Yes)

@@ -69,6 +69,29 @@ RetailButtonBox RetailButtonSet::hitArea(const std::vector<AptResolved> &list, s
 	return direct.count == 1 ? direct.box : RetailButtonBox{};
 }
 
+RetailButtonBox RetailButtonSet::hitArea(const AptPlayer &player, std::string_view path, const HitShape &shape)
+{
+	const RetailButtonBox live = hitArea(player.displayList(), path, shape);
+	if (live.valid())
+		return live;
+	if (const std::optional<Int> rest = player.restFrameOf(path))
+	{
+		const RetailButtonBox box = hitArea(player.displayListAtFrame(path, *rest), path, shape);
+		if (box.valid())
+			return box;
+	}
+	for (const std::string_view label : {"_up", "_over"})
+	{
+		if (const std::optional<Int> frame = player.labelFrameOf(path, label))
+		{
+			const RetailButtonBox box = hitArea(player.displayListAtFrame(path, *frame), path, shape);
+			if (box.valid())
+				return box;
+		}
+	}
+	return {};
+}
+
 void RetailButtonSet::attach(AptPlayer *player)
 {
 	if (player == m_player)

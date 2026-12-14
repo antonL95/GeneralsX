@@ -43,6 +43,7 @@ public:
 	RetailButtonSet(std::string screen, std::vector<RetailButton> buttons);
 
 	static RetailButtonBox hitArea(const std::vector<AptResolved> &list, std::string_view path, const HitShape &shape);
+	static RetailButtonBox hitArea(const AptPlayer &player, std::string_view path, const HitShape &shape);
 
 	void attach(AptPlayer *player);
 	void setAvailable(std::string_view path, bool available);

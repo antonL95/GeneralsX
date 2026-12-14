@@ -970,7 +970,7 @@ AptScene::Box AptScene::hitArea(const AptPlayer &player, std::string_view path) 
 {
 	if (!m_data)
 		return Box{};
-	const RetailButtonBox area = RetailButtonSet::hitArea(player.displayList(), path,
+	const RetailButtonBox area = RetailButtonSet::hitArea(player, path,
 		[this](const AptResolved &placement) -> std::optional<RetailButtonBox> {
 			const auto [movie, index] = m_data->resolveCharacter(placement);
 			if (!movie || movie->apt.number(movie->characters[index]) != 4)

@@ -2838,6 +2838,11 @@ namespace
 			if (page.buttons.stateOf(target) == RetailButtonState::Disabled ||
 				page.buttons.stateOf(target) == RetailButtonState::Hidden)
 				target = {};
+			if (message == GWM_LEFT_UP && Mouse::isTestTraceEnabled())
+			{
+				fprintf(stderr, "TEST sdl-mouse load-click target=%s\n", target.empty() ? "none" : std::string(target).c_str());
+				fflush(stderr);
+			}
 		}
 		const Bool click = message == GWM_LEFT_UP;
 		const auto load = [&] {
@@ -3054,6 +3059,11 @@ namespace
 				if (menu.skirmishButtons.stateOf(target) == RetailButtonState::Disabled)
 					target = {};
 				menu.skirmishButtons.setPressed(message == GWM_LEFT_DOWN);
+				if (click && Mouse::isTestTraceEnabled())
+				{
+					fprintf(stderr, "TEST sdl-mouse skirmish-click target=%s\n", target.empty() ? "none" : std::string(target).c_str());
+					fflush(stderr);
+				}
 			}
 			setupInput(menu, message, point, key, x, y, target, Bool(skirmish));
 			if (menu.profilePage == ProfilePage::Create)
@@ -3082,6 +3092,11 @@ namespace
 			if (menu.mainMenu.stateOf(target) == RetailMainMenuButtonState::Disabled)
 				target = {};
 			menu.mainMenu.setPressed(message == GWM_LEFT_DOWN);
+			if (click && Mouse::isTestTraceEnabled())
+			{
+				fprintf(stderr, "TEST sdl-mouse mainmenu-click target=%s\n", target.empty() ? "none" : std::string(target).c_str());
+				fflush(stderr);
+			}
 		}
 		const auto hit = [&](HomeLink link, const Box &flat) {
 			return view ? target == homeLinkPaths[link] : flat.contains(x, y);

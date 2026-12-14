@@ -52,6 +52,9 @@ public:
 	void step();
 	const std::vector<AptResolved> &displayList() const;
 	std::vector<AptResolved> displayList(std::string_view instancePath) const;
+	std::optional<Int> restFrameOf(std::string_view instancePath) const;
+	std::optional<Int> labelFrameOf(std::string_view instancePath, std::string_view label) const;
+	std::vector<AptResolved> displayListAtFrame(std::string_view instancePath, Int frame) const;
 	Int frameOf(std::string_view instancePath) const;
 	bool isPlaying(std::string_view instancePath) const;
 	std::vector<AptAction> takeEvents();
@@ -85,6 +88,7 @@ private:
 	void flushScripted();
 	void stepRamps();
 	void emit(const Node &node, const std::string &prefix, const std::string &namePrefix, const double matrix[4], const double translate[2], const double mul[4], const double add[4], bool masked, bool hidden, std::vector<AptResolved> &out) const;
+	void emitTimelineAtFrame(const AptTimeline &timeline, Int frame, const std::string &prefix, const std::string &namePrefix, const double matrix[4], const double translate[2], const double mul[4], const double add[4], bool masked, bool hidden, std::vector<AptResolved> &out) const;
 	bool resolveChain(std::string_view instancePath, bool rest, std::vector<Obj *> &chain);
 	std::vector<AptResolved> snapshot(const std::vector<Obj *> &chain) const;
 

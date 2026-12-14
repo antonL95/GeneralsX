@@ -662,6 +662,108 @@ std::vector<AptResolved> AptPlayer::displayList(std::string_view instancePath) c
 	return snapshot(chain);
 }
 
+void AptPlayer::emitTimelineAtFrame(const AptTimeline &timeline, Int frame, const std::string &prefix, const std::string &namePrefix, const double matrix[4], const double translate[2], const double mul[4], const double add[4], bool masked, bool hidden, std::vector<AptResolved> &out) const
+{
+	if (frame < 0 || frame >= timeline.frameCount())
+		return;
+	std::map<Int, Props> placed;
+	for (Int i = 0; i <= frame; ++i)
+		applyFrame(placed, timeline.frame(i));
+	const auto &resolver = timeline.resolver();
+	for (const auto &[depth, props] : placed)
+	{
+		if (!props.hasCharacter)
+			continue;
+		const double childMatrix[4] = {props.matrix[0], props.matrix[1], props.matrix[2], props.matrix[3]};
+		const double childT[2] = {props.translate[0], props.translate[1]};
+		double m[4], t[2];
+		compose(matrix, translate, childMatrix, childT, m, t);
+		double cmul[4], cadd[4];
+		for (int i = 0; i < 4; ++i)
+		{
+			cmul[i] = mul[i] * props.mul[i];
+			cadd[i] = add[i] + mul[i] * props.add[i];
+		}
+		AptResolved resolved;
+		resolved.depthPath = prefix + std::to_string(depth);
+		resolved.instancePath = namePrefix + (props.name.empty() ? "@" + std::to_string(depth) : props.name);
+		resolved.movie = timeline.movieName();
+		resolved.character = props.character;
+		resolved.instance = props.name;
+		for (int i = 0; i < 4; ++i)
+		{
+			resolved.matrix[i] = static_cast<Real>(m[i]);
+			resolved.mul[i] = static_cast<Real>(cmul[i]);
+			resolved.add[i] = static_cast<Real>(cadd[i]);
+		}
+		resolved.translate[0] = static_cast<Real>(t[0]);
+		resolved.translate[1] = static_cast<Real>(t[1]);
+		const bool isMasked = masked || props.clipDepth > 0;
+		resolved.clipDepth = props.clipDepth;
+		resolved.isMask = isMasked;
+		const AptTimeline *child = resolver ? resolver(props.character) : (m_resolve ? m_resolve(props.character) : nullptr);
+		const bool isHidden = hidden || (child && child->frameCount() > 0 && child->frame(0).hidesSelf);
+		resolved.hidden = isHidden;
+		out.push_back(resolved);
+		if (child)
+			emitTimelineAtFrame(*child, child->restFrame(), resolved.depthPath + "/", resolved.instancePath + "/", m, t, cmul, cadd, isMasked, isHidden, out);
+	}
+}
+
+std::optional<Int> AptPlayer::restFrameOf(std::string_view instancePath) const
+{
+	const Node *node = placedNode(instancePath);
+	if (!node || !node->timeline || node->timeline->frameCount() <= 0)
+		return std::nullopt;
+	return node->timeline->restFrame();
+}
+
+std::optional<Int> AptPlayer::labelFrameOf(std::string_view instancePath, std::string_view label) const
+{
+	const Node *node = placedNode(instancePath);
+	if (!node || !node->timeline)
+		return std::nullopt;
+	return node->timeline->labelFrame(label);
+}
+
+std::vector<AptResolved> AptPlayer::displayListAtFrame(std::string_view instancePath, Int frame) const
+{
+	Node *current = m_root.get();
+	double matrix[4] = {1, 0, 0, 1}, translate[2] = {0, 0};
+	double mul[4] = {1, 1, 1, 1}, add[4] = {0, 0, 0, 0};
+	std::string depthPrefix;
+	std::string namePrefix;
+	bool masked = false;
+	bool hidden = false;
+	for (std::string_view part : splitPath(instancePath, '/'))
+	{
+		const Obj *found = childNamed(*current, part);
+		if (!found || !found->node)
+			return {};
+		const double childMatrix[4] = {found->matrix[0], found->matrix[1], found->matrix[2], found->matrix[3]};
+		const double childT[2] = {found->translate[0], found->translate[1]};
+		double m[4], t[2];
+		compose(matrix, translate, childMatrix, childT, m, t);
+		std::copy(m, m + 4, matrix);
+		std::copy(t, t + 2, translate);
+		for (int i = 0; i < 4; ++i)
+		{
+			add[i] = add[i] + mul[i] * found->add[i];
+			mul[i] = mul[i] * found->mul[i];
+		}
+		depthPrefix += std::to_string(found->depth) + "/";
+		namePrefix += (found->name.empty() ? "@" + std::to_string(found->depth) : found->name) + "/";
+		masked = masked || found->clipDepth > 0;
+		hidden = hidden || (found->node->timeline->frameCount() > 0 && found->node->timeline->frame(0).hidesSelf);
+		current = found->node.get();
+	}
+	if (!current || !current->timeline)
+		return {};
+	std::vector<AptResolved> out;
+	emitTimelineAtFrame(*current->timeline, frame, depthPrefix, namePrefix, matrix, translate, mul, add, masked, hidden, out);
+	return out;
+}
+
 AptPlayer::Obj *AptPlayer::childNamed(const Node &node, std::string_view part)
 {
 	for (const auto &[depth, obj] : node.display)

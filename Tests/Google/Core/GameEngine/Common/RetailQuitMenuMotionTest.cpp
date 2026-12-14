@@ -180,3 +180,104 @@ TEST(RetailQuitMenuMotion, ClosingFinishesOnlyAfterTheCloseSegmentStops)
 	EXPECT_EQ(menu.frame(""), 4);
 	EXPECT_TRUE(menu.motion.finished());
 }
+
+TEST(RetailQuitMenuMotion, HitAreaMatchesRestOnUpOverAndDownForEveryButtonAndPopup)
+{
+	constexpr Int HitButton = 12;
+	constexpr Int ButtonDepth = 19;
+
+	auto placeAt = [](Int depth, Int character, const char *name, Real tx, Real ty) {
+		AptPlace p = quitPlace(depth, character, name);
+		p.translate[0] = tx;
+		p.translate[1] = ty;
+		return p;
+	};
+
+	auto makeButtonTimeline = [&](const std::vector<std::pair<std::string, Int>> &labels) {
+		std::vector<AptFrame> frames(6);
+		quitAdd(frames[Up], quitPlace(ButtonDepth, HitButton, "TheButton"));
+		quitStop(frames[Up]);
+		quitStop(frames[Over]);
+		frames[Down].removals.push_back(ButtonDepth);
+		frames[Down].order.push_back(~0);
+		quitStop(frames[Down]);
+		quitStop(frames[Out]);
+		quitStop(frames[FadeInDisabled]);
+		return quitClip(std::move(frames), labels);
+	};
+
+	AptTimeline button = makeButtonTimeline({{"__fadein", FadeIn}, {"_up", Up}, {"_over", Over}, {"_down", Down},
+		{"_out", Out}, {"_fadeinDisabled", FadeInDisabled}});
+	AptTimeline popupButton = makeButtonTimeline({{"_reveal", FadeIn}, {"_up", Up}, {"_over", Over}, {"_down", Down},
+		{"_release", Out}, {"_rollOut", Out}, {"_disabled", FadeInDisabled}});
+
+	std::vector<AptFrame> navFrames = stoppedFrames(1);
+	quitAdd(navFrames[0], placeAt(1, 5, "Yes", 350.0f, 420.0f));
+	quitAdd(navFrames[0], placeAt(2, 5, "No", 550.0f, 420.0f));
+	AptTimeline nav = quitClip(std::move(navFrames), {});
+
+	std::vector<AptFrame> popupFrames = stoppedFrames(3);
+	quitAdd(popupFrames[1], quitPlace(1, 4, "navSearching"));
+	AptTimeline popup = quitClip(std::move(popupFrames), {{"_open", 1}, {"_close", 2}});
+
+	AptTimeline backdrop = quitClip(stoppedFrames(3), {{"_open", 1}, {"_close", 2}});
+
+	std::vector<AptFrame> rootFrames(5);
+	Int depth = 1;
+	Real y = 200.0f;
+	for (const RetailQuitMenuButton &entry : RetailQuitMenuMotion::Buttons)
+	{
+		quitAdd(rootFrames[0], placeAt(depth++, 1, entry.path.data(), 400.0f, y));
+		y += 56.0f;
+	}
+	quitAdd(rootFrames[0], quitPlace(depth++, 3, "backdrop"));
+	quitAdd(rootFrames[0], quitPlace(depth++, 2, "popup"));
+	quitStop(rootFrames[2]);
+	quitStop(rootFrames[4]);
+	AptTimeline root = quitClip(std::move(rootFrames), {{"_close", 3}});
+
+	AptPlayer player(root, [&](Int character) -> const AptTimeline * {
+		switch (character)
+		{
+			case 1: return &button;
+			case 2: return &popup;
+			case 3: return &backdrop;
+			case 4: return &nav;
+			case 5: return &popupButton;
+			default: return nullptr;
+		}
+	});
+	player.step();
+	player.step();
+
+	const auto shape = [](const AptResolved &p) -> std::optional<RetailButtonBox> {
+		if (p.character != HitButton)
+			return std::nullopt;
+		return RetailButtonBox{p.translate[0], p.translate[1], p.translate[0] + 220.0f, p.translate[1] + 40.0f};
+	};
+
+	const auto checkButton = [&](std::string_view path) {
+		const RetailButtonBox rest = RetailButtonSet::hitArea(player, path, shape);
+		ASSERT_TRUE(rest.valid()) << path;
+		for (std::string_view label : {"_up", "_over", "_down"})
+		{
+			player.play(path, label);
+			player.step();
+			const RetailButtonBox box = RetailButtonSet::hitArea(player, path, shape);
+			EXPECT_TRUE(box.valid()) << path << " on " << label;
+			EXPECT_FLOAT_EQ(box.left, rest.left) << path << " on " << label;
+			EXPECT_FLOAT_EQ(box.top, rest.top) << path << " on " << label;
+			EXPECT_FLOAT_EQ(box.right, rest.right) << path << " on " << label;
+			EXPECT_FLOAT_EQ(box.bottom, rest.bottom) << path << " on " << label;
+		}
+	};
+
+	for (const RetailQuitMenuButton &entry : RetailQuitMenuMotion::Buttons)
+		checkButton(entry.path);
+
+	player.play("popup", "_open");
+	player.step();
+	player.step();
+	checkButton(RetailQuitMenuMotion::Yes);
+	checkButton(RetailQuitMenuMotion::No);
+}

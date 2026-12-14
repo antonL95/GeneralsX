@@ -1039,7 +1039,14 @@ WindowMsgHandledType optionsInput(GameWindow *window, UnsignedInt message, Windo
 		options.pressedX = options.pressedY = -1;
 		const Int button = clickedButton(options, x, y);
 		if (button != ButtonCount && buttonHit(options, buttonInfos[button].path).contains(pressX, pressY))
+		{
+			if (Mouse::isTestTraceEnabled())
+			{
+				fprintf(stderr, "TEST sdl-mouse options-click path=%s\n", std::string(buttonInfos[button].path).c_str());
+				fflush(stderr);
+			}
 			buttonAction(window, options, button);
+		}
 		else if (options.advanced)
 		{
 			const auto step = [&](const char *slot) {
