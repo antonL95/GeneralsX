@@ -58,7 +58,7 @@ std::map<std::string, WindowEntry> parseHudWindows(const std::string &path)
 }
 }
 
-TEST(RetailHudWindowOrder, EdgeContainersAreSeeThruForWorldPicking)
+TEST(RetailHudWindowOrder, EdgeContainersDrawAndLetWorldPickingThrough)
 {
 	const auto entries = parseHudWindows(hudWndPath());
 	ASSERT_FALSE(entries.empty());
@@ -66,12 +66,12 @@ TEST(RetailHudWindowOrder, EdgeContainersAreSeeThruForWorldPicking)
 			"ControlBar.wnd:SpellBook",
 			"ControlBar.wnd:HeroBar",
 			"ControlBar.wnd:Palantir",
-			"ControlBar.wnd:SideBar",
-			"ControlBar.wnd:RadialMenu"})
+			"ControlBar.wnd:SideBar"})
 	{
 		const auto it = entries.find(name);
 		ASSERT_NE(it, entries.end()) << name;
-		EXPECT_NE(it->second.status.find("SEE_THRU"), std::string::npos) << name << " status=" << it->second.status;
+		EXPECT_EQ(it->second.status.find("SEE_THRU"), std::string::npos) << name << " status=" << it->second.status;
+		EXPECT_NE(it->second.status.find("PICK_THRU"), std::string::npos) << name << " status=" << it->second.status;
 	}
 }
 

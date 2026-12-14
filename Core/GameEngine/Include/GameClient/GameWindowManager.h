@@ -332,6 +332,7 @@ public:
 	Bool initTestGUI();
 
 	virtual GameWindow *getWindowUnderCursor( Int x, Int y, Bool ignoreEnabled = FALSE );	///< find the top window at the given coordinates
+	Bool isWorldPickBlocked( Int x, Int y );
 
 	//---------------------------------------------------------------------------
 	/////////////////////////////////////////////////////////////////////////////

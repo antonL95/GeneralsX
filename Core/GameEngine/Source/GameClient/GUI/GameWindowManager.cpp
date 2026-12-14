@@ -3715,6 +3715,15 @@ GameWindow *GameWindowManager::getWindowUnderCursor( Int x, Int y, Bool ignoreEn
 	return window;
 }
 
+Bool GameWindowManager::isWorldPickBlocked( Int x, Int y )
+{
+	for (GameWindow *window = getWindowUnderCursor(x, y); window; window = window->winGetParent())
+		// check to see if it or any of its parents are opaque.  If so, we can't select anything.
+		if (!BitIsSet(window->winGetStatus(), WIN_STATUS_SEE_THRU | WIN_STATUS_PICK_THRU))
+			return TRUE;
+	return FALSE;
+}
+
 ///////////////////////////////////////////////////////////////////////////////
 ///////////////////////////////////////////////////////////////////////////////
 ///////////////////////////////////////////////////////////////////////////////

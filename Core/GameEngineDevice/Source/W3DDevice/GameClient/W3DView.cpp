@@ -2599,18 +2599,8 @@ Drawable *W3DView::pickDrawable( const ICoord2D *screen, Bool forceAttack, PickT
 		return nullptr;
 
 	// don't pick a drawable if there is a window under the cursor
-	GameWindow *window = nullptr;
-	if (TheWindowManager)
-		window = TheWindowManager->getWindowUnderCursor(screen->x, screen->y);
-
-	while (window)
-	{
-		// check to see if it or any of its parents are opaque.  If so, we can't select anything.
-		if (!BitIsSet( window->winGetStatus(), WIN_STATUS_SEE_THRU ))
-			return nullptr;
-
-		window = window->winGetParent();
-	}
+	if (TheWindowManager && TheWindowManager->isWorldPickBlocked(screen->x, screen->y))
+		return nullptr;
 
 	Vector3 rayStart,rayEnd;
 	getPickRay(screen,&rayStart,&rayEnd);

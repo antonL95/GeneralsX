@@ -146,24 +146,13 @@ Bool CanSelectDrawable( const Drawable *draw, Bool dragSelecting )
 	}
 
 	// ignore objects obscured by the GUI
-	GameWindow *window = nullptr;
 	if (TheWindowManager)
 	{
 		const Coord3D *c = draw->getPosition();
 		ICoord2D c2;
 		TheTacticalView->worldToScreen(c, &c2);
-		window = TheWindowManager->getWindowUnderCursor(c2.x, c2.y);
-	}
-
-	while (window)
-	{
-		// check to see if it or any of its parents are opaque.  If so, we can't select anything.
-		if (!BitIsSet( window->winGetStatus(), WIN_STATUS_SEE_THRU ))
-		{
+		if (TheWindowManager->isWorldPickBlocked(c2.x, c2.y))
 			return FALSE;
-		}
-
-		window = window->winGetParent();
 	}
 
 	//

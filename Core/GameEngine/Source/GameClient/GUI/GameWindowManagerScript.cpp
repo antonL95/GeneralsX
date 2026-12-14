@@ -190,7 +190,8 @@ const char *const WindowStatusNames[] = {
 	"FLASHING",
 	"ALWAYS_COLOR",
 	"ON_MOUSE_DOWN",
-	/*"SHORTCUT_BUTTON",*/
+	"SHORTCUT_BUTTON",
+	"PICK_THRU",
 	nullptr
 };
 
