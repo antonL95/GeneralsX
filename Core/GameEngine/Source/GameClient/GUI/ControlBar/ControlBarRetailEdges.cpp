@@ -324,21 +324,12 @@ void drawInjectedSpellIcon(Int slot, const AptResolved &placement, Real originX,
 	const Box box{ roundPixel(cx - size * 0.5f), roundPixel(cy - size * 0.5f),
 		roundPixel(cx - size * 0.5f) + size, roundPixel(cy - size * 0.5f) + size };
 	const SpellEntry &entry = s_edges.spells[slot];
-	const Player *player = localPlayer();
-	const Object *book = player ? player->getRetailSpellBook() : nullptr;
-	const auto *power = book ? book->getSpecialPowerModule(entry.command->getSpecialPowerTemplate()) : nullptr;
-	const Real ready = power && !power->isReady() ? std::clamp(power->getPercentReady(), 0.0f, 1.0f) : 1.0f;
 	const Int radius = size / 2;
 	TheDisplay->setCircularClip(box.x0 + radius, box.y0 + radius, radius);
 	TheDisplay->drawFillRect(box.x0, box.y0, box.width(), box.height(), alphaColor(6, 6, 6, alpha));
 	const Image *image = entry.command->getButtonImage();
 	if (TheDisplay->hasImageTexture(image))
-	{
-		const Color tint = ready >= 1.0f
-			? alphaColor(255, 255, 255, alpha)
-			: alphaColor(115, 126, 135, alpha);
-		TheDisplay->drawImage(image, box.x0, box.y0, box.x1, box.y1, tint);
-	}
+		TheDisplay->drawImage(image, box.x0, box.y0, box.x1, box.y1, alphaColor(255, 255, 255, alpha));
 	TheDisplay->setCircularClip(0, 0, 0);
 }
 
@@ -364,8 +355,11 @@ void drawInjectedSpellTimer(Int slot, const AptResolved &placement, Real originX
 	const Int x0 = roundPixel(cx - size * 0.5f);
 	const Int y0 = roundPixel(cy - size * 0.5f);
 	TheDisplay->setCircularClip(x0 + size / 2, y0 + size / 2, size / 2);
-	TheDisplay->drawRemainingRectClock(x0, y0, size, size,
-		static_cast<Int>(ready * 100.0f), alphaColor(19, 48, 73, (175.0f / 255.0f) * alpha));
+	const Int percent = static_cast<Int>(ready * 100.0f);
+	TheDisplay->drawRemainingRectClock(x0, y0, size, size, percent,
+		alphaColor(0, 0, 0, (133.0f / 255.0f) * alpha), findImage("RadialClockOverlay1"));
+	TheDisplay->drawRemainingRectClock(x0, y0, size, size, percent,
+		alphaColor(65, 96, 177, alpha), findImage("RadialClockOverlay2"));
 	TheDisplay->setCircularClip(0, 0, 0);
 }
 

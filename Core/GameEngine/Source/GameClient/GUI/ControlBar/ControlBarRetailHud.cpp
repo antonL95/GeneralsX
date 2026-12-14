@@ -736,6 +736,9 @@ void drawRetailButtonContent(GameWindow *window, WinInstanceData *instance, Int 
 			mode = Display::DRAW_IMAGE_GRAYSCALE;
 		TheDisplay->drawImage(image, x + inset, y + inset, x + width - inset, y + height - inset,
 			scaleColorAlpha(0xFFFFFFFF, clampedOpacity), mode);
+		if (!colored)
+			TheDisplay->drawFillRect(x + inset, y + inset, width - 2 * inset, height - 2 * inset,
+				scaleColorAlpha(GameMakeColor(0, 0, 0, 130), clampedOpacity));
 	}
 	if (count > 0)
 	{
@@ -751,8 +754,13 @@ void drawRetailButtonContent(GameWindow *window, WinInstanceData *instance, Int 
 	{
 		const Real ready = TheControlBar->getRetailRecharge(window);
 		if (ready >= 0.0f && ready < 1.0f)
-			TheDisplay->drawRemainingRectClock(x, y, width, height, static_cast<Int>(ready * 100.0f + 0.5f),
-				scaleColorAlpha(GameMakeColor(235, 235, 235, 170), clampedOpacity));
+		{
+			const Int percent = static_cast<Int>(ready * 100.0f + 0.5f);
+			TheDisplay->drawRemainingRectClock(x, y, width, height, percent,
+				scaleColorAlpha(GameMakeColor(0, 0, 0, 133), clampedOpacity), findImage("RadialClockOverlay1"));
+			TheDisplay->drawRemainingRectClock(x, y, width, height, percent,
+				scaleColorAlpha(GameMakeColor(65, 96, 177, 255), clampedOpacity), findImage("RadialClockOverlay2"));
+		}
 	}
 	TheDisplay->setCircularClip(0, 0, 0);
 	if (highlight)

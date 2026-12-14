@@ -4455,27 +4455,58 @@ void W3DDisplay::drawRectClock(Int startX, Int startY, Int width, Int height, In
 // This version will overlay a clock progress from the specified percentage to 100%. Essentially, this function will
 // "reveal" an icon as it progresses towards completion.
 //--------------------------------------------------------------------------------------------------------------------
-void W3DDisplay::drawRemainingRectClock(Int startX, Int startY, Int width, Int height, Int percent, UnsignedInt color)
+void W3DDisplay::drawRemainingRectClock(Int startX, Int startY, Int width, Int height, Int percent, UnsignedInt color, const Image *image)
 {
 	if (m_circleClipRadius > 0)
 	{
 		if (percent < 0 || percent >= 100)
 			return;
-		setup2DRenderState(nullptr, DRAW_IMAGE_ALPHA, FALSE);
+		TextureClass *tex = nullptr;
+		RectClass uvRect(0.0f, 0.0f, 1.0f, 1.0f);
+		if (image)
+		{
+			tex = WW3DAssetManager::Get_Instance()->Get_Texture(image->getFilename().str(), MIP_LEVELS_1);
+			if (tex)
+			{
+				tex->Init();
+				if (tex->Is_Missing_Texture())
+				{
+					tex->Release_Ref();
+					tex = nullptr;
+				}
+				else
+				{
+					const Region2D *uv = image->getUV();
+					uvRect.Set(uv->lo.x, uv->lo.y, uv->hi.x, uv->hi.y);
+				}
+			}
+		}
+		setup2DRenderState(tex, DRAW_IMAGE_ALPHA, FALSE);
 		const Int segments = 100;
 		const Real step = 6.283185307f / segments;
 		const Vector2 center(m_circleClipX, m_circleClipY);
-		const Vector2 uv(0.0f, 0.0f);
+		const Vector2 uvCenter((uvRect.Left + uvRect.Right) * 0.5f, (uvRect.Top + uvRect.Bottom) * 0.5f);
+		const Real uvHalfW = (uvRect.Right - uvRect.Left) * 0.5f;
+		const Real uvHalfH = (uvRect.Bottom - uvRect.Top) * 0.5f;
 		for (Int i = percent; i < segments; ++i)
 		{
 			const Real first = i * step;
 			const Real last = (i + 1) * step;
-			const Vector2 a(center.X + m_circleClipRadius * WWMath::Sin(first), center.Y - m_circleClipRadius * WWMath::Cos(first));
-			const Vector2 b(center.X + m_circleClipRadius * WWMath::Sin(last), center.Y - m_circleClipRadius * WWMath::Cos(last));
-			m_2DRender->Add_Tri(center, b, a, uv, uv, uv, color);
+			const Real sinA = WWMath::Sin(first);
+			const Real cosA = WWMath::Cos(first);
+			const Real sinB = WWMath::Sin(last);
+			const Real cosB = WWMath::Cos(last);
+			const Vector2 a(center.X + m_circleClipRadius * sinA, center.Y - m_circleClipRadius * cosA);
+			const Vector2 b(center.X + m_circleClipRadius * sinB, center.Y - m_circleClipRadius * cosB);
+			const Vector2 uvA = tex ? Vector2(uvCenter.X + uvHalfW * sinA, uvCenter.Y - uvHalfH * cosA) : Vector2(0.0f, 0.0f);
+			const Vector2 uvB = tex ? Vector2(uvCenter.X + uvHalfW * sinB, uvCenter.Y - uvHalfH * cosB) : Vector2(0.0f, 0.0f);
+			const Vector2 uvC = tex ? uvCenter : Vector2(0.0f, 0.0f);
+			m_2DRender->Add_Tri(center, b, a, uvC, uvB, uvA, color);
 		}
 		if (!m_isBatching)
 			m_2DRender->Render();
+		if (tex)
+			tex->Release_Ref();
 		return;
 	}
 
