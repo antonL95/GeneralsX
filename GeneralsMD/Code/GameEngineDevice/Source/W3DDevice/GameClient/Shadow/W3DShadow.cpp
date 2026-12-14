@@ -215,7 +215,7 @@ Shadow *W3DShadowManager::addShadow( RenderObjClass *robj, Shadow::ShadowTypeInf
 		type = shadowInfo->m_type;
 
 	// GeneralsX @bugfix BenderAI 21/03/2026 ShadowType contains bit flags; route by mask instead of exact enum value.
-	if (type & SHADOW_VOLUME)
+	if (type & (SHADOW_VOLUME | SHADOW_VOLUME_NON_SELF_1 | SHADOW_VOLUME_NON_SELF_2 | SHADOW_VOLUME_NON_SELF_3))
 	{
 		if (TheW3DVolumetricShadowManager)
 			return (Shadow *)TheW3DVolumetricShadowManager->addShadow(robj, shadowInfo, draw);
