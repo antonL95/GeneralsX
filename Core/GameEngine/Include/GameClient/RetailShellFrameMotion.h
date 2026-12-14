@@ -5,7 +5,6 @@
 
 #include <functional>
 #include <memory>
-#include <optional>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -21,15 +20,11 @@ enum class RetailShellScreen
 	CampaignMenu,
 };
 
-struct RetailShellTileLayout
+struct RetailShellLayout
 {
 	Real scale = 1.0f;
 	Real centerX = 0.0f;
-	Real topY = 0.0f;
 	Real bottomY = 0.0f;
-	Real tileWidth = 1024.0f;
-	Int firstTile = 0;
-	Int lastTile = 0;
 };
 
 struct RetailStageFit
@@ -38,29 +33,11 @@ struct RetailStageFit
 	Real sy = 1.0f;
 };
 
-enum class RetailShellAnchor
-{
-	Tiled,
-	Left,
-	Right,
-	Once,
-};
-
-struct RetailShellRun
-{
-	RetailShellAnchor anchor;
-	std::vector<std::string> depthPaths;
-};
-
 class RetailShellFrameMotion
 {
 public:
-	static RetailShellTileLayout computeLayout(Int width, Int height);
+	static RetailShellLayout computeLayout(Int width, Int height);
 	static RetailStageFit screenStage(Int width, Int height);
-	static Int sideOf(Real stageX);
-	static Real sideOriginX(const RetailShellTileLayout &layout, Int side, Int width);
-	static std::vector<RetailShellRun> anchorRuns(const std::vector<AptResolved> &placements,
-		const std::function<std::optional<RetailShellAnchor>(const AptResolved &)> &anchorOf);
 	static std::string_view screenName(RetailShellScreen screen);
 	static std::string_view movieName(RetailShellScreen screen);
 	static bool isTitlePlacement(std::string_view instancePath);

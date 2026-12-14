@@ -3,7 +3,6 @@
 #include "GameClient/UiMotionHandlers.h"
 
 #include <algorithm>
-#include <cmath>
 
 namespace
 {
@@ -17,9 +16,9 @@ namespace
 	}
 }
 
-RetailShellTileLayout RetailShellFrameMotion::computeLayout(Int width, Int height)
+RetailShellLayout RetailShellFrameMotion::computeLayout(Int width, Int height)
 {
-	RetailShellTileLayout layout;
+	RetailShellLayout layout;
 	if (width <= 0 || height <= 0)
 		return layout;
 	const Real sx = static_cast<Real>(width) / kStageWidth;
@@ -27,16 +26,8 @@ RetailShellTileLayout RetailShellFrameMotion::computeLayout(Int width, Int heigh
 	layout.scale = std::min(sx, sy);
 	if (layout.scale <= 0.0f)
 		layout.scale = 1.0f;
-	layout.tileWidth = kStageWidth * layout.scale;
-	layout.centerX = (static_cast<Real>(width) - layout.tileWidth) * 0.5f;
-	layout.topY = 0.0f;
+	layout.centerX = (static_cast<Real>(width) - kStageWidth * layout.scale) * 0.5f;
 	layout.bottomY = static_cast<Real>(height) - kStageHeight * layout.scale;
-	if (layout.centerX > 0.5f && layout.tileWidth > 0.5f)
-	{
-		const Int sideTiles = static_cast<Int>(std::ceil(layout.centerX / layout.tileWidth));
-		layout.firstTile = -sideTiles;
-		layout.lastTile = sideTiles;
-	}
 	return layout;
 }
 
@@ -45,34 +36,6 @@ RetailStageFit RetailShellFrameMotion::screenStage(Int width, Int height)
 	if (width <= 0 || height <= 0)
 		return {};
 	return {static_cast<Real>(width) / kStageWidth, static_cast<Real>(height) / kStageHeight};
-}
-
-Int RetailShellFrameMotion::sideOf(Real stageX)
-{
-	if (stageX < kStageWidth * 0.25f)
-		return -1;
-	return stageX > kStageWidth * 0.75f ? 1 : 0;
-}
-
-Real RetailShellFrameMotion::sideOriginX(const RetailShellTileLayout &layout, Int side, Int width)
-{
-	return side < 0 ? 0.0f : static_cast<Real>(width) - layout.tileWidth;
-}
-
-std::vector<RetailShellRun> RetailShellFrameMotion::anchorRuns(const std::vector<AptResolved> &placements,
-	const std::function<std::optional<RetailShellAnchor>(const AptResolved &)> &anchorOf)
-{
-	std::vector<RetailShellRun> runs;
-	for (const AptResolved &placement : placements)
-	{
-		const std::optional<RetailShellAnchor> anchor = anchorOf(placement);
-		if (!anchor)
-			continue;
-		if (runs.empty() || runs.back().anchor != *anchor)
-			runs.push_back({*anchor, {}});
-		runs.back().depthPaths.push_back(placement.depthPath);
-	}
-	return runs;
 }
 
 std::string_view RetailShellFrameMotion::screenName(RetailShellScreen screen)

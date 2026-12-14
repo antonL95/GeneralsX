@@ -114,31 +114,21 @@ namespace
 	};
 }
 
-TEST_F(RetailShellFrameMotionTest, TileLayoutAnchorsAndTilesUniformlyAcrossAspectRatios)
+TEST_F(RetailShellFrameMotionTest, LayoutKeepsFourByThreeAcrossAspectRatios)
 {
 	const auto fourByThree = RetailShellFrameMotion::computeLayout(1024, 768);
 	EXPECT_FLOAT_EQ(fourByThree.scale, 1.0f);
 	EXPECT_FLOAT_EQ(fourByThree.centerX, 0.0f);
-	EXPECT_FLOAT_EQ(fourByThree.topY, 0.0f);
 	EXPECT_FLOAT_EQ(fourByThree.bottomY, 0.0f);
-	EXPECT_EQ(fourByThree.firstTile, 0);
-	EXPECT_EQ(fourByThree.lastTile, 0);
 
 	const auto hd = RetailShellFrameMotion::computeLayout(1920, 1080);
 	EXPECT_NEAR(hd.scale, 1080.0f / 768.0f, 0.0001f);
-	EXPECT_NEAR(hd.tileWidth, 1440.0f, 0.1f);
 	EXPECT_NEAR(hd.centerX, 240.0f, 0.1f);
-	EXPECT_FLOAT_EQ(hd.topY, 0.0f);
 	EXPECT_NEAR(hd.bottomY, 0.0f, 0.1f);
-	EXPECT_EQ(hd.firstTile, -1);
-	EXPECT_EQ(hd.lastTile, 1);
 
 	const auto ultrawide = RetailShellFrameMotion::computeLayout(3440, 1440);
 	EXPECT_NEAR(ultrawide.scale, 1440.0f / 768.0f, 0.0001f);
-	EXPECT_NEAR(ultrawide.tileWidth, 1920.0f, 0.1f);
 	EXPECT_NEAR(ultrawide.centerX, 760.0f, 0.1f);
-	EXPECT_EQ(ultrawide.firstTile, -1);
-	EXPECT_EQ(ultrawide.lastTile, 1);
 
 	EXPECT_TRUE(RetailShellFrameMotion::isTitleBandPlacement("Title", "25/1/5"));
 	EXPECT_FALSE(RetailShellFrameMotion::isTitleBandPlacement("Title", "25/13/1"));
@@ -237,47 +227,6 @@ TEST_F(RetailShellFrameMotionTest, ReturningToTheClosingScreenReopensItAtOnce)
 	motion.advance(330);
 	EXPECT_EQ(motion.request(RetailShellScreen::Options), RetailShellScreen::None);
 	EXPECT_EQ(motion.request(RetailShellScreen::MainMenu), RetailShellScreen::MainMenu);
-}
-
-TEST_F(RetailShellFrameMotionTest, CornerPiecesAnchorToTheWindowEdgesInsteadOfTiling)
-{
-	EXPECT_EQ(RetailShellFrameMotion::sideOf(128.0f), -1);
-	EXPECT_EQ(RetailShellFrameMotion::sideOf(511.7f), 0);
-	EXPECT_EQ(RetailShellFrameMotion::sideOf(896.0f), 1);
-
-	const auto ultrawide = RetailShellFrameMotion::computeLayout(3440, 1440);
-	EXPECT_FLOAT_EQ(RetailShellFrameMotion::sideOriginX(ultrawide, -1, 3440), 0.0f);
-	EXPECT_NEAR(RetailShellFrameMotion::sideOriginX(ultrawide, 1, 3440), 1520.0f, 0.1f);
-
-	const auto fourByThree = RetailShellFrameMotion::computeLayout(1024, 768);
-	EXPECT_FLOAT_EQ(RetailShellFrameMotion::sideOriginX(fourByThree, -1, 1024), fourByThree.centerX);
-	EXPECT_FLOAT_EQ(RetailShellFrameMotion::sideOriginX(fourByThree, 1, 1024), fourByThree.centerX);
-}
-
-TEST_F(RetailShellFrameMotionTest, AnchorRunsKeepTheMovieDepthOrder)
-{
-	const auto placed = [](const char *depthPath, Real x) {
-		AptResolved p;
-		p.depthPath = depthPath;
-		p.translate[0] = x;
-		return p;
-	};
-	const std::vector<AptResolved> list = {
-		placed("1/1", 128.0f), placed("1/3", 896.0f), placed("1/5", 511.0f), placed("1/8", 511.0f),
-		placed("1/9", 128.0f), placed("2/1", 511.0f),
-	};
-	const auto runs = RetailShellFrameMotion::anchorRuns(list, [](const AptResolved &p) -> std::optional<RetailShellAnchor> {
-		if (p.depthPath == "2/1")
-			return std::nullopt;
-		const Int side = RetailShellFrameMotion::sideOf(p.translate[0]);
-		return side < 0 ? RetailShellAnchor::Left : (side > 0 ? RetailShellAnchor::Right : RetailShellAnchor::Tiled);
-	});
-	ASSERT_EQ(runs.size(), 4u);
-	EXPECT_EQ(runs[0].anchor, RetailShellAnchor::Left);
-	EXPECT_EQ(runs[1].anchor, RetailShellAnchor::Right);
-	EXPECT_EQ(runs[2].anchor, RetailShellAnchor::Tiled);
-	EXPECT_EQ(runs[2].depthPaths, (std::vector<std::string>{"1/5", "1/8"}));
-	EXPECT_EQ(runs[3].anchor, RetailShellAnchor::Left);
 }
 
 TEST_F(RetailShellFrameMotionTest, OnlyTheMainMenuHasNoShellFrame)

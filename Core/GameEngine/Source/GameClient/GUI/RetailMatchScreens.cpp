@@ -2499,11 +2499,7 @@ namespace
 			return view;
 		view.scene = menu.shellFrame->screenScene();
 		view.player = menu.shellFrame->screenPlayer();
-		const RetailShellTileLayout layout =
-			RetailShellFrameMotion::computeLayout(TheDisplay->getWidth(), TheDisplay->getHeight());
-		view.fit = {layout.scale, layout.scale};
-		view.x = layout.centerX;
-		view.y = layout.bottomY;
+		view.fit = RetailShellFrameMotion::screenStage(TheDisplay->getWidth(), TheDisplay->getHeight());
 		return view;
 	}
 
@@ -2666,7 +2662,7 @@ namespace
 			return view;
 		view.scene = menu.shellFrame->screenScene();
 		view.player = menu.shellFrame->screenPlayer();
-		const RetailShellTileLayout layout =
+		const RetailShellLayout layout =
 			RetailShellFrameMotion::computeLayout(TheDisplay->getWidth(), TheDisplay->getHeight());
 		view.fit = {layout.scale, layout.scale};
 		view.x = layout.centerX;
