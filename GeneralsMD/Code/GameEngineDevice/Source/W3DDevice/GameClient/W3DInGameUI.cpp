@@ -583,7 +583,7 @@ void W3DInGameUI::drawMoveHints( View *view )
 	{
 		const auto& hint = m_moveHint[i];
 		if (isMoveHintShown(i) && !m_moveHintRenderObj[i])
-			RetailWorldUI::drawOrder(*view, hint.pos, FALSE, clientFramesSinceHint(hint.frame));
+			RetailWorldUI::drawOrder(*view, hint.pos, clientFramesSinceHint(hint.frame));
 	}
 }
 
@@ -619,13 +619,8 @@ void W3DInGameUI::updateMoveHints()
 //-------------------------------------------------------------------------------------------------
 /** Draw visual back for clicking to attack a unit in the world */
 //-------------------------------------------------------------------------------------------------
-void W3DInGameUI::drawAttackHints( View *view )
+void W3DInGameUI::drawAttackHints( View * )
 {
-	if (!m_retailAttackActive)
-		return;
-	const Real age = static_cast<Real>(clientFramesSinceHint(m_retailAttackFrame));
-	if (age <= 32.0f && !(m_retailAttackModel && isAttackHintOnGround()))
-		RetailWorldUI::drawOrder(*view, m_retailAttackPosition, TRUE, age);
 }
 
 void W3DInGameUI::createAttackHintModel()

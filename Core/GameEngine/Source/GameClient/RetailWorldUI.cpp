@@ -574,21 +574,9 @@ void RetailWorldUI::drawDragSelection(View& view, IRegion2D region)
 	view.iterateDrawablesInRegion(&region, drawDragPreview, &view);
 }
 
-void RetailWorldUI::drawOrder(View& view, const Coord3D& position, Bool attack, Real age)
+void RetailWorldUI::drawOrder(View& view, const Coord3D& position, Real age)
 {
 	const Int alpha = 255 - static_cast<Int>(std::min(std::max(age, 0.0f), 40.0f) * 4.0f);
-	if (attack)
-	{
-		ICoord2D screen;
-		if (!view.worldToScreen(&position, &screen))
-			return;
-		const Color red = GameMakeColor(255, 65, 70, alpha);
-		for (Int x : {-1, 1})
-			for (Int y : {-1, 1})
-				TheDisplay->drawLine(screen.x + x * 12, screen.y + y * 12,
-					screen.x + x * 6, screen.y + y * 6, 2.5f, red);
-		return;
-	}
 	Circle circle = {position, 14.0f};
 	if (age < 12)
 	{
