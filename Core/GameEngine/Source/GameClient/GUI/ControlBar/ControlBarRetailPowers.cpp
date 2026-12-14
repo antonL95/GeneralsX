@@ -47,6 +47,14 @@ constexpr Color Ink = 0xFFF5F1DF;
 constexpr Color Gold = 0xFFE8BE72;
 constexpr Color Cyan = 0xFF82D7E0;
 constexpr Color Owned = 0xFF9ACAA4;
+constexpr Color ActionText = 0xFF7197A7;
+constexpr Real HelpCenter = 146.0f;
+constexpr Real HelpWidth = 296.0f;
+constexpr Real HelpTitleHeight = 20.0f;
+constexpr Real HelpBodyHeight = 14.0f;
+constexpr Real ActionTextHeight = 16.0f;
+constexpr Real ActionTextCenterX = 37.0f;
+constexpr Real ActionTextCenterY = 9.5f;
 
 struct Rect
 {
@@ -120,7 +128,9 @@ struct SpellStorePlayerHost
 	Real drawSx = 1.0f;
 	Real drawSy = 1.0f;
 	GameFont *drawCostFont = nullptr;
-	GameFont *drawTitleFont = nullptr;
+	const CommandButton *drawHovered = nullptr;
+	GameWindow *counter = nullptr;
+	Bool pressedCounter = FALSE;
 
 	Bool active() const
 	{
@@ -715,14 +725,33 @@ WindowMsgHandledType overlaySystem(GameWindow*, UnsignedInt msg, WindowMsgData s
 	return MSG_HANDLED;
 }
 
+Bool counterContains(Int px, Int py)
+{
+	if (!s_storePlayer.counter)
+		return FALSE;
+	Rect rect;
+	s_storePlayer.counter->winGetScreenPosition(&rect.x, &rect.y);
+	s_storePlayer.counter->winGetSize(&rect.w, &rect.h);
+	return rect.contains(px, py);
+}
+
 WindowMsgHandledType overlayInput(GameWindow*, UnsignedInt msg, WindowMsgData point, WindowMsgData state)
 {
+	if (s_storePlayer.motion.isClosing())
+		return MSG_IGNORED;
 	if (msg == GWM_CHAR && point == KEY_ESC && (state & KEY_STATE_UP))
 		TheControlBar->showRetailPowers(FALSE);
 	if (msg == GWM_LEFT_DOWN || msg == GWM_LEFT_UP || msg == GWM_MOUSE_POS)
 	{
 		const Int px = point & 0xFFFF;
 		const Int py = point >> 16;
+		if (msg == GWM_LEFT_DOWN)
+			s_storePlayer.pressedCounter = counterContains(px, py);
+		else if (msg == GWM_LEFT_UP && std::exchange(s_storePlayer.pressedCounter, FALSE) && counterContains(px, py))
+		{
+			TheControlBar->showRetailPowers(FALSE);
+			return MSG_HANDLED;
+		}
 		const Layout layout = screenLayout(1.0f);
 		const Rect reset = layout.action(storeMovieLayout.reset, FALSE);
 		const Rect accept = layout.action(storeMovieLayout.accept, TRUE);
@@ -792,13 +821,11 @@ void drawInjectedStoreIcon(Int slot, const AptResolved &placement, Real originX,
 	const Int diameter = std::max(2, static_cast<Int>(std::round((w + h) * 0.5f)));
 	const Rect portrait{ static_cast<Int>(std::round(cx - diameter * 0.5f)),
 		static_cast<Int>(std::round(cy - diameter * 0.5f)), diameter, diameter };
-	const StoreState state = static_cast<StoreState>(s_storePlayer.drawStates[slot]);
-	const Bool lit = state == StoreState::Purchased || state == StoreState::Available || state == StoreState::Queued;
 	const Int border = std::max(2, diameter / 16);
 	disc(portrait, withOpacity(0xFF0A1720, alpha));
 	const Rect inset{ portrait.x + border, portrait.y + border, diameter - border * 2, diameter - border * 2 };
 	TheDisplay->setCircularClip(inset.x + inset.w / 2, inset.y + inset.h / 2, inset.w / 2);
-	icon(storeButton(player, slot), inset, withOpacity(lit ? 0xFFFFFFFF : 0xFF626C75, alpha));
+	icon(storeButton(player, slot), inset, withOpacity(0xFFFFFFFF, alpha));
 	TheDisplay->setCircularClip(0, 0, 0);
 }
 
@@ -834,6 +861,64 @@ void drawInjectedStoreCost(Int slot, const AptResolved &placement, Real originX,
 	}
 }
 
+UnicodeString upperCase(const UnicodeString &text)
+{
+	UnicodeString upper;
+	for (Int i = 0; i < text.getLength(); ++i)
+		upper.concat(static_cast<WideChar>(towupper(text.getCharAt(i))));
+	return upper;
+}
+
+void centredText(const char *fontName, Real pixels, const UnicodeString &text, Real centerX, Real top, Real wrapWidth, Color color)
+{
+	GameFont *font = TheFontLibrary->getFontPixels(fontName, std::max(10, static_cast<Int>(pixels + 0.5f)), FALSE);
+	if (!font || text.isEmpty())
+		return;
+	DisplayString *display = TheDisplayStringManager->newDisplayString();
+	display->setFont(font);
+	if (wrapWidth > 0)
+	{
+		display->setWordWrap(static_cast<Int>(wrapWidth));
+		display->setWordWrapCentered(TRUE);
+	}
+	display->setText(text);
+	Int width, height;
+	display->getSize(&width, &height);
+	display->draw(static_cast<Int>(centerX) - width / 2, static_cast<Int>(top), color, color & 0xFF000000);
+	TheDisplayStringManager->freeDisplayString(display);
+}
+
+void drawInjectedStoreHelp(const AptResolved &placement, Real originX, Real originY, Bool title)
+{
+	const CommandButton *button = s_storePlayer.drawHovered;
+	const Real alpha = std::clamp(placement.mul[3], 0.0f, 1.0f);
+	if (!button || alpha <= 0.0f)
+		return;
+	const Real sx = s_storePlayer.drawSx;
+	const Real sy = s_storePlayer.drawSy;
+	const Real centerX = originX + (placement.translate[0] + HelpCenter) * sx;
+	const Real top = originY + placement.translate[1] * sy;
+	const AsciiString &key = title ? button->getTextLabel() : button->getDescriptionLabel();
+	const UnicodeString text = TheGameText->fetchOrSubstitute(key.str(), L"");
+	if (title)
+		centredText("Omnia LT Std", HelpTitleHeight * sy, upperCase(text), centerX, top, 0, withOpacity(Ink, alpha));
+	else
+		centredText("Albertus MT", HelpBodyHeight * sy, text, centerX, top, HelpWidth * sx, withOpacity(Ink, alpha));
+}
+
+void drawInjectedStoreAction(const AptResolved &placement, Real originX, Real originY, const char *key, const WideChar *fallback)
+{
+	const Real alpha = std::clamp(placement.mul[3], 0.0f, 1.0f);
+	if (alpha <= 0.0f)
+		return;
+	const Real sx = s_storePlayer.drawSx;
+	const Real sy = s_storePlayer.drawSy;
+	const Real pixels = ActionTextHeight * sy;
+	centredText("Albertus MT", pixels, TheGameText->fetchOrSubstitute(key, fallback),
+		originX + (placement.translate[0] + ActionTextCenterX) * sx,
+		originY + (placement.translate[1] + ActionTextCenterY) * sy - pixels * 0.6f, 0, withOpacity(ActionText, alpha));
+}
+
 RetailSpellStoreSlotState toMotionSlotState(StoreState state)
 {
 	switch (state)
@@ -846,18 +931,24 @@ RetailSpellStoreSlotState toMotionSlotState(StoreState state)
 	return RetailSpellStoreSlotState::Unused;
 }
 
-void initSpellStorePlayer()
+void restartSpellStorePlayer()
 {
-	s_storePlayer = SpellStorePlayerHost{};
-	s_storePlayer.scene = std::make_unique<AptScene>("SpellStore", AptScene::PlayerMovie{});
-	if (!s_storePlayer.scene->valid())
-		return;
 	s_storePlayer.player = s_storePlayer.scene->createPlayer();
 	if (!s_storePlayer.player)
 		return;
 	s_storePlayer.player->placeAtRest("");
 	s_storePlayer.motion.reset();
 	s_storePlayer.motion.attach(*s_storePlayer.player);
+	s_storePlayer.lastClockTick = UiClock::instance().tickCount();
+}
+
+void initSpellStorePlayer()
+{
+	s_storePlayer = SpellStorePlayerHost{};
+	s_storePlayer.scene = std::make_unique<AptScene>("SpellStore", AptScene::PlayerMovie{});
+	if (!s_storePlayer.scene->valid())
+		return;
+	restartSpellStorePlayer();
 	for (Int slot = 0; slot < StoreSlots; ++slot)
 	{
 		const std::string base = "SpellStore/Buttons/Spell" + std::to_string(slot + 1);
@@ -874,7 +965,18 @@ void initSpellStorePlayer()
 				drawInjectedStoreCost(slot, placement, x, y, scale);
 			});
 	}
-	s_storePlayer.lastClockTick = UiClock::instance().tickCount();
+	s_storePlayer.scene->setContent("SpellStore/SpellHelpText/@2",
+		[](const AptResolved &placement, Real x, Real y, Real) { drawInjectedStoreHelp(placement, x, y, TRUE); });
+	s_storePlayer.scene->setContent("SpellStore/SpellHelpText/@3",
+		[](const AptResolved &placement, Real x, Real y, Real) { drawInjectedStoreHelp(placement, x, y, FALSE); });
+	s_storePlayer.scene->setContent("SpellStore/Buttons/ButtonsMain/Reset/@1/ButtonSmall_up",
+		[](const AptResolved &placement, Real x, Real y, Real) {
+			drawInjectedStoreAction(placement, x, y, "APT:Reset", L"RESET");
+		});
+	s_storePlayer.scene->setContent("SpellStore/Buttons/ButtonsMain/Accept/@1/ButtonSmall_up",
+		[](const AptResolved &placement, Real x, Real y, Real) {
+			drawInjectedStoreAction(placement, x, y, "APT:Accept", L"ACCEPT");
+		});
 }
 
 void drawScreen(GameWindow* window, WinInstanceData*) { TheControlBar->drawRetailPowers(window); }
@@ -907,6 +1009,7 @@ void ControlBar::initRetailPowers(GameWindow* palantir)
 	m_retailPowersCounter = TheWindowManager->winCreate(palantir, WIN_STATUS_ENABLED | WIN_STATUS_HIDDEN,
 		0, 0, 1, 1, nullptr, nullptr);
 	m_retailPowersCounter->winSetInputFunc(counterInput);
+	s_storePlayer.counter = m_retailPowersCounter;
 }
 
 void ControlBar::destroyRetailPowers()
@@ -918,7 +1021,7 @@ void ControlBar::destroyRetailPowers()
 	s_storePlayer = SpellStorePlayerHost{};
 }
 
-Bool ControlBar::showRetailPowers(Bool show)
+Bool ControlBar::showRetailPowers(Bool show, Bool immediate)
 {
 	if (!m_retailPowersScreen)
 		return FALSE;
@@ -931,6 +1034,8 @@ Bool ControlBar::showRetailPowers(Bool show)
 		closeRetailTray();
 		TheInGameUI->setGUICommand(nullptr);
 		m_retailPowersOpenedAt = timeGetTime();
+		if (s_storePlayer.active())
+			restartSpellStorePlayer();
 		if (s_storePlayer.active())
 		{
 			for (Int i = 0; i < StoreSlots; ++i)
@@ -959,16 +1064,32 @@ Bool ControlBar::showRetailPowers(Bool show)
 	}
 	else
 	{
-		if (m_retailPowersScreen->winIsHidden())
+		if (m_retailPowersScreen->winIsHidden() || (!immediate && s_storePlayer.motion.isClosing()))
 			return FALSE;
 		TheWindowManager->winUnsetModal(m_retailPowersScreen);
-		m_retailPowersScreen->winHide(TRUE);
-		m_retailPendingSciences.clear();
 		m_retailHoveredPower = -1;
-		if (s_storePlayer.active())
-			s_storePlayer.motion.reset();
+		s_storePlayer.pressedCounter = FALSE;
+		if (!immediate && s_storePlayer.active() && s_storePlayer.motion.isOpen())
+			s_storePlayer.motion.close(*s_storePlayer.player);
+		else
+			hideRetailPowersScreen();
 	}
 	return TRUE;
+}
+
+void ControlBar::hideRetailPowersScreen()
+{
+	m_retailPowersScreen->winHide(TRUE);
+	m_retailPendingSciences.clear();
+	if (s_storePlayer.active())
+		s_storePlayer.motion.reset();
+}
+
+const char *ControlBar::getRetailPowersState() const
+{
+	if (!m_retailPowersScreen || m_retailPowersScreen->winIsHidden())
+		return "hidden";
+	return s_storePlayer.motion.isClosing() ? "closing" : "open";
 }
 
 void ControlBar::updateRetailPowers()
@@ -988,7 +1109,8 @@ void ControlBar::updateRetailPowers()
 		m_retailPowersScreen->winSetSize(TheDisplay->getWidth(), TheDisplay->getHeight());
 		if (player && s_storePlayer.active())
 		{
-			for (Int i = 0; i < StoreSlots; ++i)
+			const Bool closing = s_storePlayer.motion.isClosing();
+			for (Int i = 0; i < StoreSlots && !closing; ++i)
 			{
 				const ScienceType science = storeScience(player, i);
 				const RetailSpellStoreSlotState slotState = science == SCIENCE_INVALID
@@ -997,19 +1119,28 @@ void ControlBar::updateRetailPowers()
 				s_storePlayer.motion.setSlotState(*s_storePlayer.player, i, slotState);
 				s_storePlayer.motion.setSlotHovered(*s_storePlayer.player, i, m_retailHoveredPower == i);
 			}
-			s_storePlayer.motion.setHelpVisible(*s_storePlayer.player, m_retailHoveredPower >= 0);
-			const bool canCommit = !m_retailPendingSciences.empty();
-			s_storePlayer.motion.setActionsEnabled(*s_storePlayer.player, canCommit);
-			s_storePlayer.motion.setActionHovered(*s_storePlayer.player, RetailSpellStoreAction::Accept, s_storePlayer.hoveredAccept != FALSE);
-			s_storePlayer.motion.setActionHovered(*s_storePlayer.player, RetailSpellStoreAction::Reset, s_storePlayer.hoveredReset != FALSE);
-			s_storePlayer.motion.setActionPressed(*s_storePlayer.player, RetailSpellStoreAction::Accept, s_storePlayer.pressedAccept != FALSE);
-			s_storePlayer.motion.setActionPressed(*s_storePlayer.player, RetailSpellStoreAction::Reset, s_storePlayer.pressedReset != FALSE);
+			if (!closing)
+				s_storePlayer.motion.setHelpVisible(*s_storePlayer.player, m_retailHoveredPower >= 0);
+			if (!closing)
+			{
+				const bool canCommit = !m_retailPendingSciences.empty();
+				s_storePlayer.motion.setActionsEnabled(*s_storePlayer.player, canCommit);
+				s_storePlayer.motion.setActionHovered(*s_storePlayer.player, RetailSpellStoreAction::Accept, s_storePlayer.hoveredAccept != FALSE);
+				s_storePlayer.motion.setActionHovered(*s_storePlayer.player, RetailSpellStoreAction::Reset, s_storePlayer.hoveredReset != FALSE);
+				s_storePlayer.motion.setActionPressed(*s_storePlayer.player, RetailSpellStoreAction::Accept, s_storePlayer.pressedAccept != FALSE);
+				s_storePlayer.motion.setActionPressed(*s_storePlayer.player, RetailSpellStoreAction::Reset, s_storePlayer.pressedReset != FALSE);
+			}
 			const uint64_t clockTick = UiClock::instance().tickCount();
 			const UnsignedInt elapsed = clockTick != s_storePlayer.lastClockTick ? UiClock::instance().elapsedSinceLastTick() : 0;
 			s_storePlayer.lastClockTick = clockTick;
 			if (elapsed > 0)
 				s_storePlayer.player->advance(elapsed);
 			s_storePlayer.motion.update(*s_storePlayer.player);
+			if (closing && !s_storePlayer.motion.isOpen())
+			{
+				hideRetailPowersScreen();
+				return;
+			}
 			const std::vector<AptAction> events = s_storePlayer.player->takeEvents();
 			if (TheAudio)
 			{
@@ -1134,11 +1265,13 @@ void ControlBar::drawRetailPowers(GameWindow* window) const
 			s_storePlayer.drawStates[i] = static_cast<Int>(states[i]);
 		s_storePlayer.drawSx = sx;
 		s_storePlayer.drawSy = sy;
+		s_storePlayer.drawHovered = m_retailHoveredPower >= 0 ? storeButton(player, m_retailHoveredPower) : nullptr;
 		s_storePlayer.drawCostFont = TheFontLibrary->getFontPixels("Albertus MT", std::max(10, static_cast<Int>(13 * sy + 0.5f)), FALSE);
 		constexpr std::string_view playerConnectorPrefix = "SpellStore/Buttons/Connectors/";
 		s_storePlayer.scene->drawPlayer(*s_storePlayer.player, artX, static_cast<Real>(layout.y), sx, sy, 1.0f,
 			[&clips, playerConnectorPrefix](const AptResolved &placement) -> Bool {
-				if (placement.instancePath == "Title" || placement.instancePath.starts_with("Title/"))
+				if (!RetailSpellStoreMotion::drawsPlacement(placement.instancePath)
+					|| placement.instancePath == "Title" || placement.instancePath.starts_with("Title/"))
 					return FALSE;
 				if (placement.instancePath.find("/~Enabled/") != std::string::npos
 					|| placement.instancePath.find("/~Disabled/") != std::string::npos
@@ -1185,17 +1318,9 @@ void ControlBar::drawRetailPowers(GameWindow* window) const
 		label(font, layout.at(0, 92, PanelWidth, 28),
 			TheGameText->fetchOrSubstitute("APT:SpellStoreSpellPointsLabel", L"Power points to spend:"), fade(Ink));
 		label(font, layout.at(0, 116, PanelWidth, 24), points, fade(Ink));
-		label(font, layout.at(515, 8, 35, 29), UnicodeString(L"×"), fade(Ink));
-		if (const CommandButton *button = m_retailHoveredPower >= 0 ? storeButton(player, m_retailHoveredPower) : nullptr)
-		{
-			UnicodeString title = TheGameText->fetchOrSubstitute(button->getTextLabel().str(), L"");
-			label(font, layout.at(0, 464, PanelWidth, 25), title, fade(Ink));
-		}
-		const Bool canCommit = !m_retailPendingSciences.empty();
-		label(font, layout.action(storeMovieLayout.reset, FALSE), UnicodeString(L"Reset"), fade(canCommit ? Ink : Cyan));
-		label(font, layout.action(storeMovieLayout.accept, TRUE), UnicodeString(L"Accept"), fade(canCommit ? Ink : Cyan));
 		s_storePlayer.drawPlayerPtr = nullptr;
 		s_storePlayer.drawPendingPtr = nullptr;
+		s_storePlayer.drawHovered = nullptr;
 		return;
 	}
 	const UnsignedInt elapsed = timeGetTime() - m_retailPowersOpenedAt;
@@ -1268,8 +1393,6 @@ void ControlBar::drawRetailPowers(GameWindow* window) const
 	label(font, layout.at(0, 92, PanelWidth, 28),
 		TheGameText->fetchOrSubstitute("APT:SpellStoreSpellPointsLabel", L"Power points to spend:"), fade(Ink));
 	label(font, layout.at(0, 116, PanelWidth, 24), points, fade(Ink));
-	const Rect close = layout.at(515, 8, 35, 29);
-	label(font, close, UnicodeString(L"×"), fade(Ink));
 
 	const Int diameter = std::max(2, static_cast<Int>(72 * movieYScale));
 	const Int badgeSize = std::max(12, static_cast<Int>(26 * movieYScale + 0.5f));
@@ -1338,14 +1461,14 @@ void ControlBar::drawRetailPowers(GameWindow* window) const
 		frame(reset, fade(PanelLine));
 	if (!drawStoreArt(plate, accept, fade(0xFFFFFFFF)))
 		frame(accept, fade(canCommit ? Cyan : PanelLine));
-	label(font, reset, UnicodeString(L"Reset"), fade(canCommit ? Ink : Cyan));
-	label(font, accept, UnicodeString(L"Accept"), fade(canCommit ? Ink : Cyan));
+	label(font, reset, TheGameText->fetchOrSubstitute("APT:Reset", L"RESET"), fade(ActionText));
+	label(font, accept, TheGameText->fetchOrSubstitute("APT:Accept", L"ACCEPT"), fade(ActionText));
 }
 
 void ControlBar::inputRetailPowers(Int x, Int y, Bool click)
 {
 	Player* player = localPlayer();
-	if (!player)
+	if (!player || s_storePlayer.motion.isClosing())
 		return;
 	const UnsignedInt elapsed = timeGetTime() - m_retailPowersOpenedAt;
 	const Real opening = s_storePlayer.active() ? 1.0f : openingProgress(elapsed, m_retailPowersFadeTime);
@@ -1364,11 +1487,6 @@ void ControlBar::inputRetailPowers(Int x, Int y, Bool click)
 		}
 	if (!click)
 		return;
-	if (layout.at(515, 8, 35, 29).contains(x, y))
-	{
-		showRetailPowers(FALSE);
-		return;
-	}
 	if (m_retailPendingSciences.empty())
 		return;
 	const Rect reset = layout.action(storeMovieLayout.reset, FALSE);
@@ -1380,5 +1498,6 @@ void ControlBar::inputRetailPowers(Int x, Int y, Bool click)
 		for (ScienceType science : m_retailPendingSciences)
 			issueRetailPurchase(storeButtonFor(player, science), science);
 		m_retailPendingSciences.clear();
+		showRetailPowers(FALSE);
 	}
 }

@@ -542,3 +542,11 @@ TEST(RetailHudMotionSpellbook, SideColumnGlassSetBeforeTheFirstStepLands)
 	EXPECT_EQ(player.frameOf("ButtonSet/Button1"), 20);
 	EXPECT_EQ(player.frameOf("ButtonSet/Button1/ButtonGlass"), 19);
 }
+
+TEST(RetailHudMotionSpellbook, SpellStoreNeverDrawsTheAuthoringBackground)
+{
+	EXPECT_FALSE(RetailSpellStoreMotion::drawsPlacement("SpellStoreBackground"));
+	EXPECT_FALSE(RetailSpellStoreMotion::drawsPlacement("SpellStoreBackground/@1"));
+	EXPECT_TRUE(RetailSpellStoreMotion::drawsPlacement("SpellStore/@1"));
+	EXPECT_TRUE(RetailSpellStoreMotion::drawsPlacement("Title/Title_Text"));
+}

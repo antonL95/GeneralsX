@@ -1147,7 +1147,9 @@ public:
 	void initRetailPowers(GameWindow* palantir);
 	void destroyRetailPowers();
 	void updateRetailPowers();
-	Bool showRetailPowers(Bool show);
+	void hideRetailPowersScreen();
+	Bool showRetailPowers(Bool show, Bool immediate = FALSE);
+	const char *getRetailPowersState() const;
 	void drawRetailPowers(GameWindow* window) const;
 	void inputRetailPowers(Int x, Int y, Bool click);
 	void clickRetailSpellButton(const CommandButton* button);

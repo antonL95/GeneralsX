@@ -9,6 +9,7 @@
 #include "Common/NameKeyGenerator.h"
 #include "Common/Player.h"
 #include "Common/ThingTemplate.h"
+#include "GameClient/ControlBar.h"
 #include "GameClient/Drawable.h"
 #include "GameClient/GameWindow.h"
 #include "GameClient/GameWindowManager.h"
@@ -48,10 +49,18 @@ void probeHudCommand(const RetailTestCommands::Context& ctx)
 	const Image* portrait = window && !window->winIsHidden() ? window->winGetEnabledImage(0) : nullptr;
 	const Drawable* drawable = object->getDrawable();
 	const Coord3D& camera = TheTacticalView->getPosition();
-	std::fprintf(stderr, "TEST hud-state %u %s portrait=%s rank=%d selectable=%d hidden=%d selected=%d camera=%.2f,%.2f\n",
+	Int sideColumn = 0;
+	for (Int slot = 0; TheControlBar && slot < MAX_COMMANDS_PER_SET; ++slot)
+	{
+		GameWindow* side = TheControlBar->getRetailSideWindow(slot);
+		if (side && !side->winIsHidden())
+			++sideColumn;
+	}
+	std::fprintf(stderr, "TEST hud-state %u %s portrait=%s rank=%d selectable=%d hidden=%d selected=%d camera=%.2f,%.2f powers=%s column=%d\n",
 		ctx.frame, object->getTemplate()->getName().str(), portrait ? portrait->getName().str() : "none",
 		object->getExperienceTracker()->getRank(), object->isSelectable(), drawable && drawable->isDrawableEffectivelyHidden(),
-		drawable && drawable->isSelected(), camera.x, camera.y);
+		drawable && drawable->isSelected(), camera.x, camera.y,
+		TheControlBar ? TheControlBar->getRetailPowersState() : "none", sideColumn);
 }
 
 void probeBuilderCommand(const RetailTestCommands::Context& ctx)

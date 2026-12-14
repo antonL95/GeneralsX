@@ -1598,7 +1598,7 @@ void ControlBar::init()
 //-------------------------------------------------------------------------------------------------
 void ControlBar::reset()
 {
-	showRetailPowers(FALSE);
+	showRetailPowers(FALSE, TRUE);
 	RetailObjectives::reset();
 	hideSpecialPowerShortcut();
 	// do not destroy the rally drawable, it will get destroyed with everything else during a reset
@@ -3574,7 +3574,7 @@ void ControlBar::switchControlBarStage( ControlBarStages stage )
 		setFullViewportHeight();
 		m_contextParent[CP_MASTER]->winHide(stage != CONTROL_BAR_STAGE_DEFAULT);
 		if (stage != CONTROL_BAR_STAGE_DEFAULT)
-			showRetailPowers(FALSE);
+			showRetailPowers(FALSE, TRUE);
 		return;
 	}
 	switch (stage) {

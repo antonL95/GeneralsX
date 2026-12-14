@@ -227,6 +227,11 @@ void RetailSpellbookColumnMotion::triggerHighlight(AptPlayer &player, Int slot)
 	player.play(spellHighlightPath(slot), "_go");
 }
 
+bool RetailSpellStoreMotion::drawsPlacement(std::string_view instancePath)
+{
+	return !instancePath.starts_with("SpellStoreBackground");
+}
+
 bool RetailSpellStoreMotion::validSlot(Int slot)
 {
 	return slot >= 0 && slot < Slots;

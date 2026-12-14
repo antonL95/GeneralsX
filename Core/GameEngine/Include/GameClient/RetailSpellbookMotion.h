@@ -104,6 +104,8 @@ class RetailSpellStoreMotion
 public:
 	static constexpr Int Slots = 16;
 
+	static bool drawsPlacement(std::string_view instancePath);
+
 	void attach(AptPlayer &player);
 	void reset();
 	void open(AptPlayer &player, RetailSpellStoreMode mode);
