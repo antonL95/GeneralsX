@@ -403,13 +403,7 @@ void trackEvents(const std::vector<HeroSlot> &slots)
 
 const Image *heroImage(const HeroSlot &slot)
 {
-	const Image *image = slot.appearance->getButtonImage();
-	if (!slot.alive)
-	{
-		if (const Image *dead = RetailHeroBar::reviveImage(slot.hero))
-			return dead;
-	}
-	return image;
+	return slot.appearance->getButtonImage();
 }
 
 const Image *selectHeroesImage()
@@ -681,18 +675,23 @@ void drawInjectedHeroPortrait(Int index, const AptResolved &placement, Real orig
 	const PixelBox portrait{ roundPixel(cx - width * 0.5f), roundPixel(cy - height * 0.5f),
 		roundPixel(cx - width * 0.5f) + width, roundPixel(cy - height * 0.5f) + height };
 	const Image *image = heroImage(slot);
+	if (!slot.alive)
+		TheDisplay->setCircularClip(portrait.centerX(), portrait.centerY(), portrait.width() / 2);
 	if (TheDisplay->hasImageTexture(image))
 	{
-		const Bool deadArt = !slot.alive && image != slot.appearance->getButtonImage();
-		const Color tint = slot.alive || deadArt ? withAlpha(255, 255, 255, alpha) : withAlpha(255, 120, 96, alpha);
+		const Color tint = slot.alive ? withAlpha(255, 255, 255, alpha) : withAlpha(255, 120, 96, alpha);
 		TheDisplay->drawImage(image, portrait.x0, portrait.y0, portrait.x1, portrait.y1, tint,
-			slot.alive || deadArt ? Display::DRAW_IMAGE_ALPHA : Display::DRAW_IMAGE_GRAYSCALE);
+			slot.alive ? Display::DRAW_IMAGE_ALPHA : Display::DRAW_IMAGE_GRAYSCALE);
 	}
 	if (!slot.alive)
 	{
-		TheDisplay->setCircularClip(portrait.centerX(), portrait.centerY(), portrait.width() / 2);
 		TheDisplay->drawFillRect(portrait.x0, portrait.y0, portrait.width(), portrait.height(), withAlpha(220, 30, 20, 0.50f * alpha));
 		TheDisplay->setCircularClip(0, 0, 0);
+		const Int haloW = MAX(1, roundPixel(w * (HaloSize / HeroSize)));
+		const Int haloH = MAX(1, roundPixel(h * (HaloSize / HeroSize)));
+		const PixelBox halo{ roundPixel(cx - haloW * 0.5f), roundPixel(cy - haloH * 0.5f),
+			roundPixel(cx - haloW * 0.5f) + haloW, roundPixel(cy - haloH * 0.5f) + haloH };
+		drawImageBox(findImage("UiRetailHeroFireRing"), halo, withAlpha(255, 255, 255, alpha));
 	}
 }
 
@@ -822,10 +821,9 @@ void drawHero(const HeroSlot &slot, Int index, const ICoord2D &origin, Real scal
 	const Image *image = heroImage(slot);
 	if (TheDisplay->hasImageTexture(image))
 	{
-		const Bool deadArt = !slot.alive && image != slot.appearance->getButtonImage();
-		const Color tint = slot.alive || deadArt ? 0xFFFFFFFF : GameMakeColor(255, 120, 96, 255);
+		const Color tint = slot.alive ? 0xFFFFFFFF : GameMakeColor(255, 120, 96, 255);
 		TheDisplay->drawImage(image, portrait.x0, portrait.y0, portrait.x1, portrait.y1, tint,
-			slot.alive || deadArt ? Display::DRAW_IMAGE_ALPHA : Display::DRAW_IMAGE_GRAYSCALE);
+			slot.alive ? Display::DRAW_IMAGE_ALPHA : Display::DRAW_IMAGE_GRAYSCALE);
 	}
 	if (!slot.alive || slot.attacked || hovered)
 	{
