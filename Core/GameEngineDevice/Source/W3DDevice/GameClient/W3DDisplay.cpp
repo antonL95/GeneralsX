@@ -5445,8 +5445,8 @@ void W3DDisplay::drawImageTriangles(const char *texture, const Coord2D *points, 
 			tex->Release_Ref();
 			return;
 		}
-		uScale /= tex->Get_Width();
-		vScale /= tex->Get_Height();
+		uScale /= tex->Get_Original_Width();
+		vScale /= tex->Get_Original_Height();
 	}
 
 	setup2DRenderState(tex, DRAW_IMAGE_ALPHA, FALSE);

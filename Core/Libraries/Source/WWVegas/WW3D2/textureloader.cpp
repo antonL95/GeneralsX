@@ -1630,6 +1630,9 @@ bool TextureLoadTaskClass::Begin_Compressed_Load()
 	Reduction = orig_reduction;
 	Validate_Reduction(Texture, Reduction, orig_mip_count);
 
+	Texture->OriginalWidth = static_cast<int>(orig_width);
+	Texture->OriginalHeight = static_cast<int>(orig_height);
+
 	Width = orig_width;
 	Height = orig_height;
 	Apply_Dim_Reduction(Width, Height, Reduction, orig_mip_count, rgb ? 1u : MinTextureDim);
@@ -1697,6 +1700,8 @@ bool TextureLoadTaskClass::Begin_Uncompressed_Load()
 	// Destination size will be the next power of two square from the larger width and height...
 	unsigned ow = orig_width;
 	unsigned oh = orig_height;
+	Texture->OriginalWidth = static_cast<int>(orig_width);
+	Texture->OriginalHeight = static_cast<int>(orig_height);
 	TextureLoader::Validate_Texture_Size(orig_width, orig_height,orig_depth);
 	if (orig_width != ow || orig_height != oh)
 	{
@@ -2208,6 +2213,9 @@ bool CubeTextureLoadTaskClass::Begin_Compressed_Load()
 	Reduction = orig_reduction;
 	Validate_Reduction(Texture, Reduction, orig_mip_count);
 
+	Texture->OriginalWidth = static_cast<int>(orig_width);
+	Texture->OriginalHeight = static_cast<int>(orig_height);
+
 	Width = orig_width;
 	Height = orig_height;
 	Apply_Dim_Reduction(Width, Height, Reduction, orig_mip_count);
@@ -2264,6 +2272,8 @@ bool CubeTextureLoadTaskClass::Begin_Uncompressed_Load()
 	// Destination size will be the next power of two square from the larger width and height...
 	unsigned ow = orig_width;
 	unsigned oh = orig_height;
+	Texture->OriginalWidth = static_cast<int>(orig_width);
+	Texture->OriginalHeight = static_cast<int>(orig_height);
 	TextureLoader::Validate_Texture_Size(orig_width, orig_height,orig_depth);
 	if (orig_width != ow || orig_height != oh)
 	{
@@ -2515,6 +2525,9 @@ bool VolumeTextureLoadTaskClass::Begin_Compressed_Load()
 
 	Reduction = orig_reduction;
 	Validate_Reduction(Texture, Reduction, orig_mip_count);
+
+	Texture->OriginalWidth = static_cast<int>(orig_width);
+	Texture->OriginalHeight = static_cast<int>(orig_height);
 
 	Width = orig_width;
 	Height = orig_height;

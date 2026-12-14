@@ -133,6 +133,8 @@ TextureBaseClass::TextureBaseClass
 	LastAccessed(0),
 	Width(width),
 	Height(height),
+	OriginalWidth(width),
+	OriginalHeight(height),
 	Pool(pool),
 	Dirty(false),
 	TextureLoadTask(nullptr),
@@ -748,6 +750,8 @@ TextureClass::TextureClass
 	{
 		Width=thumb->Get_Original_Texture_Width();
 		Height=thumb->Get_Original_Texture_Height();
+		OriginalWidth=Width;
+		OriginalHeight=Height;
 		MipLevelCount=Resolve_Mip_Level_Count(
 			MipLevelCount,
 			thumb->Get_Original_Texture_Mip_Level_Count());
@@ -1511,6 +1515,8 @@ CubeTextureClass::CubeTextureClass
 	{
 		Width=thumb->Get_Original_Texture_Width();
 		Height=thumb->Get_Original_Texture_Height();
+		OriginalWidth=Width;
+		OriginalHeight=Height;
 		MipLevelCount=Resolve_Mip_Level_Count(
 			MipLevelCount,
 			thumb->Get_Original_Texture_Mip_Level_Count());
@@ -1720,6 +1726,8 @@ VolumeTextureClass::VolumeTextureClass
 	{
 		Width=thumb->Get_Original_Texture_Width();
 		Height=thumb->Get_Original_Texture_Height();
+		OriginalWidth=Width;
+		OriginalHeight=Height;
 		MipLevelCount=Resolve_Mip_Level_Count(
 			MipLevelCount,
 			thumb->Get_Original_Texture_Mip_Level_Count());

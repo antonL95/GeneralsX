@@ -124,6 +124,14 @@ public:
 	{
 		return Height;
 	}
+	int Get_Original_Width() const
+	{
+		return OriginalWidth > 0 ? OriginalWidth : Width;
+	}
+	int Get_Original_Height() const
+	{
+		return OriginalHeight > 0 ? OriginalHeight : Height;
+	}
 
 	// Time, after which the texture is invalidated if not used. Set to zero to indicate infinite.
 	// Time is in milliseconds.
@@ -227,6 +235,8 @@ protected:
 
 	int Width;
 	int Height;
+	int OriginalWidth;
+	int OriginalHeight;
 
 private:
 
