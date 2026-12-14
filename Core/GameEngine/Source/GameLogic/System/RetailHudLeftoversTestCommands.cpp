@@ -5,6 +5,7 @@
 #include <cstdlib>
 #include <cstring>
 
+#include "Common/GameEngine.h"
 #include "Common/MessageStream.h"
 #include "Common/NameKeyGenerator.h"
 #include "Common/Player.h"
@@ -100,12 +101,9 @@ void probeNotificationCommand(const RetailTestCommands::Context& ctx)
 	std::fprintf(stderr, "TEST hud-notification %u visible=%d\n", ctx.frame, window && !window->winIsHidden());
 }
 
-void clickHudCommand(const RetailTestCommands::Context& ctx)
+void sendClick(ICoord2D point, GameMessage::Type down)
 {
-	const ICoord2D point{ static_cast<Int>(ctx.position.x), static_cast<Int>(ctx.position.y) };
 	TheMouse->setPosition(point.x, point.y);
-	const GameMessage::Type down = std::strcmp(ctx.argument, "double") == 0 ? GameMessage::MSG_RAW_MOUSE_LEFT_DOUBLE_CLICK :
-		GameMessage::MSG_RAW_MOUSE_LEFT_BUTTON_DOWN;
 	for (GameMessage::Type type : {down, GameMessage::MSG_RAW_MOUSE_LEFT_BUTTON_UP})
 	{
 		GameMessage* event = TheMessageStream->appendMessage(type);
@@ -113,6 +111,36 @@ void clickHudCommand(const RetailTestCommands::Context& ctx)
 		event->appendIntegerArgument(0);
 		event->appendIntegerArgument(timeGetTime());
 	}
+}
+
+void clickHudCommand(const RetailTestCommands::Context& ctx)
+{
+	const ICoord2D point{ static_cast<Int>(ctx.position.x), static_cast<Int>(ctx.position.y) };
+	sendClick(point, std::strcmp(ctx.argument, "double") == 0 ? GameMessage::MSG_RAW_MOUSE_LEFT_DOUBLE_CLICK :
+		GameMessage::MSG_RAW_MOUSE_LEFT_BUTTON_DOWN);
+}
+
+void clientClickCommand(const RetailTestCommands::Context& ctx)
+{
+	const ICoord2D point{ static_cast<Int>(ctx.position.x), static_cast<Int>(ctx.position.y) };
+	RetailTestCommands::watchClientFrames([point, left = std::atoi(ctx.argument)]() mutable {
+		if (left-- > 0)
+			return true;
+		sendClick(point, GameMessage::MSG_RAW_MOUSE_LEFT_BUTTON_DOWN);
+		std::fprintf(stderr, "TEST client-click %d,%d\n", point.x, point.y);
+		return false;
+	});
+}
+
+void clientQuitCommand(const RetailTestCommands::Context& ctx)
+{
+	RetailTestCommands::watchClientFrames([left = std::atoi(ctx.argument)]() mutable {
+		if (left-- > 0)
+			return true;
+		std::fprintf(stderr, "TEST client-quit\n");
+		TheGameEngine->setQuitting(TRUE);
+		return false;
+	});
 }
 
 void keyCommand(const RetailTestCommands::Context& ctx)
@@ -155,6 +183,8 @@ void registerRetailHudLeftoversTestCommands()
 	registerAction("hud-note", showNotificationCommand);
 	registerAction("hud-note-state", probeNotificationCommand);
 	registerAction("hud-click", clickHudCommand);
+	registerAction("client-click", clientClickCommand);
+	registerAction("client-quit", clientQuitCommand);
 	registerAction("hud-key", keyCommand);
 	registerAction("hud-group-state", groupStateCommand);
 }

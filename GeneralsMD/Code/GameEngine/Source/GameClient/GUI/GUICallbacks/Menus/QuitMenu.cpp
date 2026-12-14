@@ -32,6 +32,9 @@
 
 #include <algorithm>
 #include <array>
+#include <memory>
+#include <set>
+#include <string>
 #include <vector>
 
 #include "Common/AudioAffect.h"
@@ -67,6 +70,12 @@
 #include "GameClient/IMEManager.h"
 #include "GameClient/Keyboard.h"
 #include "GameClient/RetailOptions.h"
+#include "Common/AudioEventRTS.h"
+#include "GameClient/AptScene.h"
+#include "GameClient/RetailMenuPainter.h"
+#include "GameClient/RetailQuitMenuMotion.h"
+#include "GameClient/RetailShellFrameMotion.h"
+#include "GameClient/UiClock.h"
 #include "GameClient/MapUtil.h"
 #include "GameLogic/ScriptEngine.h"
 
@@ -100,14 +109,18 @@ static void restartMissionMenu();
 namespace
 {
 enum class PausePage { Main, Save, Load, ConfirmLeave, ConfirmRestart };
-enum class PauseChoice { None = -1, Settings, Save, Load, Restart, Leave, Resume, Count };
+using PauseChoice = RetailQuitMenuChoice;
 
 GameWindow *retailPauseMenu = nullptr;
 Bool retailMenuPausedGame = FALSE;
 Bool leaveQueued = FALSE;
 PausePage pausePage = PausePage::Main;
-PauseChoice pauseSelection = PauseChoice::Resume;
-PauseChoice pausePress = PauseChoice::None;
+std::unique_ptr<AptScene> pauseScene;
+std::unique_ptr<AptPlayer> pausePlayer;
+RetailQuitMenuMotion pauseMotion;
+std::set<std::string> pauseCaptions;
+std::string pausePressed;
+uint64_t pauseClockTick = 0;
 UnicodeString saveName;
 UnicodeString saveFeedback;
 struct PauseSave
@@ -144,8 +157,6 @@ struct PauseLabel
 };
 
 constexpr Int pauseDesignHeight = 768;
-constexpr PauseCard pausePanel{360, 205, 304, 332};
-constexpr PauseCard confirmationPanel{360, 312, 304, 170};
 constexpr PauseCard savesPanel{230, 195, 564, 378};
 constexpr PauseCard acceptButton{529, 520, 174, 36};
 constexpr PauseCard cancelButton{321, 520, 174, 36};
@@ -156,29 +167,14 @@ constexpr Int saveColumnEdges[] = {260, 431, 586, 651, 764};
 constexpr PauseLabel saveColumns[] = {
 	{"GUI:Name", L"Name"}, {"GUI:Map", L"Map"}, {"GUI:Time", L"Time"}, {"GUI:Date", L"Date"},
 };
-constexpr PauseLabel mainLabels[] = {
-	{"GUI:Settings", L"Settings"},
-	{"GUI:SaveGame", L"Save"},
-	{"GUI:LoadGame", L"Load"},
-	{"GUI:Restart", L"Restart"},
-	{"GUI:LeaveMatch", L"Leave Match"},
-	{"GUI:Resume", L"Resume"},
-};
+constexpr PauseLabel saveLabel{"GUI:SaveGame", L"Save"};
+constexpr PauseLabel loadLabel{"GUI:LoadGame", L"Load"};
 
 PauseCard pauseCardOnScreen(PauseCard card)
 {
 	const Real scale = TheDisplay->getHeight() / static_cast<Real>(pauseDesignHeight);
 	return {Int(TheDisplay->getWidth()) / 2 + Int((card.x - 512) * scale), Int(card.y * scale),
 		Int(card.width * scale), Int(card.height * scale)};
-}
-
-PauseCard pauseButton(PauseChoice choice)
-{
-	if (pausePage == PausePage::ConfirmRestart)
-		return choice == PauseChoice::Restart ? PauseCard{376, 430, 128, 36} : PauseCard{520, 430, 128, 36};
-	if (pausePage == PausePage::ConfirmLeave)
-		return choice == PauseChoice::Leave ? PauseCard{376, 370, 272, 42} : PauseCard{376, 421, 272, 42};
-	return {376, 230 + Int(choice) * 51, 272, 39};
 }
 
 PauseCard fileRow(Int index)
@@ -199,15 +195,6 @@ Bool choiceAvailable(PauseChoice choice)
 	if (choice == PauseChoice::Save || choice == PauseChoice::Load)
 		return !TheGameLogic->isInMultiplayerGame() && !TheGameLogic->isInReplayGame();
 	return TRUE;
-}
-
-PauseChoice confirmedChoice()
-{
-	if (pausePage == PausePage::ConfirmRestart)
-		return PauseChoice::Restart;
-	if (pausePage == PausePage::ConfirmLeave)
-		return PauseChoice::Leave;
-	return PauseChoice::None;
 }
 
 UnicodeString pauseText(PauseLabel label)
@@ -272,7 +259,171 @@ void drawPauseFiles(DisplayString *text)
 	fillPauseCard(cancelButton, 0xFF233741);
 	fillPauseCard(acceptButton, saving || !saves.empty() ? 0xFF365665 : 0xFF233741);
 	drawPauseLabel(text, cancelButton, pauseText({"GUI:Cancel", L"Cancel"}));
-	drawPauseLabel(text, acceptButton, pauseText(mainLabels[Int(saving ? PauseChoice::Save : PauseChoice::Load)]));
+	drawPauseLabel(text, acceptButton, pauseText(saving ? saveLabel : loadLabel));
+}
+
+struct PauseView
+{
+	Real scale = 1.0f;
+	Real x = 0.0f;
+	Real y = 0.0f;
+
+	Real stageX(Real pixel) const { return (pixel - x) / scale; }
+	Real stageY(Real pixel) const { return (pixel - y) / scale; }
+};
+
+PauseView pauseView()
+{
+	const Real width = TheDisplay->getWidth();
+	const Real height = TheDisplay->getHeight();
+	const Real scale = std::min(width / 1024.0f, height / 768.0f);
+	return {scale, (width - 1024.0f * scale) * 0.5f, (height - 768.0f * scale) * 0.5f};
+}
+
+RetailButtonBox pauseBounds(std::string_view path)
+{
+	const AptScene::Box box = pauseScene->hitArea(*pausePlayer, path);
+	return {box.left, box.top, box.right, box.bottom};
+}
+
+Bool underButton(std::string_view path, std::string_view button)
+{
+	return path.size() > button.size() && path.starts_with(button) && path[button.size()] == '/';
+}
+
+struct PauseCaption
+{
+	const char *key = nullptr;
+	const char *fallback = nullptr;
+};
+
+PauseCaption pauseCaption(std::string_view path)
+{
+	for (const RetailQuitMenuButton &button : RetailQuitMenuMotion::Buttons)
+		if (underButton(path, button.path))
+			return {button.caption.data(), button.fallback.data()};
+	if (underButton(path, RetailQuitMenuMotion::Yes))
+		return {"APT:Yes", "Yes"};
+	if (underButton(path, RetailQuitMenuMotion::No))
+		return {"APT:No", "No"};
+	const Bool restart = pausePage == PausePage::ConfirmRestart;
+	if (underButton(path, "popup/txtTitle"))
+		return restart ? PauseCaption{"APT:Restart", "Restart"} : PauseCaption{"APT:ExitMission", "Exit"};
+	if (underButton(path, "popup/txtMessage"))
+		return restart ? PauseCaption{"APT:AreYouSureYouWantToRestartMessage", "Are you sure you want to restart?"}
+			: PauseCaption{"APT:AreYouSureYouWantToExitMessage", "Are you sure you want to exit?"};
+	if (underButton(path, "Frame/Title"))
+		return {"APT:Pause", "Pause"};
+	return {};
+}
+
+void addPauseCaption(const std::string &path)
+{
+	if (!pauseCaption(path).key || !pauseCaptions.insert(path).second)
+		return;
+	pauseScene->setContent(path, [path](const AptResolved &placement, Real x, Real y, Real scale) {
+		const Int alpha = Int(std::clamp(placement.mul[3], 0.0f, 1.0f) * 255.0f + 0.5f);
+		AptScene::Text field{};
+		if (alpha <= 0 || !pauseScene->textOf(placement, field))
+			return;
+		const AptScene::Box box{field.box.left + x / scale, field.box.top + y / scale,
+			field.box.right + x / scale, field.box.bottom + y / scale};
+		Bool enabled = TRUE;
+		for (const RetailQuitMenuButton &button : RetailQuitMenuMotion::Buttons)
+			if (underButton(path, button.path))
+				enabled = pauseMotion.stateOf(button.path) != RetailButtonState::Disabled;
+		const RetailMenuPainter::Painter painter(scale, scale);
+		const PauseCaption caption = pauseCaption(path);
+		painter.text(RetailMenuPainter::localize(caption.key, caption.fallback), box, field.size,
+			enabled ? GameMakeColor(179, 203, 213, alpha) : GameMakeColor(110, 122, 130, alpha),
+			field.font.c_str(), field.alignment == 2, underButton(path, "popup/txtMessage"),
+			GameMakeColor(0, 0, 0, alpha * 230 / 255));
+	});
+}
+
+void advancePausePlayer()
+{
+	const uint64_t tick = UiClock::instance().tickCount();
+	if (tick == pauseClockTick)
+		return;
+	pauseClockTick = tick;
+	pausePlayer->advance(UiClock::instance().elapsedSinceLastTick());
+	for (const AptAction &event : pausePlayer->takeEvents())
+	{
+		if (event.kind == AptAction::Kind::Sound && !event.name.empty() && TheAudio)
+		{
+			AudioEventRTS sound(event.name.c_str());
+			TheAudio->addAudioEvent(&sound);
+		}
+	}
+}
+
+constexpr std::string_view pauseTitlePrefix = "Frame/";
+
+Bool underPause(std::string_view path, std::string_view root)
+{
+	return path == root || underButton(path, root);
+}
+
+Bool isPauseTitle(std::string_view path)
+{
+	return path.starts_with(pauseTitlePrefix) &&
+		RetailShellFrameMotion::isTitlePlacement(path.substr(pauseTitlePrefix.size()));
+}
+
+void drawPauseTitle()
+{
+	const RetailShellTileLayout layout = RetailShellFrameMotion::computeLayout(TheDisplay->getWidth(), TheDisplay->getHeight());
+	const auto anchorOf = [](const AptResolved &placement) -> std::optional<RetailShellAnchor> {
+		if (!isPauseTitle(placement.instancePath))
+			return std::nullopt;
+		const std::string_view depth = std::string_view(placement.depthPath).substr(placement.depthPath.find('/') + 1);
+		if (!RetailShellFrameMotion::isTitleBandPlacement(
+				std::string_view(placement.instancePath).substr(pauseTitlePrefix.size()), depth))
+			return RetailShellAnchor::Once;
+		const Int side = RetailShellFrameMotion::sideOf(placement.translate[0]);
+		return side < 0 ? RetailShellAnchor::Left : (side > 0 ? RetailShellAnchor::Right : RetailShellAnchor::Tiled);
+	};
+	for (const RetailShellRun &run : RetailShellFrameMotion::anchorRuns(pausePlayer->displayList(), anchorOf))
+	{
+		const auto drawAt = [&run, &layout](Real x) {
+			pauseScene->drawPlayer(*pausePlayer, x, layout.topY, layout.scale, layout.scale, 1.0f, [&run](const AptResolved &p) -> Bool {
+				return std::find(run.depthPaths.begin(), run.depthPaths.end(), p.depthPath) != run.depthPaths.end();
+			});
+		};
+		if (run.anchor == RetailShellAnchor::Tiled)
+			for (Int tile = layout.firstTile; tile <= layout.lastTile; ++tile)
+				drawAt(layout.centerX + tile * layout.tileWidth);
+		else if (run.anchor == RetailShellAnchor::Once)
+			drawAt(layout.centerX);
+		else
+			drawAt(RetailShellFrameMotion::sideOriginX(layout, run.anchor == RetailShellAnchor::Left ? -1 : 1, TheDisplay->getWidth()));
+	}
+}
+
+void drawPauseMovie()
+{
+	if (!pausePlayer)
+		return;
+	advancePausePlayer();
+	pauseMotion.update(pauseBounds);
+	for (const AptResolved &placement : pausePlayer->displayList())
+	{
+		AptScene::Text field{};
+		if (pauseScene->textOf(placement, field))
+			addPauseCaption(placement.instancePath);
+	}
+	const PauseView view = pauseView();
+	pauseScene->drawPlayer(*pausePlayer, view.x, view.y, view.scale, view.scale, 1.0f,
+		[](const AptResolved &placement) {
+			return !isPauseTitle(placement.instancePath) && !underPause(placement.instancePath, "backdrop") &&
+				!underPause(placement.instancePath, "popup");
+		});
+	drawPauseTitle();
+	pauseScene->drawPlayer(*pausePlayer, 0.0f, 0.0f, TheDisplay->getWidth() / 1024.0f, TheDisplay->getHeight() / 768.0f, 1.0f,
+		[](const AptResolved &placement) { return underPause(placement.instancePath, "backdrop"); });
+	pauseScene->drawPlayer(*pausePlayer, view.x, view.y, view.scale, view.scale, 1.0f,
+		[](const AptResolved &placement) { return underPause(placement.instancePath, "popup"); });
 }
 
 void drawRetailPauseMenu(GameWindow *window, WinInstanceData *)
@@ -284,40 +435,17 @@ void drawRetailPauseMenu(GameWindow *window, WinInstanceData *)
 	if (oldWidth != width || oldHeight != height)
 		window->winSetSize(width, height);
 	TheDisplay->drawFillRect(0, 0, width, height, 0x98000000);
-	const PauseCard panel = pausePage == PausePage::Main ? pausePanel : confirmationPanel;
-	const PauseChoice confirm = confirmedChoice();
-	if (pausePage == PausePage::Main || confirm != PauseChoice::None)
-		fillPauseCard(panel, 0xFF14212A, TRUE);
+	if (pausePage != PausePage::Save && pausePage != PausePage::Load)
+	{
+		drawPauseMovie();
+		return;
+	}
 	GameFont *font = TheFontLibrary->getFontPixels("Albertus MT", 18 * height / pauseDesignHeight, FALSE);
 	if (!font)
 		return;
 	DisplayString *text = TheDisplayStringManager->newDisplayString();
 	text->setFont(font);
-	if (pausePage == PausePage::Main)
-	{
-		drawPauseLabel(text, {376, 207, 272, 22}, pauseText({"GUI:MatchMenu", L"Match Menu"}));
-		for (Int i = 0; i < Int(PauseChoice::Count); ++i)
-		{
-			const auto choice = static_cast<PauseChoice>(i);
-			if (!choiceAvailable(choice))
-				continue;
-			const PauseCard box = pauseButton(choice);
-			fillPauseCard(box, pauseSelection == choice ? 0xFF365665 : 0xFF233741);
-			drawPauseLabel(text, box, pauseText(mainLabels[i]));
-		}
-	}
-	else if (confirm != PauseChoice::None)
-	{
-		drawPauseLabel(text, {376, 323, 272, 35}, pauseText(confirm == PauseChoice::Restart
-			? PauseLabel{"GUI:RestartPrompt", L"Restart this match?"}
-			: PauseLabel{"GUI:LeaveMatchPrompt", L"Leave this match?"}));
-		for (const PauseChoice choice : {confirm, PauseChoice::Resume})
-			fillPauseCard(pauseButton(choice), pauseSelection == choice ? 0xFF365665 : 0xFF233741);
-		drawPauseLabel(text, pauseButton(confirm), pauseText({"GUI:Yes", L"Yes"}));
-		drawPauseLabel(text, pauseButton(PauseChoice::Resume), pauseText({"GUI:No", L"No"}));
-	}
-	else
-		drawPauseFiles(text);
+	drawPauseFiles(text);
 	TheDisplayStringManager->freeDisplayString(text);
 }
 
@@ -329,6 +457,11 @@ void resetRetailPauseMenu(GameWindow *window)
 	if (window != retailPauseMenu)
 		return;
 	retailPauseMenu = nullptr;
+	pauseMotion.attach(nullptr);
+	pausePlayer.reset();
+	pauseScene.reset();
+	pauseCaptions.clear();
+	pausePressed.clear();
 	saves.clear();
 	loadQueued = FALSE;
 	restartQueued = FALSE;
@@ -368,8 +501,8 @@ void closeRetailPauseMenu()
 void showPauseMain()
 {
 	pausePage = PausePage::Main;
-	pauseSelection = PauseChoice::Resume;
-	pausePress = PauseChoice::None;
+	pausePressed.clear();
+	pauseMotion.closeConfirm();
 	BitClear(retailPauseMenu->winGetInstanceData()->m_style, GWS_ENTRY_FIELD);
 	if (TheIMEManager && TheIMEManager->isAttachedTo(retailPauseMenu))
 		TheIMEManager->detach();
@@ -432,30 +565,24 @@ void acceptPauseFiles()
 		saveFeedback = pauseText({"GUI:SaveGameFailed", L"Could not save the match."});
 }
 
+void askPauseConfirm(PausePage page)
+{
+	pausePage = page;
+	pausePressed.clear();
+	pauseMotion.openConfirm(page == PausePage::ConfirmRestart ? RetailQuitMenuConfirm::Restart : RetailQuitMenuConfirm::Leave);
+}
+
 void activatePauseChoice(PauseChoice choice)
 {
-	if (leaveQueued || loadQueued || restartQueued)
+	if (leaveQueued || loadQueued || restartQueued || pauseMotion.closing())
 		return;
 	switch (choice)
 	{
 		case PauseChoice::Resume:
-			if (pausePage == PausePage::Main)
-				HideQuitMenu();
-			else
-				showPauseMain();
+			pauseMotion.close();
 			break;
 		case PauseChoice::Leave:
-			if (pausePage == PausePage::ConfirmLeave)
-			{
-				leaveQueued = TRUE;
-				TheGameLogic->quit(FALSE);
-			}
-			else
-			{
-				pausePage = PausePage::ConfirmLeave;
-				pauseSelection = PauseChoice::Resume;
-				pausePress = PauseChoice::None;
-			}
+			askPauseConfirm(PausePage::ConfirmLeave);
 			break;
 		case PauseChoice::Settings:
 			openRetailOptions(retailPauseMenu, TRUE);
@@ -467,33 +594,50 @@ void activatePauseChoice(PauseChoice choice)
 			openPauseFiles(PausePage::Load);
 			break;
 		case PauseChoice::Restart:
-			if (pausePage == PausePage::ConfirmRestart)
-				restartQueued = TRUE;
-			else
-			{
-				pausePage = PausePage::ConfirmRestart;
-				pauseSelection = PauseChoice::Resume;
-				pausePress = PauseChoice::None;
-			}
+			askPauseConfirm(PausePage::ConfirmRestart);
 			break;
 		default:
 			break;
 	}
 }
 
+void activatePauseButton(std::string_view path)
+{
+	if (path.empty() || pauseMotion.stateOf(path) == RetailButtonState::Disabled)
+		return;
+	if (path == RetailQuitMenuMotion::No)
+		showPauseMain();
+	else if (path == RetailQuitMenuMotion::Yes)
+	{
+		if (pausePage == PausePage::ConfirmRestart)
+			restartQueued = TRUE;
+		else if (pausePage == PausePage::ConfirmLeave)
+		{
+			leaveQueued = TRUE;
+			TheGameLogic->quit(FALSE);
+		}
+	}
+	else
+		activatePauseChoice(RetailQuitMenuMotion::choiceAt(path));
+}
+
 void stepPauseChoice(Int direction)
 {
-	if (const PauseChoice confirm = confirmedChoice(); confirm != PauseChoice::None)
+	if (pauseMotion.confirm() != RetailQuitMenuConfirm::None)
 	{
-		pauseSelection = pauseSelection == PauseChoice::Resume ? confirm : PauseChoice::Resume;
+		pauseMotion.setFocus(pauseMotion.focus() == RetailQuitMenuMotion::Yes ? RetailQuitMenuMotion::No : RetailQuitMenuMotion::Yes);
 		return;
 	}
 	const Int count = Int(PauseChoice::Count);
+	Int at = Int(RetailQuitMenuMotion::choiceAt(pauseMotion.focus()));
+	if (at == count)
+		at = Int(PauseChoice::Resume);
 	do
 	{
-		pauseSelection = static_cast<PauseChoice>((Int(pauseSelection) + count + direction) % count);
+		at = (at + count + direction) % count;
 	}
-	while (!choiceAvailable(pauseSelection));
+	while (!choiceAvailable(static_cast<PauseChoice>(at)));
+	pauseMotion.setFocus(RetailQuitMenuMotion::pathOf(static_cast<PauseChoice>(at)));
 }
 
 void moveSaveSelection(Int direction)
@@ -554,39 +698,40 @@ WindowMsgHandledType retailPauseInput(GameWindow *, UnsignedInt message, WindowM
 		pauseFilesInput(message, point, state);
 		return MSG_HANDLED;
 	}
+	if (!pausePlayer || pauseMotion.closing())
+		return MSG_HANDLED;
 	if (message == GWM_CHAR && (state & KEY_STATE_UP))
 	{
+		const Bool confirming = pauseMotion.confirm() != RetailQuitMenuConfirm::None;
 		if (point == KEY_ESC)
-			activatePauseChoice(PauseChoice::Resume);
+			activatePauseButton(confirming ? RetailQuitMenuMotion::No : RetailQuitMenuMotion::pathOf(PauseChoice::Resume));
 		else if (point == KEY_ENTER || point == KEY_KPENTER)
-			activatePauseChoice(pauseSelection);
+		{
+			const std::string_view focus = pauseMotion.focus();
+			activatePauseButton(!focus.empty() ? focus : confirming ? RetailQuitMenuMotion::No : RetailQuitMenuMotion::pathOf(PauseChoice::Resume));
+		}
 		else if (point == KEY_UP || point == KEY_DOWN || point == KEY_TAB)
 			stepPauseChoice(point == KEY_UP ? -1 : 1);
 	}
 	if (message == GWM_MOUSE_POS || message == GWM_LEFT_DOWN || message == GWM_LEFT_UP)
 	{
-		const Int x = point & 0xFFFF;
-		const Int y = point >> 16;
-		PauseChoice at = PauseChoice::None;
-		const PauseChoice confirm = confirmedChoice();
-		for (Int i = 0; i < Int(PauseChoice::Count); ++i)
-		{
-			const auto choice = static_cast<PauseChoice>(i);
-			if (confirm != PauseChoice::None && choice != PauseChoice::Resume && choice != confirm)
-				continue;
-			if (choiceAvailable(choice) && pauseCardOnScreen(pauseButton(choice)).contains(x, y))
-				at = choice;
-		}
-		if (at != PauseChoice::None)
-			pauseSelection = at;
+		const PauseView view = pauseView();
+		const Real x = view.stageX(point & 0xFFFF);
+		const Real y = view.stageY(point >> 16);
+		pauseMotion.setPointer(x, y);
+		const std::string_view at = pauseMotion.buttonAt(x, y, pauseBounds);
 		if (message == GWM_LEFT_DOWN)
-			pausePress = at;
+		{
+			pausePressed = at;
+			pauseMotion.setPressed(TRUE);
+		}
 		else if (message == GWM_LEFT_UP)
 		{
-			const PauseChoice pressed = pausePress;
-			pausePress = PauseChoice::None;
-			if (at == pressed)
-				activatePauseChoice(at);
+			pauseMotion.setPressed(FALSE);
+			const Bool same = at == pausePressed;
+			pausePressed.clear();
+			if (same)
+				activatePauseButton(at);
 		}
 	}
 	return MSG_HANDLED;
@@ -604,6 +749,13 @@ void openRetailPauseMenu()
 	retailPauseMenu->winSetInputFunc(retailPauseInput);
 	retailPauseMenu->winSetSystemFunc(retailPauseSystem);
 	leaveQueued = FALSE;
+	pauseScene = std::make_unique<AptScene>("quitmenu", AptScene::PlayerMovie{});
+	if (pauseScene->valid())
+		pausePlayer = pauseScene->createPlayer();
+	pauseClockTick = UiClock::instance().tickCount();
+	pauseMotion.attach(pausePlayer.get());
+	for (Int i = 0; i < Int(PauseChoice::Count); ++i)
+		pauseMotion.setAvailable(static_cast<PauseChoice>(i), choiceAvailable(static_cast<PauseChoice>(i)));
 	showPauseMain();
 	HideDiplomacy();
 	HideInGameChat();
@@ -627,6 +779,11 @@ void openRetailPauseMenu()
 
 void updateRetailPauseMenu()
 {
+	if (retailPauseMenu && pauseMotion.finished())
+	{
+		closeRetailPauseMenu();
+		return;
+	}
 	if (restartQueued)
 	{
 		restartQueued = FALSE;
@@ -857,7 +1014,10 @@ void ToggleQuitMenu()
 {
 	if (retailPauseMenu)
 	{
-		activatePauseChoice(PauseChoice::Resume);
+		if (pauseMotion.confirm() != RetailQuitMenuConfirm::None)
+			showPauseMain();
+		else
+			activatePauseChoice(PauseChoice::Resume);
 		return;
 	}
 	if (!isVisible && !canOpenQuitMenu())

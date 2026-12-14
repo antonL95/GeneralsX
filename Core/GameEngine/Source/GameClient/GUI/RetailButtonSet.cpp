@@ -223,7 +223,7 @@ void RetailButtonSet::updateButton(const RetailButton &button)
 	if (next == RetailButtonState::Disabled)
 	{
 		if (appeared || previous != next || (m_reapplyDisabled && button.reapplies))
-			play(button.path, UiMotionEvent::Disable, "_disabled");
+			play(button.path, UiMotionEvent::Disable, button.disabledLabel);
 		return;
 	}
 	if (next == previous)
@@ -243,7 +243,7 @@ void RetailButtonSet::updateButton(const RetailButton &button)
 			if (previous == RetailButtonState::Disabled || previous == RetailButtonState::Hidden)
 				play(button.path, UiMotionEvent::Enable, "_up");
 			else
-				play(button.path, UiMotionEvent::Leave, "_rollOut");
+				play(button.path, UiMotionEvent::Leave, button.leaveLabel);
 			break;
 	}
 }

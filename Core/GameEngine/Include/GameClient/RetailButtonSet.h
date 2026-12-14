@@ -27,6 +27,8 @@ struct RetailButton
 	bool available = true;
 	bool releases = true;
 	bool reapplies = false;
+	std::string_view leaveLabel = "_rollOut";
+	std::string_view disabledLabel = "_disabled";
 };
 
 enum class RetailButtonState { Up, Over, Down, Disabled, Hidden };
