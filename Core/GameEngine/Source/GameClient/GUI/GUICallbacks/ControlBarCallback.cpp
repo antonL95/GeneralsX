@@ -59,18 +59,22 @@
 WindowLayout *popupCommunicatorLayout = nullptr;
 
 
-static Bool outsideRetailRadar(GameWindow *window, UnsignedInt msg, WindowMsgData mData1)
+Bool isOutsideRetailRadar(GameWindow *window, Int px, Int py)
 {
-	if (msg != GWM_MOUSE_POS && msg != GWM_LEFT_DOWN && msg != GWM_RIGHT_DOWN)
-		return FALSE;
 	Int x, y, width, height;
 	window->winGetScreenPosition(&x, &y);
 	window->winGetSize(&width, &height);
-	const Int dx = static_cast<Int>(mData1 & 0xFFFF) - x - width / 2;
-	const Int localY = static_cast<Int>(mData1 >> 16) - y;
+	const Int dx = px - x - width / 2;
+	const Int localY = py - y;
 	const Int dy = localY - height / 2;
 	const Int radius = MIN(width, height) / 2;
 	return dx * dx + dy * dy > radius * radius || localY * 100 > height * 84;
+}
+
+static Bool outsideRetailRadar(GameWindow *window, UnsignedInt msg, WindowMsgData mData1)
+{
+	return (msg == GWM_MOUSE_POS || msg == GWM_LEFT_DOWN || msg == GWM_RIGHT_DOWN)
+		&& isOutsideRetailRadar(window, mData1 & 0xFFFF, mData1 >> 16);
 }
 
 static Bool setRetailRallyPoints(const DrawableList *drawables, const Coord3D &world)

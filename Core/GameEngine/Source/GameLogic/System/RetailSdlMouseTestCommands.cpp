@@ -151,6 +151,35 @@ void measureReactBox(GameWindow *target, Int x, Int y, Int w, Int h, Int dispW, 
 	}
 }
 
+void edgeSolidCommand(const RetailTestCommands::Context &)
+{
+	if (!TheWindowManager || !TheDisplay)
+		return;
+	const Int step = 4;
+	const Int dispW = TheDisplay->getWidth();
+	const Int dispH = TheDisplay->getHeight();
+	Int solid = 0, open = 0, blockedOnly = 0, usedOnly = 0;
+	for (Int y = 0; y < dispH; y += step)
+	{
+		for (Int x = 0; x < dispW; x += step)
+		{
+			ICoord2D point{x, y};
+			const Bool blocked = TheWindowManager->isWorldPickBlocked(x, y);
+			const Bool used = TheWindowManager->winProcessMouseEvent(GWM_MOUSE_POS, &point, nullptr) == WIN_INPUT_USED;
+			solid += blocked && used;
+			open += !blocked && !used;
+			blockedOnly += blocked && !used;
+			usedOnly += !blocked && used;
+			if (blocked != used)
+				std::fprintf(stderr, "TEST edge-solid-differs %d,%d win=%s blocked=%d used=%d\n", x, y,
+					windowNameOf(TheWindowManager->getWindowUnderCursor(x, y)), blocked ? 1 : 0, used ? 1 : 0);
+		}
+	}
+	std::fprintf(stderr, "TEST edge-solid res=%dx%d solid=%d open=%d blockedOnly=%d usedOnly=%d\n",
+		dispW, dispH, solid, open, blockedOnly, usedOnly);
+	std::fflush(stderr);
+}
+
 void edgeHudCommand(const RetailTestCommands::Context &ctx)
 {
 	if (!TheWindowManager || !TheDisplay)
@@ -479,5 +508,6 @@ void registerRetailSdlMouseTestCommands()
 	registerAction("edge-hud", edgeHudCommand);
 	registerAction("edge-radial", edgeRadialCommand);
 	registerAction("edge-world", edgeWorldCommand);
+	registerAction("edge-solid", edgeSolidCommand);
 }
 }

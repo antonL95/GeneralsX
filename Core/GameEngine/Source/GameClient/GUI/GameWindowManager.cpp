@@ -3717,9 +3717,14 @@ GameWindow *GameWindowManager::getWindowUnderCursor( Int x, Int y, Bool ignoreEn
 
 Bool GameWindowManager::isWorldPickBlocked( Int x, Int y )
 {
-	for (GameWindow *window = getWindowUnderCursor(x, y); window; window = window->winGetParent())
+	GameWindow *under = getWindowUnderCursor(x, y);
+	const Bool button = under && BitIsSet(under->winGetStyle(), GWS_PUSH_BUTTON);
+	for (GameWindow *window = under; window && !button; window = window->winGetParent())
+		if (BitIsSet(window->winGetStatus(), WIN_STATUS_PICK_THRU))
+			return TheControlBar && TheControlBar->isOverRetailHud(x, y);
+	for (GameWindow *window = under; window; window = window->winGetParent())
 		// check to see if it or any of its parents are opaque.  If so, we can't select anything.
-		if (!BitIsSet(window->winGetStatus(), WIN_STATUS_SEE_THRU | WIN_STATUS_PICK_THRU))
+		if (!BitIsSet(window->winGetStatus(), WIN_STATUS_SEE_THRU))
 			return TRUE;
 	return FALSE;
 }

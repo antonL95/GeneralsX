@@ -2924,28 +2924,8 @@ void InGameUI::createMouseoverHint( const GameMessage *msg )
 	if (m_isScrolling || m_isSelecting)
 		return; // no mouseover for you
 
-	GameWindow *window = nullptr;
 	const MouseIO *io = TheMouse->getMouseStatus();
-	Bool underWindow = false;
-	if (io && TheWindowManager)
-		window = TheWindowManager->getWindowUnderCursor(io->pos.x, io->pos.y);
-
-	while (window)
-	{
-		if (window->winGetInputFunc() == LeftHUDInput) {
-			underWindow = false;
-			break;
-		}
-
-		// check to see if it or any of its parents are opaque.  If so, we can't select anything.
-		if (!BitIsSet( window->winGetStatus(), WIN_STATUS_SEE_THRU ))
-		{
-			underWindow = true;
-			break;
-		}
-
-		window = window->winGetParent();
-	}
+	const Bool underWindow = io && TheWindowManager && TheWindowManager->isWorldPickBlocked(io->pos.x, io->pos.y);
 	if (underWindow)
 	{
 		m_mousedOverDrawableID = INVALID_DRAWABLE_ID;
@@ -3244,24 +3224,9 @@ void InGameUI::createCommandHint( const GameMessage *msg )
 	const MouseIO *io = TheMouse->getMouseStatus();
 	Bool underWindow = false;
 	if (io && TheWindowManager)
-		window = TheWindowManager->getWindowUnderCursor(io->pos.x, io->pos.y);
-
-
-	while (window)
 	{
-		if (window->winGetInputFunc() == LeftHUDInput) {
-			underWindow = false;
-			break;
-		}
-
-		// check to see if it or any of its parents are opaque.  If so, we can't select anything.
-		if (!BitIsSet( window->winGetStatus(), WIN_STATUS_SEE_THRU ))
-		{
-			underWindow = true;
-			break;
-		}
-
-		window = window->winGetParent();
+		window = TheWindowManager->getWindowUnderCursor(io->pos.x, io->pos.y);
+		underWindow = TheWindowManager->isWorldPickBlocked(io->pos.x, io->pos.y);
 	}
 
 	//Add basic logic to determine if we can select a unit (or hint)

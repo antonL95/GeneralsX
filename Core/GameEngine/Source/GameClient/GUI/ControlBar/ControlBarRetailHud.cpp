@@ -476,6 +476,16 @@ Bool insideRect(Int px, Int py, Int originX, Int originY, Real scale, const Desi
 	return x >= rect.x && x <= rect.x + rect.width && y >= rect.y && y <= rect.y + rect.height;
 }
 
+Bool isOverPalantirBody(GameWindow *palantir, Int px, Int py)
+{
+	Int x, y, width, height;
+	windowRect(palantir, x, y, width, height);
+	const Real scale = width / PalantirDesignWidth;
+	return insideCircle(px, py, x, y, scale, 125.85f, 172.0f, 118.0f)
+		|| insideCircle(px, py, x, y, scale, 285.7f, 191.4f, 92.0f)
+		|| insideRect(px, py, x, y, scale, PlaqueArea) || insideRect(px, py, x, y, scale, TopPlate);
+}
+
 Bool isMouseMessage(UnsignedInt msg)
 {
 	return msg == GWM_LEFT_DOWN || msg == GWM_LEFT_UP || msg == GWM_LEFT_DRAG || msg == GWM_LEFT_DOUBLE_CLICK
@@ -541,14 +551,7 @@ WindowMsgHandledType retailPalantirInput(GameWindow *window, UnsignedInt msg, Wi
 		return MSG_HANDLED;
 	if (!isMouseMessage(msg))
 		return MSG_IGNORED;
-	Int x, y, width, height;
-	windowRect(window, x, y, width, height);
-	const Real scale = width / PalantirDesignWidth;
-	const Bool inside = insideCircle(px, py, x, y, scale, 125.85f, 172.0f, 118.0f)
-		|| insideCircle(px, py, x, y, scale, 285.7f, 191.4f, 92.0f)
-		|| insideRect(px, py, x, y, scale, PlaqueArea) || insideRect(px, py, x, y, scale, TopPlate)
-		|| TheControlBar->isOverRetailSocket(px, py);
-	if (inside)
+	if (isOverPalantirBody(window, px, py) || TheControlBar->isOverRetailSocket(px, py))
 		return MSG_HANDLED;
 	const UnsignedInt heroMsg = buttonEvent == GWM_LEFT_DOUBLE_CLICK ? GWM_LEFT_DOUBLE_CLICK : msg;
 	return RetailHeroBar::handleInput(heroMsg, px, py) || RetailEdges::handleInput(msg, px, py) ? MSG_HANDLED : MSG_IGNORED;
@@ -867,6 +870,13 @@ Bool ControlBar::isOverRetailSocket(Int px, Int py) const
 			return TRUE;
 	}
 	return FALSE;
+}
+
+Bool ControlBar::isOverRetailHud(Int px, Int py) const
+{
+	GameWindow *palantir = m_retailPortrait ? m_retailPortrait->winGetParent() : nullptr;
+	return (palantir && isOverPalantirBody(palantir, px, py)) || isOverRetailSocket(px, py)
+		|| RetailHeroBar::handleInput(GWM_MOUSE_POS, px, py) || RetailEdges::handleInput(GWM_MOUSE_POS, px, py);
 }
 
 GameWindow *ControlBar::getRetailRingWindow(Int slot) const

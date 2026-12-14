@@ -1168,6 +1168,7 @@ public:
 	GameWindow *getRetailSideWindow(Int slot) const;
 	GameWindow *getRetailTrayWindow(Int choice) const;
 	Bool isOverRetailSocket(Int px, Int py) const;
+	Bool isOverRetailHud(Int px, Int py) const;
 	Bool isOverRetailRadial(Int px, Int py) const;
 	Bool isRetailRadialButton(const GameWindow *window) const;
 	Bool filterRetailRadialPress(GameWindow *window, UnsignedInt msg);

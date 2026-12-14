@@ -44,6 +44,7 @@
 #include "GameClient/Drawable.h"
 #include "GameClient/Eva.h"
 #include "GameClient/GameWindowManager.h"
+#include "GameClient/GUICallbacks.h"
 #include "GameClient/InGameUI.h"
 #include "GameClient/ControlBar.h"
 
@@ -661,7 +662,7 @@ Bool Radar::screenPixelToWorld( const ICoord2D *pixel, Coord3D *world )
 
 	// if we have no radar window can't do the conversion
 	GameWindow *radarWindow = getRadarWindow();
-	if( radarWindow == nullptr )
+	if( radarWindow == nullptr || isOutsideRetailRadar( radarWindow, pixel->x, pixel->y ) )
 		return FALSE;
 
 	// translate pixel coords to local pixel coords relative to the radar window
