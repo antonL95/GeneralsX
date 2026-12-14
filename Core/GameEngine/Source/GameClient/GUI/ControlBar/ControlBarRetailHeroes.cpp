@@ -86,7 +86,6 @@ struct HeroSlot
 	Real rankProgress = 0.0f;
 	Real health = 1.0f;
 	Real maxHealth = 0.0f;
-	Real lifetime = 0.0f;
 
 	Bool hasButtonImage() const { return appearance && appearance->getButtonImage(); }
 };
@@ -314,7 +313,6 @@ void collectHero(Object *obj, void *userData)
 	slot.appearance = appearance;
 	slot.id = obj->getID();
 	slot.alive = !dead;
-	slot.lifetime = dead ? 0.0f : RetailWorldUI::remainingLifetime(*obj);
 	if (const ExperienceTracker *tracker = obj->getExperienceTracker())
 	{
 		slot.level = tracker->getRank();
@@ -737,11 +735,6 @@ void drawInjectedHeroHealth(Int index, const AptResolved &placement, Real origin
 			TheDisplay->drawImagePart(arcImage, full.x0, full.y0, right, full.y1, part);
 		}
 	}
-	if (slot.lifetime > 0.0f)
-	{
-		const PixelBox bar = localBox(12.0f, 58.0f, 46.0f, 3.0f);
-		RetailWorldUI::drawLifetimeBar(bar.x0, bar.y0, bar.width(), std::max(1, bar.height()), slot.lifetime);
-	}
 }
 
 void drawInjectedHeroLevel(Int index, const AptResolved &placement, Real originX, Real originY, Real scale)
@@ -886,11 +879,6 @@ void drawHero(const HeroSlot &slot, Int index, const ICoord2D &origin, Real scal
 			part.hi.y = 1.0f;
 			TheDisplay->drawImagePart(arcImage, full.x0, full.y0, right, full.y1, part);
 		}
-	}
-	if (slot.lifetime > 0.0f)
-	{
-		const PixelBox bar = heroBox(origin, scale, index, 12.0f, 58.0f, 46.0f, 3.0f);
-		RetailWorldUI::drawLifetimeBar(bar.x0, bar.y0, bar.width(), std::max(1, bar.height()), slot.lifetime);
 	}
 	const PixelBox badge = heroBox(origin, scale, index, -5.69f, 37.86f, 21.08f, 21.08f);
 	fillCircle(badge, GameMakeColor(10, 18, 48, 255));

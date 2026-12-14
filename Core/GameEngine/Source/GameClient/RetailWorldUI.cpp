@@ -426,14 +426,6 @@ Real RetailWorldUI::remainingLifetime(const Object& object)
 	return 0.0f;
 }
 
-void RetailWorldUI::drawLifetimeBar(Int x, Int y, Int width, Int height, Real remaining)
-{
-	TheDisplay->drawFillRect(x - 1, y - 1, width + 2, height + 2, GameMakeColor(0, 0, 0, 230));
-	const Int filled = static_cast<Int>(width * remaining);
-	if (filled > 0)
-		TheDisplay->drawFillRect(x, y, filled, height, GameMakeColor(120, 192, 245, 255));
-}
-
 Real RetailWorldUI::healthBarFraction(const Object& object)
 {
 	const BodyModuleInterface* body = object.getBodyModule();
@@ -464,9 +456,7 @@ void RetailWorldUI::drawUnitStatus(Drawable& drawable)
 	const Bool showRank = rank > 1 && (!anchor || drawsHordeRank(*HordeContain::get(anchor), *obj)) &&
 		TheGlobalData->m_veterancyPipDrawFilter.matchesObject(nullptr, &rankObject) &&
 		(tracker->getRetailThreshold() > 1 || ExperienceLevelStore::nextThreshold(&rankObject, tracker->getRetailThreshold()) > 0);
-	const Real lifetime = (group->isSelected() || drawable.getID() == hover) && obj->isLocallyControlled()
-		? remainingLifetime(anchor ? *anchor : *obj) : 0.0f;
-	if (!showBar && !showRank && lifetime <= 0.0f)
+	if (!showBar && !showRank)
 		return;
 
 	Coord3D position = drawable.getRenderPosition();
@@ -518,8 +508,6 @@ void RetailWorldUI::drawUnitStatus(Drawable& drawable)
 		else if (fillWidth > 0)
 			TheDisplay->drawFillRect(fillX, fillY, fillWidth, fillHeight, fill);
 	}
-	if (lifetime > 0.0f)
-		drawLifetimeBar(screen.x - width / 2, barTop + height + 3 * edge, width, 2 * edge, lifetime);
 	if (showRank)
 		drawRank(rankObject, rank, screen.x, barTop);
 }

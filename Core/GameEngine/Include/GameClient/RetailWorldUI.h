@@ -22,7 +22,6 @@ extern Bool showAllHealthBars;
 void drawUnitStatus(Drawable& drawable);
 Real healthBarFraction(const Object& object);
 Real remainingLifetime(const Object& object);
-void drawLifetimeBar(Int x, Int y, Int width, Int height, Real remaining);
 void showPayout(const Object& source, Int amount, Bool bounty);
 void updateSelection(std::map<DrawableID, WorldGroundDecal>& decals);
 void drawDragSelection(View& view, IRegion2D region);
