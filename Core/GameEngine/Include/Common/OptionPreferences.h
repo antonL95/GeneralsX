@@ -89,6 +89,7 @@ public:
 	Bool usesSystemMapDir();
 	AsciiString getPreferred3DProvider();
 	AsciiString getSpeakerType();
+	AsciiString getMenuBackgroundMovie();
 	Real getSoundVolume();
 	Real get3DSoundVolume();
 	Real getSpeechVolume();

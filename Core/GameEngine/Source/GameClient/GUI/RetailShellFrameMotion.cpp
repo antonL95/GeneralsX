@@ -192,6 +192,7 @@ RetailShellScreen RetailShellFrameMotion::request(RetailShellScreen desired)
 void RetailShellFrameMotion::open(RetailShellScreen screen, bool reshow)
 {
 	m_screen = screen;
+	m_background = screen == RetailShellScreen::MainMenu ? "fadein" : "off";
 	m_open = true;
 	m_closing = false;
 	m_onClosed = {};

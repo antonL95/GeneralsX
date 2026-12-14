@@ -305,3 +305,12 @@ TEST_F(RetailShellFrameMotionTest, TheMenuMoviesBackgroundCommandIsKeptAsState)
 	motion.takeEvents();
 	EXPECT_EQ(motion.background(), "fadein");
 }
+
+TEST(RetailShellFrameMotion, OpeningTheMainMenuAsksForTheBackgroundTheMovieLeavesToTheGame)
+{
+	RetailShellFrameMotion motion;
+	motion.open(RetailShellScreen::MainMenu);
+	EXPECT_EQ(motion.background(), "fadein");
+	motion.open(RetailShellScreen::Skirmish);
+	EXPECT_EQ(motion.background(), "off");
+}

@@ -42,6 +42,8 @@
 #include "GameClient/UiClock.h"
 #include "GameClient/RetailMainMenuMotion.h"
 #include "GameClient/RetailShellFrame.h"
+#include "GameClient/RetailMenuBackground.h"
+#include "GameClient/RetailMenuBackgroundMovie.h"
 #include "GameClient/Shell.h"
 #include "GameClient/UiFrame.h"
 #include "GameClient/WindowLayout.h"
@@ -1268,6 +1270,7 @@ namespace
 		std::shared_ptr<RetailShellFrame> shellFrame = RetailShellFrame::shared();
 		OwnedImage background = menuBackground();
 		OwnedImage previewFile;
+		RetailMenuBackgroundMovie menuMovie;
 		const Image *preview = nullptr;
 		UnicodeString description;
 		ShellLoadPage loadPage;
@@ -2924,10 +2927,15 @@ namespace
 		RetailTestSwitches::returnMenuDrawn(window);
 		auto &menu = *static_cast<ReturnMenu *>(window->winGetUserData());
 		const Painter painter(menu.scene);
-		if (menu.shellFrame->motion().activeScreen() == RetailShellScreen::MainMenu)
+		const Bool mainMenu = menu.shellFrame->motion().activeScreen() == RetailShellScreen::MainMenu;
+		if (mainMenu)
 			TheDisplay->drawFillRect(0, 0, TheDisplay->getWidth(), TheDisplay->getHeight(), GameMakeColor(0, 0, 0, 255));
 		else
 			painter.background(menu.background.get());
+		if (RetailMenuBackground::wanted(mainMenu, menu.shellFrame->motion().background()))
+			menu.menuMovie.draw();
+		else
+			menu.menuMovie.stop();
 		if (menu.loadingPreview)
 		{
 			menu.loadingPreview->draw();

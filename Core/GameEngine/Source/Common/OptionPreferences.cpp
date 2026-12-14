@@ -496,6 +496,14 @@ AsciiString OptionPreferences::getSpeakerType()
 	return it->second;
 }
 
+AsciiString OptionPreferences::getMenuBackgroundMovie()
+{
+	OptionPreferences::const_iterator it = find("MenuBackgroundMovie");
+	if (it == end())
+		return "CS01 - FrodoLatest.vp6";
+	return it->second;
+}
+
 Real OptionPreferences::getSoundVolume()
 {
 	OptionPreferences::const_iterator it = find("SFXVolume");
