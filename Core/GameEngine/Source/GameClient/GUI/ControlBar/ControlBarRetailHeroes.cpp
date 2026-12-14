@@ -749,7 +749,7 @@ void drawInjectedHeroLevel(Int index, const AptResolved &placement, Real originX
 	const Int diameter = MAX(1, roundPixel(21.08f * scale));
 	const PixelBox badge{ roundPixel(cx - diameter * 0.5f), roundPixel(cy - diameter * 0.5f),
 		roundPixel(cx - diameter * 0.5f) + diameter, roundPixel(cy - diameter * 0.5f) + diameter };
-	fillCircle(badge, withAlpha(10, 18, 48, alpha));
+	fillCircle(badge, withAlpha(2, 2, 2, alpha));
 	drawRankProgress(findImage("UiRetailHeroBadge"), badge, slot.rankProgress, alpha);
 	ensureLevelText(index, slot.builder ? slot.idleBuilders : slot.level);
 	if (DisplayString *text = s_bar.levelText[index])
@@ -757,7 +757,7 @@ void drawInjectedHeroLevel(Int index, const AptResolved &placement, Real originX
 		Int width, height;
 		text->getSize(&width, &height);
 		text->draw(badge.centerX() - width / 2, badge.centerY() - height / 2,
-			withAlpha(255, 255, 255, alpha), withAlpha(0, 0, 0, alpha), 1, 1);
+			withAlpha(226, 181, 0, alpha), withAlpha(0, 0, 0, alpha), 1, 1);
 	}
 }
 
@@ -879,14 +879,14 @@ void drawHero(const HeroSlot &slot, Int index, const ICoord2D &origin, Real scal
 		}
 	}
 	const PixelBox badge = heroBox(origin, scale, index, -5.69f, 37.86f, 21.08f, 21.08f);
-	fillCircle(badge, GameMakeColor(10, 18, 48, 255));
+	fillCircle(badge, GameMakeColor(2, 2, 2, 255));
 	drawRankProgress(findImage("UiRetailHeroBadge"), badge, slot.rankProgress);
 	ensureLevelText(index, slot.builder ? slot.idleBuilders : slot.level);
 	if (DisplayString *text = s_bar.levelText[index])
 	{
 		Int width, height;
 		text->getSize(&width, &height);
-		text->draw(badge.centerX() - width / 2, badge.centerY() - height / 2, GameMakeColor(255, 255, 255, 255), GameMakeColor(0, 0, 0, 255), 1, 1);
+		text->draw(badge.centerX() - width / 2, badge.centerY() - height / 2, GameMakeColor(226, 181, 0, 255), GameMakeColor(0, 0, 0, 255), 1, 1);
 	}
 }
 

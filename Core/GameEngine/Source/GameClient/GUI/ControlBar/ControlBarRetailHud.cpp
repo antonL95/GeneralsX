@@ -804,6 +804,29 @@ void drawRetailButtonContent(GameWindow *window, WinInstanceData *instance, Int 
 	}
 }
 
+void drawInjectedPalantirIcon(const Image *image, const AptResolved &placement, Real originX, Real originY, Real scale, Bool centered)
+{
+	if (!TheDisplay || !TheDisplay->hasImageTexture(image))
+		return;
+	const Real alpha = std::clamp(placement.mul[3], 0.0f, 1.0f);
+	if (alpha <= 0.0f)
+		return;
+	const Real sx = scale * s_palantir.aspectX;
+	const Real w = 100.0f * std::hypot(placement.matrix[0] * sx, placement.matrix[1] * scale);
+	const Real h = 100.0f * std::hypot(placement.matrix[2] * sx, placement.matrix[3] * scale);
+	const Real cx = centered
+		? originX + placement.translate[0] * sx
+		: originX + (placement.translate[0] + 50.0f * placement.matrix[0] + 50.0f * placement.matrix[2]) * sx;
+	const Real cy = centered
+		? originY + placement.translate[1] * scale
+		: originY + (placement.translate[1] + 50.0f * placement.matrix[1] + 50.0f * placement.matrix[3]) * scale;
+	const Int x0 = static_cast<Int>(std::round(cx - w * 0.5f));
+	const Int y0 = static_cast<Int>(std::round(cy - h * 0.5f));
+	const Int x1 = x0 + MAX(1, static_cast<Int>(std::round(w)));
+	const Int y1 = y0 + MAX(1, static_cast<Int>(std::round(h)));
+	TheDisplay->drawImage(image, x0, y0, x1, y1, scaleColorAlpha(0xFFFFFFFF, alpha));
+}
+
 void drawInjectedButton(GameWindow *window, const AptResolved &placement, Real originX, Real originY, Real scale, Bool drawGlass)
 {
 	if (!window || window->winIsHidden())
@@ -947,13 +970,13 @@ void ControlBar::drawRetailSocketFills() const
 void ControlBar::drawRetailResourceText(Real opacity) const
 {
 	const UnsignedInt alpha = static_cast<UnsignedInt>(std::clamp(opacity, 0.0f, 1.0f) * 255.0f);
-	drawTextWindow(m_retailResources, 0, GameMakeColor(236, 228, 206, alpha));
+	drawTextWindow(m_retailResources, 0, GameMakeColor(226, 181, 0, alpha));
 }
 
 void ControlBar::drawRetailCommandPointsText(Real opacity) const
 {
 	const UnsignedInt alpha = static_cast<UnsignedInt>(std::clamp(opacity, 0.0f, 1.0f) * 255.0f);
-	drawTextWindow(m_retailCommandPoints, 1, GameMakeColor(236, 228, 206, alpha));
+	drawTextWindow(m_retailCommandPoints, 1, GameMakeColor(226, 181, 0, alpha));
 }
 
 void ControlBar::setRetailPowerButtonInput(Bool hovered, Bool pressed)
@@ -1549,10 +1572,21 @@ void initPalantirPlayer(GameWindow *palantir)
 		if (TheControlBar)
 			TheControlBar->drawRetailCommandPointsText(placement.mul[3]);
 	});
+	s_palantir.scene->setContent("ResourceBar/ResourceIcon/~Enabled", [](const AptResolved &placement, Real x, Real y, Real scale) {
+		drawInjectedPalantirIcon(findImage("Resource_Icon"), placement, x, y, scale, FALSE);
+	});
+	s_palantir.scene->setContent("ResourceBar/PlayerFactionIcon/FactionIcon", [](const AptResolved &placement, Real x, Real y, Real scale) {
+		const Player *player = ThePlayerList ? ThePlayerList->getLocalPlayer() : nullptr;
+		if (!player)
+			return;
+		AsciiString name;
+		name.format("ResourceBar_%s", player->getSide().str());
+		drawInjectedPalantirIcon(findImage(name.str()), placement, x, y, scale, TRUE);
+	});
 	const Player *player = ThePlayerList ? ThePlayerList->getLocalPlayer() : nullptr;
 	const bool hasSpellStore = player && player->getRetailSpellStore() != nullptr;
 	s_palantir.motion.setTheme(*s_palantir.player, playerIsEvil(player) != FALSE, true, hasSpellStore);
-	s_palantir.motion.setCountersVisible(*s_palantir.player, false, false);
+	s_palantir.motion.setCountersVisible(*s_palantir.player, true, true);
 	const Int initDown = player ? player->getSkillPointsLevelDown() : 0;
 	const Int initUp = player ? player->getSkillPointsLevelUp() : 0;
 	const Real initProgress = initUp > initDown
@@ -2522,7 +2556,7 @@ void ControlBar::updateRetailHud()
 			? std::clamp(Real(player->getSkillPoints() - down) / Real(up - down), 0.0f, 1.0f)
 			: 0.0f;
 		s_palantir.motion.setPowerProgress(*s_palantir.player, progress);
-		s_palantir.motion.setCountersVisible(*s_palantir.player, false, false);
+		s_palantir.motion.setCountersVisible(*s_palantir.player, true, true);
 		const Bool atCap = m_retailMaxPoints > 0 && m_retailUsedPoints >= m_retailMaxPoints;
 		if (atCap && !s_palantir.wasAtCap)
 			s_palantir.motion.triggerCommandPointsFlash(*s_palantir.player);
