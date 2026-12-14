@@ -1,6 +1,6 @@
 # The engine
 
-This is the `bfme` branch: a fork of GeneralsX that plays BFME II: Rise of the Witch-king with the Age of the Ring mod on macOS and Linux. The original Generals and Zero Hour games are not a target. The project around it has its own rules in `../../AGENTS.md`; read them too when that file exists.
+This is the `bfme` branch: a fork of GeneralsX that plays BFME II: Rise of the Witch-king with the Age of the Ring mod on macOS and Linux. The original Generals and Zero Hour games are not a target. These rules cover the code only. How the work is done is in `../../AGENTS.md`; if that file exists and isn't in your context, read it before you start.
 
 ## Finding your way
 
