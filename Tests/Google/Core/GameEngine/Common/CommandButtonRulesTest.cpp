@@ -154,3 +154,16 @@ TEST(CommandButtonRules, PassivePowerRespectsPausedModuleAndRank)
 	EXPECT_FALSE(CommandButtonRules::isPassivePowerAvailable(false, false, 2, 1));
 	EXPECT_TRUE(CommandButtonRules::isPassivePowerAvailable(false, false, 1, 1));
 }
+
+TEST(CommandButtonRules, AButtonWithoutAnImageIsAnEmptyRingThatNamesItsCommandOnHover)
+{
+	const auto resting = CommandButtonRules::retailIconArt(false, true, false);
+	EXPECT_FALSE(resting.disc);
+	EXPECT_FALSE(resting.commandName);
+	const auto hovered = CommandButtonRules::retailIconArt(false, true, true);
+	EXPECT_FALSE(hovered.disc);
+	EXPECT_TRUE(hovered.commandName);
+	EXPECT_TRUE(CommandButtonRules::retailIconArt(false, false, false).disc);
+	EXPECT_TRUE(CommandButtonRules::retailIconArt(true, true, true).disc);
+	EXPECT_FALSE(CommandButtonRules::retailIconArt(true, true, true).commandName);
+}

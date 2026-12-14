@@ -143,6 +143,17 @@ struct VisibleRange
 
 inline constexpr int RETAIL_PALANTIR_SLOTS = 6;
 
+struct RetailIconArt
+{
+	bool disc;
+	bool commandName;
+};
+
+inline constexpr RetailIconArt retailIconArt(bool hasImage, bool radial, bool hovered)
+{
+	return { hasImage || !radial, !hasImage && hovered };
+}
+
 inline bool inSideColumn(int entry, const VisibleRange& range, int initialVisible)
 {
 	if (range.active())

@@ -74,6 +74,7 @@
 namespace
 {
 constexpr Int RetailRingSlots = CommandButtonRules::RETAIL_PALANTIR_SLOTS;
+constexpr Real RetailCommandNameSize = 12.0f;
 constexpr Int RetailTraySlots = 3;
 constexpr Int RetailTrayAnchors = 4;
 constexpr Real PalantirDesignWidth = 470.0f;
@@ -664,6 +665,29 @@ Bool isRetailPurchase(GUICommandType type)
 	}
 }
 
+void drawRetailCommandName(const AsciiString &name, Int x, Int y, Int width, Int height, Color color)
+{
+	static DisplayString *text = nullptr;
+	static Int size = 0;
+	const Int wanted = MAX(8, static_cast<Int>(TheDisplay->getHeight() * RetailCommandNameSize / 768.0f + 0.5f));
+	GameFont *font = TheFontLibrary->getFontPixels("Times New Roman", wanted, FALSE);
+	if (!font)
+		return;
+	if (!text)
+		text = TheDisplayStringManager->newDisplayString();
+	if (size != wanted)
+	{
+		text->setFont(font);
+		size = wanted;
+	}
+	UnicodeString label;
+	label.translate(name);
+	text->setText(label);
+	Int textWidth, textHeight;
+	text->getSize(&textWidth, &textHeight);
+	text->draw(x + (width - textWidth) / 2, y + (height - textHeight) / 2, color, GameMakeColor(0, 0, 0, 255), 1, 1);
+}
+
 void drawRetailButtonContent(GameWindow *window, WinInstanceData *instance, Int x, Int y, Int width, Int height,
 	Real opacity, Bool radial, Bool side, Bool drawGlass, Bool drawSparkles)
 {
@@ -694,10 +718,13 @@ void drawRetailButtonContent(GameWindow *window, WinInstanceData *instance, Int 
 	const Int border = radial ? MAX(1, width * 3 / 54) : 0;
 	const Int radius = MIN(width, height) / 2 - border;
 	const Int inset = border + (pressed ? MAX(1, width / 18) : 0);
-	drawFilledCircle(x + border, y + border, width - 2 * border, height - 2 * border,
-		scaleColorAlpha(GameMakeColor(6, 6, 6, 255), clampedOpacity));
-
 	const Image *image = TheControlBar->getRetailButtonImage(window);
+	const CommandButtonRules::RetailIconArt art = CommandButtonRules::retailIconArt(image != nullptr, radial,
+		BitIsSet(instance->getState(), WIN_STATE_HILITED));
+	if (art.disc)
+		drawFilledCircle(x + border, y + border, width - 2 * border, height - 2 * border,
+			scaleColorAlpha(GameMakeColor(6, 6, 6, 255), clampedOpacity));
+
 	TheDisplay->setCircularClip(cx, cy, radius);
 	if (TheDisplay->hasImageTexture(image))
 	{
@@ -739,6 +766,8 @@ void drawRetailButtonContent(GameWindow *window, WinInstanceData *instance, Int 
 	{
 		drawRetailCommandGlass(availability, highlight, whole, x, y, clampedOpacity);
 	}
+	if (art.commandName && command)
+		drawRetailCommandName(command->getName(), x, y, width, height, scaleColorAlpha(GameMakeColor(255, 255, 255, 255), clampedOpacity));
 	if (drawSparkles && !queued && TheControlBar->isRetailAutoAbilityOn(window))
 		drawAutoAbilitySparkles(x, y, width, height);
 
