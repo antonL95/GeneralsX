@@ -359,3 +359,23 @@ TEST(RetailHudMotionCommandRing, SwitchTrayClosesPreviousAndUpdatesCount)
 	EXPECT_EQ(player.frameOf("CommandButtons/subMenu2"), 18);
 	EXPECT_EQ(player.frameOf("CommandButtons/subMenu2/trays"), 19);
 }
+
+TEST(RetailHudMotionCommandRing, RequestsMadeBeforeTheFirstStepLandWhenPlaced)
+{
+	loadUiMotionIni();
+	SyntheticCommandRing synth;
+	AptPlayer player = synth.makePlayer();
+	RetailCommandRingMotion motion;
+	motion.attach(player);
+
+	motion.setOpen(player, true);
+	motion.setButtonPassive(player, 0, true);
+	motion.openTray(player, 0, 2);
+	for (int i = 0; i < 60; ++i)
+		player.advance(33);
+
+	EXPECT_EQ(player.requestedLabel("CommandButtons/glass0"), "_passive");
+	EXPECT_EQ(player.frameOf("CommandButtons/glass0"), 19);
+	EXPECT_EQ(player.frameOf("CommandButtons/subMenu0/trays"), 9);
+	EXPECT_EQ(player.frameOf("CommandButtons/subMenu0/trays/1"), 15);
+}

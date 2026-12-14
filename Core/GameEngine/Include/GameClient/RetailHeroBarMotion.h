@@ -55,25 +55,17 @@ private:
 		bool attacked = false;
 		bool attackedActive = false;
 		bool levelUpPending = false;
-		std::string heroLabel;
-		std::string selectedLabel;
-		std::string flashLabel;
 	};
 
 	static bool validSlot(Int slot);
 	static std::string factionLabelFor(std::string_view side);
 	static std::string_view slotStateLabel(RetailHeroSlotState state);
 	static std::string_view resolveSlotLabel(std::string_view path, RetailHeroSlotState state);
-	void playIfChanged(AptPlayer &player, std::string_view path, std::string_view label, std::string &cache);
 	void syncSelectAll(AptPlayer &player);
 	void syncSlotChildren(AptPlayer &player, Int slot);
 
 	bool m_visible = false;
-	std::string m_rootLabel;
 	std::string m_factionLabel = "_Men";
-	std::string m_appliedFactionLabel;
 	RetailHeroSlotState m_selectAllState = RetailHeroSlotState::Unused;
-	std::string m_selectAllLabel;
-	std::string m_selectAllImageLabel;
 	std::array<SlotState, Slots> m_slots;
 };

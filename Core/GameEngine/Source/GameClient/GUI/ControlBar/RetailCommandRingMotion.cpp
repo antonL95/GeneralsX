@@ -76,33 +76,14 @@ void RetailCommandRingMotion::reset()
 	m_openTrayCount = 0;
 	for (ButtonState &btn : m_buttons)
 		btn = ButtonState{};
-	for (std::string &label : m_subMenuLabel)
-		label.clear();
-	for (auto &row : m_trayFlashLabel)
-		for (std::string &label : row)
-			label.clear();
-	m_backgroundLabel.clear();
-	m_buttonsLabel.clear();
-	m_commandUiLabel.clear();
-	m_rankUiLabel.clear();
-	m_rankProgressLabel.clear();
-	m_costModifierLabel.clear();
 }
 
-void RetailCommandRingMotion::playIfChanged(AptPlayer &player, std::string_view path, std::string_view label, std::string &cache)
-{
-	if (label.empty() || cache == label)
-		return;
-	cache = std::string(label);
-	player.play(path, label);
-}
-
-void RetailCommandRingMotion::triggerEvent(AptPlayer &player, std::string_view path, UiMotionEvent event, std::string &cache)
+void RetailCommandRingMotion::triggerEvent(AptPlayer &player, std::string_view path, UiMotionEvent event)
 {
 	const UiMotionTrigger *trigger = UiMotion::find(ScreenName, elementKey(path), event);
 	if (!trigger)
 		return;
-	playIfChanged(player, path, trigger->label, cache);
+	player.playState(path, trigger->label);
 }
 
 void RetailCommandRingMotion::hideIdleChildren(AptPlayer &player)
@@ -112,27 +93,17 @@ void RetailCommandRingMotion::hideIdleChildren(AptPlayer &player)
 		if (anchor == m_openTrayAnchor)
 			continue;
 		const std::string path = subMenuPath(anchor);
-		m_subMenuLabel[static_cast<size_t>(anchor)] = "_hide";
 		player.gotoAndStop(path, "_hide");
 	}
 	for (Int slot = 0; slot < RingSlots; ++slot)
 	{
 		ButtonState &btn = m_buttons[static_cast<size_t>(slot)];
-		if (!btn.autoAbility && btn.autoLabel.empty())
-		{
-			btn.autoLabel = "_hide";
+		if (!btn.autoAbility && player.requestedLabel(autoPath(slot)).empty())
 			player.gotoAndStop(autoPath(slot), "_hide");
-		}
-		if (!btn.flash && btn.flashLabel.empty())
-		{
-			btn.flashLabel = "_hide";
+		if (!btn.flash && player.requestedLabel(flashPath(slot)).empty())
 			player.gotoAndStop(flashPath(slot), "_hide");
-		}
-		if (btn.glassLabel.empty())
-		{
-			btn.glassLabel = btn.passive ? "_passive" : "_active";
-			player.gotoAndStop(glassPath(slot), btn.glassLabel);
-		}
+		if (player.requestedLabel(glassPath(slot)).empty())
+			player.gotoAndStop(glassPath(slot), btn.passive ? "_passive" : "_active");
 	}
 }
 
@@ -140,9 +111,9 @@ void RetailCommandRingMotion::setOpen(AptPlayer &player, bool open)
 {
 	m_open = open;
 	const UiMotionEvent event = open ? UiMotionEvent::Show : UiMotionEvent::Hide;
-	triggerEvent(player, "CommandBackground", event, m_backgroundLabel);
-	triggerEvent(player, "CommandButtons", event, m_buttonsLabel);
-	triggerEvent(player, "CommandUI", event, m_commandUiLabel);
+	triggerEvent(player, "CommandBackground", event);
+	triggerEvent(player, "CommandButtons", event);
+	triggerEvent(player, "CommandUI", event);
 	if (open && !m_initialized)
 	{
 		m_initialized = true;
@@ -211,7 +182,7 @@ void RetailCommandRingMotion::setButtonPassive(AptPlayer &player, Int slot, bool
 		return;
 	ButtonState &btn = m_buttons[static_cast<size_t>(slot)];
 	btn.passive = passive;
-	playIfChanged(player, glassPath(slot), passive ? "_passive" : "_active", btn.glassLabel);
+	player.playState(glassPath(slot), passive ? "_passive" : "_active");
 }
 
 void RetailCommandRingMotion::setAutoAbility(AptPlayer &player, Int slot, bool active)
@@ -220,7 +191,7 @@ void RetailCommandRingMotion::setAutoAbility(AptPlayer &player, Int slot, bool a
 		return;
 	ButtonState &btn = m_buttons[static_cast<size_t>(slot)];
 	btn.autoAbility = active;
-	triggerEvent(player, autoPath(slot), active ? UiMotionEvent::Show : UiMotionEvent::Hide, btn.autoLabel);
+	triggerEvent(player, autoPath(slot), active ? UiMotionEvent::Show : UiMotionEvent::Hide);
 }
 
 void RetailCommandRingMotion::setFlash(AptPlayer &player, Int slot, bool active)
@@ -229,7 +200,7 @@ void RetailCommandRingMotion::setFlash(AptPlayer &player, Int slot, bool active)
 		return;
 	ButtonState &btn = m_buttons[static_cast<size_t>(slot)];
 	btn.flash = active;
-	triggerEvent(player, flashPath(slot), active ? UiMotionEvent::Show : UiMotionEvent::Hide, btn.flashLabel);
+	triggerEvent(player, flashPath(slot), active ? UiMotionEvent::Show : UiMotionEvent::Hide);
 }
 
 void RetailCommandRingMotion::triggerToggleFlash(AptPlayer &player, Int anchor)
@@ -256,10 +227,7 @@ void RetailCommandRingMotion::openTray(AptPlayer &player, Int anchor, Int count)
 	const std::string menu = subMenuPath(anchor);
 	const UiMotionTrigger *showTrigger = UiMotion::find(ScreenName, elementKey(menu), UiMotionEvent::Show);
 	if (showTrigger)
-	{
-		m_subMenuLabel[static_cast<size_t>(anchor)] = showTrigger->label;
 		player.play(menu, showTrigger->label);
-	}
 	player.play(menu + "/trays", "_" + std::to_string(clamped));
 	for (Int i = 0; i < clamped; ++i)
 	{
@@ -267,7 +235,6 @@ void RetailCommandRingMotion::openTray(AptPlayer &player, Int anchor, Int count)
 		const UiMotionTrigger *openTrigger = UiMotion::find(ScreenName, elementKey(slot), UiMotionEvent::Open);
 		if (openTrigger)
 			player.play(slot, openTrigger->label);
-		m_trayFlashLabel[static_cast<size_t>(anchor)][static_cast<size_t>(i)] = "_hide";
 		player.gotoAndStop(slot + "/flashEffect", "_hide");
 	}
 }
@@ -289,9 +256,9 @@ void RetailCommandRingMotion::closeTray(AptPlayer &player, bool immediate)
 	}
 	const std::string menu = subMenuPath(anchor);
 	if (immediate)
-		playIfChanged(player, menu, "_hide", m_subMenuLabel[static_cast<size_t>(anchor)]);
+		player.playState(menu, "_hide");
 	else
-		triggerEvent(player, menu, UiMotionEvent::Hide, m_subMenuLabel[static_cast<size_t>(anchor)]);
+		triggerEvent(player, menu, UiMotionEvent::Hide);
 }
 
 void RetailCommandRingMotion::setTrayButtonFlash(AptPlayer &player, Int anchor, Int choice, bool active)
@@ -299,19 +266,18 @@ void RetailCommandRingMotion::setTrayButtonFlash(AptPlayer &player, Int anchor, 
 	if (!validAnchor(anchor) || !validTrayChoice(choice))
 		return;
 	const std::string path = traySlotPath(anchor, choice) + "/flashEffect";
-	triggerEvent(player, path, active ? UiMotionEvent::Show : UiMotionEvent::Hide,
-		m_trayFlashLabel[static_cast<size_t>(anchor)][static_cast<size_t>(choice)]);
+	triggerEvent(player, path, active ? UiMotionEvent::Show : UiMotionEvent::Hide);
 }
 
 void RetailCommandRingMotion::setRankVisible(AptPlayer &player, bool visible, bool showProgress)
 {
-	triggerEvent(player, "CommandUI/RankUI", visible ? UiMotionEvent::Show : UiMotionEvent::Hide, m_rankUiLabel);
-	triggerEvent(player, "CommandUI/RankUI/Progress", (visible && showProgress) ? UiMotionEvent::Show : UiMotionEvent::Hide, m_rankProgressLabel);
+	triggerEvent(player, "CommandUI/RankUI", visible ? UiMotionEvent::Show : UiMotionEvent::Hide);
+	triggerEvent(player, "CommandUI/RankUI/Progress", (visible && showProgress) ? UiMotionEvent::Show : UiMotionEvent::Hide);
 }
 
 void RetailCommandRingMotion::setCostModifierVisible(AptPlayer &player, bool visible)
 {
-	triggerEvent(player, "CommandUI/CostModifierUpgradeUI", visible ? UiMotionEvent::Show : UiMotionEvent::Hide, m_costModifierLabel);
+	triggerEvent(player, "CommandUI/CostModifierUpgradeUI", visible ? UiMotionEvent::Show : UiMotionEvent::Hide);
 }
 
 bool RetailCommandRingMotion::buttonVisible(Int slot) const

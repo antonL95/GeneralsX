@@ -55,16 +55,12 @@ private:
 		bool passive = false;
 		bool autoAbility = false;
 		bool flash = false;
-		std::string glassLabel;
-		std::string autoLabel;
-		std::string flashLabel;
 	};
 
 	static bool validSlot(Int slot);
 	static bool validAnchor(Int anchor);
 	static bool validTrayChoice(Int choice);
-	void playIfChanged(AptPlayer &player, std::string_view path, std::string_view label, std::string &cache);
-	void triggerEvent(AptPlayer &player, std::string_view path, UiMotionEvent event, std::string &cache);
+	void triggerEvent(AptPlayer &player, std::string_view path, UiMotionEvent event);
 	void hideIdleChildren(AptPlayer &player);
 
 	bool m_open = false;
@@ -72,12 +68,4 @@ private:
 	Int m_openTrayAnchor = -1;
 	Int m_openTrayCount = 0;
 	std::array<ButtonState, RingSlots> m_buttons;
-	std::array<std::string, TrayAnchors> m_subMenuLabel;
-	std::array<std::array<std::string, TraySlots>, TrayAnchors> m_trayFlashLabel;
-	std::string m_backgroundLabel;
-	std::string m_buttonsLabel;
-	std::string m_commandUiLabel;
-	std::string m_rankUiLabel;
-	std::string m_rankProgressLabel;
-	std::string m_costModifierLabel;
 };

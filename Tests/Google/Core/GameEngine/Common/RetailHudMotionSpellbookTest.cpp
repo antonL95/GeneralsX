@@ -500,3 +500,45 @@ TEST(RetailHudMotionSpellbook, SpellStoreOpenHoverPurchaseUnaffordableAndClose)
 	EXPECT_FALSE(motion.isOpen());
 	EXPECT_FALSE(motion.isClosing());
 }
+
+TEST(RetailHudMotionSpellbook, SpellColumnStatesSetInOneTickBeforePlacementAllLand)
+{
+	loadUiMotionIni();
+	SyntheticSpellbookColumn synth;
+	AptPlayer player = synth.makePlayer();
+	RetailSpellbookColumnMotion motion;
+	motion.attach(player);
+
+	motion.setVisibleCount(player, 4);
+	motion.setSpellState(player, 0, RetailSpellColumnSlotState::Up);
+	motion.setSpellState(player, 1, RetailSpellColumnSlotState::Disabled);
+	motion.setSpellState(player, 2, RetailSpellColumnSlotState::Static);
+	motion.setSpellState(player, 3, RetailSpellColumnSlotState::NotReady);
+	for (int i = 0; i < 40; ++i)
+		player.advance(33);
+
+	EXPECT_EQ(player.frameOf("Spell1"), 52);
+	EXPECT_EQ(player.frameOf("Spell2"), 14);
+	EXPECT_EQ(player.frameOf("Spell3"), 30);
+	EXPECT_EQ(player.frameOf("Spell4"), 37);
+}
+
+TEST(RetailHudMotionSpellbook, SideColumnGlassSetBeforeTheFirstStepLands)
+{
+	loadUiMotionIni();
+	SyntheticSideColumn synth;
+	AptPlayer player = synth.makePlayer();
+	RetailSideColumnMotion motion;
+
+	motion.setOpen(player, true);
+	motion.setButtonState(player, 1, true, true);
+	for (int i = 0; i < 40; ++i)
+	{
+		player.advance(33);
+		motion.syncFrames(player);
+	}
+
+	EXPECT_EQ(player.frameOf(""), 30);
+	EXPECT_EQ(player.frameOf("ButtonSet/Button1"), 20);
+	EXPECT_EQ(player.frameOf("ButtonSet/Button1/ButtonGlass"), 19);
+}

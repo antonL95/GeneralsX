@@ -27,18 +27,12 @@ private:
 	{
 		bool visible = false;
 		bool passive = false;
-		std::string visLabel;
-		std::string frameLabel;
-		std::string glassLabel;
-		std::string flashLabel;
 	};
 
 	static bool validSlot(Int slot);
-	void playIfChanged(AptPlayer &player, std::string_view path, std::string_view label, std::string &cache);
-	void triggerEvent(AptPlayer &player, std::string_view path, UiMotionEvent event, std::string &cache);
+	void triggerEvent(AptPlayer &player, std::string_view path, UiMotionEvent event);
 
 	bool m_open = false;
-	std::string m_rootLabel;
 	std::array<SlotState, Slots> m_slots;
 };
 
@@ -73,17 +67,12 @@ private:
 	struct SlotState
 	{
 		RetailSpellColumnSlotState state = RetailSpellColumnSlotState::Unused;
-		std::string spellLabel;
-		std::string frameLabel;
-		std::string flashLabel;
 	};
 
 	static bool validSlot(Int slot);
 	static std::string_view stateLabel(RetailSpellColumnSlotState state);
-	void playIfChanged(AptPlayer &player, std::string_view path, std::string_view label, std::string &cache);
 
 	Int m_visibleCount = 0;
-	std::string m_rootLabel;
 	std::array<SlotState, Slots> m_slots;
 };
 
@@ -138,7 +127,6 @@ private:
 		RetailSpellStoreSlotState state = RetailSpellStoreSlotState::Unused;
 		bool hovered = false;
 		bool revealed = false;
-		std::string label;
 	};
 
 	struct ActionState
@@ -146,7 +134,6 @@ private:
 		bool enabled = false;
 		bool hovered = false;
 		bool pressed = false;
-		std::string label;
 	};
 
 	static bool validSlot(Int slot);
@@ -154,14 +141,9 @@ private:
 	static Int parseSpellIndex(std::string_view path);
 	void applySlotState(AptPlayer &player, Int slot);
 	void applyActionState(AptPlayer &player, RetailSpellStoreAction action);
-	void playIfChanged(AptPlayer &player, std::string_view path, std::string_view label, std::string &cache);
 
 	bool m_open = false;
 	bool m_closing = false;
-	std::string m_rootLabel;
-	std::string m_titleLabel;
-	std::string m_storeLabel;
-	std::string m_helpLabel;
 	std::array<SlotState, Slots> m_slots;
 	std::array<ActionState, 2> m_actions;
 };

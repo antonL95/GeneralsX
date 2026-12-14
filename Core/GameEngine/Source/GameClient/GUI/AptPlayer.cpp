@@ -98,6 +98,7 @@ struct AptPlayer::Node
 	bool playing = true;
 	Int pending = -1;
 	std::string path;
+	std::string requested;
 	std::map<Int, std::unique_ptr<Obj>> display;
 };
 
@@ -252,6 +253,7 @@ void AptPlayer::runActions(Node &node, Int index)
 					continue;
 				target->pending = frame;
 			}
+			dropPendingBelow(target->path);
 			target->playing = action.kind == AptAction::Kind::GotoPlay;
 		}
 	}
@@ -336,28 +338,91 @@ void AptPlayer::placeAtRest(std::string_view instancePath)
 
 void AptPlayer::play(std::string_view instancePath, std::string_view label)
 {
-	std::vector<Obj *> chain;
-	if (!resolveChain(instancePath, false, chain))
-		return;
-	Node *node = chain.empty() ? m_root.get() : chain.back()->node.get();
-	const auto frame = node->timeline->labelFrame(label);
-	if (!frame)
-		return;
-	node->pending = *frame;
-	node->playing = true;
+	request(instancePath, label, true);
 }
 
 void AptPlayer::gotoAndStop(std::string_view instancePath, std::string_view label)
 {
-	std::vector<Obj *> chain;
-	if (!resolveChain(instancePath, false, chain))
+	request(instancePath, label, false);
+}
+
+void AptPlayer::playState(std::string_view instancePath, std::string_view label)
+{
+	if (label.empty() || requestedLabel(instancePath) == label)
 		return;
-	Node *node = chain.empty() ? m_root.get() : chain.back()->node.get();
+	request(instancePath, label, true);
+}
+
+std::string_view AptPlayer::requestedLabel(std::string_view instancePath) const
+{
+	const auto found = m_pending.find(instancePath);
+	if (found != m_pending.end())
+		return found->second.label;
+	const Node *node = placedNode(instancePath);
+	return node ? std::string_view(node->requested) : std::string_view();
+}
+
+AptPlayer::Node *AptPlayer::placedNode(std::string_view instancePath) const
+{
+	Node *current = m_root.get();
+	for (std::string_view part : splitPath(instancePath, '/'))
+	{
+		const Obj *found = childNamed(*current, part);
+		if (!found)
+			return nullptr;
+		current = found->node.get();
+	}
+	return current;
+}
+
+void AptPlayer::request(std::string_view instancePath, std::string_view label, bool playing)
+{
+	dropPendingBelow(instancePath);
+	Node *node = placedNode(instancePath);
+	if (!node)
+	{
+		m_pending.insert_or_assign(std::string(instancePath), Pending{std::string(label), playing});
+		return;
+	}
+	if (const auto found = m_pending.find(instancePath); found != m_pending.end())
+		m_pending.erase(found);
 	const auto frame = node->timeline->labelFrame(label);
 	if (!frame)
 		return;
+	node->requested = label;
 	node->pending = *frame;
-	node->playing = false;
+	node->playing = playing;
+}
+
+void AptPlayer::applyPending()
+{
+	std::vector<std::string> paths;
+	for (const auto &entry : m_pending)
+		paths.push_back(entry.first);
+	for (const std::string &path : paths)
+	{
+		const auto found = m_pending.find(path);
+		Node *node = found == m_pending.end() ? nullptr : placedNode(path);
+		if (!node)
+			continue;
+		const Pending pending = found->second;
+		m_pending.erase(found);
+		const auto frame = node->timeline->labelFrame(pending.label);
+		if (!frame)
+			continue;
+		node->requested = pending.label;
+		node->playing = pending.playing;
+		node->pending = -1;
+		enter(*node, *frame);
+	}
+}
+
+void AptPlayer::dropPendingBelow(std::string_view instancePath)
+{
+	const std::string prefix = instancePath.empty() ? std::string() : std::string(instancePath) + "/";
+	std::erase_if(m_pending, [&](const auto &entry) {
+		return entry.first != instancePath && entry.first.starts_with(prefix);
+	});
 }
 
 void AptPlayer::gotoFrameAndStop(std::string_view instancePath, Int frame)
@@ -372,6 +437,8 @@ void AptPlayer::gotoFrameAndStop(std::string_view instancePath, Int frame)
 	const Int clamped = std::clamp(frame, 0, count - 1);
 	if (node->current == clamped && !node->playing && node->pending < 0)
 		return;
+	dropPendingBelow(instancePath);
+	node->requested.clear();
 	node->pending = clamped;
 	node->playing = false;
 }
@@ -385,6 +452,8 @@ void AptPlayer::gotoFrameAndPlay(std::string_view instancePath, Int frame)
 	const Int count = node->timeline->frameCount();
 	if (count <= 0)
 		return;
+	dropPendingBelow(instancePath);
+	node->requested.clear();
 	node->pending = std::clamp(frame, 0, count - 1);
 	node->playing = true;
 }
@@ -412,6 +481,8 @@ void AptPlayer::setProgress(std::string_view instancePath, Real fraction)
 	const Int target = static_cast<Int>(std::round(clamped * static_cast<Real>(count - 1)));
 	if (node->current == target && !node->playing && node->pending < 0)
 		return;
+	dropPendingBelow(instancePath);
+	node->requested.clear();
 	node->pending = target;
 	node->playing = false;
 }
@@ -426,6 +497,7 @@ void AptPlayer::advance(UnsignedInt elapsedMs)
 		m_accumulated -= frameMs;
 		++ticks;
 		tick(*m_root);
+		applyPending();
 		stepRamps();
 		flushScripted();
 	}

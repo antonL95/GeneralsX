@@ -210,3 +210,99 @@ TEST(AptPlayer, UnnamedSpritesAreAddressedByTheirDepthName)
 	player.step();
 	EXPECT_EQ(player.frameOf("@4"), 1);
 }
+
+namespace
+{
+	struct LatePlacement
+	{
+		AptTimeline kid;
+		AptTimeline holder;
+		AptTimeline root;
+
+		LatePlacement()
+		{
+			FrameBuilder k(12);
+			k.label("_active", 0).label("_passive", 4).label("_third", 8);
+			k.act(3, action(AptAction::Kind::Stop)).act(7, action(AptAction::Kind::Stop)).act(11, action(AptAction::Kind::Stop));
+			kid = k.build();
+			FrameBuilder h(8);
+			h.label("_hide", 0).label("_show", 1);
+			h.put(5, place(1, 3, "kid", 0, false));
+			h.act(0, action(AptAction::Kind::Stop)).act(7, action(AptAction::Kind::Stop));
+			holder = h.build();
+			FrameBuilder r(1);
+			r.put(0, place(1, 2, "holder", 0, false));
+			r.act(0, action(AptAction::Kind::Stop));
+			root = r.build();
+		}
+
+		AptPlayer::Resolve table() const { return resolver({{2, &holder}, {3, &kid}}); }
+	};
+
+	void steps(AptPlayer &player, int count)
+	{
+		for (int i = 0; i < count; ++i)
+			player.advance(33);
+	}
+}
+
+TEST(AptPlayer, ARequestOnAnUnplacedSpriteLandsWhenTheMoviePlacesIt)
+{
+	const LatePlacement movie;
+	AptPlayer player(movie.root, movie.table());
+	player.play("holder", "_show");
+	player.play("holder/kid", "_passive");
+	steps(player, 20);
+	EXPECT_EQ(player.frameOf("holder/kid"), 7);
+
+	AptPlayer stopped(movie.root, movie.table());
+	stopped.play("holder", "_show");
+	stopped.gotoAndStop("holder/kid", "_third");
+	steps(stopped, 20);
+	EXPECT_EQ(stopped.frameOf("holder/kid"), 8);
+}
+
+TEST(AptPlayer, TheNewestRequestOnAnUnplacedSpriteWins)
+{
+	const LatePlacement movie;
+	AptPlayer player(movie.root, movie.table());
+	player.play("holder", "_show");
+	player.play("holder/kid", "_passive");
+	player.play("holder/kid", "_third");
+	steps(player, 20);
+	EXPECT_EQ(player.frameOf("holder/kid"), 11);
+}
+
+TEST(AptPlayer, AJumpOnAnAncestorDropsThePendingRequest)
+{
+	const LatePlacement movie;
+	AptPlayer player(movie.root, movie.table());
+	player.play("holder/kid", "_passive");
+	player.play("holder", "_show");
+	steps(player, 20);
+	EXPECT_EQ(player.frameOf("holder/kid"), 3);
+}
+
+TEST(AptPlayer, AStateRequestDoesNotRestartAndReplaysOnANewSprite)
+{
+	const LatePlacement movie;
+	AptPlayer player(movie.root, movie.table());
+	player.playState("holder", "_show");
+	player.playState("holder/kid", "_passive");
+	EXPECT_EQ(player.requestedLabel("holder/kid"), "_passive");
+	steps(player, 20);
+	ASSERT_EQ(player.frameOf("holder/kid"), 7);
+	player.playState("holder/kid", "_passive");
+	steps(player, 1);
+	EXPECT_EQ(player.frameOf("holder/kid"), 7);
+	EXPECT_FALSE(player.isPlaying("holder/kid"));
+
+	player.play("holder", "_hide");
+	steps(player, 2);
+	ASSERT_EQ(player.frameOf("holder/kid"), -1);
+	EXPECT_EQ(player.requestedLabel("holder/kid"), "");
+	player.playState("holder", "_show");
+	player.playState("holder/kid", "_passive");
+	steps(player, 20);
+	EXPECT_EQ(player.frameOf("holder/kid"), 7);
+}

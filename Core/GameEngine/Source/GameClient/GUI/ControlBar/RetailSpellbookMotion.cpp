@@ -62,40 +62,31 @@ bool RetailSideColumnMotion::validSlot(Int slot)
 void RetailSideColumnMotion::reset()
 {
 	m_open = false;
-	m_rootLabel.clear();
 	for (SlotState &slot : m_slots)
 		slot = SlotState{};
 }
 
-void RetailSideColumnMotion::playIfChanged(AptPlayer &player, std::string_view path, std::string_view label, std::string &cache)
-{
-	if (label.empty() || cache == label)
-		return;
-	cache = std::string(label);
-	player.play(path, label);
-}
-
-void RetailSideColumnMotion::triggerEvent(AptPlayer &player, std::string_view path, UiMotionEvent event, std::string &cache)
+void RetailSideColumnMotion::triggerEvent(AptPlayer &player, std::string_view path, UiMotionEvent event)
 {
 	const UiMotionTrigger *trigger = UiMotion::find(SideScreen, elementKey(SideScreen, path), event);
 	if (!trigger)
 		return;
-	playIfChanged(player, path, trigger->label, cache);
+	player.playState(path, trigger->label);
 }
 
 void RetailSideColumnMotion::setOpen(AptPlayer &player, bool open)
 {
-	if (m_open == open && !m_rootLabel.empty())
+	if (m_open == open && !player.requestedLabel("").empty())
 		return;
 	m_open = open;
 	if (open)
 	{
 		const UiMotionTrigger *trigger = UiMotion::find(SideScreen, elementKey(SideScreen, "."), UiMotionEvent::Show);
-		playIfChanged(player, "", trigger ? std::string_view(trigger->label) : std::string_view("_fadeIn"), m_rootLabel);
+		player.playState("", trigger ? std::string_view(trigger->label) : std::string_view("_fadeIn"));
 	}
 	else
 	{
-		playIfChanged(player, "", "_fadeOut", m_rootLabel);
+		player.playState("", "_fadeOut");
 	}
 }
 
@@ -107,17 +98,12 @@ void RetailSideColumnMotion::setButtonState(AptPlayer &player, Int slot, bool vi
 	state.visible = visible;
 	state.passive = passive;
 	const std::string path = sideButtonPath(slot);
-	triggerEvent(player, path, visible ? UiMotionEvent::Show : UiMotionEvent::Hide, state.visLabel);
+	triggerEvent(player, path, visible ? UiMotionEvent::Show : UiMotionEvent::Hide);
 	if (visible)
 	{
 		const std::string glass = path + "/ButtonGlass";
 		if (player.frameOf(glass) >= 0)
-			playIfChanged(player, glass, passive ? "_passive" : "_active", state.glassLabel);
-	}
-	else
-	{
-		state.frameLabel.clear();
-		state.glassLabel.clear();
+			player.playState(glass, passive ? "_passive" : "_active");
 	}
 }
 
@@ -125,8 +111,7 @@ void RetailSideColumnMotion::setButtonFlash(AptPlayer &player, Int slot, bool ac
 {
 	if (!validSlot(slot))
 		return;
-	SlotState &state = m_slots[static_cast<size_t>(slot)];
-	triggerEvent(player, sideFlashPath(slot), active ? UiMotionEvent::Show : UiMotionEvent::Hide, state.flashLabel);
+	triggerEvent(player, sideFlashPath(slot), active ? UiMotionEvent::Show : UiMotionEvent::Hide);
 }
 
 void RetailSideColumnMotion::syncFrames(AptPlayer &player)
@@ -138,7 +123,7 @@ void RetailSideColumnMotion::syncFrames(AptPlayer &player)
 			continue;
 		const std::string glass = sideButtonPath(i) + "/ButtonGlass";
 		if (player.frameOf(glass) >= 0)
-			playIfChanged(player, glass, state.passive ? "_passive" : "_active", state.glassLabel);
+			player.playState(glass, state.passive ? "_passive" : "_active");
 		const std::string frame = sideButtonPath(i) + "/Frame";
 		if (player.frameOf(frame) < 0)
 			continue;
@@ -151,7 +136,7 @@ void RetailSideColumnMotion::syncFrames(AptPlayer &player)
 			frameLabel = "_top";
 		else if (!hasBelow)
 			frameLabel = "_bottom";
-		playIfChanged(player, frame, frameLabel, state.frameLabel);
+		player.playState(frame, frameLabel);
 	}
 }
 
@@ -192,17 +177,8 @@ void RetailSpellbookColumnMotion::attach(AptPlayer &player)
 void RetailSpellbookColumnMotion::reset()
 {
 	m_visibleCount = 0;
-	m_rootLabel.clear();
 	for (SlotState &slot : m_slots)
 		slot = SlotState{};
-}
-
-void RetailSpellbookColumnMotion::playIfChanged(AptPlayer &player, std::string_view path, std::string_view label, std::string &cache)
-{
-	if (label.empty() || cache == label)
-		return;
-	cache = std::string(label);
-	player.play(path, label);
 }
 
 void RetailSpellbookColumnMotion::setVisibleCount(AptPlayer &player, Int count)
@@ -211,15 +187,14 @@ void RetailSpellbookColumnMotion::setVisibleCount(AptPlayer &player, Int count)
 	m_visibleCount = clamped;
 	const UiMotionEvent rootEvent = clamped > 0 ? UiMotionEvent::Show : UiMotionEvent::Hide;
 	const UiMotionTrigger *rootTrigger = UiMotion::find(SpellbookScreen, elementKey(SpellbookScreen, "."), rootEvent);
-	playIfChanged(player, "", rootTrigger ? std::string_view(rootTrigger->label) : (clamped > 0 ? "_show" : "_hide"), m_rootLabel);
+	player.playState("", rootTrigger ? std::string_view(rootTrigger->label) : (clamped > 0 ? "_show" : "_hide"));
 	for (Int i = 0; i < Slots; ++i)
 	{
-		SlotState &slot = m_slots[static_cast<size_t>(i)];
 		const bool visible = i < clamped;
 		const std::string frame = spellFramePath(i);
 		const UiMotionTrigger *frameTrigger = UiMotion::find(SpellbookScreen, elementKey(SpellbookScreen, frame),
 			visible ? UiMotionEvent::Show : UiMotionEvent::Hide);
-		playIfChanged(player, frame, frameTrigger ? std::string_view(frameTrigger->label) : (visible ? "_show" : "_hide"), slot.frameLabel);
+		player.playState(frame, frameTrigger ? std::string_view(frameTrigger->label) : (visible ? "_show" : "_hide"));
 		if (!visible)
 			setSpellState(player, i, RetailSpellColumnSlotState::Unused);
 	}
@@ -231,18 +206,17 @@ void RetailSpellbookColumnMotion::setSpellState(AptPlayer &player, Int slot, Ret
 		return;
 	SlotState &entry = m_slots[static_cast<size_t>(slot)];
 	entry.state = state;
-	playIfChanged(player, spellPath(slot), stateLabel(state), entry.spellLabel);
+	player.playState(spellPath(slot), stateLabel(state));
 }
 
 void RetailSpellbookColumnMotion::setSpellFlash(AptPlayer &player, Int slot, bool active)
 {
 	if (!validSlot(slot))
 		return;
-	SlotState &entry = m_slots[static_cast<size_t>(slot)];
 	const std::string path = spellPath(slot) + "/FlashEffect";
 	const UiMotionTrigger *trigger = UiMotion::find(SpellbookScreen, elementKey(SpellbookScreen, path),
 		active ? UiMotionEvent::Show : UiMotionEvent::Hide);
-	playIfChanged(player, path, trigger ? std::string_view(trigger->label) : (active ? "_show" : "_hide"), entry.flashLabel);
+	player.playState(path, trigger ? std::string_view(trigger->label) : (active ? "_show" : "_hide"));
 }
 
 void RetailSpellbookColumnMotion::triggerHighlight(AptPlayer &player, Int slot)
@@ -295,7 +269,6 @@ void RetailSpellStoreMotion::attach(AptPlayer &player)
 			SlotState &entry = m_slots[static_cast<size_t>(slot)];
 			entry.revealed = true;
 			const std::string_view target = slotTargetLabel(entry.state, entry.hovered);
-			entry.label = std::string(target);
 			state.label = target;
 		}
 		return state;
@@ -306,63 +279,46 @@ void RetailSpellStoreMotion::reset()
 {
 	m_open = false;
 	m_closing = false;
-	m_rootLabel.clear();
-	m_titleLabel.clear();
-	m_storeLabel.clear();
-	m_helpLabel.clear();
 	for (SlotState &slot : m_slots)
 		slot = SlotState{};
 	for (ActionState &action : m_actions)
 		action = ActionState{};
 }
 
-void RetailSpellStoreMotion::playIfChanged(AptPlayer &player, std::string_view path, std::string_view label, std::string &cache)
-{
-	if (label.empty() || cache == label)
-		return;
-	cache = std::string(label);
-	player.play(path, label);
-}
-
 void RetailSpellStoreMotion::open(AptPlayer &player, RetailSpellStoreMode mode)
 {
 	m_open = true;
 	m_closing = false;
-	m_rootLabel.clear();
-	m_titleLabel.clear();
-	m_storeLabel.clear();
-	m_helpLabel.clear();
 	for (SlotState &slot : m_slots)
 	{
 		slot.hovered = false;
 		slot.revealed = false;
-		slot.label.clear();
 	}
 	for (ActionState &action : m_actions)
 	{
 		action.hovered = false;
 		action.pressed = false;
-		action.label.clear();
 	}
 
 	const UiMotionTrigger *openTrigger = UiMotion::find(StoreScreen, elementKey(StoreScreen, "."), UiMotionEvent::Open);
-	playIfChanged(player, "", openTrigger ? std::string_view(openTrigger->label) : std::string_view("_open"), m_rootLabel);
+	player.play("", openTrigger ? std::string_view(openTrigger->label) : std::string_view("_open"));
 
 	const UiMotionTrigger *titleTrigger = UiMotion::find(StoreScreen, elementKey(StoreScreen, "Title"), UiMotionEvent::Open);
-	playIfChanged(player, "Title", titleTrigger ? std::string_view(titleTrigger->label) : std::string_view("_open"), m_titleLabel);
+	player.play("Title", titleTrigger ? std::string_view(titleTrigger->label) : std::string_view("_open"));
 
 	std::string_view modeLabel = "_multiplayer";
 	if (mode == RetailSpellStoreMode::CampaignGood)
 		modeLabel = "_campaignGood";
 	else if (mode == RetailSpellStoreMode::CampaignEvil)
 		modeLabel = "_campaignEvil";
-	playIfChanged(player, "SpellStore", modeLabel, m_storeLabel);
+	player.play("SpellStore", modeLabel);
 
 	player.play("SpellStore/Buttons", "_hide");
 	player.play("SpellStore/Buttons/ButtonsMain", "_open");
-	playIfChanged(player, "SpellStore/SpellHelpText", "_off", m_helpLabel);
+	player.play("SpellStore/SpellHelpText", "_off");
 	for (Int i = 0; i < Slots; ++i)
-		player.gotoAndStop(storeSpellPath(i), "_unused");
+		if (player.frameOf(storeSpellPath(i)) >= 0)
+			player.gotoAndStop(storeSpellPath(i), "_unused");
 	applyActionState(player, RetailSpellStoreAction::Accept);
 	applyActionState(player, RetailSpellStoreAction::Reset);
 }
@@ -373,9 +329,9 @@ void RetailSpellStoreMotion::close(AptPlayer &player)
 		return;
 	m_closing = true;
 	const UiMotionTrigger *closeTrigger = UiMotion::find(StoreScreen, elementKey(StoreScreen, "."), UiMotionEvent::Close);
-	playIfChanged(player, "", closeTrigger ? std::string_view(closeTrigger->label) : std::string_view("_close"), m_rootLabel);
+	player.playState("", closeTrigger ? std::string_view(closeTrigger->label) : std::string_view("_close"));
 	const UiMotionTrigger *titleClose = UiMotion::find(StoreScreen, elementKey(StoreScreen, "Title"), UiMotionEvent::Close);
-	playIfChanged(player, "Title", titleClose ? std::string_view(titleClose->label) : std::string_view("_close"), m_titleLabel);
+	player.playState("Title", titleClose ? std::string_view(titleClose->label) : std::string_view("_close"));
 }
 
 void RetailSpellStoreMotion::update(AptPlayer &player)
@@ -398,14 +354,14 @@ void RetailSpellStoreMotion::applySlotState(AptPlayer &player, Int slot)
 	if (entry.state == RetailSpellStoreSlotState::Available)
 	{
 		if (entry.hovered)
-			playIfChanged(player, path, "_active_over", entry.label);
-		else if (entry.label == "_active_over")
-			playIfChanged(player, path, "_active_out", entry.label);
-		else if (entry.label != "_active_out")
-			playIfChanged(player, path, "_active", entry.label);
+			player.playState(path, "_active_over");
+		else if (player.requestedLabel(path) == "_active_over")
+			player.playState(path, "_active_out");
+		else if (player.requestedLabel(path) != "_active_out")
+			player.playState(path, "_active");
 		return;
 	}
-	playIfChanged(player, path, slotTargetLabel(entry.state, false), entry.label);
+	player.playState(path, slotTargetLabel(entry.state, false));
 }
 
 void RetailSpellStoreMotion::setSlotState(AptPlayer &player, Int slot, RetailSpellStoreSlotState state)
@@ -437,7 +393,7 @@ void RetailSpellStoreMotion::setHelpVisible(AptPlayer &player, bool visible)
 {
 	if (!m_open)
 		return;
-	playIfChanged(player, "SpellStore/SpellHelpText", visible ? "_on" : "_off", m_helpLabel);
+	player.playState("SpellStore/SpellHelpText", visible ? "_on" : "_off");
 }
 
 void RetailSpellStoreMotion::applyActionState(AptPlayer &player, RetailSpellStoreAction action)
@@ -449,28 +405,28 @@ void RetailSpellStoreMotion::applyActionState(AptPlayer &player, RetailSpellStor
 	if (!state.enabled)
 	{
 		const UiMotionTrigger *trigger = UiMotion::find(StoreScreen, elementKey(StoreScreen, path), UiMotionEvent::Disable);
-		playIfChanged(player, path, trigger ? std::string_view(trigger->label) : std::string_view("_disabled"), state.label);
+		player.playState(path, trigger ? std::string_view(trigger->label) : std::string_view("_disabled"));
 		return;
 	}
 	if (state.pressed)
 	{
 		const UiMotionTrigger *trigger = UiMotion::find(StoreScreen, elementKey(StoreScreen, path), UiMotionEvent::Press);
-		playIfChanged(player, path, trigger ? std::string_view(trigger->label) : std::string_view("_down"), state.label);
+		player.playState(path, trigger ? std::string_view(trigger->label) : std::string_view("_down"));
 		return;
 	}
 	if (state.hovered)
 	{
 		const UiMotionTrigger *trigger = UiMotion::find(StoreScreen, elementKey(StoreScreen, path), UiMotionEvent::Enter);
-		playIfChanged(player, path, trigger ? std::string_view(trigger->label) : std::string_view("_over"), state.label);
+		player.playState(path, trigger ? std::string_view(trigger->label) : std::string_view("_over"));
 		return;
 	}
-	if (state.label == "_over" || state.label == "_down")
+	if (player.requestedLabel(path) == "_over" || player.requestedLabel(path) == "_down")
 	{
 		const UiMotionTrigger *trigger = UiMotion::find(StoreScreen, elementKey(StoreScreen, path), UiMotionEvent::Leave);
-		playIfChanged(player, path, trigger ? std::string_view(trigger->label) : std::string_view("_rollout"), state.label);
+		player.playState(path, trigger ? std::string_view(trigger->label) : std::string_view("_rollout"));
 		return;
 	}
-	playIfChanged(player, path, "_up", state.label);
+	player.playState(path, "_up");
 }
 
 void RetailSpellStoreMotion::setActionsEnabled(AptPlayer &player, bool enabled)

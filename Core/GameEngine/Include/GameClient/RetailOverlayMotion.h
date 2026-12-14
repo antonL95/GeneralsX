@@ -74,7 +74,6 @@ private:
 
 	RetailNotificationPhase m_phase = RetailNotificationPhase::Hidden;
 	RetailCloseButtonState m_closeState = RetailCloseButtonState::Up;
-	std::string m_closeLabel;
 	UnsignedInt m_elapsedMs = 0;
 };
 

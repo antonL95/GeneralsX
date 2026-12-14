@@ -46,29 +46,12 @@ private:
 		bool pressed = false;
 		bool highlighted = false;
 		bool wasHovered = false;
-		std::string activeLabel;
 	};
 
 	static size_t rimIndex(RetailPalantirRim rim);
 	static std::string_view rimPath(RetailPalantirRim rim);
-	void playIfChanged(AptPlayer &player, std::string_view path, std::string_view label, std::string &cache);
-	void triggerEvent(AptPlayer &player, std::string_view path, UiMotionEvent event, std::string &cache);
+	void triggerEvent(AptPlayer &player, std::string_view path, UiMotionEvent event);
 	void syncRim(AptPlayer &player, RetailPalantirRim rim);
 
 	std::array<RimState, 3> m_rims;
-	std::string m_backLabel;
-	std::string m_frameLabel;
-	std::string m_glassLabel;
-	std::string m_buttonsContainerLabel;
-	std::string m_buttonsLayoutLabel;
-	std::string m_magicThemeLabel;
-	std::string m_objectivesThemeLabel;
-	std::string m_powerCapThemeLabel;
-	std::string m_objectivesHighlightLabel;
-	std::string m_magicHighlightLabel;
-	std::string m_resourceIconLabel;
-	std::string m_factionIconLabel;
-	std::string m_magicLevelBgLabel;
-	std::string m_magicLevelFgLabel;
-	std::string m_magicFlashLabel;
 };

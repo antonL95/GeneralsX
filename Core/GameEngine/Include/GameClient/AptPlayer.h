@@ -42,6 +42,8 @@ public:
 	void placeAtRest(std::string_view instancePath);
 	void play(std::string_view instancePath, std::string_view label);
 	void gotoAndStop(std::string_view instancePath, std::string_view label);
+	void playState(std::string_view instancePath, std::string_view label);
+	std::string_view requestedLabel(std::string_view instancePath) const;
 	void gotoFrameAndStop(std::string_view instancePath, Int frame);
 	void gotoFrameAndPlay(std::string_view instancePath, Int frame);
 	void emitSound(std::string_view name);
@@ -71,6 +73,10 @@ private:
 	static Obj *childNamed(const Node &node, std::string_view part);
 	Node *findAction(Node *node, const std::string &target) const;
 	const AptTimeline *childTimeline(const Node &node, Int character) const;
+	void request(std::string_view instancePath, std::string_view label, bool playing);
+	void applyPending();
+	void dropPendingBelow(std::string_view instancePath);
+	Node *placedNode(std::string_view instancePath) const;
 	void rebuild(Node &node, Int upto);
 	void enter(Node &node, Int index);
 	void runActions(Node &node, Int index);
@@ -100,6 +106,12 @@ private:
 		Real step = 0;
 		Real limit = 0;
 	};
+	struct Pending
+	{
+		std::string label;
+		bool playing = true;
+	};
+	std::map<std::string, Pending, std::less<>> m_pending;
 	ScriptedHook m_scriptedHook;
 	std::vector<ScriptedCall> m_scriptedQueue;
 	std::map<std::string, Real> m_variables;

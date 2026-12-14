@@ -361,3 +361,25 @@ TEST(RetailHudMotionHeroBar, SelectAllFactionAndStates)
 	EXPECT_LT(player.frameOf("SelectAllHeroesBttn"), 10);
 	EXPECT_LT(player.frameOf("SelectAllHeroesBttn/Images/Images"), 10);
 }
+
+TEST(RetailHudMotionHeroBar, SlotStateSetBeforeTheFirstStepLands)
+{
+	loadHeroMotionTable();
+	SyntheticHeroBar bar;
+	AptPlayer player(bar.root, bar.resolver());
+	RetailHeroBarMotion motion;
+	motion.attach(player);
+
+	RetailHeroSlotInput slot;
+	slot.present = true;
+	slot.alive = true;
+	slot.selected = true;
+	motion.setVisible(player, true);
+	motion.setHeroSlot(player, 0, slot);
+	motion.setSelectAllState(player, true, false, false);
+	step(player, motion, 40);
+
+	EXPECT_EQ(player.frameOf("Hero1"), 21);
+	EXPECT_EQ(player.frameOf("Hero1/SelectedHighlight"), 19);
+	EXPECT_EQ(player.frameOf("SelectAllHeroesBttn"), 19);
+}

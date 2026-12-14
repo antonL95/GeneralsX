@@ -53,37 +53,14 @@ void RetailPalantirMotion::reset()
 {
 	for (RimState &rim : m_rims)
 		rim = RimState{};
-	m_backLabel.clear();
-	m_frameLabel.clear();
-	m_glassLabel.clear();
-	m_buttonsContainerLabel.clear();
-	m_buttonsLayoutLabel.clear();
-	m_magicThemeLabel.clear();
-	m_objectivesThemeLabel.clear();
-	m_powerCapThemeLabel.clear();
-	m_objectivesHighlightLabel.clear();
-	m_magicHighlightLabel.clear();
-	m_resourceIconLabel.clear();
-	m_factionIconLabel.clear();
-	m_magicLevelBgLabel.clear();
-	m_magicLevelFgLabel.clear();
-	m_magicFlashLabel.clear();
 }
 
-void RetailPalantirMotion::playIfChanged(AptPlayer &player, std::string_view path, std::string_view label, std::string &cache)
-{
-	if (label.empty() || cache == label)
-		return;
-	cache = std::string(label);
-	player.play(path, label);
-}
-
-void RetailPalantirMotion::triggerEvent(AptPlayer &player, std::string_view path, UiMotionEvent event, std::string &cache)
+void RetailPalantirMotion::triggerEvent(AptPlayer &player, std::string_view path, UiMotionEvent event)
 {
 	const UiMotionTrigger *trigger = UiMotion::find(ScreenName, elementKey(path), event);
 	if (!trigger)
 		return;
-	playIfChanged(player, path, trigger->label, cache);
+	player.playState(path, trigger->label);
 }
 
 void RetailPalantirMotion::setTheme(AptPlayer &player, bool evil, bool doubleGlobe, bool hasSpellStore)
@@ -93,27 +70,22 @@ void RetailPalantirMotion::setTheme(AptPlayer &player, bool evil, bool doubleGlo
 	const std::string_view factionLabel = evil ? "_ring" : "_evenstar";
 	const std::string_view magicLabel = hasSpellStore ? factionLabel : "_blank";
 
-	playIfChanged(player, "PalantirBack", frameLabel, m_backLabel);
-	playIfChanged(player, "PalantirFrame", frameLabel, m_frameLabel);
-	playIfChanged(player, "PalantirSpectralHighlight", glassLabel, m_glassLabel);
-	playIfChanged(player, "PalantirButtons", "_show", m_buttonsContainerLabel);
-	const bool layoutChanged = m_buttonsLayoutLabel != glassLabel;
+	player.playState("PalantirBack", frameLabel);
+	player.playState("PalantirFrame", frameLabel);
+	player.playState("PalantirSpectralHighlight", glassLabel);
+	player.playState("PalantirButtons", "_show");
+	const bool layoutChanged = player.requestedLabel("PalantirButtons/Buttons") != glassLabel;
 	if (player.frameOf("PalantirButtons/Buttons/PlayerMagic") < 0)
 		player.placeAtRest("PalantirButtons/Buttons/PlayerMagic");
-	playIfChanged(player, "PalantirButtons/Buttons", glassLabel, m_buttonsLayoutLabel);
-	playIfChanged(player, "PalantirButtons/Buttons/PlayerMagic", magicLabel, m_magicThemeLabel);
-	playIfChanged(player, "PalantirButtons/Buttons/Objectives", factionLabel, m_objectivesThemeLabel);
-	playIfChanged(player, "PalantirButtons/Buttons/PlayerPowerCap", factionLabel, m_powerCapThemeLabel);
+	player.playState("PalantirButtons/Buttons", glassLabel);
+	player.playState("PalantirButtons/Buttons/PlayerMagic", magicLabel);
+	player.playState("PalantirButtons/Buttons/Objectives", factionLabel);
+	player.playState("PalantirButtons/Buttons/PlayerPowerCap", factionLabel);
 
 	if (layoutChanged)
 	{
-		m_rims[rimIndex(RetailPalantirRim::PlayerMagic)].activeLabel.clear();
-		m_rims[rimIndex(RetailPalantirRim::Objectives)].activeLabel.clear();
 		syncRim(player, RetailPalantirRim::PlayerMagic);
 		syncRim(player, RetailPalantirRim::Objectives);
-		m_magicLevelBgLabel = "_stop";
-		m_magicLevelFgLabel = "_stop";
-		m_magicFlashLabel = "_hide";
 		player.gotoAndStop("PalantirButtons/Buttons/PlayerMagic/LevelUpBackground", "_stop");
 		player.gotoAndStop("PalantirButtons/Buttons/PlayerMagic/LevelUpForeground", "_stop");
 		player.gotoAndStop("PalantirButtons/Buttons/playerMagicFlashEffect", "_hide");
@@ -147,12 +119,12 @@ void RetailPalantirMotion::syncRim(AptPlayer &player, RetailPalantirRim rim)
 		event = UiMotionEvent::Leave;
 	}
 	state.wasHovered = state.hovered;
-	triggerEvent(player, path, event, state.activeLabel);
+	triggerEvent(player, path, event);
 
 	if (rim == RetailPalantirRim::Objectives)
-		triggerEvent(player, ObjectivesHighlight, state.highlighted ? UiMotionEvent::Show : UiMotionEvent::Hide, m_objectivesHighlightLabel);
+		triggerEvent(player, ObjectivesHighlight, state.highlighted ? UiMotionEvent::Show : UiMotionEvent::Hide);
 	else if (rim == RetailPalantirRim::PlayerMagic)
-		triggerEvent(player, PlayerMagicHighlight, state.highlighted ? UiMotionEvent::Show : UiMotionEvent::Hide, m_magicHighlightLabel);
+		triggerEvent(player, PlayerMagicHighlight, state.highlighted ? UiMotionEvent::Show : UiMotionEvent::Hide);
 }
 
 void RetailPalantirMotion::setRimEnabled(AptPlayer &player, RetailPalantirRim rim, bool enabled)
@@ -197,19 +169,17 @@ void RetailPalantirMotion::setRimHighlighted(AptPlayer &player, RetailPalantirRi
 
 void RetailPalantirMotion::setCountersVisible(AptPlayer &player, bool showResources, bool showFactionIcon)
 {
-	triggerEvent(player, "ResourceBar/ResourceIcon", showResources ? UiMotionEvent::Show : UiMotionEvent::Hide, m_resourceIconLabel);
-	triggerEvent(player, "ResourceBar/PlayerFactionIcon", showFactionIcon ? UiMotionEvent::Show : UiMotionEvent::Hide, m_factionIconLabel);
+	triggerEvent(player, "ResourceBar/ResourceIcon", showResources ? UiMotionEvent::Show : UiMotionEvent::Hide);
+	triggerEvent(player, "ResourceBar/PlayerFactionIcon", showFactionIcon ? UiMotionEvent::Show : UiMotionEvent::Hide);
 }
 
 void RetailPalantirMotion::setPowerPointsFlash(AptPlayer &player, bool active)
 {
-	triggerEvent(player, "PalantirButtons/Buttons/playerMagicFlashEffect", active ? UiMotionEvent::Show : UiMotionEvent::Hide, m_magicFlashLabel);
+	triggerEvent(player, "PalantirButtons/Buttons/playerMagicFlashEffect", active ? UiMotionEvent::Show : UiMotionEvent::Hide);
 }
 
 void RetailPalantirMotion::triggerPowerLevelUp(AptPlayer &player)
 {
-	m_magicLevelBgLabel = "_go";
-	m_magicLevelFgLabel = "_go";
 	player.play("PalantirButtons/Buttons/PlayerMagic/LevelUpBackground", "_go");
 	player.play("PalantirButtons/Buttons/PlayerMagic/LevelUpForeground", "_go");
 }

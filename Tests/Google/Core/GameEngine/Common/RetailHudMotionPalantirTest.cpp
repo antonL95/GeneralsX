@@ -413,3 +413,22 @@ TEST_F(RetailHudMotionPalantirTest, PowerFlashAndLevelUpStayIdleUntilTriggered)
 	player->advance(33 * 12);
 	EXPECT_EQ(player->frameOf("PalantirButtons/Buttons/playerMagicFlashEffect"), 11);
 }
+
+TEST_F(RetailHudMotionPalantirTest, ThemeSetBeforeTheFirstStepLands)
+{
+	SyntheticPalantir fixture;
+	auto player = std::make_unique<AptPlayer>(fixture.root, [&fixture](Int character) -> const AptTimeline * {
+		const auto found = fixture.table.find(character);
+		return found == fixture.table.end() ? nullptr : found->second;
+	});
+	RetailPalantirMotion motion;
+	motion.attach(*player);
+
+	motion.setTheme(*player, false, true, true);
+	player->advance(33 * 40);
+
+	EXPECT_EQ(player->frameOf("PalantirBack"), 29);
+	EXPECT_EQ(player->frameOf("PalantirButtons/Buttons"), 29);
+	EXPECT_EQ(player->frameOf("PalantirButtons/Buttons/PlayerMagic"), 6);
+	EXPECT_EQ(player->frameOf("PalantirButtons/Buttons/Objectives"), 9);
+}

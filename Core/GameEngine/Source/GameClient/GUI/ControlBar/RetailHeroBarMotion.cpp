@@ -91,41 +91,25 @@ void RetailHeroBarMotion::attach(AptPlayer &player)
 void RetailHeroBarMotion::reset()
 {
 	m_visible = false;
-	m_rootLabel.clear();
 	m_factionLabel = "_Men";
-	m_appliedFactionLabel.clear();
 	m_selectAllState = RetailHeroSlotState::Unused;
-	m_selectAllLabel.clear();
-	m_selectAllImageLabel.clear();
 	for (SlotState &slot : m_slots)
 		slot = SlotState{};
 }
 
-void RetailHeroBarMotion::playIfChanged(AptPlayer &player, std::string_view path, std::string_view label, std::string &cache)
-{
-	if (label.empty() || cache == label)
-		return;
-	cache = std::string(label);
-	player.play(path, label);
-}
-
 void RetailHeroBarMotion::setVisible(AptPlayer &player, bool visible)
 {
-	if (m_visible == visible && !m_rootLabel.empty())
-		return;
 	m_visible = visible;
 	if (visible)
 	{
 		const UiMotionTrigger *trigger = UiMotion::find(HeroBarScreen, elementKey("."), UiMotionEvent::Show);
-		playIfChanged(player, "", trigger ? std::string_view(trigger->label) : std::string_view("_fadein"), m_rootLabel);
+		player.playState("", trigger ? std::string_view(trigger->label) : std::string_view("_fadein"));
 	}
 }
 
 void RetailHeroBarMotion::setFaction(AptPlayer &player, std::string_view side)
 {
 	const std::string label = factionLabelFor(side);
-	if (m_factionLabel == label && m_appliedFactionLabel == label)
-		return;
 	m_factionLabel = label;
 	syncSelectAll(player);
 }
@@ -143,20 +127,16 @@ void RetailHeroBarMotion::setSelectAllState(AptPlayer &player, bool visible, boo
 			target = RetailHeroSlotState::Up;
 	}
 	m_selectAllState = target;
-	playIfChanged(player, SelectAllPath, resolveSlotLabel(SelectAllPath, target), m_selectAllLabel);
+	player.playState(SelectAllPath, resolveSlotLabel(SelectAllPath, target));
 	syncSelectAll(player);
 }
 
 void RetailHeroBarMotion::syncSelectAll(AptPlayer &player)
 {
-	if (player.frameOf(SelectAllImagesPath) >= 0 && m_appliedFactionLabel != m_factionLabel)
-	{
-		m_appliedFactionLabel = m_factionLabel;
-		m_selectAllImageLabel.clear();
-		player.play(SelectAllImagesPath, m_factionLabel);
-	}
+	if (player.frameOf(SelectAllImagesPath) >= 0)
+		player.playState(SelectAllImagesPath, m_factionLabel);
 	if (player.frameOf(SelectAllInnerPath) >= 0)
-		playIfChanged(player, SelectAllInnerPath, resolveSlotLabel(SelectAllInnerPath, m_selectAllState), m_selectAllImageLabel);
+		player.playState(SelectAllInnerPath, resolveSlotLabel(SelectAllInnerPath, m_selectAllState));
 }
 
 void RetailHeroBarMotion::setHeroSlot(AptPlayer &player, Int slot, const RetailHeroSlotInput &input)
@@ -181,10 +161,9 @@ void RetailHeroBarMotion::setHeroSlot(AptPlayer &player, Int slot, const RetailH
 	entry.alive = input.present && input.alive;
 	entry.selected = input.present && input.alive && input.selected;
 	entry.attacked = input.present && input.alive && input.attacked;
-	playIfChanged(player, path, resolveSlotLabel(path, target), entry.heroLabel);
+	player.playState(path, resolveSlotLabel(path, target));
 	if (!input.present)
 	{
-		entry.selectedLabel.clear();
 		entry.attackedActive = false;
 		entry.levelUpPending = false;
 		return;
@@ -203,8 +182,8 @@ void RetailHeroBarMotion::syncSlotChildren(AptPlayer &player, Int slot)
 	{
 		const UiMotionTrigger *trigger = UiMotion::find(HeroBarScreen, elementKey(selectedPath),
 			entry.selected ? UiMotionEvent::Show : UiMotionEvent::Hide);
-		playIfChanged(player, selectedPath,
-			trigger ? std::string_view(trigger->label) : (entry.selected ? "_show" : "_hide"), entry.selectedLabel);
+		player.playState(selectedPath,
+			trigger ? std::string_view(trigger->label) : (entry.selected ? "_show" : "_hide"));
 	}
 	const std::string attackedPath = base + "/AttackedFlash";
 	if (player.frameOf(attackedPath) >= 0)
@@ -254,12 +233,11 @@ void RetailHeroBarMotion::setFlashEffect(AptPlayer &player, Int slot, bool activ
 {
 	if (!validSlot(slot))
 		return;
-	SlotState &entry = m_slots[static_cast<size_t>(slot)];
 	const std::string path = flashEffectPath(slot);
 	const UiMotionTrigger *trigger = UiMotion::find(HeroBarScreen, elementKey(path),
 		active ? UiMotionEvent::Show : UiMotionEvent::Hide);
-	playIfChanged(player, path,
-		trigger ? std::string_view(trigger->label) : (active ? "_show" : "_hide"), entry.flashLabel);
+	player.playState(path,
+		trigger ? std::string_view(trigger->label) : (active ? "_show" : "_hide"));
 }
 
 void RetailHeroBarMotion::syncChildren(AptPlayer &player)

@@ -99,7 +99,6 @@ void RetailNotificationMotion::reset()
 {
 	m_phase = RetailNotificationPhase::Hidden;
 	m_closeState = RetailCloseButtonState::Up;
-	m_closeLabel.clear();
 	m_elapsedMs = 0;
 }
 
@@ -109,7 +108,6 @@ void RetailNotificationMotion::open(AptPlayer &player, bool replace)
 		return;
 	m_phase = RetailNotificationPhase::Opening;
 	m_closeState = RetailCloseButtonState::Up;
-	m_closeLabel.clear();
 	m_elapsedMs = 0;
 	player.setVariable("box", "alphaNum", GlowAlphaStart);
 	player.setVariable("box", "alphaFactor", GlowAlphaStep);
@@ -128,7 +126,6 @@ void RetailNotificationMotion::hideImmediate(AptPlayer &player)
 {
 	m_phase = RetailNotificationPhase::Hidden;
 	m_closeState = RetailCloseButtonState::Up;
-	m_closeLabel.clear();
 	m_elapsedMs = 0;
 	player.setVariable("box", "alphaNum", 0.0f);
 	player.play("box", triggerOr(NotifScreen, NotifBoxElement, UiMotionEvent::Hide, "_hide"));
@@ -157,10 +154,7 @@ void RetailNotificationMotion::syncCloseButton(AptPlayer &player)
 	if (player.frameOf("box/closeButton") < 0)
 		return;
 	const std::string_view label = resolveCloseLabel(m_closeState);
-	if (label.empty() || m_closeLabel == label)
-		return;
-	m_closeLabel = std::string(label);
-	player.play("box/closeButton", label);
+	player.playState("box/closeButton", label);
 }
 
 void RetailNotificationMotion::setCloseButton(AptPlayer &player, bool enabled, bool hovered, bool pressed)
@@ -198,7 +192,6 @@ void RetailNotificationMotion::advance(AptPlayer &player, UnsignedInt elapsedMs)
 		{
 			m_phase = RetailNotificationPhase::Hidden;
 			m_elapsedMs = 0;
-			m_closeLabel.clear();
 		}
 	}
 	if (m_phase != RetailNotificationPhase::Hidden)
