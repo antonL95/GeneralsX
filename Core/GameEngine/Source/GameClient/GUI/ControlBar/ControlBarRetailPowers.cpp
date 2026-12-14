@@ -1123,8 +1123,7 @@ void ControlBar::updateRetailPowers()
 				s_storePlayer.motion.setHelpVisible(*s_storePlayer.player, m_retailHoveredPower >= 0);
 			if (!closing)
 			{
-				const bool canCommit = !m_retailPendingSciences.empty();
-				s_storePlayer.motion.setActionsEnabled(*s_storePlayer.player, canCommit);
+				s_storePlayer.motion.setActionsEnabled(*s_storePlayer.player, true);
 				s_storePlayer.motion.setActionHovered(*s_storePlayer.player, RetailSpellStoreAction::Accept, s_storePlayer.hoveredAccept != FALSE);
 				s_storePlayer.motion.setActionHovered(*s_storePlayer.player, RetailSpellStoreAction::Reset, s_storePlayer.hoveredReset != FALSE);
 				s_storePlayer.motion.setActionPressed(*s_storePlayer.player, RetailSpellStoreAction::Accept, s_storePlayer.pressedAccept != FALSE);

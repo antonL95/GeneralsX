@@ -2466,11 +2466,7 @@ void ControlBar::updateRetailHud()
 		const bool hasSpellStore = player && !m_isObserverCommandBar && player->getRetailSpellStore() != nullptr;
 		const Int powerPoints = player ? player->getSciencePurchasePoints() : 0;
 		const bool hasSelection = m_retailPortrait && !m_retailPortrait->winIsHidden();
-		bool anyRingVisible = false;
-		for (Int slot = 0; slot < RetailRingSlots; ++slot)
-			if (m_retailVisible[slot] && !m_retailVisible[slot]->winIsHidden())
-				anyRingVisible = true;
-		s_palantir.ringMotion.setOpen(*s_palantir.player, hasSelection || anyRingVisible);
+		s_palantir.ringMotion.setOpen(*s_palantir.player, true);
 		for (Int slot = 0; slot < RetailRingSlots; ++slot)
 		{
 			GameWindow *w = m_retailVisible[slot];
