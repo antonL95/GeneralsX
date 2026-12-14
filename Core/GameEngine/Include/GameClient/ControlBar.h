@@ -1171,6 +1171,7 @@ public:
 	Bool isOverRetailHud(Int px, Int py) const;
 	Bool isOverRetailRadial(Int px, Int py) const;
 	Bool isRetailRadialButton(const GameWindow *window) const;
+	Bool isRetailRadialWindow(const GameWindow *window) const;
 	Bool filterRetailRadialPress(GameWindow *window, UnsignedInt msg);
 	void getRetailProduction(const GameWindow *window, Int &count, Real &progress) const;
 	CommandAvailability getRetailButtonAvailability(GameWindow *window) const;

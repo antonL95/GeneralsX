@@ -3718,6 +3718,8 @@ GameWindow *GameWindowManager::getWindowUnderCursor( Int x, Int y, Bool ignoreEn
 Bool GameWindowManager::isWorldPickBlocked( Int x, Int y )
 {
 	GameWindow *under = getWindowUnderCursor(x, y);
+	if (TheControlBar && TheControlBar->isRetailRadialWindow(under))
+		return TheControlBar->isOverRetailRadial(x, y);
 	const Bool button = under && BitIsSet(under->winGetStyle(), GWS_PUSH_BUTTON);
 	for (GameWindow *window = under; window && !button; window = window->winGetParent())
 		if (BitIsSet(window->winGetStatus(), WIN_STATUS_PICK_THRU))

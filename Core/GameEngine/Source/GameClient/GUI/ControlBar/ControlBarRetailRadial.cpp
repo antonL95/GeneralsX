@@ -206,6 +206,11 @@ Bool ControlBar::isRetailRadialButton(const GameWindow *window) const
 	return FALSE;
 }
 
+Bool ControlBar::isRetailRadialWindow(const GameWindow *window) const
+{
+	return window && (window == m_retailRadialGroup || isRetailRadialButton(window));
+}
+
 Bool ControlBar::isOverRetailRadial(Int px, Int py) const
 {
 	for (Int i = 0; i < RETAIL_RADIAL_BUTTONS; ++i)
