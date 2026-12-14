@@ -266,6 +266,12 @@ Bool isPalantirOverlayPlacement(const AptResolved &placement)
 	if (pathIsOrUnder(placement.instancePath, "ResourceBar/CommandPoints")
 		&& placement.instancePath != "ResourceBar/CommandPoints")
 		return FALSE;
+	if (pathIsOrUnder(placement.instancePath, "ResourceBar/ResourceIcon/~Enabled")
+		&& placement.instancePath != "ResourceBar/ResourceIcon/~Enabled")
+		return FALSE;
+	if (pathIsOrUnder(placement.instancePath, "ResourceBar/PlayerFactionIcon/FactionIcon")
+		&& placement.instancePath != "ResourceBar/PlayerFactionIcon/FactionIcon")
+		return FALSE;
 	if (pathIsOrUnder(placement.instancePath, "ResourceBar/ResourceMultiplier"))
 		return FALSE;
 	return pathIsOrUnder(placement.instancePath, "PalantirSpectralHighlight")
