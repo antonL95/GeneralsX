@@ -1,6 +1,7 @@
 #include "RenderTextureSampler.h"
 
 #include <algorithm>
+#include <bit>
 #include <cmath>
 
 namespace Render
@@ -249,6 +250,13 @@ bool Map_D3D_Mip_Filter_Mode(std::uint32_t rawMode, MipFilter &out, std::string 
 		Set_Error(error, "Unsupported D3D mip filter mode (" + std::to_string(rawMode) + ")");
 		return false;
 	}
+}
+
+bool Apply_D3D_Mip_State(std::uint32_t maximumLevel, std::uint32_t lodBias, std::uint32_t unset, SamplerDesc &desc)
+{
+	desc.minLod = maximumLevel == unset ? 0.0f : static_cast<float>(maximumLevel);
+	desc.mipLodBias = lodBias == unset ? 0.0f : std::bit_cast<float>(lodBias);
+	return std::isfinite(desc.mipLodBias);
 }
 
 SamplerDesc Normalize_Sampler_Desc(const SamplerDesc &desc, std::uint32_t deviceMaxAnisotropy)

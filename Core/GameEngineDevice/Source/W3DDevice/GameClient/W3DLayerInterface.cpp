@@ -9,6 +9,7 @@
 #include "W3DDevice/Common/W3DRadar.h"
 #include "W3DDevice/GameClient/W3DLayerTextures.h"
 #include "W3DDevice/GameClient/W3DVideoBuffer.h"
+#include "WW3D2/RenderTextureSampler.h"
 #include "WW3D2/dx8wrapper.h"
 #include "WW3D2/surfaceclass.h"
 #include "WW3D2/texture.h"
@@ -107,17 +108,8 @@ std::optional<Render::SamplerDesc> Capture_Sampler()
 	case D3DTEXF_LINEAR: desc.mipFilter = MipFilter::Linear; break;
 	default: return std::nullopt;
 	}
-	const auto maximumLevel = state(D3DTSS_MAXMIPLEVEL);
-	if (maximumLevel != std::numeric_limits<unsigned>::max())
-		desc.minLod = static_cast<float>(maximumLevel);
-	const auto bias = state(D3DTSS_MIPMAPLODBIAS);
-	if (bias != std::numeric_limits<unsigned>::max())
-	{
-		static_assert(sizeof(bias) == sizeof(desc.mipLodBias));
-		std::memcpy(&desc.mipLodBias, &bias, sizeof(bias));
-		if (!std::isfinite(desc.mipLodBias))
-			return std::nullopt;
-	}
+	if (!Apply_D3D_Mip_State(state(D3DTSS_MAXMIPLEVEL), state(D3DTSS_MIPMAPLODBIAS), DX8Wrapper::Unset_Cached_State(), desc))
+		return std::nullopt;
 	if (*min == Filter::Anisotropic || *mag == Filter::Anisotropic)
 		desc.maxAnisotropy = std::max(1u, state(D3DTSS_MAXANISOTROPY));
 	if (*u == AddressMode::Border || *v == AddressMode::Border)

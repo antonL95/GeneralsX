@@ -46,6 +46,8 @@ bool Map_D3D_Address_Mode(std::uint32_t rawMode, AddressMode &out, std::string *
 bool Map_D3D_Filter_Mode(std::uint32_t rawMode, Filter &out, std::string *error = nullptr);
 bool Map_D3D_Mip_Filter_Mode(std::uint32_t rawMode, MipFilter &out, std::string *error = nullptr);
 
+bool Apply_D3D_Mip_State(std::uint32_t maximumLevel, std::uint32_t lodBias, std::uint32_t unset, SamplerDesc &desc);
+
 SamplerDesc Normalize_Sampler_Desc(const SamplerDesc &desc, std::uint32_t deviceMaxAnisotropy = 16);
 bool Sampler_Desc_Equal(const SamplerDesc &a, const SamplerDesc &b);
 

@@ -16,6 +16,19 @@ Capabilities Make_Caps(std::uint32_t maxAnisotropy)
 	return caps;
 }
 
+TEST(RenderTextureSamplerTest, AnUnsetMipStateKeepsTheTopLevel)
+{
+	constexpr std::uint32_t unset = 0x12345678u;
+	SamplerDesc desc;
+	ASSERT_TRUE(Apply_D3D_Mip_State(unset, unset, unset, desc));
+	EXPECT_EQ(desc.minLod, 0.0f);
+	EXPECT_EQ(desc.mipLodBias, 0.0f);
+	ASSERT_TRUE(Apply_D3D_Mip_State(2u, 0x3f800000u, unset, desc));
+	EXPECT_EQ(desc.minLod, 2.0f);
+	EXPECT_EQ(desc.mipLodBias, 1.0f);
+	EXPECT_FALSE(Apply_D3D_Mip_State(0u, 0x7fc00000u, unset, desc));
+}
+
 TEST(RenderTextureSamplerTest, MapsAllTextureFilterModesAndStageZeroAnisotropy)
 {
 	const TextureFilterState defaultWithMips = Default_Texture_Filter_State(MIP_LEVELS_ALL);
