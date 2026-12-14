@@ -680,12 +680,28 @@ WindowMsgHandledType retailPauseInput(GameWindow *, UnsignedInt message, WindowM
 		{
 			pausePressed = at;
 			pauseMotion.setPressed(TRUE);
+			if (Mouse::isTestTraceEnabled())
+			{
+				fprintf(stderr, "TEST sdl-mouse pause-press pos=(%d,%d) stage=(%.2f,%.2f) at=%s\n",
+					static_cast<int>(point & 0xFFFF), static_cast<int>(point >> 16), x, y,
+					at.empty() ? "none" : std::string(at).c_str());
+				fflush(stderr);
+			}
 		}
 		else if (message == GWM_LEFT_UP)
 		{
 			pauseMotion.setPressed(FALSE);
+			const std::string pressed = pausePressed;
 			const Bool same = at == pausePressed;
 			pausePressed.clear();
+			if (Mouse::isTestTraceEnabled())
+			{
+				fprintf(stderr, "TEST sdl-mouse pause-release pos=(%d,%d) stage=(%.2f,%.2f) at=%s pressed=%s match=%d\n",
+					static_cast<int>(point & 0xFFFF), static_cast<int>(point >> 16), x, y,
+					at.empty() ? "none" : std::string(at).c_str(),
+					pressed.empty() ? "none" : pressed.c_str(), same ? 1 : 0);
+				fflush(stderr);
+			}
 			if (same)
 				activatePauseButton(at);
 		}

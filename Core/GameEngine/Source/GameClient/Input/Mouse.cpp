@@ -1898,9 +1898,23 @@ void INI::parseMouseDefinition( INI* ini )
 {
 	if( TheMouse )
 	{
-		// parse the ini weapon definition
 		ini->initFromINI( TheMouse, TheMouseFieldParseTable );
 	}
+}
+
+namespace
+{
+Bool s_mouseTestTrace = FALSE;
+}
+
+Bool Mouse::isTestTraceEnabled()
+{
+	return s_mouseTestTrace;
+}
+
+void Mouse::setTestTraceEnabled(Bool enabled)
+{
+	s_mouseTestTrace = enabled;
 }
 
 

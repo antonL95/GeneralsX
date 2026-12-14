@@ -1036,6 +1036,51 @@ Bool SDL3Mouse::getEdgeScrollPosition(ICoord2D& position) const
 	return TRUE;
 }
 
+Bool SDL3Mouse::pushSyntheticEvent(SyntheticMouseKind kind, Real x, Real y)
+{
+	if (!m_Window)
+		return FALSE;
+
+	const SDL_WindowID windowID = SDL_GetWindowID(m_Window);
+	const Uint64 timestamp = SDL_GetTicksNS();
+	SDL_Event event;
+	memset(&event, 0, sizeof(event));
+
+	const char *kindName = "move";
+	if (kind == SyntheticMouseKind::Move)
+	{
+		event.type = SDL_EVENT_MOUSE_MOTION;
+		event.motion.timestamp = timestamp;
+		event.motion.windowID = windowID;
+		event.motion.state = (m_currMouse.leftState == MBS_Down || m_currMouse.leftState == MBS_DoubleClick)
+			? SDL_BUTTON_LMASK : 0;
+		event.motion.x = x;
+		event.motion.y = y;
+	}
+	else
+	{
+		const bool down = kind != SyntheticMouseKind::Up;
+		event.type = down ? SDL_EVENT_MOUSE_BUTTON_DOWN : SDL_EVENT_MOUSE_BUTTON_UP;
+		event.button.timestamp = timestamp;
+		event.button.windowID = windowID;
+		event.button.button = SDL_BUTTON_LEFT;
+		event.button.down = down;
+		event.button.clicks = kind == SyntheticMouseKind::DoubleClick ? 2 : 1;
+		event.button.x = x;
+		event.button.y = y;
+		kindName = kind == SyntheticMouseKind::Down ? "down" : kind == SyntheticMouseKind::Up ? "up" : "double";
+	}
+
+	const Bool pushed = SDL_PushEvent(&event) ? TRUE : FALSE;
+	if (isTestTraceEnabled())
+	{
+		fprintf(stderr, "TEST sdl-mouse push kind=%s sdl=(%.2f,%.2f) win=%u ok=%d\n",
+			kindName, x, y, static_cast<unsigned>(windowID), pushed ? 1 : 0);
+		fflush(stderr);
+	}
+	return pushed;
+}
+
 /**
  * Add raw SDL_Event to mouse event buffer
  * Fighter19 pattern: unified method that accepts any SDL_Event
@@ -1133,6 +1178,12 @@ void SDL3Mouse::translateEvent(UnsignedInt eventIndex, MouseIO *result)
 	scaleMouseCoordinates(rawX, rawY, windowID, scaledX, scaledY);
 	result->pos.x = scaledX;
 	result->pos.y = scaledY;
+	if (isTestTraceEnabled())
+	{
+		fprintf(stderr, "TEST sdl-mouse scale type=%u sdl=(%.2f,%.2f) scaled=(%d,%d)\n",
+			static_cast<unsigned>(event.type), rawX, rawY, scaledX, scaledY);
+		fflush(stderr);
+	}
 }
 
 #endif // !_WIN32

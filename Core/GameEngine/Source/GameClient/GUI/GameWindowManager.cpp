@@ -831,6 +831,8 @@ WinInputReturnCode GameWindowManager::winProcessMouseEvent( GameWindowMessage ms
 	UnsignedInt packedMouseCoords;
 	GameWindow *window = nullptr;
 	GameWindow *toolTipWindow = nullptr;
+	GameWindow *handledWindow = nullptr;
+	const char *handledRoute = "none";
 	Int dx, dy;
 	Bool clearGrabWindow = FALSE;
 	const WindowMsgData buttonEvent = msg == GWM_LEFT_DOUBLE_CLICK ? GWM_LEFT_DOUBLE_CLICK : 0;
@@ -869,7 +871,8 @@ WinInputReturnCode GameWindowManager::winProcessMouseEvent( GameWindowMessage ms
 					if( winSendInputMsg( win, msg, packedMouseCoords, buttonEvent ) == MSG_HANDLED )
 					{
 
-						// if used clear the event
+						handledWindow = win;
+						handledRoute = "captor";
 						returnCode = WIN_INPUT_USED;
 						break;
 
@@ -889,7 +892,11 @@ WinInputReturnCode GameWindowManager::winProcessMouseEvent( GameWindowMessage ms
 
 				// if used clear the event
 				if(	winSendInputMsg( m_mouseCaptor, msg, packedMouseCoords, buttonEvent ) == MSG_HANDLED )
+				{
+					handledWindow = m_mouseCaptor;
+					handledRoute = "captor";
 					returnCode = WIN_INPUT_USED;
+				}
 
 			}
 
@@ -999,7 +1006,8 @@ WinInputReturnCode GameWindowManager::winProcessMouseEvent( GameWindowMessage ms
 
 			}
 
-			// mark event handled
+			handledWindow = m_grabWindow;
+			handledRoute = "grab";
 			returnCode = WIN_INPUT_USED;
 
 		}
@@ -1079,22 +1087,13 @@ WinInputReturnCode GameWindowManager::winProcessMouseEvent( GameWindowMessage ms
 					}
 					if( tempWin )
 					{
-
-						//
-						// Someone cares, if this is a left button down event
-						// it should get "grabbed"
-						/// @todo should allow for left handed mouse configs here?
-						//
 						if( msg == GWM_LEFT_DOWN )
 						{
-
-//						if( tempWin != windowList )
-//							WinActivate( tempWin );
 							m_grabWindow = tempWin;
-
 						}
 
-						// event is used
+						handledWindow = tempWin;
+						handledRoute = (m_modalHead && m_modalHead->window) ? "modal" : "hit";
 						returnCode = WIN_INPUT_USED;
 
 					}
@@ -1150,10 +1149,22 @@ WinInputReturnCode GameWindowManager::winProcessMouseEvent( GameWindowMessage ms
 
 	}
 
-	//
-	// check if new current window is different from the last
-	// but only if both windows fall within the mouseCaptor if one exists
-	//
+	if (Mouse::isTestTraceEnabled())
+	{
+		const char *winName = "none";
+		Int winId = 0;
+		if (handledWindow)
+		{
+			const AsciiString &decorated = handledWindow->winGetInstanceData()->m_decoratedNameString;
+			winName = decorated.isEmpty() ? "unnamed" : decorated.str();
+			winId = handledWindow->winGetWindowId();
+		}
+		fprintf(stderr, "TEST sdl-mouse window msg=%u pos=(%d,%d) route=%s win=%s id=%d used=%d\n",
+			static_cast<unsigned>(msg), mousePos->x, mousePos->y, handledRoute, winName, winId,
+			returnCode == WIN_INPUT_USED ? 1 : 0);
+		fflush(stderr);
+	}
+
 	if( (m_grabWindow == nullptr) && (window != m_currMouseRgn) )
 	{
 		if( m_mouseCaptor )

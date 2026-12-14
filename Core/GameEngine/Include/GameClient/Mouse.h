@@ -338,6 +338,17 @@ public:
 	Bool isCursorInside() const; ///< true if the mouse is located inside the game window
 	virtual Bool getEdgeScrollPosition(ICoord2D& position) const;
 
+	enum class SyntheticMouseKind
+	{
+		Move,
+		Down,
+		Up,
+		DoubleClick,
+	};
+	virtual Bool pushSyntheticEvent(SyntheticMouseKind kind, Real x, Real y) { return FALSE; }
+	static Bool isTestTraceEnabled();
+	static void setTestTraceEnabled(Bool enabled);
+
 	void onResolutionChanged();
 	void onGameModeChanged(GameMode prev, GameMode next);
 	void onGamePaused(Bool paused);
