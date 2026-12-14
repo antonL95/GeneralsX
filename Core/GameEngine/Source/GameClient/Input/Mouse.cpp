@@ -1898,6 +1898,7 @@ void INI::parseMouseDefinition( INI* ini )
 {
 	if( TheMouse )
 	{
+		// parse the ini weapon definition
 		ini->initFromINI( TheMouse, TheMouseFieldParseTable );
 	}
 }

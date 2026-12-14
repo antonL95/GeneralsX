@@ -871,6 +871,7 @@ WinInputReturnCode GameWindowManager::winProcessMouseEvent( GameWindowMessage ms
 					if( winSendInputMsg( win, msg, packedMouseCoords, buttonEvent ) == MSG_HANDLED )
 					{
 
+						// if used clear the event
 						handledWindow = win;
 						handledRoute = "captor";
 						returnCode = WIN_INPUT_USED;
@@ -1006,6 +1007,7 @@ WinInputReturnCode GameWindowManager::winProcessMouseEvent( GameWindowMessage ms
 
 			}
 
+			// mark event handled
 			handledWindow = m_grabWindow;
 			handledRoute = "grab";
 			returnCode = WIN_INPUT_USED;
@@ -1087,11 +1089,22 @@ WinInputReturnCode GameWindowManager::winProcessMouseEvent( GameWindowMessage ms
 					}
 					if( tempWin )
 					{
+
+						//
+						// Someone cares, if this is a left button down event
+						// it should get "grabbed"
+						/// @todo should allow for left handed mouse configs here?
+						//
 						if( msg == GWM_LEFT_DOWN )
 						{
+
+//						if( tempWin != windowList )
+//							WinActivate( tempWin );
 							m_grabWindow = tempWin;
+
 						}
 
+						// event is used
 						handledWindow = tempWin;
 						handledRoute = (m_modalHead && m_modalHead->window) ? "modal" : "hit";
 						returnCode = WIN_INPUT_USED;
@@ -1165,6 +1178,10 @@ WinInputReturnCode GameWindowManager::winProcessMouseEvent( GameWindowMessage ms
 		fflush(stderr);
 	}
 
+	//
+	// check if new current window is different from the last
+	// but only if both windows fall within the mouseCaptor if one exists
+	//
 	if( (m_grabWindow == nullptr) && (window != m_currMouseRgn) )
 	{
 		if( m_mouseCaptor )
