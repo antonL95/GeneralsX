@@ -2261,6 +2261,7 @@ static Bool fillShadowInfoFromTemplate(const ThingTemplate *tmplate, const Rende
 	shadowInfo->m_sizeY = tmplate->getShadowSizeY();
 	shadowInfo->m_offsetX = tmplate->getShadowOffsetX();
 	shadowInfo->m_offsetY = tmplate->getShadowOffsetY();
+	shadowInfo->m_sunAngle = tmplate->getShadowSunAngle();
 	return TRUE;
 }
 

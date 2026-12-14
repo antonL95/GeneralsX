@@ -105,6 +105,7 @@ public:
 						m_sizeY = 0.0f;
 						m_offsetX = 0.0f;
 						m_offsetY = 0.0f;
+						m_sunAngle = 0.0f;
 				}
 
 				char	m_ShadowName[64];	//when set, overrides the default model shadow (used mostly for Decals).
@@ -115,6 +116,7 @@ public:
 				Real	m_sizeY;			//world size of decal projection
 				Real	m_offsetX;			//world shift along x axis
 				Real	m_offsetY;			//world shift along y axis
+				Real	m_sunAngle = 0.0f;
 		};
 
 		Shadow() : m_diffuse(0xffffffff), m_color(0xffffffff), m_opacity (0x000000ff), m_localAngle(0.0f) {}

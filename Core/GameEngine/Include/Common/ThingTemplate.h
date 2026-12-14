@@ -666,6 +666,7 @@ public:
 	Real getShadowSizeY() const { return m_shadowSizeY; }
 	Real getShadowOffsetX() const { return m_shadowOffsetX; }
 	Real getShadowOffsetY() const { return m_shadowOffsetY; }
+	Real getShadowSunAngle() const { return m_rotwk.shadowSunAngle; }
 
 	const AsciiString& getShadowTextureName() const { return m_shadowTextureName; }
 	UnsignedInt getOcclusionDelay() const { return m_occlusionDelay;}

@@ -4248,21 +4248,10 @@ W3DVolumetricShadow* W3DVolumetricShadowManager::addShadow(RenderObjClass *robj,
  	robj->Get_Obj_Space_Bounding_Sphere(sphere);
  	shadow->setRenderObjExtent(sphere.Radius*MAX_SHADOW_LENGTH_SCALE_FACTOR);
 
-	// GeneralsX @feature Olcay Seygan / Ilyas Akin 08/10/2026 Align aircraft sun angle with natural elevation
-	const Real AIRCRAFT_MIN_SUN_ELEVATION = 30.0f;
-	Drawable *owner = draw;
-	if (owner == nullptr && robj->Get_User_Data())
-		owner = ((DrawableInfo *)robj->Get_User_Data())->m_drawable;
-
-	Real sunElevation = shadowInfo->m_sizeX;
-	if (TheGlobalData && TheGlobalData->isNaturalSunElevation() && owner && owner->isKindOf(KINDOF_AIRCRAFT) && (sunElevation > AIRCRAFT_MIN_SUN_ELEVATION || sunElevation == 0.0f))
-		sunElevation = AIRCRAFT_MIN_SUN_ELEVATION;
-
-	Real sunElevationAngleTan = 0;
-	if (sunElevation)
+	Real sunElevationAngleTan = 0.0f;
+	if (shadowInfo && shadowInfo->m_sunAngle != 0.0f)
 	{
-		//need to adjust sun elevation for this model in order to limit shadow length
-		sunElevationAngleTan = WWMath::TanTrig(sunElevation / 180.0f * PI);
+		sunElevationAngleTan = WWMath::TanTrig(shadowInfo->m_sunAngle / 180.0f * PI);
 	}
 	shadow->setShadowLengthScale(sunElevationAngleTan);
 
