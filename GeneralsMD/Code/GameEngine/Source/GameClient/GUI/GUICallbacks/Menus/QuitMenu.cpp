@@ -264,20 +264,15 @@ void drawPauseFiles(DisplayString *text)
 
 struct PauseView
 {
-	Real scale = 1.0f;
-	Real x = 0.0f;
-	Real y = 0.0f;
+	RetailStageFit fit;
 
-	Real stageX(Real pixel) const { return (pixel - x) / scale; }
-	Real stageY(Real pixel) const { return (pixel - y) / scale; }
+	Real stageX(Real pixel) const { return pixel / fit.sx; }
+	Real stageY(Real pixel) const { return pixel / fit.sy; }
 };
 
 PauseView pauseView()
 {
-	const Real width = TheDisplay->getWidth();
-	const Real height = TheDisplay->getHeight();
-	const Real scale = std::min(width / 1024.0f, height / 768.0f);
-	return {scale, (width - 1024.0f * scale) * 0.5f, (height - 768.0f * scale) * 0.5f};
+	return {RetailShellFrameMotion::screenStage(TheDisplay->getWidth(), TheDisplay->getHeight())};
 }
 
 RetailButtonBox pauseBounds(std::string_view path)
@@ -326,13 +321,14 @@ void addPauseCaption(const std::string &path)
 		AptScene::Text field{};
 		if (alpha <= 0 || !pauseScene->textOf(placement, field))
 			return;
-		const AptScene::Box box{field.box.left + x / scale, field.box.top + y / scale,
-			field.box.right + x / scale, field.box.bottom + y / scale};
+		const RetailStageFit fit = pauseView().fit;
+		const AptScene::Box box{field.box.left + x / fit.sx, field.box.top + y / fit.sy,
+			field.box.right + x / fit.sx, field.box.bottom + y / fit.sy};
 		Bool enabled = TRUE;
 		for (const RetailQuitMenuButton &button : RetailQuitMenuMotion::Buttons)
 			if (underButton(path, button.path))
 				enabled = pauseMotion.stateOf(button.path) != RetailButtonState::Disabled;
-		const RetailMenuPainter::Painter painter(scale, scale);
+		const RetailMenuPainter::Painter painter(fit.sx, fit.sy);
 		const PauseCaption caption = pauseCaption(path);
 		painter.text(RetailMenuPainter::localize(caption.key, caption.fallback), box, field.size,
 			enabled ? GameMakeColor(179, 203, 213, alpha) : GameMakeColor(110, 122, 130, alpha),
@@ -358,47 +354,9 @@ void advancePausePlayer()
 	}
 }
 
-constexpr std::string_view pauseTitlePrefix = "Frame/";
-
 Bool underPause(std::string_view path, std::string_view root)
 {
 	return path == root || underButton(path, root);
-}
-
-Bool isPauseTitle(std::string_view path)
-{
-	return path.starts_with(pauseTitlePrefix) &&
-		RetailShellFrameMotion::isTitlePlacement(path.substr(pauseTitlePrefix.size()));
-}
-
-void drawPauseTitle()
-{
-	const RetailShellTileLayout layout = RetailShellFrameMotion::computeLayout(TheDisplay->getWidth(), TheDisplay->getHeight());
-	const auto anchorOf = [](const AptResolved &placement) -> std::optional<RetailShellAnchor> {
-		if (!isPauseTitle(placement.instancePath))
-			return std::nullopt;
-		const std::string_view depth = std::string_view(placement.depthPath).substr(placement.depthPath.find('/') + 1);
-		if (!RetailShellFrameMotion::isTitleBandPlacement(
-				std::string_view(placement.instancePath).substr(pauseTitlePrefix.size()), depth))
-			return RetailShellAnchor::Once;
-		const Int side = RetailShellFrameMotion::sideOf(placement.translate[0]);
-		return side < 0 ? RetailShellAnchor::Left : (side > 0 ? RetailShellAnchor::Right : RetailShellAnchor::Tiled);
-	};
-	for (const RetailShellRun &run : RetailShellFrameMotion::anchorRuns(pausePlayer->displayList(), anchorOf))
-	{
-		const auto drawAt = [&run, &layout](Real x) {
-			pauseScene->drawPlayer(*pausePlayer, x, layout.topY, layout.scale, layout.scale, 1.0f, [&run](const AptResolved &p) -> Bool {
-				return std::find(run.depthPaths.begin(), run.depthPaths.end(), p.depthPath) != run.depthPaths.end();
-			});
-		};
-		if (run.anchor == RetailShellAnchor::Tiled)
-			for (Int tile = layout.firstTile; tile <= layout.lastTile; ++tile)
-				drawAt(layout.centerX + tile * layout.tileWidth);
-		else if (run.anchor == RetailShellAnchor::Once)
-			drawAt(layout.centerX);
-		else
-			drawAt(RetailShellFrameMotion::sideOriginX(layout, run.anchor == RetailShellAnchor::Left ? -1 : 1, TheDisplay->getWidth()));
-	}
 }
 
 void drawPauseMovie()
@@ -413,17 +371,15 @@ void drawPauseMovie()
 		if (pauseScene->textOf(placement, field))
 			addPauseCaption(placement.instancePath);
 	}
-	const PauseView view = pauseView();
-	pauseScene->drawPlayer(*pausePlayer, view.x, view.y, view.scale, view.scale, 1.0f,
-		[](const AptResolved &placement) {
-			return !isPauseTitle(placement.instancePath) && !underPause(placement.instancePath, "backdrop") &&
-				!underPause(placement.instancePath, "popup");
-		});
-	drawPauseTitle();
-	pauseScene->drawPlayer(*pausePlayer, 0.0f, 0.0f, TheDisplay->getWidth() / 1024.0f, TheDisplay->getHeight() / 768.0f, 1.0f,
-		[](const AptResolved &placement) { return underPause(placement.instancePath, "backdrop"); });
-	pauseScene->drawPlayer(*pausePlayer, view.x, view.y, view.scale, view.scale, 1.0f,
-		[](const AptResolved &placement) { return underPause(placement.instancePath, "popup"); });
+	const RetailStageFit fit = pauseView().fit;
+	const auto draw = [fit](const AptScene::AptFilter &filter) {
+		pauseScene->drawPlayer(*pausePlayer, 0.0f, 0.0f, fit.sx, fit.sy, 1.0f, filter);
+	};
+	draw([](const AptResolved &placement) {
+		return !underPause(placement.instancePath, "backdrop") && !underPause(placement.instancePath, "popup");
+	});
+	draw([](const AptResolved &placement) { return underPause(placement.instancePath, "backdrop"); });
+	draw([](const AptResolved &placement) { return underPause(placement.instancePath, "popup"); });
 }
 
 void drawRetailPauseMenu(GameWindow *window, WinInstanceData *)

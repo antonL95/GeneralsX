@@ -1295,6 +1295,7 @@ namespace
 		Bool profileNavOpen = FALSE;
 		const AptPlayer *lobbyPlayer = nullptr;
 		const AptPlayer *captionPlayer = nullptr;
+		Real captionStretch = 1.0f;
 		std::map<std::string, std::string_view> captionPaths;
 		ICoord2D mousePosition{-1, -1};
 		Bool rulesTab = FALSE;
@@ -2416,7 +2417,7 @@ namespace
 	{
 		AptScene *scene = nullptr;
 		AptPlayer *player = nullptr;
-		Real scale = 1.0f;
+		RetailStageFit fit;
 		Real x = 0.0f;
 		Real y = 0.0f;
 
@@ -2439,8 +2440,8 @@ namespace
 			return {box.left, box.top, box.right, box.bottom};
 		}
 
-		Real stageX(Real pixel) const { return (pixel - x) / scale; }
-		Real stageY(Real pixel) const { return (pixel - y) / scale; }
+		Real stageX(Real pixel) const { return (pixel - x) / fit.sx; }
+		Real stageY(Real pixel) const { return (pixel - y) / fit.sy; }
 	};
 
 	MainMenuView mainMenuView(ReturnMenu &menu)
@@ -2450,10 +2451,7 @@ namespace
 			return view;
 		view.scene = menu.shellFrame->screenScene();
 		view.player = menu.shellFrame->screenPlayer();
-		const RetailShellTileLayout layout =
-			RetailShellFrameMotion::computeLayout(TheDisplay->getWidth(), TheDisplay->getHeight());
-		view.scale = layout.scale;
-		view.y = layout.bottomY * 0.5f;
+		view.fit = RetailShellFrameMotion::screenStage(TheDisplay->getWidth(), TheDisplay->getHeight());
 		return view;
 	}
 
@@ -2466,16 +2464,17 @@ namespace
 		if (current == caption)
 			return;
 		current = caption;
-		scene.setContent(path, [&scene, caption, fallback, stateOf, wrap](const AptResolved &placement, Real x, Real y, Real scale) {
+		scene.setContent(path, [&menu, &scene, caption, fallback, stateOf, wrap](const AptResolved &placement, Real x, Real y, Real scale) {
 			const Int alpha = Int(std::clamp(placement.mul[3], 0.0f, 1.0f) * 255.0f + 0.5f);
 			AptScene::Text field{};
 			const RetailButtonState state = stateOf();
 			if (alpha <= 0 || state == RetailButtonState::Hidden || !scene.textOf(placement, field))
 				return;
-			const AptScene::Box box{field.box.left + x / scale, field.box.top + y / scale,
-				field.box.right + x / scale, field.box.bottom + y / scale};
+			const Real xScale = scale * menu.captionStretch;
+			const AptScene::Box box{field.box.left + x / xScale, field.box.top + y / scale,
+				field.box.right + x / xScale, field.box.bottom + y / scale};
 			const Bool enabled = state != RetailButtonState::Disabled;
-			const Painter painter(scale, scale);
+			const Painter painter(xScale, scale);
 			painter.text(localize(caption.data(), fallback.data()), box, field.size,
 				enabled ? GameMakeColor(179, 203, 213, alpha) : GameMakeColor(110, 122, 130, alpha),
 				field.font.c_str(), field.alignment == 2, wrap,
@@ -2483,11 +2482,12 @@ namespace
 		});
 	}
 
-	void useCaptionPlayer(ReturnMenu &menu, const AptPlayer *player)
+	void useCaptionPlayer(ReturnMenu &menu, const MainMenuView &view)
 	{
-		if (menu.captionPlayer != player)
+		menu.captionStretch = view.fit.sx / view.fit.sy;
+		if (menu.captionPlayer != view.player)
 		{
-			menu.captionPlayer = player;
+			menu.captionPlayer = view.player;
 			menu.captionPaths.clear();
 		}
 	}
@@ -2501,7 +2501,7 @@ namespace
 		view.player = menu.shellFrame->screenPlayer();
 		const RetailShellTileLayout layout =
 			RetailShellFrameMotion::computeLayout(TheDisplay->getWidth(), TheDisplay->getHeight());
-		view.scale = layout.scale;
+		view.fit = {layout.scale, layout.scale};
 		view.x = layout.centerX;
 		view.y = layout.bottomY;
 		return view;
@@ -2572,9 +2572,9 @@ namespace
 			return;
 		if (!create)
 			list.top = std::max(list.top, header.box.bottom);
-		const Painter painter(view.scale, view.scale);
-		const Real left = view.x / view.scale;
-		const Real top = view.y / view.scale;
+		const Painter painter(view.fit.sx, view.fit.sy);
+		const Real left = view.x / view.fit.sx;
+		const Real top = view.y / view.fit.sy;
 		const Real row = header.box.bottom - header.box.top;
 		const Box area{list.left + left, list.top + top, list.right + left, list.bottom + top};
 		menu.popupRows = {list.left, list.top, list.right, list.bottom};
@@ -2603,7 +2603,7 @@ namespace
 		const MainMenuView view = skirmishView(menu);
 		if (!view)
 			return;
-		useCaptionPlayer(menu, view.player);
+		useCaptionPlayer(menu, view);
 		updateSkirmishButtons(menu, view);
 		for (const AptResolved &placement : view.player->displayList())
 		{
@@ -2627,7 +2627,7 @@ namespace
 					entry.path == "ProfilePopup/Main/Instructions");
 			}
 		const Bool popupVisible = menu.popupShown != ProfilePopup::None || view.player->isPlaying("ProfilePopup");
-		view.scene->drawPlayer(*view.player, view.x, view.y, view.scale, view.scale, 1.0f,
+		view.scene->drawPlayer(*view.player, view.x, view.y, view.fit.sx, view.fit.sy, 1.0f,
 			[](const AptResolved &placement) {
 				return underPath(placement.instancePath, "lobby") || underPath(placement.instancePath, "ProfileNav");
 			});
@@ -2636,7 +2636,7 @@ namespace
 		view.scene->drawPlayer(*view.player, 0.0f, 0.0f, TheDisplay->getWidth() / 1024.0f,
 			TheDisplay->getHeight() / 768.0f, 1.0f,
 			[](const AptResolved &placement) { return isProfilePopupShade(placement.instancePath); });
-		view.scene->drawPlayer(*view.player, view.x, view.y, view.scale, view.scale, 1.0f,
+		view.scene->drawPlayer(*view.player, view.x, view.y, view.fit.sx, view.fit.sy, 1.0f,
 			[](const AptResolved &placement) {
 				const std::string &path = placement.instancePath;
 				return underPath(path, "ProfilePopup") && !isProfilePopupShade(path) &&
@@ -2668,7 +2668,7 @@ namespace
 		view.player = menu.shellFrame->screenPlayer();
 		const RetailShellTileLayout layout =
 			RetailShellFrameMotion::computeLayout(TheDisplay->getWidth(), TheDisplay->getHeight());
-		view.scale = layout.scale;
+		view.fit = {layout.scale, layout.scale};
 		view.x = layout.centerX;
 		view.y = layout.bottomY * 0.5f;
 		return view;
@@ -2757,14 +2757,14 @@ namespace
 			return FALSE;
 		page.visibleRows = std::max(1, Int((list.list.bottom - list.list.top) / list.row));
 		const Bool boxVisible = page.confirming || view.player->isPlaying("MessageBox");
-		view.scene->drawPlayer(*view.player, view.x, view.y, view.scale, view.scale, 1.0f,
+		view.scene->drawPlayer(*view.player, view.x, view.y, view.fit.sx, view.fit.sy, 1.0f,
 			[](const AptResolved &placement) {
 				const std::string &path = placement.instancePath;
 				return (underPath(path, "UI") && path.find("List") == std::string::npos) || underPath(path, "MainButtons");
 			});
-		const Painter painter(view.scale, view.scale);
-		const Real left = view.x / view.scale;
-		const Real top = view.y / view.scale;
+		const Painter painter(view.fit.sx, view.fit.sy);
+		const Real left = view.x / view.fit.sx;
+		const Real top = view.y / view.fit.sy;
 		const auto stage = [left, top](const AptScene::Box &box) {
 			return AptScene::Box{box.left + left, box.top + top, box.right + left, box.bottom + top};
 		};
@@ -2809,7 +2809,7 @@ namespace
 		caption("MainButtons/Delete", "APT:Delete", "Delete");
 		if (!boxVisible)
 			return TRUE;
-		view.scene->drawPlayer(*view.player, view.x, view.y, view.scale, view.scale, 1.0f,
+		view.scene->drawPlayer(*view.player, view.x, view.y, view.fit.sx, view.fit.sy, 1.0f,
 			[](const AptResolved &placement) { return underPath(placement.instancePath, "MessageBox"); });
 		if (!page.confirming)
 			return TRUE;
@@ -2886,7 +2886,7 @@ namespace
 		const MainMenuView view = mainMenuView(menu);
 		if (!view)
 			return;
-		useCaptionPlayer(menu, view.player);
+		useCaptionPlayer(menu, view);
 		menu.mainMenu.attach(view.player);
 		menu.mainMenu.setShown("SoloPlayNav/BonusCampaign", menu.canRematch());
 		menu.mainMenu.setAvailable("MyHeroes", RetailHeroEditor::available());
@@ -2918,7 +2918,7 @@ namespace
 					addCaption(menu, *view.scene, placement.instancePath, button.caption, button.fallback,
 						[&menu, path = button.path] { return menu.mainMenu.stateOf(path); });
 		}
-		view.scene->drawPlayer(*view.player, view.x, view.y, view.scale, view.scale, 1.0f,
+		view.scene->drawPlayer(*view.player, view.x, view.y, view.fit.sx, view.fit.sy, 1.0f,
 			[](const AptResolved &placement) { return isColumnPlacement(placement.instancePath); });
 	}
 

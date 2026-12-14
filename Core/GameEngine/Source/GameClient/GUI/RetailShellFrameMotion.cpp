@@ -40,6 +40,13 @@ RetailShellTileLayout RetailShellFrameMotion::computeLayout(Int width, Int heigh
 	return layout;
 }
 
+RetailStageFit RetailShellFrameMotion::screenStage(Int width, Int height)
+{
+	if (width <= 0 || height <= 0)
+		return {};
+	return {static_cast<Real>(width) / kStageWidth, static_cast<Real>(height) / kStageHeight};
+}
+
 Int RetailShellFrameMotion::sideOf(Real stageX)
 {
 	if (stageX < kStageWidth * 0.25f)

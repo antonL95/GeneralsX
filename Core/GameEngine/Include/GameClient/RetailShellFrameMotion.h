@@ -32,6 +32,12 @@ struct RetailShellTileLayout
 	Int lastTile = 0;
 };
 
+struct RetailStageFit
+{
+	Real sx = 1.0f;
+	Real sy = 1.0f;
+};
+
 enum class RetailShellAnchor
 {
 	Tiled,
@@ -50,6 +56,7 @@ class RetailShellFrameMotion
 {
 public:
 	static RetailShellTileLayout computeLayout(Int width, Int height);
+	static RetailStageFit screenStage(Int width, Int height);
 	static Int sideOf(Real stageX);
 	static Real sideOriginX(const RetailShellTileLayout &layout, Int side, Int width);
 	static std::vector<RetailShellRun> anchorRuns(const std::vector<AptResolved> &placements,

@@ -314,3 +314,13 @@ TEST(RetailShellFrameMotion, OpeningTheMainMenuAsksForTheBackgroundTheMovieLeave
 	motion.open(RetailShellScreen::Skirmish);
 	EXPECT_EQ(motion.background(), "off");
 }
+
+TEST(RetailShellFrameMotion, TheMovieStageFillsTheScreenInBothDirections)
+{
+	const RetailStageFit wide = RetailShellFrameMotion::screenStage(1280, 720);
+	EXPECT_FLOAT_EQ(wide.sx, 1.25f);
+	EXPECT_FLOAT_EQ(wide.sy, 0.9375f);
+	const RetailStageFit narrow = RetailShellFrameMotion::screenStage(1024, 768);
+	EXPECT_FLOAT_EQ(narrow.sx, 1.0f);
+	EXPECT_FLOAT_EQ(narrow.sy, 1.0f);
+}
