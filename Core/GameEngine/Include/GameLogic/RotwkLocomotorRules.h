@@ -15,6 +15,11 @@ inline float goalStepSpeed(float goalSpeed, float distanceToGoal)
 	return (goalSpeed > distanceToGoal && distanceToGoal >= 0.0f) ? distanceToGoal : goalSpeed;
 }
 
+inline bool shouldApplyMotiveForce(float deltaLength, float goalSpeed, bool formationSlot)
+{
+	return deltaLength > 0.0f || (formationSlot && goalSpeed > 0.0f);
+}
+
 struct Authored
 {
 	float speedDamagedFraction = -1.0f;

@@ -121,3 +121,26 @@ TEST(RotwkLocomotorRulesTest, CirclingWingsKeepTheirSpeedBecauseTheyHaveNoGoalDi
 	EXPECT_FLOAT_EQ(RotwkLocomotorRules::goalStepSpeed(minSpeed, 4.0f), 4.0f);
 	EXPECT_FLOAT_EQ(RotwkLocomotorRules::goalStepSpeed(minSpeed, 40.0f), minSpeed);
 }
+
+TEST(RotwkLocomotorRulesTest, FormationSlotCruiseKeepsMotiveForceAliveAtZeroDeltaOverSixFrames)
+{
+	const float cruiseSpeed = 10.0f;
+	const float forwardFriction = 0.62f;
+	const unsigned motiveFrames = 2u;
+	float speed = cruiseSpeed;
+	unsigned motiveExpires = motiveFrames;
+	for (unsigned frame = 1u; frame <= 6u; ++frame)
+	{
+		const float delta = cruiseSpeed - speed;
+		if (RotwkLocomotorRules::shouldApplyMotiveForce(delta, cruiseSpeed, true))
+		{
+			speed += delta;
+			motiveExpires = frame + motiveFrames;
+		}
+		if (motiveExpires <= frame)
+			speed *= 1.0f - forwardFriction;
+		EXPECT_FLOAT_EQ(speed, cruiseSpeed);
+	}
+	EXPECT_FALSE(RotwkLocomotorRules::shouldApplyMotiveForce(0.0f, cruiseSpeed, false));
+	EXPECT_FALSE(RotwkLocomotorRules::shouldApplyMotiveForce(0.0f, 0.0f, true));
+}

@@ -3297,11 +3297,11 @@ void Locomotor::locoUpdate_moveTowardsFormationSlot(Object* obj, const Coord3D& 
 			physics->setTurning(rotateTowardsPosition(obj, goalPos));
 		}
 	}
-	steerVelocity(obj, physics, dir, onPathDistToGoal, desiredSpeed, backing);
+	steerVelocity(obj, physics, dir, onPathDistToGoal, desiredSpeed, backing, TRUE);
 }
 
 void Locomotor::steerVelocity(Object* obj, PhysicsBehavior *physics, const Coord3D& dirToApplyForce, Real onPathDistToGoal,
-	Real goalSpeed, Bool backing)
+	Real goalSpeed, Bool backing, Bool formationSlot)
 {
 	const BodyDamageType bdt = obj->getBodyModule()->getDamageState();
 	const Coord3D* velocity = physics->getVelocity();
@@ -3343,15 +3343,17 @@ void Locomotor::steerVelocity(Object* obj, PhysicsBehavior *physics, const Coord
 	velocityDelta.z = 0.0f;
 	const Real deltaLength = backing ? WWMath::SqrtfOrigin(sqr(velocityDelta.x) + sqr(velocityDelta.y))
 		: velocityDelta.length();
-	if (deltaLength > 0.0f)
+	if (RotwkLocomotorRules::shouldApplyMotiveForce(deltaLength, goalSpeed, formationSlot))
 	{
-		const Real limit = goalSpeed > actualSpeed ? getMaxAcceleration(bdt) : getBraking();
-		const Real impulseScale = deltaLength > limit ? limit / deltaLength : 1.0f;
-		const Real scale = physics->getMass() * impulseScale;
-		Coord3D force;
-		force.x = velocityDelta.x * scale;
-		force.y = velocityDelta.y * scale;
-		force.z = 0.0f;
+		Coord3D force{0.0f, 0.0f, 0.0f};
+		if (deltaLength > 0.0f)
+		{
+			const Real limit = goalSpeed > actualSpeed ? getMaxAcceleration(bdt) : getBraking();
+			const Real impulseScale = deltaLength > limit ? limit / deltaLength : 1.0f;
+			const Real scale = physics->getMass() * impulseScale;
+			force.x = velocityDelta.x * scale;
+			force.y = velocityDelta.y * scale;
+		}
 		physics->applyMotiveForce(&force);
 	}
 	if (goalSpeed <= MIN_GAIT_SPEED && m_retailScalarSpeed <= MIN_GAIT_SPEED)
