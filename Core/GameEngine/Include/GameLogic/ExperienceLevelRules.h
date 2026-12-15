@@ -49,4 +49,19 @@ inline int combineUnpauseRank(int currentRank, int candidateRank)
 		return currentRank;
 	return currentRank > 0 ? std::min(currentRank, candidateRank) : candidateRank;
 }
+
+struct ExperienceKillShare
+{
+	float recipient = 0.0f;
+	float member = 0.0f;
+};
+
+inline ExperienceKillShare computeKillShare(float award, bool isHordeContainer, float multiplayerMultiplier)
+{
+	if (award <= 0.0f)
+		return {};
+	if (isHordeContainer)
+		return {award, award};
+	return {award * multiplayerMultiplier, 0.0f};
+}
 }

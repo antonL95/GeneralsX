@@ -50,7 +50,7 @@ public:
 	void setRetailStartingRank(Int rank) { m_retailStartingRank = rank; }
 	Real getLevelProgress() const;
 	void initializeRetailLevel();
-	void addRetailExperience(Real points, Bool scale = TRUE);
+	void addRetailExperience(Real points, Bool scale = TRUE, Bool applyMultiplayerMultiplier = TRUE);
 	void addScriptRetailExperience(Real points);
 	void setScriptRetailExperience(Int points);
 	void setRetailRankCap(Int rank) { m_retailRankCap = rank; }

@@ -582,7 +582,22 @@ void scoreKill(Object* killer, const Object* victim)
 		return;
 	if (Object* recipient = recipientFor(killer))
 	{
-		recipient->getExperienceTracker()->addRetailExperience(points);
+		const HordeContain* horde = HordeContain::get(recipient);
+		const ExperienceLevelRules::ExperienceKillShare share = ExperienceLevelRules::computeKillShare(
+			static_cast<Real>(points), horde != nullptr, multiplayerExperienceMultiplier(recipient));
+		if (horde && share.member > 0.0f)
+		{
+			std::vector<ObjectID> members;
+			for (const Object* member : *horde->getContainedItemsList())
+				members.push_back(member->getID());
+			for (ObjectID id : members)
+			{
+				Object* member = TheGameLogic->findObjectByID(id);
+				if (member && !member->isEffectivelyDead())
+					member->getExperienceTracker()->addRetailExperience(share.member, TRUE, FALSE);
+			}
+		}
+		recipient->getExperienceTracker()->addRetailExperience(share.recipient, TRUE, FALSE);
 		std::vector<SharedExperience> shared;
 		const auto collect = [&shared](const Object* source)
 		{
@@ -765,7 +780,7 @@ Bool ExperienceTracker::isBelowRetailRankCap() const
 	return m_retailRankCap < 1 || getRank() < m_retailRankCap;
 }
 
-void ExperienceTracker::addRetailExperience(Real points, Bool scale)
+void ExperienceTracker::addRetailExperience(Real points, Bool scale, Bool applyMultiplayerMultiplier)
 {
 	if (points <= 0.0f || !isTrainable())
 		return;
@@ -774,7 +789,9 @@ void ExperienceTracker::addRetailExperience(Real points, Bool scale)
 		return;
 	if (scale)
 	{
-		points = m_experienceScalar * points * multiplayerExperienceMultiplier(m_parent);
+		points = m_experienceScalar * points;
+		if (applyMultiplayerMultiplier && !HordeContain::get(m_parent))
+			points *= multiplayerExperienceMultiplier(m_parent);
 		points *= ExperienceLevelStore::experienceScalar(m_parent, getRank(), m_retailStartingRank);
 	}
 	advanceRetailLevel(m_retailExperience + points, TRUE);
