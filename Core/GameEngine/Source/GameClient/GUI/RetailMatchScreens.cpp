@@ -2519,7 +2519,10 @@ namespace
 				profileOpen ? "_show" : "_close");
 			menu.profileNavOpen = profileOpen;
 		}
-		buttons.setShown("ProfileNav/DeleteProfile", menu.profiles.size() > 1);
+		buttons.setShown("ProfileNav/ChangeProfile", profileOpen);
+		buttons.setShown("ProfileNav/NewProfile", profileOpen);
+		buttons.setShown("ProfileNav/DeleteProfile", profileOpen && menu.profiles.size() > 1);
+		buttons.setShown("ProfileNav/ProfileStats", profileOpen);
 		buttons.setShown("lobby/StartGame", menu.currentMap() && !menu.factions.empty());
 		const ProfilePopup popup = menu.popup();
 		if (popup != menu.popupShown && buttons.present("ProfilePopup"))
