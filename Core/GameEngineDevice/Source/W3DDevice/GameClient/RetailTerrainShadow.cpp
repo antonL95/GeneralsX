@@ -198,6 +198,26 @@ void RetailTerrainShadow::traceFit(const Vector3 *corners) const
 	}
 }
 
+static bool hasAlphaTest(const MeshModelClass &model)
+{
+	if (model.Has_Shader_Array(0))
+	{
+		for (Int i = 0; i < model.Get_Polygon_Count(); ++i)
+			if (model.Get_Shader(i, 0).Get_Alpha_Test() == ShaderClass::ALPHATEST_ENABLE)
+				return true;
+		return false;
+	}
+	return model.Get_Single_Shader(0).Get_Alpha_Test() == ShaderClass::ALPHATEST_ENABLE;
+}
+
+static bool castsMeshShadow(MeshClass &mesh)
+{
+	if (!mesh.Is_Translucent() || mesh.Is_Alpha())
+		return true;
+	const auto *model = mesh.Peek_Model();
+	return model && hasAlphaTest(*model);
+}
+
 void RetailTerrainShadow::castMesh(MeshClass &mesh, const Matrix3D &transform, Bool tree)
 {
 	auto *model = mesh.Peek_Model();
@@ -205,7 +225,8 @@ void RetailTerrainShadow::castMesh(MeshClass &mesh, const Matrix3D &transform, B
 		return;
 	const auto *container = mesh.Get_Container();
 	const auto *skeleton = model->Get_Flag(MeshGeometryClass::SKIN) && container ? container->Get_HTree() : nullptr;
-	auto *texture = (tree || mesh.Is_Alpha()) && model->Get_UV_Array() ? model->Peek_Single_Texture() : nullptr;
+	const bool cutoutMesh = tree || mesh.Is_Alpha() || mesh.Is_Translucent();
+	auto *texture = cutoutMesh && model->Get_UV_Array() ? model->Peek_Single_Texture() : nullptr;
 	auto *cutout = texture ? texture->Peek_D3D_Texture() : nullptr;
 	if (texture && !cutout)
 	{
@@ -237,7 +258,7 @@ void RetailTerrainShadow::castObject(RenderObjClass &object)
 	if (object.Class_ID() == RenderObjClass::CLASSID_MESH)
 	{
 		auto &mesh = static_cast<MeshClass &>(object);
-		if (!mesh.Is_Translucent() || mesh.Is_Alpha())
+		if (castsMeshShadow(mesh))
 			castMesh(mesh, mesh.Get_Transform());
 		return;
 	}
@@ -259,7 +280,7 @@ static void prepareCasterTransforms(RenderObjClass &object)
 	if (object.Class_ID() == RenderObjClass::CLASSID_MESH)
 	{
 		auto &mesh = static_cast<MeshClass &>(object);
-		if (!mesh.Is_Translucent() || mesh.Is_Alpha())
+		if (castsMeshShadow(mesh))
 			(void)mesh.Get_Transform();
 		return;
 	}
