@@ -15,6 +15,7 @@ public:
 
 	void draw();
 	void stop();
+	Bool finished() const { return m_finished; }
 
 private:
 	Bool start();
@@ -26,4 +27,5 @@ private:
 	std::optional<std::pair<int, int>> m_rows;
 	Bool m_failed = FALSE;
 	Bool m_rendered = FALSE;
+	Bool m_finished = FALSE;
 };

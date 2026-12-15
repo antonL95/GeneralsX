@@ -2938,7 +2938,7 @@ namespace
 			painter.background(menu.background.get());
 		if (RetailMenuBackground::wanted(mainMenu, menu.shellFrame->motion().background()))
 			menu.menuMovie.draw();
-		else
+		else if (!menu.menuMovie.finished())
 			menu.menuMovie.stop();
 		if (menu.loadingPreview)
 		{
@@ -3314,6 +3314,9 @@ Bool createRetailReturnMenu(WindowLayout &layout)
 		}
 	});
 	layout.setShutdown([](WindowLayout *screen, void *) {
+		if (GameWindow *window = screen->getFirstWindow())
+			if (auto *menu = static_cast<ReturnMenu *>(window->winGetUserData()))
+				menu->menuMovie.stop();
 		screen->hide(TRUE);
 		TheShell->shutdownComplete(screen);
 	});

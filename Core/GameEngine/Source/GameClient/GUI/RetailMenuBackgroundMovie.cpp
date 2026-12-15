@@ -61,7 +61,7 @@ void RetailMenuBackgroundMovie::measurePicture()
 
 void RetailMenuBackgroundMovie::advance()
 {
-	if (!m_stream->isFrameReady())
+	if (!m_stream || !m_stream->isFrameReady())
 		return;
 	m_stream->frameDecompress();
 	m_stream->frameRender(m_buffer);
@@ -71,7 +71,8 @@ void RetailMenuBackgroundMovie::advance()
 	if (m_stream->frameIndex() == index)
 	{
 		m_stream->close();
-		m_stream = TheVideoPlayer->open(videoName);
+		m_stream = nullptr;
+		m_finished = TRUE;
 	}
 }
 
@@ -79,14 +80,17 @@ void RetailMenuBackgroundMovie::draw()
 {
 	if (m_failed)
 		return;
-	if (!m_stream && !start())
+	if (!m_finished)
 	{
-		stop();
-		m_failed = TRUE;
-		return;
+		if (!m_stream && !start())
+		{
+			stop();
+			m_failed = TRUE;
+			return;
+		}
+		advance();
 	}
-	advance();
-	if (!m_rendered)
+	if (!m_rendered || !m_buffer)
 		return;
 	const std::pair<int, int> rows = m_rows.value_or(std::pair{0, Int(m_buffer->height())});
 	const RetailMenuBackground::Rect area = RetailMenuBackground::cover(TheDisplay->getWidth(), TheDisplay->getHeight(),
@@ -104,4 +108,5 @@ void RetailMenuBackgroundMovie::stop()
 	m_rows.reset();
 	m_rendered = FALSE;
 	m_failed = FALSE;
+	m_finished = FALSE;
 }
