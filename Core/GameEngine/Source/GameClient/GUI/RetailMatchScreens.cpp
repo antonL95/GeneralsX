@@ -2931,7 +2931,18 @@ namespace
 		RetailTestSwitches::returnMenuDrawn(window);
 		auto &menu = *static_cast<ReturnMenu *>(window->winGetUserData());
 		const Painter painter(menu.scene);
-		const Bool mainMenu = menu.shellFrame->motion().activeScreen() == RetailShellScreen::MainMenu;
+		const UnicodeString pageTitle = menu.loadPage.open ? localize("APT:LoadSavedGame", "Load Saved Game") :
+			(menu.setup ? localize("APT:Skirmish", "Skirmish") : localize("APT:MainMenu", "Main Menu"));
+		const Bool ownsFrame = !retailOptionsOpen();
+		if (ownsFrame)
+		{
+			menu.shellFrame->update();
+			if (!menu.quitting)
+				menu.shellFrame->show(menu.loadPage.open ? RetailShellScreen::SaveLoad :
+					(menu.setup ? RetailShellScreen::Skirmish : RetailShellScreen::MainMenu), pageTitle);
+		}
+		const RetailShellScreen active = menu.shellFrame->motion().activeScreen();
+		const Bool mainMenu = active == RetailShellScreen::MainMenu;
 		if (mainMenu)
 			TheDisplay->drawFillRect(0, 0, TheDisplay->getWidth(), TheDisplay->getHeight(), GameMakeColor(0, 0, 0, 255));
 		else
@@ -2950,16 +2961,6 @@ namespace
 			menu.heroEditor->draw(painter);
 			return;
 		}
-		const UnicodeString pageTitle = menu.loadPage.open ? localize("APT:LoadSavedGame", "Load Saved Game") :
-			(menu.setup ? localize("APT:Skirmish", "Skirmish") : localize("APT:MainMenu", "Main Menu"));
-		const Bool ownsFrame = !retailOptionsOpen();
-		if (ownsFrame)
-		{
-			if (!menu.quitting)
-				menu.shellFrame->show(menu.loadPage.open ? RetailShellScreen::SaveLoad :
-					(menu.setup ? RetailShellScreen::Skirmish : RetailShellScreen::MainMenu), pageTitle);
-			menu.shellFrame->update();
-		}
 		if (menu.shellFrame->valid())
 		{
 			if (ownsFrame)
@@ -2977,22 +2978,34 @@ namespace
 		}
 		if (!ownsFrame)
 			return;
+		if (menu.shellFrame->valid())
+		{
+			if (!menu.shellFrame->motion().isOpen())
+				return;
+			if (active == RetailShellScreen::SaveLoad)
+			{
+				if (!drawShellLoadMovie(menu))
+					drawShellLoad(menu.loadPage, painter);
+			}
+			else if (active == RetailShellScreen::Skirmish)
+			{
+				updateSetupPanel(menu);
+				drawSetup(menu, painter, Bool(skirmishView(menu)));
+				drawSkirmishButtons(menu);
+			}
+			else if (active == RetailShellScreen::MainMenu && mainMenuView(menu))
+				drawMainMenu(menu);
+			return;
+		}
 		if (menu.loadPage.open)
 		{
-			if (!drawShellLoadMovie(menu))
-				drawShellLoad(menu.loadPage, painter);
+			drawShellLoad(menu.loadPage, painter);
 			return;
 		}
 		if (menu.setup)
 		{
 			updateSetupPanel(menu);
-			drawSetup(menu, painter, Bool(skirmishView(menu)));
-			drawSkirmishButtons(menu);
-			return;
-		}
-		if (mainMenuView(menu))
-		{
-			drawMainMenu(menu);
+			drawSetup(menu, painter, FALSE);
 			return;
 		}
 		const auto color = [&](HomeLink link) { return menu.homeFocus == link ? 0xFFC8AE77u : white; };

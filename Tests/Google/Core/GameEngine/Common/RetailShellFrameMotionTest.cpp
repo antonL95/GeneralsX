@@ -273,3 +273,60 @@ TEST(RetailShellFrameMotion, TheMovieStageFillsTheScreenInBothDirections)
 	EXPECT_FLOAT_EQ(narrow.sx, 1.0f);
 	EXPECT_FLOAT_EQ(narrow.sy, 1.0f);
 }
+
+TEST_F(RetailShellFrameMotionTest, SkirmishClosingThenMainMenuNeverDrawsBothOrSkirmishAgain)
+{
+	const AptTimeline titleClip = makeFriezeClip("skirmish", 3, 4, 7);
+	const AptTimeline bottomClip = makeFriezeClip("skirmish", 3, 4, 7);
+	FrameBuilder root(9);
+	root.label("_open", 1).label("_close", 5);
+	root.put(0, place(25, 10, "Title", 0.0f));
+	root.put(0, place(3, 11, "patternShell", 0.0f));
+	root.stop(3).stop(8);
+	const AptTimeline skirmishTimeline = root.build("skirmish");
+
+	FrameBuilder mainRoot(5);
+	mainRoot.label("_show", 0).label("_reshow", 0).label("_close", 3);
+	mainRoot.put(0, place(1, 20, "MainMenu", 0.0f));
+	mainRoot.stop(2).stop(4);
+	const AptTimeline mainTimeline = mainRoot.build("mainmenu");
+
+	auto resolve = resolver({{10, &titleClip}, {11, &bottomClip}});
+	RetailShellFrameMotion motion;
+	motion.attachTitlePlayer(std::make_unique<AptPlayer>(skirmishTimeline, resolve), "skirmish", "skirmish");
+	motion.attachBottomPlayer(std::make_unique<AptPlayer>(skirmishTimeline, resolve));
+	motion.attachScreenPlayer(RetailShellScreen::Skirmish, std::make_unique<AptPlayer>(skirmishTimeline, resolve));
+	motion.open(RetailShellScreen::Skirmish);
+	motion.advance(33 * 10);
+
+	bool sawMainMenu = false;
+	Int skirmishClosingFrames = 0;
+	Int mainMenuFrames = 0;
+	for (Int step = 0; step < 25; ++step)
+	{
+		motion.advance(33);
+		const RetailShellScreen next = motion.request(RetailShellScreen::MainMenu);
+		if (next != RetailShellScreen::None)
+		{
+			motion.attachScreenPlayer(next, std::make_unique<AptPlayer>(mainTimeline, resolver({})));
+			motion.open(next, true);
+		}
+		const RetailShellScreen active = motion.activeScreen();
+		const bool drawsSkirmish = motion.isOpen() && active == RetailShellScreen::Skirmish;
+		const bool drawsMain = motion.isOpen() && active == RetailShellScreen::MainMenu;
+		EXPECT_FALSE(drawsSkirmish && drawsMain);
+		if (sawMainMenu)
+		{
+			EXPECT_FALSE(drawsSkirmish);
+		}
+		if (drawsSkirmish)
+			++skirmishClosingFrames;
+		if (drawsMain)
+		{
+			sawMainMenu = true;
+			++mainMenuFrames;
+		}
+	}
+	EXPECT_GT(skirmishClosingFrames, 0);
+	EXPECT_GT(mainMenuFrames, 0);
+}
