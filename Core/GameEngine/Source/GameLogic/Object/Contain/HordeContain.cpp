@@ -2293,7 +2293,7 @@ Bool HordeContain::getFormationGoal(const Object* member, FormationGoal& goal) c
 	if (TheTerrainLogic)
 		goal.position.z = TheTerrainLogic->getLayerHeight(goal.position.x, goal.position.y, horde->getLayer());
 	const Real behind = hordeSpeed > 0.0f ? (dx * velocity.x + dy * velocity.y) / hordeSpeed : goal.error;
-	goal.speed = std::max(0.0f, hordeSpeed + behind * FORMATION_CATCH_UP_PER_FRAME);
+	goal.speed = HordeLayout::memberFollowSpeed(hordeSpeed, behind, FORMATION_CATCH_UP_PER_FRAME);
 	goal.distance = std::max(0.0f, behind) + remaining;
 	return TRUE;
 }

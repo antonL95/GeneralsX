@@ -3395,13 +3395,6 @@ void Locomotor::locoUpdate_moveTowardsFormationSlot(Object* obj, const Coord3D& 
 		else
 		{
 			physics->setTurning(rotateTowardsPosition(obj, goalPos));
-			const Real turnRate = getMaxTurnRate(obj->getBodyModule()->getDamageState());
-			if (turnRate > 0.0f && distToGoal < 2.0f * maxSpeed / turnRate)
-			{
-				const Coord3D* facing = obj->getUnitDirectionVector2D();
-				const Real alignment = facing->x * dir.x + facing->y * dir.y;
-				desiredSpeed *= alignment > 0.0f ? alignment : 0.0f;
-			}
 		}
 	}
 	steerVelocity(obj, physics, dir, onPathDistToGoal, desiredSpeed, backing);

@@ -437,3 +437,9 @@ std::vector<int> HordeLayout::nearestSlots(const std::vector<int>& currentSlots,
 	}
 	return result;
 }
+
+float HordeLayout::memberFollowSpeed(float hordeSpeed, float behind, float catchUpPerFrame)
+{
+	const float slotLag = std::max(0.0f, behind - hordeSpeed);
+	return std::max(0.0f, hordeSpeed + slotLag * catchUpPerFrame);
+}

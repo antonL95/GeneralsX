@@ -2468,11 +2468,6 @@ Bool AIUpdateInterface::steerInFormation()
 		obj->setModelConditionState(MODELCONDITION_MOVING);
 	if (goal.backing)
 		m_curLocomotor->locoUpdate_moveTowardsFormationSlot(obj, goal.position, goal.distance, goal.speed, TRUE, goal.backingSource);
-	else if (m_curLocomotor->getAppearance() == LOCO_LEGS_TWO)
-	{
-		Bool blocked = FALSE;
-		m_curLocomotor->locoUpdate_moveTowardsPosition(obj, goal.position, goal.distance, goal.speed, &blocked);
-	}
 	else
 		m_curLocomotor->locoUpdate_moveTowardsFormationSlot(obj, goal.position, goal.distance, goal.speed);
 	return TRUE;
@@ -2484,13 +2479,7 @@ Bool AIUpdateInterface::steerAlongMemberRoute(Real speed)
 	ClosestPointOnPathInfo onRoute;
 	m_memberRoute->computePointOnPath(obj, m_locomotorSet, *obj->getPosition(), onRoute);
 	obj->setModelConditionState(MODELCONDITION_MOVING);
-	if (m_curLocomotor->getAppearance() == LOCO_LEGS_TWO)
-	{
-		Bool blocked = FALSE;
-		m_curLocomotor->locoUpdate_moveTowardsPosition(obj, onRoute.posOnPath, onRoute.distAlongPath, speed, &blocked);
-	}
-	else
-		m_curLocomotor->locoUpdate_moveTowardsFormationSlot(obj, onRoute.posOnPath, onRoute.distAlongPath, speed);
+	m_curLocomotor->locoUpdate_moveTowardsFormationSlot(obj, onRoute.posOnPath, onRoute.distAlongPath, speed);
 	return TRUE;
 }
 

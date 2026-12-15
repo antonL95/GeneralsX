@@ -98,6 +98,7 @@ public:
 		const std::vector<bool>& reserved = {}) const;
 
 	static HordePoint rotate(HordePoint offset, float cosAngle, float sinAngle);
+	static float memberFollowSpeed(float hordeSpeed, float behind, float catchUpPerFrame);
 
 private:
 	std::vector<HordeSlot> m_slots;

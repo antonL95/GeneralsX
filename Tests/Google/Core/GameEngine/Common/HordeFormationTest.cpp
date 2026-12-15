@@ -227,3 +227,11 @@ TEST(HordeFormation, NearestSlotsKeepCasualtyReservations)
 	const std::vector<HordePoint> positions = {{20.0f, 0.0f}, {0.0f, 0.0f}};
 	EXPECT_EQ(layout.nearestSlots(current, positions, {false, false, true}), (std::vector<int>{1, 0}));
 }
+
+TEST(HordeFormation, MemberFollowSpeedCruisesAtHordeSpeedAndCatchesUpWhenLagging)
+{
+	EXPECT_FLOAT_EQ(HordeLayout::memberFollowSpeed(10.0f, 10.0f, 0.5f), 10.0f);
+	EXPECT_FLOAT_EQ(HordeLayout::memberFollowSpeed(10.0f, 14.0f, 0.5f), 12.0f);
+	EXPECT_FLOAT_EQ(HordeLayout::memberFollowSpeed(10.0f, -15.0f, 0.5f), 10.0f);
+	EXPECT_FLOAT_EQ(HordeLayout::memberFollowSpeed(0.0f, 12.0f, 0.5f), 6.0f);
+}
