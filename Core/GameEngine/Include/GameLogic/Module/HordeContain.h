@@ -165,10 +165,8 @@ public:
 	static Bool isDetouringToSlot(const Object* member, const Coord3D& slot);
 	void holdRiderAdvance(const Object* member, const FormationGoal& goal);
 	static void constrainGroundMovement(const Object* member, Coord3D& movement);
-	virtual Bool isHeadingAligned(Real heading, Bool retailStep = TRUE) const { return TRUE; }
-	Bool areMembersAtFormationSlots() const;
+	virtual Bool isHeadingAligned(Real heading) const { return TRUE; }
 	HordePoint getFormationCenter() const;
-	Real getFormationWheelRate(Real radius) const;
 	void reassignSlotsByPosition();
 	void updateAmoebaMelee(Object* target, const HordeContainModuleData::MeleeBehavior& melee);
 	void stopAmoebaMelee();
@@ -331,7 +329,7 @@ class HorseHordeContain final : public HordeContain
 
 public:
 	HorseHordeContain(Thing* thing, const ModuleData* data) : HordeContain(thing, data) {}
-	Bool isHeadingAligned(Real heading, Bool retailStep = TRUE) const override;
+	Bool isHeadingAligned(Real heading) const override;
 
 private:
 	Bool m_legacySnapshot = FALSE;

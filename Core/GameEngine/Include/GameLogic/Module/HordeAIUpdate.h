@@ -47,8 +47,6 @@ public:
 	Bool isApproachingAttackTarget() const { return m_attackTarget != INVALID_ID && !m_engaging && isMoving(); }
 	Real getCavalryTurn() const { return m_cavalryTurn; }
 	Bool isCavalryReforming() const { return m_cavalryReforming; }
-	std::optional<Real> getCavalryStartupHeading() const { return m_cavalryStartupHeading; }
-	void setCavalryStartupHeading(Real heading);
 	void crcReformState(Xfer* xfer);
 	void xferRetailBlocks(Xfer* xfer, Bool present);
 
@@ -77,7 +75,6 @@ private:
 	UnsignedInt m_contactUntil = 0;
 	Real m_cavalryTurn = 0.0f;
 	Bool m_cavalryReforming = FALSE;
-	std::optional<Real> m_cavalryStartupHeading;
 	UnsignedInt m_reformUntil = 0;
 	CommandSourceType m_attackSource = CMD_FROM_AI;
 	Int m_maxShots = 0;

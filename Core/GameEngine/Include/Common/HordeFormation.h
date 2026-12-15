@@ -97,8 +97,10 @@ public:
 	std::vector<int> nearestSlots(const std::vector<int>& currentSlots, const std::vector<HordePoint>& positions,
 		const std::vector<bool>& reserved = {}) const;
 
+	static constexpr float RIDER_HEADING_ALIGN_TOLERANCE = 3.14159265358979323846f / 12.0f;
 	static HordePoint rotate(HordePoint offset, float cosAngle, float sinAngle);
 	static float memberFollowSpeed(float hordeSpeed, float behind, float catchUpPerFrame);
+	static bool isRiderHeadingAligned(float angleDiffRadians);
 
 private:
 	std::vector<HordeSlot> m_slots;

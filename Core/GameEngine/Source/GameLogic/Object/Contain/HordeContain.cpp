@@ -390,45 +390,13 @@ void HorseHordeContain::loadPostProcess()
 	HordeContain::loadPostProcess();
 }
 
-Bool HorseHordeContain::isHeadingAligned(Real heading, Bool retailStep) const
-{
-	const Real RETAIL_LOGIC_STEP_SCALE = static_cast<Real>(LOGICFRAMES_PER_SECOND) / 5.0f;
-	Real turnStep = 0.0f;
-	for (const Object* member : getContainList())
-	{
-		if (member->isEffectivelyDead())
-			continue;
-		if (turnStep == 0.0f)
-		{
-			const AIUpdateInterface* ai = member->getAI();
-			const Locomotor* locomotor = ai ? ai->getCurLocomotor() : nullptr;
-			if (locomotor)
-			{
-				const BodyDamageType damage = member->getBodyModule()->getDamageState();
-				turnStep = locomotor->getMaxTurnRate(damage);
-				if (retailStep)
-					turnStep *= RETAIL_LOGIC_STEP_SCALE;
-			}
-		}
-		if (fabs(stdAngleDiff(heading, member->getOrientation())) > turnStep)
-			return FALSE;
-	}
-	return TRUE;
-}
-
-Bool HordeContain::areMembersAtFormationSlots() const
+Bool HorseHordeContain::isHeadingAligned(Real heading) const
 {
 	for (const Object* member : getContainList())
 	{
 		if (member->isEffectivelyDead())
 			continue;
-		const AIUpdateInterface* ai = member->getAI();
-		const Locomotor* locomotor = ai ? ai->getCurLocomotor() : nullptr;
-		if (!locomotor || !ai->isIdle())
-			return FALSE;
-		const Coord3D slot = getMemberPosition(member->getID(), FALSE);
-		const Coord3D& position = *member->getPosition();
-		if (sqr(slot.x - position.x) + sqr(slot.y - position.y) > sqr(locomotor->getCloseEnoughDist()))
+		if (!HordeLayout::isRiderHeadingAligned(stdAngleDiff(heading, member->getOrientation())))
 			return FALSE;
 	}
 	return TRUE;
@@ -2199,12 +2167,11 @@ Bool HordeContain::getFormationGoal(const Object* member, FormationGoal& goal) c
 	if (cavalryAI)
 	{
 		const Bool reforming = cavalryAI->isCavalryReforming();
-		const Real heading = reforming ? cavalryAI->getCavalryStartupHeading().value_or(goal.facing) : goal.facing;
+		const Real heading = goal.facing;
 		const Bool turnExempt = isBannerCarrier(member) && liesBehind(*horde, goal.slot);
-		const Bool startupTurn = reforming && cavalryAI->getCavalryStartupHeading().has_value();
 		const auto held = m_riderAdvanceUntil.find(member->getID());
 		const Bool advanceHeld = held != m_riderAdvanceUntil.end() && TheGameLogic->getFrame() < held->second;
-		const RiderReformPhase phase = startupTurn ? RiderReformPhase::Turn :
+		const RiderReformPhase phase =
 			getRiderReformPhase(*member, heading, goal.error, turnExempt || advanceHeld, reforming);
 		const Real along = dx * Cos(heading) + dy * Sin(heading);
 		const Real across = fabs(dy * Cos(heading) - dx * Sin(heading));
@@ -2380,27 +2347,6 @@ void HordeContain::constrainGroundMovement(const Object* member, Coord3D& moveme
 		movement.y = 0.0f;
 	else
 		movement.x = movement.y = 0.0f;
-}
-
-Real HordeContain::getFormationWheelRate(Real radius) const
-{
-	const Coord3D& anchor = *getObject()->getPosition();
-	Real limit = FAST_AS_POSSIBLE;
-	for (const Object* member : getContainList())
-	{
-		const AIUpdateInterface* ai = member->getAI();
-		const Locomotor* locomotor = ai ? ai->getCurLocomotor() : nullptr;
-		if (!locomotor || member->isEffectivelyDead() || ai->isAttacking() ||
-			(getMemberSlot(member->getID()) < 0 && !isBannerCarrier(member)))
-			continue;
-		const Coord3D slot = getMemberPosition(member->getID(), FALSE);
-		const Real reach = WWMath::SqrtfOrigin(sqr(slot.x - anchor.x) + sqr(slot.y - anchor.y));
-		const auto damage = member->getBodyModule()->getDamageState();
-		const Real speed = locomotor->getMaxSpeedForCondition(damage, member);
-		if (speed > 0.0f && radius + reach > 0.0f)
-			limit = std::min(limit, speed / (radius + reach));
-	}
-	return limit;
 }
 
 void HordeContain::reassignSlotsByPosition()

@@ -515,12 +515,6 @@ void HordeAIUpdate::approach(const Coord3D& position, Bool inRange)
 		advance(position);
 }
 
-void HordeAIUpdate::setCavalryStartupHeading(Real heading)
-{
-	m_cavalryStartupHeading = heading;
-	m_cavalryReforming = TRUE;
-}
-
 void HordeAIUpdate::startSiegeDeployment(ObjectID carrier, ObjectID wall)
 {
 	aiIdle(CMD_FROM_AI);
@@ -617,14 +611,8 @@ UpdateSleepTime HordeAIUpdate::update()
 		distanceSquared(*horde->getPosition(), *end->getPosition()) < sqr(locomotor->getCloseEnoughDist());
 	if (const HordeContain* reformed = HordeContain::get(horde); reformed && m_cavalryReforming && isMoving() && horde->isKindOf(KINDOF_CAVALRY))
 	{
-		const Real heading = m_cavalryStartupHeading.value_or(facingBefore);
-		const Bool anchorAligned = !m_cavalryStartupHeading || !locomotor ||
-			fabs(stdAngleDiff(heading, facingBefore)) <= locomotor->getMaxTurnRate(horde->getBodyModule()->getDamageState());
-		if (anchorAligned && reformed->isHeadingAligned(heading, !m_cavalryStartupHeading.has_value()))
-		{
+		if (reformed->isHeadingAligned(facingBefore))
 			m_cavalryReforming = FALSE;
-			m_cavalryStartupHeading.reset();
-		}
 	}
 	m_updatingAnchor = TRUE;
 	AIUpdateInterface::update();
@@ -651,13 +639,15 @@ UpdateSleepTime HordeAIUpdate::update()
 			const_cast<HordeContain*>(contain)->reassignSlotsByPosition();
 			m_cavalryTurn = 0.0f;
 			m_cavalryReforming = TRUE;
-			m_cavalryStartupHeading.reset();
+		}
+		else if (isMoving() && locomotor &&
+			locomotor->getRetailScalarSpeed() <= 0.25f * locomotor->getMaxSpeedForCondition(horde->getBodyModule()->getDamageState(), horde) &&
+			!contain->isHeadingAligned(horde->getOrientation()))
+		{
+			m_cavalryReforming = TRUE;
 		}
 		if (!isMoving())
-		{
 			m_cavalryReforming = FALSE;
-			m_cavalryStartupHeading.reset();
-		}
 	}
 	else if (!contain->isAodFormation() &&
 		fabs(turn) > (locomotor ? locomotor->getMaxTurnWithoutReform() : FORMATION_REFORM_ANGLE))
@@ -1019,18 +1009,6 @@ void HordeAIUpdate::xferRetailBlocks(Xfer* xfer, Bool present)
 	RetailSaveBlocks::transferSection<Xfer>(xfer, xfer->getXferMode() == XFER_LOAD, present, {
 		{"cavalry-reforming", [this](Xfer* block) { block->xferBool(&m_cavalryReforming); },
 			[this] { m_cavalryReforming = FALSE; }},
-		{"cavalry-startup-heading", [this](Xfer* block) {
-			Bool active = m_cavalryStartupHeading.has_value();
-			block->xferBool(&active);
-			if (active)
-			{
-				Real heading = m_cavalryStartupHeading.value_or(0.0f);
-				block->xferReal(&heading);
-				m_cavalryStartupHeading = heading;
-			}
-			else
-				m_cavalryStartupHeading.reset();
-		}, [this] { m_cavalryStartupHeading.reset(); }},
 		{ "siege-deployment", [this](Xfer* block) {
 			block->xferObjectID(&m_siegeDeployment.carrier);
 			block->xferObjectID(&m_siegeDeployment.wall);

@@ -235,3 +235,12 @@ TEST(HordeFormation, MemberFollowSpeedCruisesAtHordeSpeedAndCatchesUpWhenLagging
 	EXPECT_FLOAT_EQ(HordeLayout::memberFollowSpeed(10.0f, -15.0f, 0.5f), 10.0f);
 	EXPECT_FLOAT_EQ(HordeLayout::memberFollowSpeed(0.0f, 12.0f, 0.5f), 6.0f);
 }
+
+TEST(HordeFormation, RiderHeadingAlignedRequiresWithinFifteenDegrees)
+{
+	EXPECT_TRUE(HordeLayout::isRiderHeadingAligned(0.0f));
+	EXPECT_TRUE(HordeLayout::isRiderHeadingAligned(HordeLayout::RIDER_HEADING_ALIGN_TOLERANCE));
+	EXPECT_TRUE(HordeLayout::isRiderHeadingAligned(-HordeLayout::RIDER_HEADING_ALIGN_TOLERANCE));
+	EXPECT_FALSE(HordeLayout::isRiderHeadingAligned(HordeLayout::RIDER_HEADING_ALIGN_TOLERANCE + 0.01f));
+	EXPECT_FALSE(HordeLayout::isRiderHeadingAligned(-HordeLayout::RIDER_HEADING_ALIGN_TOLERANCE - 0.01f));
+}

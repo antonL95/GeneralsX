@@ -3213,34 +3213,18 @@ void Locomotor::moveTowardsPositionHorde(Object* obj, PhysicsBehavior *physics, 
 	const Real desiredAngle = distToGoal >= SLIDE_IN_PLACE_DISTANCE
 		? WWMath::Atan2Origin(dirToApplyForce.y, dirToApplyForce.x) : obj->getOrientation();
 	const Real relAngle = stdAngleDiff(desiredAngle, obj->getOrientation());
-	const Bool cavalrySteering = usesCavalrySteering(obj);
-	Bool startupTurn = FALSE;
-	if (m_retailScalarSpeed <= 0.25f * maxSpeed && obj->isKindOf(KINDOF_CAVALRY))
+	const Bool cavalryHorde = obj->isKindOf(KINDOF_CAVALRY);
+	if (m_retailScalarSpeed <= 0.25f * maxSpeed && cavalryHorde)
 	{
 		AIUpdateInterface* ai = obj->getAI();
 		HordeAIUpdate* cavalryAI = ai && ai->getModuleNameKey() == NAMEKEY("HordeAIUpdate")
 			? static_cast<HordeAIUpdate*>(ai) : nullptr;
 		const Bool pacingReform = cavalryAI && cavalryAI->isCavalryReforming();
-		if (const HordeContain* horde = HordeContain::get(obj); horde && (pacingReform || !horde->isHeadingAligned(desiredAngle)))
-		{
-			if (cavalrySteering && cavalryAI && m_template->m_turnWhileMoving && !physics->getIsStunned() &&
-				onPathDistToGoal > REFORM_MIN_DISTANCE && fabs(relAngle) <= m_template->m_maxTurnWithoutReform &&
-				(cavalryAI->getCavalryStartupHeading().has_value() ||
-					(!pacingReform && m_retailScalarSpeed <= 0.0f && !cavalryAI->hasActiveAttack() &&
-						horde->areMembersAtFormationSlots())))
-			{
-				cavalryAI->setCavalryStartupHeading(desiredAngle);
-				startupTurn = TRUE;
-			}
+		const HordeContain* horde = HordeContain::get(obj);
+		if (horde && (pacingReform || !HordeLayout::isRiderHeadingAligned(relAngle) || !horde->isHeadingAligned(desiredAngle)))
 			desiredSpeed *= 0.1f;
-		}
 	}
 
-	if (cavalrySteering && !startupTurn)
-	{
-		moveCavalryForward(obj, physics, goalPos, onPathDistToGoal, desiredSpeed);
-		return;
-	}
 	if (distToGoal < SLIDE_IN_PLACE_DISTANCE)
 	{
 		dirToApplyForce = *obj->getUnitDirectionVector2D();
@@ -3255,13 +3239,22 @@ void Locomotor::moveTowardsPositionHorde(Object* obj, PhysicsBehavior *physics, 
 			obj->setOrientation(desiredAngle);
 			physics->setTurning(TURN_NONE);
 			updateRetailTurnConditions(obj, 0.0f);
-			const Coord3D* vel = physics->getVelocity();
-			const Real speed2D = WWMath::SqrtfOrigin(vel->x * vel->x + vel->y * vel->y);
-			if (speed2D > 0.0f)
+			if (cavalryHorde)
 			{
+				if (m_retailScalarSpeed > 0.0f)
+					m_retailScalarSpeed = 0.0f;
 				physics->scrubVelocity2D(0.0f);
-				Coord3D alignedVel{dirToApplyForce.x * speed2D, dirToApplyForce.y * speed2D, 0.0f};
-				physics->addVelocityTo(&alignedVel);
+			}
+			else
+			{
+				const Coord3D* vel = physics->getVelocity();
+				const Real speed2D = WWMath::SqrtfOrigin(vel->x * vel->x + vel->y * vel->y);
+				if (speed2D > 0.0f)
+				{
+					physics->scrubVelocity2D(0.0f);
+					Coord3D alignedVel{dirToApplyForce.x * speed2D, dirToApplyForce.y * speed2D, 0.0f};
+					physics->addVelocityTo(&alignedVel);
+				}
 			}
 		}
 		else if (m_template->m_turnWhileMoving)
@@ -3301,18 +3294,6 @@ void Locomotor::moveCavalryForward(Object* obj, PhysicsBehavior* physics, const 
 	const Real toGoal = WWMath::SqrtfOrigin(dx * dx + dy * dy);
 	const Real facing = obj->getOrientation();
 	const Real angle = toGoal > 0.05f ? stdAngleDiff(WWMath::Atan2Origin(dy, dx), facing) : 0.0f;
-	if (m_template->m_fastTurnRadius > 0.0f)
-	{
-		if (const HordeContain* formation = HordeContain::get(obj))
-		{
-			const Real wheelRate = formation->getFormationWheelRate(m_template->m_fastTurnRadius);
-			if (fabs(angle) > wheelRate)
-			{
-				turnRate = std::min(turnRate, wheelRate);
-				speed = std::min(speed, wheelRate * m_template->m_fastTurnRadius);
-			}
-		}
-	}
 	Real turn = std::clamp(angle, -turnRate, turnRate);
 	updateRetailTurnConditions(obj, angle);
 	if (m_template->m_appearance == LOCO_HORDE && distance > 20.0f && fabs(angle) > m_template->m_maxTurnWithoutReform)

@@ -443,3 +443,8 @@ float HordeLayout::memberFollowSpeed(float hordeSpeed, float behind, float catch
 	const float slotLag = std::max(0.0f, behind - hordeSpeed);
 	return std::max(0.0f, hordeSpeed + slotLag * catchUpPerFrame);
 }
+
+bool HordeLayout::isRiderHeadingAligned(float angleDiffRadians)
+{
+	return std::fabs(angleDiffRadians) <= RIDER_HEADING_ALIGN_TOLERANCE;
+}
