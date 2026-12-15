@@ -102,6 +102,7 @@ set(GAMEENGINE_SRC
     Include/GameLogic/CastleTemplateStore.h
     Include/GameLogic/ExperienceLevelRules.h
     Include/GameLogic/ExperienceLevelStore.h
+    Include/GameLogic/WeaponCadenceRules.h
     Include/GameLogic/FeatureFence.h
     Include/GameLogic/RetailWallMesh.h
     Include/GameLogic/RetailSpawnFootprint.h

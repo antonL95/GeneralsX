@@ -78,6 +78,7 @@
 #include "GameLogic/Weapon.h"
 #include "GameLogic/Module/AttributeModifierHelper.h"
 #include "GameLogic/WeaponNuggetRules.h"
+#include "GameLogic/WeaponCadenceRules.h"
 #include "GameLogic/Module/ActiveBody.h"
 
 #include "GameLogic/Module/AIUpdate.h"
@@ -400,6 +401,7 @@ WeaponTemplate::WeaponTemplate() : m_nextTemplate(nullptr)
 	m_clipReloadTime								= 0;
 	m_maxClipReloadTime								= 0;
 	m_minDelayBetweenShots					= 0;
+	m_delayBetweenShotsMsecs				= 0;
 	m_maxDelayBetweenShots					= 0;
 	m_fireSoundLoopTime							= 0;
 	m_extraBonus										= nullptr;
@@ -484,7 +486,7 @@ void WeaponTemplate::parseLinearTarget(INI* ini, void*, void* store, const void*
 }
 
 //-------------------------------------------------------------------------------------------------
-static void parseRetailWeaponDelay(INI* ini, Int& minFrames, Int& maxFrames)
+static void parseRetailWeaponDelay(INI* ini, Int& minFrames, Int& maxFrames, UnsignedInt* fixedMsecs = nullptr)
 {
 	const char* token = ini->getNextToken(ini->getSepsColon());
 	const Bool isRange = stricmp(token, "Min") == 0;
@@ -501,6 +503,8 @@ static void parseRetailWeaponDelay(INI* ini, Int& minFrames, Int& maxFrames)
 
 	minFrames = RotwkDuration::retailFrames(minMsecs);
 	maxFrames = RotwkDuration::retailFrames(maxMsecs);
+	if (fixedMsecs)
+		*fixedMsecs = minMsecs == maxMsecs ? static_cast<UnsignedInt>(minMsecs) : 0;
 }
 
 void WeaponTemplate::parseClipReloadTime(INI* ini, void* instance, void* store, const void* userData)
@@ -513,7 +517,7 @@ void WeaponTemplate::parseClipReloadTime(INI* ini, void* instance, void* store, 
 {
 	// This smart parser allows both a single number for traditional delay, and a labeled pair of numbers for a delay range
 	WeaponTemplate* self = (WeaponTemplate*)instance;
-	parseRetailWeaponDelay(ini, self->m_minDelayBetweenShots, self->m_maxDelayBetweenShots);
+	parseRetailWeaponDelay(ini, self->m_minDelayBetweenShots, self->m_maxDelayBetweenShots, &self->m_delayBetweenShotsMsecs);
 	return;
 
 }
@@ -702,7 +706,9 @@ Int WeaponTemplate::getDelayBetweenShots(const WeaponBonus& bonus) const
 	// yes, divide, not multiply; the larger the rate-of-fire bonus, the shorter
 	// we want the delay time to be.
 	Int delayToUse;
-	if( m_minDelayBetweenShots == m_maxDelayBetweenShots )
+	if (WeaponCadenceRules::appliesTo(m_prefireType == PREFIRE_PER_SHOT, m_clipSize, m_delayBetweenShotsMsecs))
+		delayToUse = WeaponCadenceRules::shotCooldownFrames(m_delayBetweenShotsMsecs, m_firingDuration * WeaponCadenceRules::MSECS_PER_FRAME);
+	else if( m_minDelayBetweenShots == m_maxDelayBetweenShots )
 		delayToUse = m_minDelayBetweenShots; // Random number thing doesn't like this case
 	else
 		delayToUse = GameLogicRandomValue( m_minDelayBetweenShots, m_maxDelayBetweenShots );

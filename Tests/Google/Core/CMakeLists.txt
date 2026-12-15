@@ -18,6 +18,7 @@ set(COREI_GOOGLETEST_SRC
     GameEngine/Common/ShroudGeometryTest.cpp
     GameEngine/Common/CastleRulesTest.cpp
     GameEngine/Common/ExperienceLevelRulesTest.cpp
+    GameEngine/Common/WeaponCadenceRulesTest.cpp
     GameEngine/Common/RotwkLocomotorRulesTest.cpp
     GameEngine/Common/LogicRateTest.cpp
     GameEngine/Common/LogicSnapshotTest.cpp

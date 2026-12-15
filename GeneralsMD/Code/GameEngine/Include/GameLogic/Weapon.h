@@ -633,6 +633,7 @@ private:
 	Int m_clipReloadTime;
 	Int m_maxClipReloadTime;
 	Int m_minDelayBetweenShots;							///< min time allowed between firing single shots (frames)
+	UnsignedInt m_delayBetweenShotsMsecs;
 	Int m_maxDelayBetweenShots;							///< max time allowed between firing single shots (frames)
 	Int m_continuousFireOneShotsNeeded;			///< How many consecutive shots will give my owner the ContinuousFire Property
 	Int m_continuousFireTwoShotsNeeded;			///< How many consecutive shots will give my owner the ContinuousFireTwo Property
