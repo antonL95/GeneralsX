@@ -3723,6 +3723,7 @@ void runFrame(unsigned int frame)
 	runMeasuredTimesWatch(frame);
 	runMeasuredDamageWatch(frame);
 	runMeasuredMovementWatch(frame);
+	runProbeWorldWatch(frame);
 }
 
 namespace

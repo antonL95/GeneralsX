@@ -4,18 +4,157 @@
 #include "Common/ThingTemplate.h"
 #include "GameLogic/GameLogic.h"
 #include "GameLogic/Object.h"
+#include "GameLogic/Weapon.h"
 #include "GameLogic/Module/AIUpdate.h"
 #include "GameLogic/Module/BodyModule.h"
+#include "GameLogic/Module/HordeContain.h"
+#include "GameLogic/Module/PhysicsUpdate.h"
+#include "GameLogic/RetailProbeWorldFormat.h"
 #include "GameLogic/RetailTestCommands.h"
 #include <cstdio>
+#include <cstdlib>
 #include <string>
 #include <string_view>
+#include <vector>
 
 namespace
 {
+struct EveryWatch
+{
+	unsigned int from = 0;
+	unsigned int to = 0;
+	unsigned int step = 1;
+	std::string path;
+	FILE* file = nullptr;
+};
+
+struct WatchRegistry
+{
+	std::vector<EveryWatch> items;
+
+	~WatchRegistry() { clear(); }
+
+	void clear()
+	{
+		for (EveryWatch& watch : items)
+		{
+			if (watch.file)
+			{
+				std::fclose(watch.file);
+				watch.file = nullptr;
+			}
+		}
+		items.clear();
+	}
+};
+
+WatchRegistry s_watches;
+
 bool matches(std::string_view filter, const char* value)
 {
 	return filter.empty() || filter == "*" || stricmp(std::string(filter).c_str(), value) == 0;
+}
+
+bool parseUnsigned(std::string_view text, unsigned int& out)
+{
+	if (text.empty())
+		return false;
+	std::string copy(text);
+	char* end = nullptr;
+	unsigned long val = std::strtoul(copy.c_str(), &end, 10);
+	if (!end || *end != '\0')
+		return false;
+	out = static_cast<unsigned int>(val);
+	return true;
+}
+
+RetailProbeWorld::ObjectRow buildRow(Object* obj, UnsignedInt frame, const char* prefix)
+{
+	RetailProbeWorld::ObjectRow row;
+	const Player* owner = obj->getControllingPlayer();
+	const Coord3D* pos = obj->getPosition();
+	const BodyModuleInterface* body = obj->getBodyModule();
+	AIUpdateInterface* ai = obj->getAI();
+	const PhysicsBehavior* physics = obj->getPhysics();
+
+	row.prefix = prefix;
+	row.frame = frame;
+	row.id = static_cast<unsigned int>(obj->getID());
+	row.templateName = obj->getTemplate()->getName().str();
+	row.owner = owner ? owner->getPlayerIndex() : -1;
+	row.posX = pos->x;
+	row.posY = pos->y;
+	row.posZ = pos->z;
+	row.heading = obj->getOrientation();
+	row.health = body ? body->getHealth() : 0.0f;
+	row.maxHealth = body ? body->getMaxHealth() : 0.0f;
+	row.aiState = ai ? static_cast<int>(ai->getAIStateType()) : -1;
+
+	if (ai)
+	{
+		const Object* goalObj = ai->getGoalObject();
+		row.goalObj = goalObj ? static_cast<unsigned int>(goalObj->getID()) : 0u;
+		row.hasLocType = true;
+		row.locType = static_cast<int>(ai->getLocomotorGoalTypeInt());
+		if (ai->hasLocomotorGoalPosition())
+		{
+			const Coord3D& locGoal = ai->getLocomotorGoalData();
+			row.hasLocGoal = true;
+			row.locGoalX = locGoal.x;
+			row.locGoalY = locGoal.y;
+			row.locGoalZ = locGoal.z;
+		}
+	}
+
+	if (physics)
+	{
+		row.hasMoveSpeed = true;
+		row.moveSpeed = physics->getVelocityMagnitude();
+	}
+
+	WeaponSlotType weaponSlot = PRIMARY_WEAPON;
+	const Weapon* weapon = obj->getCurrentWeapon(&weaponSlot);
+	if (weapon && weapon->getTemplate())
+	{
+		row.hasWeapon = true;
+		row.weaponSlot = static_cast<int>(weaponSlot);
+		row.weaponName = weapon->getTemplate()->getName().str();
+	}
+
+	const Object* container = obj->getContainedBy();
+	if (container)
+	{
+		row.hasContainedBy = true;
+		row.containedBy = static_cast<unsigned int>(container->getID());
+	}
+
+	if (HordeContain::isHordeMember(obj))
+	{
+		const Object* anchor = HordeContain::getAnchor(obj);
+		if (anchor)
+		{
+			row.hasHorde = true;
+			row.horde = static_cast<unsigned int>(anchor->getID());
+		}
+	}
+
+	return row;
+}
+
+void writeWorldObjects(FILE* out, const char* prefix, UnsignedInt frame, std::string_view playerFilter, std::string_view targetFilter)
+{
+	for (Object* obj = TheGameLogic->getFirstObject(); obj; obj = obj->getNextObject())
+	{
+		const Player* owner = obj->getControllingPlayer();
+		const char* templateName = obj->getTemplate()->getName().str();
+		if (!matches(targetFilter, templateName))
+			continue;
+		const char* ownerName = owner ? TheNameKeyGenerator->keyToName(owner->getPlayerNameKey()).str() : "";
+		if (!matches(playerFilter, ownerName))
+			continue;
+		const std::string line = RetailProbeWorld::formatObjectRow(buildRow(obj, frame, prefix));
+		std::fwrite(line.data(), 1, line.size(), out);
+	}
 }
 
 void dumpWorld(const RetailTestCommands::Context& ctx)
@@ -28,32 +167,74 @@ void dumpWorld(const RetailTestCommands::Context& ctx)
 		std::fseek(out, 0, SEEK_END);
 	if (path && std::ftell(out) == 0)
 		std::fprintf(out, "#\tfps=%d\n", LOGICFRAMES_PER_SECOND);
-	for (const Object* obj = TheGameLogic->getFirstObject(); obj; obj = obj->getNextObject())
-	{
-		const Player* owner = obj->getControllingPlayer();
-		const char* templateName = obj->getTemplate()->getName().str();
-		if (!matches(ctx.targetName, templateName))
-			continue;
-		const char* ownerName = owner ? TheNameKeyGenerator->keyToName(owner->getPlayerNameKey()).str() : "";
-		if (!matches(ctx.playerName, ownerName))
-			continue;
-		const Coord3D* pos = obj->getPosition();
-		const BodyModuleInterface* body = obj->getBodyModule();
-		const AIUpdateInterface* ai = obj->getAI();
-		std::fprintf(out, "%s%u\t%u\t%s\towner=%d\tpos=%.4f,%.4f,%.4f\theading=%.4f\thealth=%.4f\tmaxhealth=%.4f\taistate=%d\n",
-			path ? "" : "PROBE\t", ctx.frame, static_cast<UnsignedInt>(obj->getID()), templateName, owner ? owner->getPlayerIndex() : -1,
-			pos->x, pos->y, pos->z, obj->getOrientation(), body ? body->getHealth() : 0.0f,
-			body ? body->getMaxHealth() : 0.0f, ai ? static_cast<Int>(ai->getAIStateType()) : -1);
-	}
+	writeWorldObjects(out, path ? "" : "PROBE\t", ctx.frame, ctx.playerName, ctx.targetName);
 	if (path)
 		std::fclose(out);
+}
+
+void scheduleDumpWorldEvery(const RetailTestCommands::Context& ctx)
+{
+	unsigned int from = 0;
+	unsigned int to = 0;
+	if (!parseUnsigned(ctx.playerName, from))
+		return;
+	if (!parseUnsigned(ctx.targetName ? ctx.targetName : "", to))
+		return;
+	if (to < from)
+		return;
+	const unsigned int step = ctx.ordinal > 0 ? static_cast<unsigned int>(ctx.ordinal) : 1u;
+	const char* path = ctx.argument && *ctx.argument ? ctx.argument : nullptr;
+	if (!path)
+		return;
+	FILE* file = std::fopen(path, "w");
+	if (!file)
+		return;
+	std::fprintf(file, "#\tfps=%d\n", LOGICFRAMES_PER_SECOND);
+	EveryWatch watch;
+	watch.from = from;
+	watch.to = to;
+	watch.step = step;
+	watch.path = path;
+	watch.file = file;
+	s_watches.items.push_back(std::move(watch));
+}
+
+void resetProbeWorldWatch()
+{
+	s_watches.clear();
 }
 }
 
 namespace RetailTestCommands
 {
+void runProbeWorldWatch(unsigned int frame)
+{
+	for (auto it = s_watches.items.begin(); it != s_watches.items.end();)
+	{
+		if (frame >= it->from && frame <= it->to && ((frame - it->from) % it->step) == 0)
+		{
+			writeWorldObjects(it->file, "", frame, "*", "*");
+		}
+		if (frame >= it->to)
+		{
+			if (it->file)
+			{
+				std::fclose(it->file);
+				it->file = nullptr;
+			}
+			it = s_watches.items.erase(it);
+		}
+		else
+		{
+			++it;
+		}
+	}
+}
+
 void registerRetailProbeWorldTestCommands()
 {
 	registerAction("probe-world", dumpWorld);
+	registerAction("probe-world-every", scheduleDumpWorldEvery);
+	registerSceneReset(resetProbeWorldWatch);
 }
 }

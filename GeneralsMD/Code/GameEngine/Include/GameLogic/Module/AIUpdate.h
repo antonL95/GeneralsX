@@ -435,6 +435,9 @@ public:
 	const Locomotor *getCurLocomotor() const {return m_curLocomotor;}
 	Locomotor *getCurLocomotor() { return m_curLocomotor; }
 	LocomotorSetType getCurLocomotorSetType() const { return m_curLocomotorSet; }
+	Int getLocomotorGoalTypeInt() const { return static_cast<Int>(m_locomotorGoalType); }
+	Bool hasLocomotorGoalPosition() const { return m_locomotorGoalType == POSITION_ON_PATH || m_locomotorGoalType == POSITION_EXPLICIT; }
+	const Coord3D& getLocomotorGoalData() const { return m_locomotorGoalData; }
 	Bool hasLocomotorForSurface(LocomotorSurfaceType surfaceType);
 
 	// turret stuff.
