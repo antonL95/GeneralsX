@@ -3082,6 +3082,9 @@ Bool Weapon::privateFireWeapon(
 	if (getStatus() != READY_TO_FIRE)
 		return false;
 
+	if (RetailTestCommands::shotObserver && !isProjectileDetonation)
+		RetailTestCommands::shotObserver(sourceObj, victimObj);
+
 	UnsignedInt now = TheGameLogic->getFrame();
 	Bool reloaded = false;
 	if (m_ammoInClip > 0)

@@ -150,6 +150,27 @@ struct Hit
 	std::string attackerState;
 };
 
+struct Shot
+{
+	UnsignedInt frame = 0;
+	ObjectID shooterId = INVALID_ID;
+	std::string shooter;
+	std::string shooterLane;
+	ObjectID victimId = INVALID_ID;
+	std::string victimLane;
+	Coord3D shooterPosition = {0.0f, 0.0f, 0.0f};
+	Coord3D victimPosition = {0.0f, 0.0f, 0.0f};
+	bool hasVictim = false;
+};
+
+struct PositionSample
+{
+	UnsignedInt frame = 0;
+	ObjectID id = INVALID_ID;
+	std::string lane;
+	Coord3D position = {0.0f, 0.0f, 0.0f};
+};
+
 struct StateSample
 {
 	UnsignedInt frame = 0;
@@ -184,6 +205,9 @@ struct HitWatch
 	std::map<ObjectID, std::size_t> indexById;
 	std::map<ObjectID, Real> speeds;
 	std::vector<Hit> hits;
+	std::vector<Shot> shots;
+	std::vector<PositionSample> positions;
+	UnsignedInt positionFrames = 0;
 	std::vector<std::pair<std::string, ObjectID>> hitLanes;
 	std::vector<StateSample> states;
 	std::vector<Death> deaths;
@@ -394,6 +418,49 @@ void observeDamage(Object* target, const DamageInfo& info, Real healthBefore)
 		recordHit(*victim, target, info, healthBefore);
 }
 
+void observeShot(const Object* shooterObject, const Object* victimObject)
+{
+	if (!shooterObject || !shooterObject->getPosition())
+		return;
+	const ObjectID shooterId = shooterObject->getID();
+	const ObjectID victimId = victimObject ? victimObject->getID() : INVALID_ID;
+	Object* shooter = TheGameLogic->findObjectByID(shooterId);
+	Object* victim = TheGameLogic->findObjectByID(victimId);
+	if (!shooter || (!hasLane(shooter, shooterId) && !hasLane(victim, victimId)))
+		return;
+	const UnsignedInt frame = TheGameLogic->getFrame();
+	const Tracked* shooterTrack = track(shooter, frame);
+	const Tracked* victimTrack = victim ? track(victim, frame) : nullptr;
+	Shot shot;
+	shot.frame = frame;
+	shot.shooterId = shooterId;
+	shot.shooter = shooter->getTemplate()->getName().str();
+	shot.shooterLane = shooterTrack ? shooterTrack->lane : "-";
+	shot.shooterPosition = *shooter->getPosition();
+	shot.victimId = victimId;
+	shot.victimLane = victimTrack ? victimTrack->lane : "-";
+	if (victim && victim->getPosition())
+	{
+		shot.hasVictim = true;
+		shot.victimPosition = *victim->getPosition();
+	}
+	s_hitWatch.shots.push_back(std::move(shot));
+}
+
+void samplePositions(UnsignedInt frame)
+{
+	if (frame > s_hitWatch.positionFrames)
+		return;
+	for (const Tracked& tracked : s_hitWatch.tracked)
+	{
+		if (tracked.lane == "-" || tracked.dead)
+			continue;
+		const Object* obj = TheGameLogic->findObjectByID(tracked.id);
+		if (obj && obj->getPosition())
+			s_hitWatch.positions.push_back({frame, tracked.id, tracked.lane, *obj->getPosition()});
+	}
+}
+
 void observeDeaths(UnsignedInt frame)
 {
 	for (Tracked& tracked : s_hitWatch.tracked)
@@ -453,11 +520,13 @@ void runHitWatch(UnsignedInt frame)
 	discoverObjects(frame);
 	sampleTracked(frame);
 	sampleHitLanes(frame);
+	samplePositions(frame);
 }
 
 void endHitWatch()
 {
 	RetailTestCommands::damageObserver = nullptr;
+	RetailTestCommands::shotObserver = nullptr;
 	s_hitWatch = HitWatch();
 }
 
@@ -467,6 +536,7 @@ void hitWatchCommand(const RetailTestCommands::Context& ctx)
 	s_hitWatch.watching = true;
 	s_hitWatch.sceneId = (ctx.argument && *ctx.argument) ? ctx.argument : "scene";
 	RetailTestCommands::damageObserver = observeDamage;
+	RetailTestCommands::shotObserver = observeShot;
 	const std::shared_ptr<void> endOnGameReset(nullptr, [](void*) { endHitWatch(); });
 	RetailTestCommands::watchClientFrames([endOnGameReset] { return true; });
 }
@@ -615,6 +685,46 @@ void writeExperience(FILE* out, const char* sid, const char* kind, const std::ve
 	}
 }
 
+void writeShots(FILE* out, const char* sid)
+{
+	for (std::size_t i = 0; i < s_hitWatch.shots.size(); ++i)
+	{
+		const Shot& shot = s_hitWatch.shots[i];
+		const RowWriter row{out, sid, "shot", numbered(i)};
+		row.count("frame", shot.frame);
+		row.count("shooter_id", shot.shooterId);
+		row("shooter_template", shot.shooter);
+		row("shooter_lane", shot.shooterLane);
+		row("victim_lane", shot.victimLane);
+		row("shooter_x", shot.shooterPosition.x);
+		row("shooter_y", shot.shooterPosition.y);
+		if (shot.hasVictim)
+		{
+			row("victim_x", shot.victimPosition.x);
+			row("victim_y", shot.victimPosition.y);
+		}
+	}
+}
+
+void writePositions(FILE* out, const char* sid)
+{
+	for (std::size_t i = 0; i < s_hitWatch.positions.size(); ++i)
+	{
+		const PositionSample& sample = s_hitWatch.positions[i];
+		const RowWriter row{out, sid, "pos", numbered(i)};
+		row.count("frame", sample.frame);
+		row.count("object_id", sample.id);
+		row("lane", sample.lane);
+		row("x", sample.position.x);
+		row("y", sample.position.y);
+	}
+}
+
+void trackPositionsCommand(const RetailTestCommands::Context& ctx)
+{
+	s_hitWatch.positionFrames = static_cast<UnsignedInt>(std::max(0, ctx.ordinal));
+}
+
 void hitReportCommand(const RetailTestCommands::Context& ctx)
 {
 	const char* path = measuredRowsPath();
@@ -622,6 +732,8 @@ void hitReportCommand(const RetailTestCommands::Context& ctx)
 	if (FILE* out = path ? std::fopen(path, "a") : nullptr)
 	{
 		writeHits(out, sid.c_str());
+		writeShots(out, sid.c_str());
+		writePositions(out, sid.c_str());
 		writeContacts(out, sid.c_str());
 		for (const StateSample& sample : s_hitWatch.states)
 		{
@@ -991,6 +1103,7 @@ void registerRetailMeasuredDamageTestCommands()
 {
 	registerAction("measured-hit-watch", hitWatchCommand);
 	registerAction("measured-hit-report", hitReportCommand);
+	registerAction("measured-track-positions", trackPositionsCommand);
 	registerAction("measured-damage-watch", watchCommand);
 	registerAction("measured-damage-slot", slotCommand);
 	registerAction("measured-damage-slot-attack", slotAttackCommand);
