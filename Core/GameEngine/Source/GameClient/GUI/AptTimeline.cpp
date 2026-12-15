@@ -4,6 +4,8 @@
 #include <array>
 #include <bit>
 #include <cctype>
+#include <charconv>
+#include <map>
 #include <set>
 #include <stdexcept>
 
@@ -545,6 +547,87 @@ namespace
 		return false;
 	}
 
+	std::string selfColorVar(const std::vector<Instruction> &ops)
+	{
+		std::vector<const Instruction *> list;
+		list.reserve(ops.size());
+		for (const Instruction &ins : ops)
+			if (ins.code != OpConstantPool)
+				list.push_back(&ins);
+		for (size_t i = 0; i + 12 < list.size(); ++i)
+		{
+			if (!isStringPush(*list[i]) || list[i + 1]->code != OpPushThisVar || list[i + 2]->code != OpPushOne ||
+				!isStringPush(*list[i + 3]) || list[i + 3]->value.text != "Color" ||
+				list[i + 4]->code != 0x40 || list[i + 5]->code != 0x1D ||
+				!isStringPush(*list[i + 6]) || list[i + 6]->value.text != "0x" ||
+				list[i + 7]->code != OpPushValueOfVar || list[i + 7]->value.text != "_root" ||
+				list[i + 8]->code != OpGetNamedMember || !list[i + 8]->value.isText ||
+				list[i + 9]->code != OpAdd2 || list[i + 10]->code != OpPushOne ||
+				list[i + 11]->code != OpPushValueOfVar || list[i + 11]->value.text != list[i]->value.text ||
+				list[i + 12]->code != OpCallNamedMethodPop || list[i + 12]->value.text != "setRGB")
+				continue;
+			return list[i + 8]->value.text;
+		}
+		return {};
+	}
+
+	std::optional<uint32_t> parseRgbHex(std::string_view text)
+	{
+		if (text.starts_with("0x") || text.starts_with("0X"))
+			text.remove_prefix(2);
+		if (text.size() != 6)
+			return std::nullopt;
+		uint32_t rgb = 0;
+		const auto [end, error] = std::from_chars(text.data(), text.data() + text.size(), rgb, 16);
+		if (error != std::errc{} || end != text.data() + text.size())
+			return std::nullopt;
+		return ((rgb >> 16) & 255u) | (rgb & 0xFF00u) | ((rgb & 255u) << 16);
+	}
+
+	std::map<std::string, uint32_t> readFrameColors(const Bytes &apt, const Bytes &constants, size_t root)
+	{
+		try
+		{
+			const size_t count = apt.u32(root + 8);
+			const size_t frames = apt.u32(root + 12);
+			if (!count || count > 16384)
+				return {};
+			const size_t items = apt.u32(frames);
+			const size_t table = apt.u32(frames + 4);
+			if (items > 16384)
+				return {};
+			std::map<std::string, uint32_t> colors;
+			for (size_t i = 0; i < items; ++i)
+			{
+				const size_t item = apt.u32(table + 4 * i);
+				if (!item || apt.u32(item) != 1)
+					continue;
+				const std::vector<Instruction> ops = scan(apt, constants, apt.u32(item + 4));
+				for (size_t j = 0; j + 2 < ops.size(); ++j)
+				{
+					if (!isStringPush(ops[j]) || ops[j + 2].code != 0x1D)
+						continue;
+					const std::string &variable = ops[j].value.text;
+					if (isStringPush(ops[j + 1]))
+					{
+						if (const auto rgb = parseRgbHex(ops[j + 1].value.text))
+							colors[variable] = *rgb;
+					}
+					else if (ops[j + 1].code == OpPushValueOfVar && ops[j + 1].value.isText)
+					{
+						if (const auto source = colors.find(ops[j + 1].value.text); source != colors.end())
+							colors[variable] = source->second;
+					}
+				}
+			}
+			return colors;
+		}
+		catch (const std::runtime_error &)
+		{
+			return {};
+		}
+	}
+
 	std::vector<AptAction> classifyOps(std::vector<Instruction> ops)
 	{
 		ops.erase(std::remove_if(ops.begin(), ops.end(), [](const Instruction &ins) { return ins.code == OpConstantPool; }), ops.end());
@@ -639,6 +722,8 @@ namespace
 			{
 				std::vector<Instruction> ops = scan(apt, constants, apt.u32(ptr + 4));
 				frame.hidesSelf = frame.hidesSelf || hidesThisSprite(ops);
+				if (const std::string var = selfColorVar(ops); !var.empty())
+					frame.colorVar = var;
 				auto found = classifyOps(std::move(ops));
 				frame.actions.insert(frame.actions.end(), found.begin(), found.end());
 			}
@@ -670,6 +755,30 @@ namespace
 					place.instance = apt.string(at + 48);
 				if (flags & 64)
 					place.clipDepth = static_cast<Int>(apt.u32(at + 52));
+				if (flags & 128)
+				{
+					const size_t events = apt.u32(at + 56);
+					if (events)
+					{
+						const size_t evCount = apt.u32(events);
+						const size_t evTable = apt.u32(events + 4);
+						if (evCount <= 32)
+						{
+							for (size_t k = 0; k < evCount; ++k)
+							{
+								const size_t ev = evTable + 12 * k;
+								if ((apt.u32(ev) & 0xFFFFFFu) != 1)
+									continue;
+								const std::string var = selfColorVar(scan(apt, constants, apt.u32(ev + 8)));
+								if (!var.empty())
+								{
+									place.colorVar = var;
+									break;
+								}
+							}
+						}
+					}
+				}
 				frame.order.push_back(static_cast<Int>(frame.places.size()));
 				frame.places.push_back(std::move(place));
 			}
@@ -775,6 +884,7 @@ std::optional<AptTimeline> AptTimeline::read(std::span<const uint8_t> aptData, s
 		timeline.m_labels = std::move(unique);
 		const uint32_t ms = apt.u32(movie + 28);
 		timeline.m_frameTimeMs = ms ? ms : 33;
+		timeline.m_frameColors = readFrameColors(apt, constants, root);
 		return timeline;
 	}
 	catch (const std::runtime_error &)

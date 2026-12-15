@@ -2,6 +2,7 @@
 
 #include <cstdint>
 #include <functional>
+#include <map>
 #include <optional>
 #include <span>
 #include <string>
@@ -32,6 +33,7 @@ struct AptPlace
 	Real add[4] = {0, 0, 0, 0};
 	UnsignedInt flags = 0;
 	Int clipDepth = 0;
+	std::string colorVar;
 };
 
 struct AptFrame
@@ -41,6 +43,7 @@ struct AptFrame
 	std::vector<Int> order;
 	std::vector<AptAction> actions;
 	bool hidesSelf = false;
+	std::string colorVar;
 };
 
 AptAction classifyAptAction(std::span<const uint8_t> apt, size_t bytecodeOffset, std::span<const uint8_t> constants);
@@ -64,6 +67,7 @@ public:
 	const Resolver &resolver() const { return m_resolver; }
 	void setMovieName(std::string name) { m_movieName = std::move(name); }
 	const std::string &movieName() const { return m_movieName; }
+	const std::map<std::string, uint32_t> &frameColors() const { return m_frameColors; }
 
 	static AptTimeline fromFrames(std::vector<AptFrame> frames, UnsignedInt frameTimeMs, std::vector<std::pair<std::string, Int>> labels);
 
@@ -73,4 +77,5 @@ private:
 	UnsignedInt m_frameTimeMs = 33;
 	Resolver m_resolver;
 	std::string m_movieName;
+	std::map<std::string, uint32_t> m_frameColors;
 };

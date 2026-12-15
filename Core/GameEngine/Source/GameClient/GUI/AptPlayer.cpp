@@ -21,6 +21,7 @@ namespace
 		std::array<Real, 4> add{0, 0, 0, 0};
 		std::string name;
 		Int clipDepth = 0;
+		std::string colorVar;
 	};
 
 	void applyPlace(Props &props, const AptPlace &place)
@@ -46,6 +47,8 @@ namespace
 			props.name = place.instance;
 		if (place.flags & 64)
 			props.clipDepth = place.clipDepth;
+		if (place.flags & 128)
+			props.colorVar = place.colorVar;
 	}
 
 	void applyFrame(std::map<Int, Props> &placed, const AptFrame &frame)
@@ -88,6 +91,26 @@ namespace
 		outT[0] = parent[0] * childT[0] + parent[2] * childT[1] + parentT[0];
 		outT[1] = parent[1] * childT[0] + parent[3] * childT[1] + parentT[1];
 	}
+
+	void applyFrameColor(const std::map<std::string, uint32_t> &colors, const std::string &placeVar,
+		const AptTimeline *child, const double parentMul[4], const double parentAdd[4], double cmul[4], double cadd[4])
+	{
+		if (colors.empty())
+			return;
+		const std::string &var = !placeVar.empty() ? placeVar :
+			(child && child->frameCount() > 0 ? child->frame(0).colorVar : placeVar);
+		if (var.empty())
+			return;
+		const auto found = colors.find(var);
+		if (found == colors.end())
+			return;
+		const uint32_t rgb = found->second;
+		for (int i = 0; i < 3; ++i)
+		{
+			cadd[i] = parentAdd[i] + parentMul[i] * (static_cast<double>((rgb >> (i * 8)) & 255u) / 255.0);
+			cmul[i] = 0.0;
+		}
+	}
 }
 
 struct AptPlayer::Node
@@ -113,6 +136,7 @@ struct AptPlayer::Obj
 	std::array<Real, 4> mul{1, 1, 1, 1};
 	std::array<Real, 4> add{0, 0, 0, 0};
 	Int clipDepth = 0;
+	std::string colorVar;
 	std::unique_ptr<Node> node;
 };
 
@@ -169,6 +193,7 @@ void AptPlayer::rebuild(Node &node, Int upto)
 		obj->mul = props.mul;
 		obj->add = props.add;
 		obj->clipDepth = props.clipDepth;
+		obj->colorVar = props.colorVar;
 		fresh[depth] = std::move(obj);
 	}
 	node.display = std::move(fresh);
@@ -629,6 +654,7 @@ void AptPlayer::emit(const Node &node, const std::string &prefix, const std::str
 			cmul[i] = mul[i] * obj->mul[i];
 			cadd[i] = add[i] + mul[i] * obj->add[i];
 		}
+		applyFrameColor(m_root->timeline->frameColors(), obj->colorVar, obj->node ? obj->node->timeline : nullptr, mul, add, cmul, cadd);
 		AptResolved resolved;
 		resolved.depthPath = prefix + std::to_string(depth);
 		resolved.instancePath = namePrefix + (obj->name.empty() ? "@" + std::to_string(depth) : obj->name);
@@ -668,11 +694,15 @@ std::vector<AptResolved> AptPlayer::snapshot(const std::vector<Obj *> &chain) co
 		compose(matrix, translate, childMatrix, childT, m, t);
 		std::copy(m, m + 4, matrix);
 		std::copy(t, t + 2, translate);
+		double cmul[4], cadd[4];
 		for (int i = 0; i < 4; ++i)
 		{
-			add[i] = add[i] + mul[i] * obj->add[i];
-			mul[i] = mul[i] * obj->mul[i];
+			cmul[i] = mul[i] * obj->mul[i];
+			cadd[i] = add[i] + mul[i] * obj->add[i];
 		}
+		applyFrameColor(m_root->timeline->frameColors(), obj->colorVar, obj->node ? obj->node->timeline : nullptr, mul, add, cmul, cadd);
+		std::copy(cmul, cmul + 4, mul);
+		std::copy(cadd, cadd + 4, add);
 	}
 	const Node &node = chain.empty() ? *m_root : *chain.back()->node;
 	std::vector<AptResolved> out;
@@ -729,6 +759,8 @@ void AptPlayer::emitTimelineAtFrame(const AptTimeline &timeline, Int frame, cons
 			cmul[i] = mul[i] * props.mul[i];
 			cadd[i] = add[i] + mul[i] * props.add[i];
 		}
+		const AptTimeline *child = resolver ? resolver(props.character) : (m_resolve ? m_resolve(props.character) : nullptr);
+		applyFrameColor(m_root->timeline->frameColors(), props.colorVar, child, mul, add, cmul, cadd);
 		AptResolved resolved;
 		resolved.depthPath = prefix + std::to_string(depth);
 		resolved.instancePath = namePrefix + (props.name.empty() ? "@" + std::to_string(depth) : props.name);
@@ -746,7 +778,6 @@ void AptPlayer::emitTimelineAtFrame(const AptTimeline &timeline, Int frame, cons
 		const bool isMasked = masked || props.clipDepth > 0;
 		resolved.clipDepth = props.clipDepth;
 		resolved.isMask = isMasked;
-		const AptTimeline *child = resolver ? resolver(props.character) : (m_resolve ? m_resolve(props.character) : nullptr);
 		const bool isHidden = hidden || (child && child->frameCount() > 0 && child->frame(0).hidesSelf);
 		resolved.hidden = isHidden;
 		out.push_back(resolved);
@@ -791,11 +822,15 @@ std::vector<AptResolved> AptPlayer::displayListAtFrame(std::string_view instance
 		compose(matrix, translate, childMatrix, childT, m, t);
 		std::copy(m, m + 4, matrix);
 		std::copy(t, t + 2, translate);
+		double cmul[4], cadd[4];
 		for (int i = 0; i < 4; ++i)
 		{
-			add[i] = add[i] + mul[i] * found->add[i];
-			mul[i] = mul[i] * found->mul[i];
+			cmul[i] = mul[i] * found->mul[i];
+			cadd[i] = add[i] + mul[i] * found->add[i];
 		}
+		applyFrameColor(m_root->timeline->frameColors(), found->colorVar, found->node->timeline, mul, add, cmul, cadd);
+		std::copy(cmul, cmul + 4, mul);
+		std::copy(cadd, cadd + 4, add);
 		depthPrefix += std::to_string(found->depth) + "/";
 		namePrefix += (found->name.empty() ? "@" + std::to_string(found->depth) : found->name) + "/";
 		masked = masked || found->clipDepth > 0;
