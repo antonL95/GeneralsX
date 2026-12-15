@@ -2603,7 +2603,7 @@ namespace
 		updateSkirmishButtons(menu, view);
 		for (const AptResolved &placement : view.player->displayList())
 		{
-			if (placement.instance != "Text")
+			if (placement.instance != "Text" && placement.instance != "SubButton_text_up")
 				continue;
 			for (const SkirmishCaption &entry : skirmishCaptions)
 				if (underPath(placement.instancePath, entry.path))
@@ -3257,6 +3257,8 @@ Bool showRetailReturnMenuPage(GameWindow *window, const char *page)
 	menu.openSetup();
 	if (name == "skirmish-change" || name == "skirmish-delete")
 		openChoices(menu, name == "skirmish-change" ? MenuChoice::SelectProfile : MenuChoice::DeleteProfile, profileBox);
+	else if (name == "skirmish-profile")
+		menu.choice = MenuChoice::Profile;
 	else if (name == "skirmish-rules")
 		menu.rulesTab = TRUE;
 	else if (name == "skirmish-new")
