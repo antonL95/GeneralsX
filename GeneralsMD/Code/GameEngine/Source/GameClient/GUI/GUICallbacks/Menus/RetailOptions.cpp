@@ -150,9 +150,12 @@ struct Options
 	GameWindow *returnWindow;
 	Bool inMatch;
 	Setting dragging = SettingCount;
+	Setting openDropdown = SettingCount;
 	Int focus = 0;
 	Int pressedX = -1;
 	Int pressedY = -1;
+	Real mouseX = -1.0f;
+	Real mouseY = -1.0f;
 	Bool keyboard = FALSE;
 	Bool previewing = FALSE;
 	Bool saveFailed = FALSE;
@@ -353,6 +356,7 @@ struct Options
 	{
 		if (!enabled(Quality))
 			return;
+		openDropdown = SettingCount;
 		const auto selected = StaticGameLODLevel(values[Quality]);
 		if (selected == STATIC_GAME_LOD_CUSTOM && custom)
 			advanced = custom;
@@ -521,6 +525,16 @@ struct Canvas
 			box.right + layout.x / layout.scale, box.bottom + layout.y / layout.scale};
 	}
 
+	const Image *aptImage(const char *name) const
+	{
+		return TheMappedImageCollection ? TheMappedImageCollection->findImageByName(name) : nullptr;
+	}
+
+	void picture(const char *name, const RetailButtonBox &box) const
+	{
+		painter.picture(aptImage(name), stage(box));
+	}
+
 	void fill(const RetailButtonBox &box, Color color) const
 	{
 		RetailMenuPainter::fill(painter, stage(box), color);
@@ -540,13 +554,17 @@ struct Canvas
 		fill({box.right - 2, box.top, box.right, box.bottom}, color);
 	}
 
-	void stepper(const RetailButtonBox &box, const UnicodeString &value, Bool down, Bool up, Color color) const
+	void stepper(const RetailButtonBox &box, const UnicodeString &value, Bool down, Bool up, Color color,
+		Real mouseX = -1.0f, Real mouseY = -1.0f) const
 	{
-		if (down)
-			text(RetailMenuPainter::translated("<"), {box.left, box.top, box.left + 20, box.bottom}, 18, gold);
-		if (up)
-			text(RetailMenuPainter::translated(">"), {box.right - 20, box.top, box.right, box.bottom}, 18, gold);
-		text(value, {box.left + 20, box.top, box.right - 20, box.bottom}, 14, color);
+		const Real btn = std::min(box.bottom - box.top, 24.0f);
+		const RetailButtonBox leftBtn{box.left, box.top, box.left + btn, box.bottom};
+		const RetailButtonBox rightBtn{box.right - btn, box.top, box.right, box.bottom};
+		picture(down ? (leftBtn.contains(mouseX, mouseY) ? "AptHSliderLeftButtonHilite" : "AptHSliderLeftButtonEnabled") :
+			"AptHSliderLeftButtonDisabled", leftBtn);
+		picture(up ? (rightBtn.contains(mouseX, mouseY) ? "AptHSliderRightButtonHilite" : "AptHSliderRightButtonEnabled") :
+			"AptHSliderRightButtonDisabled", rightBtn);
+		text(value, {leftBtn.right + 2, box.top, rightBtn.left - 2, box.bottom}, 14, color);
 	}
 };
 
@@ -672,31 +690,122 @@ void drawButtonCaptions(const Options &options, const Canvas &canvas)
 		}
 }
 
+Int dropdownCount(const Options &options, Setting setting)
+{
+	return setting == Resolution ? Int(options.modes.size()) : Int(STATIC_GAME_LOD_CUSTOM);
+}
+
+UnicodeString dropdownLabel(const Options &options, Setting setting, Int index)
+{
+	if (setting == Resolution)
+	{
+		const auto [width, height, depth] = options.modes[index];
+		UnicodeString value;
+		value.format(L"%d × %d", width, height);
+		return value;
+	}
+	return qualityLabels[index].text();
+}
+
+const Gadget *gadgetForSetting(Setting setting)
+{
+	for (const Gadget &gadget : gadgets)
+		if (gadget.setting == setting)
+			return &gadget;
+	return nullptr;
+}
+
+RetailButtonBox dropdownListBox(const Options &options, Setting setting)
+{
+	const Gadget *gadget = gadgetForSetting(setting);
+	if (!gadget)
+		return {};
+	const RetailButtonBox box = instanceBounds(options, gadget->instance);
+	if (!box.valid())
+		return {};
+	const Int count = std::min(dropdownCount(options, setting), 10);
+	const Real rowH = 24.0f;
+	return {box.left, box.bottom + 1.0f, box.right, box.bottom + 1.0f + rowH * count};
+}
+
+void drawCheckbox(const Canvas &canvas, const RetailButtonBox &box, Bool checked, Bool enabled, Bool hovered)
+{
+	const Real size = box.bottom - box.top;
+	const RetailButtonBox square{box.left, box.top, box.left + size, box.bottom};
+	const char *art = !enabled ? (checked ? "AptCheckboxCheckedDisabled" : "AptCheckboxUncheckedDisabled") :
+		checked ? (hovered ? "AptCheckboxCheckedHighlight" : "AptCheckboxCheckedEnabled") :
+		(hovered ? "AptCheckboxUncheckedHighlight" : "AptCheckboxUncheckedEnabled");
+	canvas.picture(art, square);
+}
+
+void drawComboBox(const Canvas &canvas, const RetailButtonBox &box, const UnicodeString &value,
+	Bool enabled, Bool hovered, Bool open)
+{
+	const Real btn = box.bottom - box.top;
+	const RetailButtonBox arrow{box.right - btn, box.top, box.right, box.bottom};
+	const char *art = !enabled ? "AptComboBoxButtonDisabled" :
+		open ? "AptComboBoxButtonHighlightSelected" :
+		hovered ? "AptComboBoxButtonHighlight" : "AptComboBoxButtonEnabled";
+	canvas.picture(art, arrow);
+	if (!value.isEmpty())
+		canvas.text(value, {box.left + 6.0f, box.top, arrow.left - 4.0f, box.bottom}, 14, enabled ? textColor : muted);
+}
+
 void drawGadget(const Options &options, const Canvas &canvas, const Gadget &gadget)
 {
 	const RetailButtonBox box = instanceBounds(options, gadget.instance);
 	if (!box.valid())
 		return;
 	const Bool enabled = options.enabled(gadget.setting);
-	const Color color = enabled ? gold : muted;
+	const Bool hovered = box.contains(options.mouseX, options.mouseY);
 	if (gadget.widget == Slider)
 	{
-		const Real middle = (box.top + box.bottom) / 2;
-		const Real length = (box.right - box.left) * options.values[gadget.setting] / 100.0f;
-		canvas.fill({box.left, middle - 2, box.right, middle + 2}, trackColor);
-		canvas.fill({box.left, middle - 2, box.left + length, middle + 2}, color);
-		canvas.fill({box.left + length - 3, middle - 8, box.left + length + 4, middle + 8}, color);
+		const Real btn = box.bottom - box.top;
+		const RetailButtonBox leftBtn{box.left, box.top, box.left + btn, box.bottom};
+		const RetailButtonBox rightBtn{box.right - btn, box.top, box.right, box.bottom};
+		const RetailButtonBox track{leftBtn.right, box.top, rightBtn.left, box.bottom};
+		canvas.picture(!enabled ? "AptHSliderLeftButtonDisabled" :
+			leftBtn.contains(options.mouseX, options.mouseY) ? "AptHSliderLeftButtonHilite" : "AptHSliderLeftButtonEnabled", leftBtn);
+		canvas.picture(!enabled ? "AptHSliderRightButtonDisabled" :
+			rightBtn.contains(options.mouseX, options.mouseY) ? "AptHSliderRightButtonHilite" : "AptHSliderRightButtonEnabled", rightBtn);
+		canvas.fill(track, trackColor);
+		const Real fillW = (track.right - track.left) * options.values[gadget.setting] / 100.0f;
+		if (fillW > 0.0f)
+		{
+			const Real capW = std::min(fillW, 6.0f);
+			if (fillW > capW)
+				canvas.picture("AptHSliderOnBar", {track.left, track.top, track.left + fillW - capW, track.bottom});
+			canvas.picture("AptHSliderOnBarEnd", {track.left + fillW - capW, track.top, track.left + fillW, track.bottom});
+		}
 	}
 	else if (gadget.widget == Toggle)
-	{
-		const Real size = box.bottom - box.top;
-		canvas.fill({box.left, box.top, box.left + size, box.bottom}, trackColor);
-		canvas.outline({box.left, box.top, box.left + size, box.bottom});
-		if (options.values[gadget.setting])
-			canvas.fill({box.left + 4, box.top + 4, box.left + size - 4, box.bottom - 4}, color);
-	}
+		drawCheckbox(canvas, box, options.values[gadget.setting] != 0, enabled, hovered);
 	else
-		canvas.stepper(box, rowValue(options, gadget.setting), enabled, enabled, enabled ? textColor : muted);
+		drawComboBox(canvas, box, rowValue(options, gadget.setting), enabled, hovered, options.openDropdown == gadget.setting);
+}
+
+void drawDropdown(const Options &options, const Canvas &canvas)
+{
+	if (options.openDropdown == SettingCount)
+		return;
+	const RetailButtonBox list = dropdownListBox(options, options.openDropdown);
+	if (!list.valid())
+		return;
+	const Int count = std::min(dropdownCount(options, options.openDropdown), 10);
+	const Real rowH = (list.bottom - list.top) / count;
+	canvas.fill(list, 0xF00B151D);
+	canvas.outline(list, 0xFF74808E);
+	for (Int i = 0; i < count; ++i)
+	{
+		const RetailButtonBox row{list.left + 2.0f, list.top + rowH * i, list.right - 2.0f, list.top + rowH * (i + 1)};
+		const Bool selected = options.values[options.openDropdown] == i;
+		const Bool hovered = row.contains(options.mouseX, options.mouseY);
+		if (selected)
+			canvas.picture("AptListBoxHiliteSelectedItem", row);
+		else if (hovered)
+			canvas.picture("AptListBoxHiliteItem", row);
+		canvas.text(dropdownLabel(options, options.openDropdown, i), row, 14, textColor);
+	}
 }
 
 void drawDetail(const Options &options, const Canvas &canvas, const char *slot, const Label &label,
@@ -707,7 +816,7 @@ void drawDetail(const Options &options, const Canvas &canvas, const char *slot, 
 		return;
 	const Real middle = (box.top + box.bottom) / 2;
 	canvas.text(label.text(), {box.left, box.top, box.right, middle}, 15, textColor);
-	canvas.stepper({box.left, middle, box.right, box.bottom}, value, down, up, textColor);
+	canvas.stepper({box.left, middle, box.right, box.bottom}, value, down, up, textColor, options.mouseX, options.mouseY);
 }
 
 void drawAdvanced(const Options &options, const Canvas &canvas)
@@ -798,12 +907,15 @@ void drawOptions(GameWindow *window, WinInstanceData *)
 	{
 		for (const Gadget &gadget : gadgets)
 			drawGadget(options, canvas, gadget);
-		for (const char *unavailable : {"Options::EAX3", "Options::HighAudioQuality"})
+		for (const char *unavailable : {"Options::EAX3", "Options::HighAudioQuality", "Options::SendDelay"})
 		{
 			const RetailButtonBox box = instanceBounds(options, unavailable);
 			if (box.valid())
-				canvas.outline({box.left, box.top, box.left + box.bottom - box.top, box.bottom}, muted);
+				drawCheckbox(canvas, box, FALSE, FALSE, FALSE);
 		}
+		if (const RetailButtonBox ipBox = instanceBounds(options, "Options::OnlineIp"); ipBox.valid())
+			drawComboBox(canvas, ipBox, UnicodeString{}, FALSE, FALSE, FALSE);
+		drawDropdown(options, canvas);
 	}
 	if (options.keyboard)
 	{
@@ -846,6 +958,7 @@ void closeOptions(GameWindow *window, Bool accepted)
 		destroyOptions(window, TRUE);
 		return;
 	}
+	options.openDropdown = SettingCount;
 	options.closing = TRUE;
 	options.keyboard = FALSE;
 	options.player->play("", "_close");
@@ -885,11 +998,14 @@ void adjust(Options &options, const Gadget &gadget, Int step)
 void dragSlider(Options &options, const Gadget &gadget, Real x)
 {
 	const RetailButtonBox box = instanceBounds(options, gadget.instance);
-	if (gadget.widget == Toggle)
-		fprintf(stderr, "DBG toggle %f %f %f %f\n", box.left, box.top, box.right, box.bottom);
 	if (!box.valid())
 		return;
-	const Int value = percent((x - box.left) * 100.0f / (box.right - box.left));
+	const Real btn = box.bottom - box.top;
+	const Real left = box.left + btn;
+	const Real width = box.right - btn - left;
+	if (width <= 0.0f)
+		return;
+	const Int value = percent((x - left) * 100.0f / width);
 	if (value != options.values[gadget.setting])
 	{
 		options.values[gadget.setting] = value;
@@ -998,6 +1114,11 @@ WindowMsgHandledType optionsInput(GameWindow *window, UnsignedInt message, Windo
 	const Layout layout;
 	const Real x = (Short(point & 0xFFFF) - layout.x) / layout.scale;
 	const Real y = (Short(point >> 16) - layout.y) / layout.scale;
+	if (message == GWM_MOUSE_POS || message == GWM_LEFT_DOWN || message == GWM_LEFT_DRAG || message == GWM_LEFT_UP)
+	{
+		options.mouseX = x;
+		options.mouseY = y;
+	}
 	if (options.dragging != SettingCount && (message == GWM_MOUSE_POS || message == GWM_LEFT_DRAG || message == GWM_LEFT_UP))
 	{
 		for (const Gadget &gadget : gadgets)
@@ -1019,17 +1140,28 @@ WindowMsgHandledType optionsInput(GameWindow *window, UnsignedInt message, Windo
 		options.buttons.setPressed(true);
 		options.pressedX = Int(x);
 		options.pressedY = Int(y);
-		if (options.advanced)
+		if (options.advanced || options.openDropdown != SettingCount)
 			return MSG_HANDLED;
 		for (const Gadget &gadget : gadgets)
-			if (gadget.widget == Slider && options.enabled(gadget.setting) &&
-				instanceBounds(options, gadget.instance).contains(x, y))
+		{
+			if (gadget.widget != Slider || !options.enabled(gadget.setting))
+				continue;
+			const RetailButtonBox box = instanceBounds(options, gadget.instance);
+			if (!box.contains(x, y))
+				continue;
+			const Real btn = box.bottom - box.top;
+			if (x < box.left + btn)
+				adjust(options, gadget, -5);
+			else if (x >= box.right - btn)
+				adjust(options, gadget, 5);
+			else
 			{
 				options.dragging = gadget.setting;
 				TheWindowManager->winCapture(window);
 				dragSlider(options, gadget, x);
-				break;
 			}
+			break;
+		}
 	}
 	else if (message == GWM_LEFT_UP)
 	{
@@ -1037,6 +1169,21 @@ WindowMsgHandledType optionsInput(GameWindow *window, UnsignedInt message, Windo
 		const Int pressX = options.pressedX;
 		const Int pressY = options.pressedY;
 		options.pressedX = options.pressedY = -1;
+		if (options.openDropdown != SettingCount)
+		{
+			const Setting open = options.openDropdown;
+			const RetailButtonBox list = dropdownListBox(options, open);
+			options.openDropdown = SettingCount;
+			if (list.valid() && list.contains(x, y))
+			{
+				const Int count = std::min(dropdownCount(options, open), 10);
+				const Real rowH = (list.bottom - list.top) / count;
+				const Int picked = std::clamp(Int((y - list.top) / rowH), 0, count - 1);
+				options.values[open] = picked;
+				options.preview(open);
+			}
+			return MSG_HANDLED;
+		}
 		const Int button = clickedButton(options, x, y);
 		if (button != ButtonCount && buttonHit(options, buttonInfos[button].path).contains(pressX, pressY))
 		{
@@ -1067,9 +1214,8 @@ WindowMsgHandledType optionsInput(GameWindow *window, UnsignedInt message, Windo
 					continue;
 				if (gadget.widget == Toggle)
 					adjust(options, gadget, 1);
-				else if (gadget.widget == Stepper)
-					if (const Int by = stepAt(box, x, y))
-						adjust(options, gadget, by);
+				else if (gadget.widget == Stepper && options.enabled(gadget.setting))
+					options.openDropdown = gadget.setting;
 			}
 	}
 	return MSG_HANDLED;
