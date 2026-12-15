@@ -83,7 +83,7 @@ void RetailHeroBarMotion::attach(AptPlayer &player)
 	player.setScriptedHook(UiMotionHandlers::hookFor([this](std::string_view path) {
 		UiMotionState state;
 		if (path == SelectAllPath)
-			state.label = std::string(slotStateLabel(m_selectAllState));
+			state.label = slotStateLabel(m_selectAllState);
 		return state;
 	}));
 }
