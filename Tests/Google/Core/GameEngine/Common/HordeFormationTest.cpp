@@ -165,6 +165,21 @@ TEST(HordeFormation, LeaderReferencesUseAuthoredRankAndIndex)
 	EXPECT_EQ(layout.leaderSlot(-1), -1);
 }
 
+TEST(HordeFormation, RangedHordeApproachesToItsOwnWeaponRange)
+{
+	EXPECT_FLOAT_EQ(HordeLayout::approachRange(262.5f, true, 367.5f, 8.0f), 262.5f);
+	EXPECT_FLOAT_EQ(HordeLayout::approachRange(0.0f, false, 12.0f, 25.0f), 25.0f);
+	EXPECT_FLOAT_EQ(HordeLayout::approachRange(0.0f, false, 36.0f, 8.0f), 36.0f);
+}
+
+TEST(HordeFormation, StandOffPointLiesOnTheLineToTheTarget)
+{
+	const HordePoint point = HordeLayout::standOffPoint({600.0f, 0.0f}, {0.0f, 0.0f}, 300.0f, 600.0f);
+	EXPECT_FLOAT_EQ(point.x, 300.0f);
+	EXPECT_FLOAT_EQ(point.y, 0.0f);
+	EXPECT_FLOAT_EQ(HordeLayout::standOffPoint({600.0f, 0.0f}, {400.0f, 0.0f}, 300.0f, 200.0f).x, 400.0f);
+}
+
 TEST(HordeFormation, AttackRankPolicyUsesAuthoredLists)
 {
 	EXPECT_TRUE(HordeLayout::rankCanAttack(1, {1, 2}, {3}));

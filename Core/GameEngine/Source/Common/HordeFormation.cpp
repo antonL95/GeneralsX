@@ -322,6 +322,21 @@ int HordeLayout::leaderSlot(int slot) const
 	return -1;
 }
 
+float HordeLayout::approachRange(float hordeRange, bool rangedHorde, float memberRange, float contactDistance)
+{
+	return rangedHorde ? hordeRange : std::max(memberRange, contactDistance);
+}
+
+HordePoint HordeLayout::standOffPoint(HordePoint target, HordePoint from, float distance, float separation)
+{
+	if (separation <= distance)
+		return from;
+	HordePoint point;
+	point.x = target.x + (from.x - target.x) * (distance / separation);
+	point.y = target.y + (from.y - target.y) * (distance / separation);
+	return point;
+}
+
 bool HordeLayout::rankCanAttack(int rank, const std::vector<int>& released, const std::vector<int>& free)
 {
 	return (released.empty() && free.empty()) ||

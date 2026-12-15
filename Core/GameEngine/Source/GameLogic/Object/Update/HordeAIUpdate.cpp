@@ -42,6 +42,8 @@ constexpr Real BATTLE_MELEE_RANGE_FACTOR = 1.15f;
 constexpr UnsignedInt CONTACT_CHASE_EXTEND_SECONDS = 4;
 constexpr Real CONTACT_RELAY_REACH = 100.0f;
 
+constexpr Real RANGED_STAND_OFF_SLACK = 1.0f;
+
 Bool hasMeleeWeapon(const Object* horde)
 {
 	const Weapon* weapon = horde ? horde->getCurrentWeapon() : nullptr;
@@ -727,6 +729,7 @@ UpdateSleepTime HordeAIUpdate::update()
 	else if ((target || attackGround) && (!m_engaging || autonomous) && (refresh || isIdle()))
 	{
 		Real approachRange = 0.0f;
+		Bool meleeMembers = FALSE;
 		Bool rankedAdvance = FALSE;
 		Bool rankReached = FALSE;
 		const Coord3D& destination = target ? *target->getPosition() : m_orderPosition;
@@ -736,6 +739,7 @@ UpdateSleepTime HordeAIUpdate::update()
 				weapon && !member->isEffectivelyDead() && contain->rankCanAttack(member))
 			{
 				approachRange = std::max(approachRange, weapon->getAttackRange(member));
+				meleeMembers |= weapon->getTemplate()->isMeleeWeapon();
 				if (contain->rankStopsAdvance(member))
 				{
 					rankedAdvance = TRUE;
@@ -747,9 +751,23 @@ UpdateSleepTime HordeAIUpdate::update()
 
 		const Real contactDistance = std::max(8.0f, formation->m_meleeAttackLeashDistance);
 		const Real targetRadius = target ? target->getGeometryInfo().getBoundingCircleRadius() : 0.0f;
-		const Real range = std::max(approachRange, contactDistance) + targetRadius;
-		approach(destination, rankedAdvance ? rankReached :
-			distanceSquared(*horde->getPosition(), destination) <= range * range);
+		const Weapon* hordeWeapon = horde->getCurrentWeapon();
+		const Bool rangedHorde = hordeWeapon && !meleeMembers &&
+			hordeWeapon->getAttackRange(horde) > contactDistance;
+		const Real range = HordeLayout::approachRange(rangedHorde ? hordeWeapon->getAttackRange(horde) : 0.0f,
+			rangedHorde, approachRange, contactDistance) + targetRadius;
+		const Bool inRange = distanceSquared(*horde->getPosition(), destination) <= range * range;
+		if (rangedHorde)
+		{
+			const HordePoint standOff = HordeLayout::standOffPoint({destination.x, destination.y},
+				{horde->getPosition()->x, horde->getPosition()->y}, range - RANGED_STAND_OFF_SLACK,
+				WWMath::SqrtfOrigin(distanceSquared(*horde->getPosition(), destination)));
+			const Coord3D stop{standOff.x, standOff.y, destination.z};
+			const Real reach = range + PATHFIND_CELL_SIZE_F;
+			approach(stop, !isMoving() && distanceSquared(*horde->getPosition(), destination) <= reach * reach);
+		}
+		else
+			approach(destination, rankedAdvance ? rankReached : inRange);
 		if (target && m_attackTarget == INVALID_ID)
 			target = nullptr;
 	}
