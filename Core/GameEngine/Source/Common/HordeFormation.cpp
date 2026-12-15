@@ -448,3 +448,8 @@ bool HordeLayout::isRiderHeadingAligned(float angleDiffRadians)
 {
 	return std::fabs(angleDiffRadians) <= RIDER_HEADING_ALIGN_TOLERANCE;
 }
+
+bool HordeLayout::shouldHoldCavalryTurn(bool reforming, bool lowSpeed, bool ridersAligned)
+{
+	return reforming || (lowSpeed && !ridersAligned);
+}

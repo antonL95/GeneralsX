@@ -244,3 +244,11 @@ TEST(HordeFormation, RiderHeadingAlignedRequiresWithinFifteenDegrees)
 	EXPECT_FALSE(HordeLayout::isRiderHeadingAligned(HordeLayout::RIDER_HEADING_ALIGN_TOLERANCE + 0.01f));
 	EXPECT_FALSE(HordeLayout::isRiderHeadingAligned(-HordeLayout::RIDER_HEADING_ALIGN_TOLERANCE - 0.01f));
 }
+
+TEST(HordeFormation, ShouldHoldCavalryTurnUntilRidersAlign)
+{
+	EXPECT_TRUE(HordeLayout::shouldHoldCavalryTurn(true, false, true));
+	EXPECT_TRUE(HordeLayout::shouldHoldCavalryTurn(false, true, false));
+	EXPECT_FALSE(HordeLayout::shouldHoldCavalryTurn(false, true, true));
+	EXPECT_FALSE(HordeLayout::shouldHoldCavalryTurn(false, false, false));
+}

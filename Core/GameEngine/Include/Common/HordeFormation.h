@@ -101,6 +101,7 @@ public:
 	static HordePoint rotate(HordePoint offset, float cosAngle, float sinAngle);
 	static float memberFollowSpeed(float hordeSpeed, float behind, float catchUpPerFrame);
 	static bool isRiderHeadingAligned(float angleDiffRadians);
+	static bool shouldHoldCavalryTurn(bool reforming, bool lowSpeed, bool ridersAligned);
 
 private:
 	std::vector<HordeSlot> m_slots;

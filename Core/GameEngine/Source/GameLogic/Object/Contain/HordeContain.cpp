@@ -63,54 +63,6 @@ Bool HordeContain::allowsBannerSpawn(const Object* horde)
 
 namespace
 {
-enum class RiderReformPhase
-{
-	Turn,
-	Advance,
-	Settled,
-};
-
-Bool liesBehind(const Object& object, const Coord3D& point)
-{
-	const Coord3D& position = *object.getPosition();
-	const Coord3D& direction = *object.getUnitDirectionVector2D();
-	return (point.x - position.x) * direction.x + (point.y - position.y) * direction.y < 0.0f;
-}
-
-Bool isRiderTurningFirst(const Object& member, Real heading)
-{
-	const AIUpdateInterface* ai = member.getAI();
-	const Locomotor* locomotor = ai ? ai->getCurLocomotor() : nullptr;
-	if (!locomotor)
-		return FALSE;
-	const BodyDamageType damage = member.getBodyModule()->getDamageState();
-	return locomotor->getRetailScalarSpeed() <= 0.25f * locomotor->getMaxSpeedForCondition(damage, &member) &&
-		fabs(stdAngleDiff(heading, member.getOrientation())) > 0.5f * locomotor->getMaxTurnRate(damage);
-}
-
-RiderReformPhase getRiderReformPhase(const Object& member, Real heading, Real slotError,
-	Bool turnExempt, Bool reforming)
-{
-	constexpr Real RETAIL_ARRIVAL_SPEED_FRACTION = 0.2f;
-	constexpr Real RETAIL_ARRIVAL_FACING = PI / 18.0f;
-	const AIUpdateInterface* ai = member.getAI();
-	const Locomotor* locomotor = ai ? ai->getCurLocomotor() : nullptr;
-	if (!locomotor)
-		return RiderReformPhase::Settled;
-	const BodyDamageType damage = member.getBodyModule()->getDamageState();
-	const Real maxSpeed = locomotor->getMaxSpeedForCondition(damage, &member);
-	const Real facingError = fabs(stdAngleDiff(heading, member.getOrientation()));
-	if (!turnExempt && isRiderTurningFirst(member, heading))
-		return RiderReformPhase::Turn;
-	if (!reforming)
-		return RiderReformPhase::Advance;
-	const Real accelerationStep = locomotor->getMaxAcceleration(damage);
-	const Real arrival = std::min(accelerationStep, RETAIL_ARRIVAL_SPEED_FRACTION * maxSpeed);
-	if (slotError >= arrival)
-		return RiderReformPhase::Advance;
-	return facingError > RETAIL_ARRIVAL_FACING ? RiderReformPhase::Turn : RiderReformPhase::Settled;
-}
-
 std::vector<std::string> readAttributeTokens(INI* ini)
 {
 	std::vector<std::string> tokens;
@@ -1208,7 +1160,6 @@ void HordeContain::onRemoving( Object *rider )
 			m_backingSource = INVALID_ID;
 	}
 	m_amoebaHistory.erase(rider->getID());
-	m_riderAdvanceUntil.erase(rider->getID());
 	updateRankWeaponConditions(rider);
 	if (rider->isKindOf(KINDOF_MACHINE) || rider->isKindOf(KINDOF_HERO) || rider->isKindOf(KINDOF_SIEGE_TOWER))
 		rider->clearStatus(MAKE_OBJECT_STATUS_MASK(OBJECT_STATUS_HORDE_MEMBER));
@@ -1314,33 +1265,7 @@ void HordeContain::xferRetailBlocks(Xfer* xfer, Bool present)
 					}
 				}
 			}
-		}, [this] { m_amoebaHistory.clear(); }},
-		{"rider-advance-until", [this, loading](Xfer* x) {
-			UnsignedInt count = static_cast<UnsignedInt>(m_riderAdvanceUntil.size());
-			x->xferUnsignedInt(&count);
-			if (loading)
-			{
-				m_riderAdvanceUntil.clear();
-				for (UnsignedInt i = 0; i < count; ++i)
-				{
-					ObjectID id = INVALID_ID;
-					UnsignedInt until = 0;
-					x->xferObjectID(&id);
-					x->xferUnsignedInt(&until);
-					m_riderAdvanceUntil.emplace(id, until);
-				}
-			}
-			else
-			{
-				for (const auto& [id, until] : m_riderAdvanceUntil)
-				{
-					ObjectID memberID = id;
-					UnsignedInt frame = until;
-					x->xferObjectID(&memberID);
-					x->xferUnsignedInt(&frame);
-				}
-			}
-		}, [this] { m_riderAdvanceUntil.clear(); }}
+		}, [this] { m_amoebaHistory.clear(); }}
 	});
 }
 
@@ -2128,7 +2053,6 @@ Bool HordeContain::getFormationGoal(const Object* member, FormationGoal& goal) c
 
 	const Coord3D& position = *member->getPosition();
 	goal.turnInPlace = FALSE;
-	goal.riderAdvancing = FALSE;
 	if (const auto move = m_backingMoves.find(member->getID());
 		move != m_backingMoves.end() && TheGameLogic->getFrame() >= move->second.start)
 	{
@@ -2166,30 +2090,16 @@ Bool HordeContain::getFormationGoal(const Object* member, FormationGoal& goal) c
 		? static_cast<const HordeAIUpdate*>(hordeAI) : nullptr;
 	if (cavalryAI)
 	{
-		const Bool reforming = cavalryAI->isCavalryReforming();
-		const Real heading = goal.facing;
-		const Bool turnExempt = isBannerCarrier(member) && liesBehind(*horde, goal.slot);
-		const auto held = m_riderAdvanceUntil.find(member->getID());
-		const Bool advanceHeld = held != m_riderAdvanceUntil.end() && TheGameLogic->getFrame() < held->second;
-		const RiderReformPhase phase =
-			getRiderReformPhase(*member, heading, goal.error, turnExempt || advanceHeld, reforming);
-		const Real along = dx * Cos(heading) + dy * Sin(heading);
-		const Real across = fabs(dy * Cos(heading) - dx * Sin(heading));
-		goal.riderAdvancing = phase == RiderReformPhase::Advance && across > -along;
-		if (phase != RiderReformPhase::Advance)
+		const Locomotor* hordeLoco = hordeAI->getCurLocomotor();
+		const Real hordeMaxSpeed = hordeLoco
+			? hordeLoco->getMaxSpeedForCondition(horde->getBodyModule()->getDamageState(), horde) : 0.0f;
+		const Bool lowSpeed = hordeLoco && hordeLoco->getRetailScalarSpeed() <= 0.25f * hordeMaxSpeed;
+		if (HordeLayout::shouldHoldCavalryTurn(cavalryAI->isCavalryReforming(), lowSpeed, isHeadingAligned(goal.facing)))
 		{
 			goal.turnInPlace = TRUE;
 			goal.position = position;
-			goal.facing = phase == RiderReformPhase::Turn ? heading : member->getOrientation();
 			goal.speed = 0.0f;
 			goal.distance = 0.0f;
-			return TRUE;
-		}
-		if (reforming)
-		{
-			goal.facing = heading;
-			goal.speed = FAST_AS_POSSIBLE;
-			goal.distance = goal.error;
 			return TRUE;
 		}
 	}
@@ -2222,39 +2132,6 @@ Bool HordeContain::getFormationGoal(const Object* member, FormationGoal& goal) c
 		leadY = pathY * scale;
 		remaining = std::max(0.0f, point->distAlongPath);
 	}
-	if (cavalryAI)
-	{
-		const Real turn = cavalryAI->getCavalryTurn();
-		const Real leadFrames = std::min(FORMATION_LEAD_FRAMES,
-			hordeSpeed > 0.0f ? remaining / hordeSpeed : FORMATION_LEAD_FRAMES);
-		const Real angle = turn * leadFrames;
-		if (angle != 0.0f)
-		{
-			const Real midpoint = horde->getOrientation() + angle * 0.5f;
-			leadX = hordeSpeed * leadFrames * Cos(midpoint);
-			leadY = hordeSpeed * leadFrames * Sin(midpoint);
-		}
-		const Real offsetX = goal.slot.x - anchor.x;
-		const Real offsetY = goal.slot.y - anchor.y;
-		const Real cosAngle = Cos(angle);
-		const Real sinAngle = Sin(angle);
-		goal.position.x = anchor.x + leadX + offsetX * cosAngle - offsetY * sinAngle;
-		goal.position.y = anchor.y + leadY + offsetX * sinAngle + offsetY * cosAngle;
-		if (TheTerrainLogic)
-			goal.position.z = TheTerrainLogic->getLayerHeight(goal.position.x, goal.position.y, horde->getLayer());
-
-		const Real slotVX = velocity.x - turn * offsetY;
-		const Real slotVY = velocity.y + turn * offsetX;
-		const Real slotSpeed = WWMath::SqrtfOrigin(slotVX * slotVX + slotVY * slotVY);
-		const Real correctionX = slotVX + dx * FORMATION_CATCH_UP_PER_FRAME;
-		const Real correctionY = slotVY + dy * FORMATION_CATCH_UP_PER_FRAME;
-		goal.speed = WWMath::SqrtfOrigin(correctionX * correctionX + correctionY * correctionY);
-		const Real stepX = goal.position.x - position.x;
-		const Real stepY = goal.position.y - position.y;
-		const Real step = WWMath::SqrtfOrigin(stepX * stepX + stepY * stepY);
-		goal.distance = step + std::max(0.0f, remaining - slotSpeed * leadFrames);
-		return TRUE;
-	}
 	goal.position.x += leadX;
 	goal.position.y += leadY;
 	if (TheTerrainLogic)
@@ -2263,15 +2140,6 @@ Bool HordeContain::getFormationGoal(const Object* member, FormationGoal& goal) c
 	goal.speed = HordeLayout::memberFollowSpeed(hordeSpeed, behind, FORMATION_CATCH_UP_PER_FRAME);
 	goal.distance = std::max(0.0f, behind) + remaining;
 	return TRUE;
-}
-
-void HordeContain::holdRiderAdvance(const Object* member, const FormationGoal& goal)
-{
-	const UnsignedInt frame = TheGameLogic->getFrame();
-	if (!goal.riderAdvancing)
-		m_riderAdvanceUntil.erase(member->getID());
-	else if (const auto held = m_riderAdvanceUntil.find(member->getID()); held == m_riderAdvanceUntil.end() || frame >= held->second)
-		m_riderAdvanceUntil[member->getID()] = frame + 1;
 }
 
 Bool HordeContain::canSteerToFormationGoal(const Object* member, const FormationGoal& goal)

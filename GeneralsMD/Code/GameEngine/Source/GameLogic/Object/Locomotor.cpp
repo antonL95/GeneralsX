@@ -1261,13 +1261,6 @@ void Locomotor::updateRetailTurnConditions(Object* obj, Real requestedTurn) cons
 		obj->clearAndSetModelConditionFlags(cleared, conditions);
 }
 
-Bool Locomotor::usesCavalrySteering(const Object* obj) const
-{
-	return obj->isKindOf(KINDOF_CAVALRY) && !m_template->m_canMoveBackward &&
-		((m_template->m_appearance == LOCO_HORDE && m_template->m_turnWhileMoving && HordeContain::get(obj)) ||
-			(m_template->m_appearance == LOCO_WHEELS_FOUR && HordeContain::get(obj->getContainedBy())));
-}
-
 Real Locomotor::getRetailTurnRadius(Real speed, Real maxSpeed) const
 {
 	const Real fraction = maxSpeed > 0.0f ? std::min(speed / maxSpeed, 1.0f) : 0.0f;
@@ -1321,10 +1314,7 @@ void Locomotor::locoUpdate_moveTowardsAngle(Object* obj, Real goalAngle)
 		Coord3D desiredPos = *obj->getPosition();
 		desiredPos.x += Cos(goalAngle) * 1000.0f;
 		desiredPos.y += Sin(goalAngle) * 1000.0f;
-		if (usesCavalrySteering(obj))
-			moveCavalryForward(obj, physics, desiredPos, 0.0f, 0.0f);
-		else
-			physics->setTurning(rotateTowardsPosition(obj, desiredPos));
+		physics->setTurning(rotateTowardsPosition(obj, desiredPos));
 		handleBehaviorZ(obj, physics, *obj->getPosition());
 	}
 
@@ -1528,12 +1518,6 @@ void Locomotor::locoUpdate_moveTowardsPosition(Object* obj, const Coord3D& goalP
 
 	if (*blocked)
 	{
-		if (usesCavalrySteering(obj))
-		{
-			moveCavalryForward(obj, physics, goalPos, 0.0f, 0.0f);
-			handleBehaviorZ(obj, physics, goalPos);
-			return;
-		}
 		advanceRetailScalarSpeed(obj, 0.0f);
 		updateRetailGait(obj, onPathDistToGoal, TRUE, scalarBefore);
 		physics->scrubVelocity2D(desiredSpeed); // stop if we are about to run into the blocking object.
@@ -1602,11 +1586,6 @@ void Locomotor::locoUpdate_moveTowardsPosition(Object* obj, const Coord3D& goalP
 					usedRetailGroundSteering = TRUE;
 					break;
 				}
-				if (usesCavalrySteering(obj))
-				{
-					moveCavalryForward(obj, physics, goalPos, onPathDistToGoal, desiredSpeed);
-					break;
-				}
 				[[fallthrough]];
 			}
 			case LOCO_MOTORCYCLE:
@@ -1654,7 +1633,7 @@ void Locomotor::locoUpdate_moveTowardsPosition(Object* obj, const Coord3D& goalP
 	handleBehaviorZ(obj, physics, goalPos);
 	obj->setStatus( MAKE_OBJECT_STATUS_MASK( OBJECT_STATUS_BRAKING ), getFlag(IS_BRAKING) );
 
-	if (wasBraking && !usedRetailGroundSteering && !usesCavalrySteering(obj) && maxSpeed > 0.0f &&
+	if (wasBraking && !usedRetailGroundSteering && maxSpeed > 0.0f &&
 		(obj->isKindOf(KINDOF_PROJECTILE) || fabs(physics->getForwardSpeed2D()) < PATHFIND_CELL_SIZE_F / static_cast<float>(LOGICFRAMES_PER_SECOND)))
 	{
 	#define MIN_VEL (PATHFIND_CELL_SIZE_F/(static_cast<float>(LOGICFRAMES_PER_SECOND)))
@@ -3266,59 +3245,6 @@ void Locomotor::moveTowardsPositionHorde(Object* obj, PhysicsBehavior *physics, 
 	steerVelocity(obj, physics, dirToApplyForce, onPathDistToGoal, desiredSpeed);
 }
 
-void Locomotor::moveCavalryForward(Object* obj, PhysicsBehavior* physics, const Coord3D& goal, Real distance, Real speed)
-{
-	if (physics->getIsStunned())
-	{
-		advanceRetailScalarSpeed(obj, 0.0f);
-		physics->setTurning(TURN_NONE);
-		updateRetailTurnConditions(obj, 0.0f);
-		return;
-	}
-
-	setFlag(MOVING_BACKWARDS, false);
-	setFlag(IS_BRAKING, false);
-	setFlag(MAINTAIN_POS_IS_VALID, false);
-	obj->clearStatus(MAKE_OBJECT_STATUS_MASK(OBJECT_STATUS_BRAKING));
-	const auto damage = obj->getBodyModule()->getDamageState();
-	const Real maxSpeed = getMaxSpeedForCondition(damage, obj);
-	const Real forwardSpeed = std::max(0.0f, physics->getForwardSpeed2D());
-	const Real radius = getRetailTurnRadius(forwardSpeed, maxSpeed);
-	Real turnRate = getMaxTurnRate(damage);
-	if (radius > 0.0f && forwardSpeed > 0.0f)
-		turnRate = std::min(turnRate, forwardSpeed / radius);
-
-	const Coord3D& pos = *obj->getPosition();
-	const Real dx = goal.x - pos.x;
-	const Real dy = goal.y - pos.y;
-	const Real toGoal = WWMath::SqrtfOrigin(dx * dx + dy * dy);
-	const Real facing = obj->getOrientation();
-	const Real angle = toGoal > 0.05f ? stdAngleDiff(WWMath::Atan2Origin(dy, dx), facing) : 0.0f;
-	Real turn = std::clamp(angle, -turnRate, turnRate);
-	updateRetailTurnConditions(obj, angle);
-	if (m_template->m_appearance == LOCO_HORDE && distance > 20.0f && fabs(angle) > m_template->m_maxTurnWithoutReform)
-	{
-		if (m_retailScalarSpeed > 0.0f)
-			m_retailScalarSpeed = 0.0f;
-		physics->scrubVelocity2D(0.0f);
-		turn = angle;
-		speed = 0.0f;
-	}
-	obj->setOrientation(facing + turn);
-	physics->setTurning(turn > 0.0f ? TURN_POSITIVE : turn < 0.0f ? TURN_NEGATIVE : TURN_NONE);
-
-	const Real remainingAngle = angle - turn;
-	speed = std::min(maxSpeed, speed) * std::max(0.0f, Cos(remainingAngle));
-	const Real lateral = fabs(Sin(remainingAngle));
-	if (m_template->m_fastTurnRadius > 0.0f && lateral > 0.0f)
-	{
-		speed = std::min(speed, maxSpeed * toGoal / (2.0f * m_template->m_fastTurnRadius * lateral));
-		if (m_template->m_appearance == LOCO_HORDE && distance < PATHFIND_CELL_SIZE_F)
-			speed = std::min(speed, turnRate * toGoal / (2.0f * lateral));
-	}
-	steerVelocity(obj, physics, *obj->getUnitDirectionVector2D(), distance, speed);
-}
-
 void Locomotor::locoUpdate_moveTowardsFormationSlot(Object* obj, const Coord3D& goalPos, Real onPathDistToGoal,
 	Real desiredSpeed, Bool backing, ObjectID backingSource)
 {
@@ -3326,15 +3252,8 @@ void Locomotor::locoUpdate_moveTowardsFormationSlot(Object* obj, const Coord3D& 
 	PhysicsBehavior* physics = obj->getPhysics();
 	if (!physics)
 		return;
-	if (usesCavalrySteering(obj))
-	{
-		if (!backing)
-		{
-			moveCavalryForward(obj, physics, goalPos, onPathDistToGoal, desiredSpeed);
-			return;
-		}
+	if (backing)
 		physics->setTurning(TURN_NONE);
-	}
 	setFlag(IS_BRAKING, false);
 	obj->clearStatus(MAKE_OBJECT_STATUS_MASK(OBJECT_STATUS_BRAKING));
 	const Real maxSpeed = backing ? getBackingUpSpeed() : getMaxSpeedForCondition(
@@ -3473,7 +3392,7 @@ Bool Locomotor::locoUpdate_maintainCurrentPosition(Object* obj)
 //	DEBUG_ASSERTLOG(obj->getID() != TheObjectIDToDebug, ("locoUpdate_maintainCurrentPosition %f %f %f, speed %f (%f)",m_maintainPos.x,m_maintainPos.y,m_maintainPos.z,physics->getSpeed(),physics->getForwardSpeed2D()));
 #endif
 
-	if (usesCavalrySteering(obj))
+	if (m_template->m_appearance == LOCO_HORDE)
 		physics->setTurning(TURN_NONE);
 	if (getFlag(MOVING_BACKWARDS))
 	{

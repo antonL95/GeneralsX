@@ -888,7 +888,6 @@ UpdateSleepTime HordeAIUpdate::update()
 		HordeContain::FormationGoal goal;
 		if (!contain->getFormationGoal(member, goal))
 			continue;
-		const_cast<HordeContain*>(contain)->holdRiderAdvance(member, goal);
 		const Bool farFromSlot = !cavalry && goal.error > FORMATION_PATHFIND_DISTANCE;
 		if (farFromSlot)
 			ai->dropMemberRoute();

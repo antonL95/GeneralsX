@@ -151,7 +151,6 @@ public:
 		Bool hordeMoving;
 		Bool anchorStoppedShort = FALSE;
 		Bool turnInPlace;
-		Bool riderAdvancing;
 		Bool backing;
 		ObjectID backingSource;
 	};
@@ -163,7 +162,6 @@ public:
 	static Bool canSteerToFormationGoal(const Object* member, const FormationGoal& goal);
 	static Bool isFormationLineOpen(const Object* member, const Coord3D& target);
 	static Bool isDetouringToSlot(const Object* member, const Coord3D& slot);
-	void holdRiderAdvance(const Object* member, const FormationGoal& goal);
 	static void constrainGroundMovement(const Object* member, Coord3D& movement);
 	virtual Bool isHeadingAligned(Real heading) const { return TRUE; }
 	HordePoint getFormationCenter() const;
@@ -249,7 +247,6 @@ private:
 	ObjectID m_backingSource = INVALID_ID;
 	ObjectID m_meleeTargetID = INVALID_ID;
 	std::map<ObjectID, std::deque<ICoord2D>> m_amoebaHistory;
-	std::map<ObjectID, UnsignedInt> m_riderAdvanceUntil;
 };
 
 class BannerCarrierUpdateModuleData : public UpdateModuleData
