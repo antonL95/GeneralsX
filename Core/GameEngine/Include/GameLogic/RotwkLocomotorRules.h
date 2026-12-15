@@ -20,6 +20,11 @@ inline bool shouldApplyMotiveForce(float deltaLength, float goalSpeed, bool form
 	return deltaLength > 0.0f || (formationSlot && goalSpeed > 0.0f);
 }
 
+inline bool shouldRotateTowardsFormationSlot(bool settling, float distToGoal, float maxStep)
+{
+	return !settling || distToGoal > maxStep;
+}
+
 struct Authored
 {
 	float speedDamagedFraction = -1.0f;

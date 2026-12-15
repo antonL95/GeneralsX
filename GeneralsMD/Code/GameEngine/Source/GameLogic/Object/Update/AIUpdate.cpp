@@ -2452,24 +2452,22 @@ Bool AIUpdateInterface::steerInFormation()
 
 	const Real ARRIVED_DISTANCE = 2.0f;
 	const Real FACING_TOLERANCE = 0.05f;
-	if (goal.turnInPlace || (!goal.hordeMoving && goal.error < ARRIVED_DISTANCE))
+	const Bool hordeStopped = !goal.hordeMoving || goal.anchorStoppedShort;
+	if (goal.turnInPlace || (hordeStopped && goal.error < ARRIVED_DISTANCE))
 	{
 		obj->clearModelConditionState(MODELCONDITION_MOVING);
 		if (goal.turnInPlace || fabs(stdAngleDiff(goal.facing, obj->getOrientation())) > FACING_TOLERANCE)
-			m_curLocomotor->locoUpdate_moveTowardsAngle(obj, goal.facing);
+			m_curLocomotor->locoUpdate_turnInPlace(obj, goal.facing);
 		else
 			m_curLocomotor->locoUpdate_maintainCurrentPosition(obj);
 		return TRUE;
 	}
 
-	if (goal.anchorStoppedShort && goal.error < ARRIVED_DISTANCE)
-		obj->clearModelConditionState(MODELCONDITION_MOVING);
-	else
-		obj->setModelConditionState(MODELCONDITION_MOVING);
+	obj->setModelConditionState(MODELCONDITION_MOVING);
 	if (goal.backing)
 		m_curLocomotor->locoUpdate_moveTowardsFormationSlot(obj, goal.position, goal.distance, goal.speed, TRUE, goal.backingSource);
 	else
-		m_curLocomotor->locoUpdate_moveTowardsFormationSlot(obj, goal.position, goal.distance, goal.speed);
+		m_curLocomotor->locoUpdate_moveTowardsFormationSlot(obj, goal.position, goal.distance, goal.speed, FALSE, INVALID_ID, hordeStopped);
 	return TRUE;
 }
 

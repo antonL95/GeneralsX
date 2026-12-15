@@ -1,3 +1,4 @@
+#include <cmath>
 #include <gtest/gtest.h>
 
 #include "Common/RotwkDuration.h"
@@ -143,4 +144,24 @@ TEST(RotwkLocomotorRulesTest, FormationSlotCruiseKeepsMotiveForceAliveAtZeroDelt
 	}
 	EXPECT_FALSE(RotwkLocomotorRules::shouldApplyMotiveForce(0.0f, cruiseSpeed, false));
 	EXPECT_FALSE(RotwkLocomotorRules::shouldApplyMotiveForce(0.0f, 0.0f, true));
+}
+
+TEST(RotwkLocomotorRulesTest, SettlingRiderThreeUnitsFromSlotLandsInOneStepWithoutTurning)
+{
+	const float distToSlot = 3.0f;
+	const float maxSpeed = 20.0f;
+	const float maxAccel = 5.0f;
+	const float braking = 2.5f;
+	EXPECT_FALSE(RotwkLocomotorRules::shouldRotateTowardsFormationSlot(true, distToSlot, maxAccel));
+	EXPECT_TRUE(RotwkLocomotorRules::shouldRotateTowardsFormationSlot(true, maxAccel + 1.0f, maxAccel));
+	EXPECT_TRUE(RotwkLocomotorRules::shouldRotateTowardsFormationSlot(false, distToSlot, maxAccel));
+
+	float goalSpeed = maxSpeed;
+	const float arrivalSpeed = std::sqrt(2.0f * braking * distToSlot);
+	if (goalSpeed > arrivalSpeed)
+		goalSpeed = arrivalSpeed;
+	goalSpeed = RotwkLocomotorRules::goalStepSpeed(goalSpeed, distToSlot);
+	EXPECT_FLOAT_EQ(goalSpeed, distToSlot);
+	EXPECT_LE(goalSpeed, maxAccel);
+	EXPECT_FLOAT_EQ(distToSlot - goalSpeed, 0.0f);
 }

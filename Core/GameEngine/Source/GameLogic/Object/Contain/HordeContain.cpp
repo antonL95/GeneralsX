@@ -2083,9 +2083,10 @@ Bool HordeContain::getFormationGoal(const Object* member, FormationGoal& goal) c
 	goal.hordeMoving = hordeAI && hordeAI->isMoving() && physics;
 	goal.anchorStoppedShort = goal.hordeMoving && hordeAI->getModuleNameKey() == NAMEKEY("HordeAIUpdate") &&
 		const_cast<HordeAIUpdate*>(static_cast<const HordeAIUpdate*>(hordeAI))->hasStoppedShortOfPlainDestination();
+	const Bool hordeStopped = !goal.hordeMoving || goal.anchorStoppedShort;
 	const AIUpdateInterface* memberAI = member->getAI();
 	const Bool routed = memberAI && memberAI->hasMemberRoute();
-	const HordeAIUpdate* cavalryAI = goal.hordeMoving && !routed &&
+	const HordeAIUpdate* cavalryAI = !hordeStopped && !routed &&
 		horde->isKindOf(KINDOF_CAVALRY) && hordeAI->getModuleNameKey() == NAMEKEY("HordeAIUpdate")
 		? static_cast<const HordeAIUpdate*>(hordeAI) : nullptr;
 	if (cavalryAI)
@@ -2103,7 +2104,7 @@ Bool HordeContain::getFormationGoal(const Object* member, FormationGoal& goal) c
 			return TRUE;
 		}
 	}
-	if (!goal.hordeMoving)
+	if (hordeStopped)
 	{
 		goal.speed = FAST_AS_POSSIBLE;
 		goal.distance = goal.error;

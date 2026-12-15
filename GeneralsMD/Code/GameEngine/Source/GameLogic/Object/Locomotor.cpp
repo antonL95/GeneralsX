@@ -3245,8 +3245,37 @@ void Locomotor::moveTowardsPositionHorde(Object* obj, PhysicsBehavior *physics, 
 	steerVelocity(obj, physics, dirToApplyForce, onPathDistToGoal, desiredSpeed);
 }
 
+void Locomotor::locoUpdate_turnInPlace(Object* obj, Real goalAngle)
+{
+	if (!obj || !m_template)
+		return;
+	PhysicsBehavior* physics = obj->getPhysics();
+	if (!physics)
+		return;
+	locoUpdate_maintainCurrentPosition(obj);
+	if (physics->getIsStunned())
+		return;
+	const Real relAngle = stdAngleDiff(goalAngle, obj->getOrientation());
+	const Real maxTurnRate = getMaxTurnRate(obj->getBodyModule()->getDamageState());
+	updateRetailTurnConditions(obj, relAngle);
+	Real amount = relAngle;
+	PhysicsTurningType turn = TURN_NONE;
+	if (amount > maxTurnRate)
+	{
+		amount = maxTurnRate;
+		turn = TURN_POSITIVE;
+	}
+	else if (amount < -maxTurnRate)
+	{
+		amount = -maxTurnRate;
+		turn = TURN_NEGATIVE;
+	}
+	physics->setTurning(turn);
+	obj->setOrientation(normalizeAngle(obj->getOrientation() + amount));
+}
+
 void Locomotor::locoUpdate_moveTowardsFormationSlot(Object* obj, const Coord3D& goalPos, Real onPathDistToGoal,
-	Real desiredSpeed, Bool backing, ObjectID backingSource)
+	Real desiredSpeed, Bool backing, ObjectID backingSource, Bool settling)
 {
 	const Real SLIDE_IN_PLACE_DISTANCE = 0.1f;
 	PhysicsBehavior* physics = obj->getPhysics();
@@ -3292,9 +3321,34 @@ void Locomotor::locoUpdate_moveTowardsFormationSlot(Object* obj, const Coord3D& 
 			else
 				updateRetailTurnConditions(obj, 0.0f);
 		}
+		else if (RotwkLocomotorRules::shouldRotateTowardsFormationSlot(
+			settling, distToGoal, getMaxAcceleration(obj->getBodyModule()->getDamageState())))
+		{
+			const Real desiredAngle = WWMath::Atan2Origin(dir.y, dir.x);
+			const Real relAngle = stdAngleDiff(desiredAngle, obj->getOrientation());
+			const Real maxTurnRate = getMaxTurnRate(obj->getBodyModule()->getDamageState());
+			updateRetailTurnConditions(obj, relAngle);
+			Real amount = relAngle;
+			PhysicsTurningType turn = TURN_NONE;
+			if (amount > maxTurnRate)
+			{
+				amount = maxTurnRate;
+				turn = TURN_POSITIVE;
+			}
+			else if (amount < -maxTurnRate)
+			{
+				amount = -maxTurnRate;
+				turn = TURN_NEGATIVE;
+			}
+			physics->setTurning(turn);
+			obj->setOrientation(normalizeAngle(obj->getOrientation() + amount));
+			if (settling && !HordeLayout::isRiderHeadingAligned(relAngle))
+				desiredSpeed = 0.0f;
+		}
 		else
 		{
-			physics->setTurning(rotateTowardsPosition(obj, goalPos));
+			physics->setTurning(TURN_NONE);
+			updateRetailTurnConditions(obj, 0.0f);
 		}
 	}
 	steerVelocity(obj, physics, dir, onPathDistToGoal, desiredSpeed, backing, TRUE);
@@ -3324,7 +3378,7 @@ void Locomotor::steerVelocity(Object* obj, PhysicsBehavior *physics, const Coord
 	}
 	else if (!getFlag(NO_SLOW_DOWN_AS_APPROACHING_DEST))
 	{
-		const Real minSpeed = backing ? 0.0f : getMinSpeed();
+		const Real minSpeed = (backing || formationSlot) ? 0.0f : getMinSpeed();
 		const Real slowDownDist = calcSlowDownDist(actualSpeed, minSpeed, getBraking());
 		if (slowDownTestDistance(onPathDistToGoal, actualSpeed) < slowDownDist)
 			goalSpeed = minSpeed;
