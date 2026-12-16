@@ -65,4 +65,6 @@ private:
 
 	UnsignedInt m_claimFrame = 0;
 	Bool m_claiming = FALSE;
+	Real m_claimFraction = 0.0f;
+	Bool m_hasClaimFraction = FALSE;
 };

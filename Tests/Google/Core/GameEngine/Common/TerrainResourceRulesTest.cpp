@@ -42,6 +42,14 @@ TEST(TerrainResourceRules, RetainsHighPriorityClaimOrdering)
 	EXPECT_TRUE(TerrainResourceRules::blocks(ClaimOrder{true, true, 90, 9, 3}, priority));
 }
 
+TEST(TerrainResourceRules, IgnoresCompletedBuildingsBeforeTheirFirstClaim)
+{
+	EXPECT_FALSE(TerrainResourceRules::isActiveBlocker(true, false));
+	EXPECT_TRUE(TerrainResourceRules::isActiveBlocker(true, true));
+	EXPECT_TRUE(TerrainResourceRules::isActiveBlocker(false, false));
+	EXPECT_FALSE(TerrainResourceRules::isActiveBlocker(false, true));
+}
+
 TEST(TerrainResourceRules, SelectsTheAuthoredModifierAndExtendsItsTail)
 {
 	const std::vector<int> values{100, 98, 95, 66};

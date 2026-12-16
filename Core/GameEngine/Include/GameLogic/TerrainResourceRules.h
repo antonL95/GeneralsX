@@ -37,6 +37,11 @@ struct ClaimOrder
 	int player;
 };
 
+inline bool isActiveBlocker(bool otherComplete, bool otherClaiming)
+{
+	return otherComplete ? otherClaiming : !otherClaiming;
+}
+
 inline bool blocks(const ClaimOrder& claim, const ClaimOrder& other)
 {
 	if (claim.priority != other.priority)

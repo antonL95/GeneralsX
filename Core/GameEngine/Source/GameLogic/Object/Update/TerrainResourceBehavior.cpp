@@ -118,6 +118,8 @@ UpdateSleepTime TerrainResourceBehavior::update()
 	{
 		const auto claim = calculateClaim(*data, *object->getTemplate(), *object->getPosition(), *player,
 			object, m_claimFrame, static_cast<UnsignedInt>(object->getID()));
+		m_claimFraction = claim.total > 0 ? static_cast<Real>(claim.available) / static_cast<Real>(claim.total) : 0.0f;
+		m_hasClaimFraction = TRUE;
 		Real productionScale = 1.0f;
 		productionScale = AttributeModifiers::productionFactor(object);
 		const UnsignedInt amount = TerrainResourceRules::income(data->m_maxIncome, claim.available,
@@ -229,7 +231,8 @@ TerrainResourceBehavior::ClaimYield TerrainResourceBehavior::calculateClaim(
 				continue;
 			const auto* resource = static_cast<const TerrainResourceBehavior*>(*module);
 			const auto* otherData = resource->getTerrainResourceBehaviorModuleData();
-			if ((resource->m_claiming && !otherComplete) || !std::isfinite(otherData->m_radius))
+			if (!TerrainResourceRules::isActiveBlocker(otherComplete != FALSE, resource->m_claiming != FALSE) ||
+				!std::isfinite(otherData->m_radius))
 				continue;
 			const UnsignedInt otherFrame = resource->m_claiming ? resource->m_claimFrame :
 				std::numeric_limits<UnsignedInt>::max();
@@ -303,7 +306,8 @@ Bool TerrainResourceBehavior::getMeasuredState(const Object& object, MeasuredInc
 	out.intervalFrames = data->m_interval;
 	out.productionMultiplier = 1.0f;
 	out.productionMultiplier = AttributeModifiers::productionFactor(&object);
-	out.claimFraction = claim.total > 0 ? static_cast<Real>(claim.available) / static_cast<Real>(claim.total) : 0.0f;
+	out.claimFraction = found->m_hasClaimFraction ? found->m_claimFraction :
+		(claim.total > 0 ? static_cast<Real>(claim.available) / static_cast<Real>(claim.total) : 0.0f);
 	out.upgradeMultiplier = claim.upgradeScale;
 	out.buildingCountMultiplier = claim.playerScale;
 	out.buildingCount = static_cast<Int>(claim.buildingCount);
@@ -316,6 +320,8 @@ void TerrainResourceBehavior::crc(Xfer* xfer)
 	UpdateModule::crc(xfer);
 	xfer->xferUnsignedInt(&m_claimFrame);
 	xfer->xferBool(&m_claiming);
+	xfer->xferReal(&m_claimFraction);
+	xfer->xferBool(&m_hasClaimFraction);
 }
 
 void TerrainResourceBehavior::xfer(Xfer* xfer)
@@ -325,6 +331,8 @@ void TerrainResourceBehavior::xfer(Xfer* xfer)
 	UpdateModule::xfer(xfer);
 	xfer->xferUnsignedInt(&m_claimFrame);
 	xfer->xferBool(&m_claiming);
+	xfer->xferReal(&m_claimFraction);
+	xfer->xferBool(&m_hasClaimFraction);
 }
 
 void TerrainResourceBehavior::loadPostProcess()
