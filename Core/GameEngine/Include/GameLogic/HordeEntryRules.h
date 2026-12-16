@@ -21,4 +21,34 @@ bool hasArrived(const Point& position, const Point& goal)
 	const float dy = position.y - goal.y;
 	return dx * dx + dy * dy <= ARRIVAL_DISTANCE * ARRIVAL_DISTANCE;
 }
+
+template <class Point>
+bool circleOverlapsCircle(const Point& centre, float radius, const Point& other, float otherRadius)
+{
+	const float dx = centre.x - other.x;
+	const float dy = centre.y - other.y;
+	const float reach = radius + otherRadius;
+	return dx * dx + dy * dy <= reach * reach;
+}
+
+template <class Point>
+bool circleOverlapsBox(const Point& centre, float radius, const Point& box, float cosine, float sine, float major, float minor)
+{
+	const float dx = centre.x - box.x;
+	const float dy = centre.y - box.y;
+	const float along = dx * cosine + dy * sine;
+	const float across = dy * cosine - dx * sine;
+	const float beyondAlong = (along < 0.0f ? -along : along) - major;
+	const float beyondAcross = (across < 0.0f ? -across : across) - minor;
+	const float gapAlong = beyondAlong > 0.0f ? beyondAlong : 0.0f;
+	const float gapAcross = beyondAcross > 0.0f ? beyondAcross : 0.0f;
+	return gapAlong * gapAlong + gapAcross * gapAcross <= radius * radius;
+}
+
+template <class Ceil>
+float memberPayment(float bounty, float cashBack, float costFactor, Ceil ceil)
+{
+	const float base = ceil(bounty * cashBack);
+	return base > 0.0f ? ceil(base * costFactor) : 0.0f;
+}
 }

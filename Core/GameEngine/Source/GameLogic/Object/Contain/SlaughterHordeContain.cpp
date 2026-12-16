@@ -15,6 +15,7 @@
 #include "GameClient/RetailWorldUI.h"
 #include "GameLogic/ExperienceTracker.h"
 #include "GameLogic/GameLogic.h"
+#include "GameLogic/HordeEntryRules.h"
 #include "GameLogic/LuaScriptEngine.h"
 #include "GameLogic/Module/AIUpdate.h"
 #include "GameLogic/Module/BodyModule.h"
@@ -84,14 +85,13 @@ Bool SlaughterHordeContain::isValidContainerFor(const Object* passenger, Bool ch
 	return std::any_of(members->begin(), members->end(), [this](const Object* member) { return canSlaughter(member); });
 }
 
-void SlaughterHordeContain::slaughter(Object* passenger)
+void SlaughterHordeContain::payFor(Object* passenger)
 {
 	const auto* data = getSlaughterHordeContainModuleData();
 	const Int bounty = passenger->getTemplate()->getRotWKObjectData().bountyValue;
 	Player* player = passenger->getControllingPlayer();
-	const Real baseRefund = WWMath::Ceil(static_cast<Real>(bounty) * data->m_cashBack);
-	const Real refund = baseRefund > 0.0f ?
-		WWMath::Ceil(baseRefund * CostModifierUpgrade::retailSlaughterFactor(*player)) : 0.0f;
+	const Real refund = HordeEntryRules::memberPayment(static_cast<Real>(bounty), data->m_cashBack,
+		CostModifierUpgrade::retailSlaughterFactor(*player), [](Real value) { return WWMath::Ceil(value); });
 	if (refund > 0.0f)
 	{
 		const auto amount = static_cast<UnsignedInt>(refund);
@@ -101,15 +101,83 @@ void SlaughterHordeContain::slaughter(Object* passenger)
 		getObject()->getExperienceTracker()->addRetailExperience(refund, FALSE);
 	}
 	passenger->setStatus(data->m_objectStatusOfContained);
+	if (auto* lua = LuaScriptEngine::active())
+		lua->dispatch(*passenger, "OnSlaughtered", getObject());
+}
+
+void SlaughterHordeContain::slaughter(Object* passenger)
+{
+	payFor(passenger);
 	DamageInfo damage;
 	damage.in.m_sourceID = INVALID_ID;
 	damage.in.m_damageType = DAMAGE_UNRESISTABLE;
 	damage.in.m_deathType = DEATH_SLAUGHTERED;
 	damage.in.m_amount = passenger->getBodyModule()->getMaxHealth();
 	damage.in.m_kill = TRUE;
-	if (auto* lua = LuaScriptEngine::active())
-		lua->dispatch(*passenger, "OnSlaughtered", getObject());
 	passenger->attemptDamage(&damage);
+}
+
+Bool SlaughterHordeContain::isTaken(const Object* member) const
+{
+	return std::find(m_takenMembers.begin(), m_takenMembers.end(), member->getID()) != m_takenMembers.end();
+}
+
+Bool SlaughterHordeContain::isMemberWalkingIn(const Object* member) const
+{
+	const Object* horde = member->getContainedBy();
+	return horde && horde->getContainedBy() == getObject() && HordeContain::get(horde) && !isTaken(member);
+}
+
+void SlaughterHordeContain::takeWalkingMember(Object* member)
+{
+	Object* horde = member->getContainedBy();
+	payFor(member);
+	member->setPosition(getObject()->getPosition());
+	if (PhysicsBehavior* physics = member->getPhysics())
+		physics->resetDynamicPhysics();
+	member->setDisabled(DISABLED_HELD);
+	addOrRemoveObjFromWorld(member, FALSE);
+	m_takenMembers.push_back(member->getID());
+	removeHordeIfAllTaken(horde);
+}
+
+void SlaughterHordeContain::removeHordeIfAllTaken(Object* horde)
+{
+	const auto* contents = HordeContain::get(horde)->getContainedItemsList();
+	if (!std::all_of(contents->begin(), contents->end(), [this](const Object* member) { return isTaken(member); }))
+		return;
+	const std::vector<Object*> members(contents->begin(), contents->end());
+	horde->setEffectivelyDead(TRUE);
+	for (Object* member : members)
+	{
+		std::erase(m_takenMembers, member->getID());
+		TheGameLogic->destroyObject(member);
+	}
+	TheGameLogic->destroyObject(horde);
+}
+
+void SlaughterHordeContain::onRemoving(Object* rider)
+{
+	if (const HordeContain* horde = HordeContain::get(rider))
+	{
+		for (Object* member : *horde->getContainedItemsList())
+			if (std::erase(m_takenMembers, member->getID()))
+				member->clearDisabled(DISABLED_HELD);
+	}
+	OpenContain::onRemoving(rider);
+}
+
+UpdateSleepTime SlaughterHordeContain::update()
+{
+	const UpdateSleepTime sleep = OpenContain::update();
+	if (!m_takenMembers.empty())
+	{
+		const ContainedItemsList riders = getContainList();
+		for (Object* rider : riders)
+			if (HordeContain::get(rider) && !rider->isDestroyed())
+				removeHordeIfAllTaken(rider);
+	}
+	return sleep;
 }
 
 void SlaughterHordeContain::playEntrySound()
@@ -164,11 +232,13 @@ const Coord3D* SlaughterHordeContain::getHordeEntryOffset() const
 void SlaughterHordeContain::crc(Xfer* xfer)
 {
 	OpenContain::crc(xfer);
+	xfer->xferSTLObjectIDVector(&m_takenMembers);
 }
 
 void SlaughterHordeContain::xfer(Xfer* xfer)
 {
 	OpenContain::xfer(xfer);
+	xfer->xferSTLObjectIDVector(&m_takenMembers);
 }
 
 void SlaughterHordeContain::loadPostProcess()

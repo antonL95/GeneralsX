@@ -122,6 +122,8 @@ public:
 	const OpenContainModuleData* getRetailOpenContainData() const { return getOpenContainModuleData(); }
 	const AsciiString* getPassengerBone(ObjectID passenger) const;
 	virtual const Coord3D* getHordeEntryOffset() const { return nullptr; }
+	virtual Bool isMemberWalkingIn(const Object* member) const { return FALSE; }
+	virtual void takeWalkingMember(Object* member) {}
 	virtual Bool forcePassengerOrientation() const { return TRUE; }
 	virtual CollideModuleInterface* getCollide() override { return this; }
 	virtual DieModuleInterface* getDie() override { return this; }

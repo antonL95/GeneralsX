@@ -1,3 +1,4 @@
+#include <cmath>
 #include <gtest/gtest.h>
 
 #include "GameLogic/HordeEntryRules.h"
@@ -35,4 +36,35 @@ TEST(HordeEntryRulesTest, ArrivalIsAtThePointItself)
 	EXPECT_TRUE(HordeEntryRules::hasArrived(goal, goal));
 	EXPECT_TRUE(HordeEntryRules::hasArrived(Point{1624.11f, 1500.0f}, goal));
 	EXPECT_FALSE(HordeEntryRules::hasArrived(Point{1623.33f, 1500.0f}, goal));
+}
+
+TEST(HordeEntryRulesTest, ASoldierTouchesTheCitadelBox)
+{
+	const Point citadel{1500.0f, 1500.0f};
+	EXPECT_TRUE(HordeEntryRules::circleOverlapsBox(Point{1557.0f, 1500.0f}, 8.0f, citadel, 1.0f, 0.0f, 49.0f, 49.0f));
+	EXPECT_FALSE(HordeEntryRules::circleOverlapsBox(Point{1557.1f, 1500.0f}, 8.0f, citadel, 1.0f, 0.0f, 49.0f, 49.0f));
+	EXPECT_TRUE(HordeEntryRules::circleOverlapsBox(Point{1554.6f, 1554.6f}, 8.0f, citadel, 1.0f, 0.0f, 49.0f, 49.0f));
+	EXPECT_FALSE(HordeEntryRules::circleOverlapsBox(Point{1555.0f, 1555.0f}, 8.0f, citadel, 1.0f, 0.0f, 49.0f, 49.0f));
+}
+
+TEST(HordeEntryRulesTest, TheBoxTurnsWithTheBuilding)
+{
+	const Point building{0.0f, 0.0f};
+	EXPECT_TRUE(HordeEntryRules::circleOverlapsBox(Point{0.0f, 47.0f}, 8.0f, building, 0.0f, 1.0f, 40.0f, 10.0f));
+	EXPECT_FALSE(HordeEntryRules::circleOverlapsBox(Point{47.0f, 0.0f}, 8.0f, building, 0.0f, 1.0f, 40.0f, 10.0f));
+}
+
+TEST(HordeEntryRulesTest, ASoldierTouchesATowerCylinder)
+{
+	const Point tower{1500.0f, 1500.0f};
+	EXPECT_TRUE(HordeEntryRules::circleOverlapsCircle(Point{1520.0f, 1500.0f}, 8.0f, tower, 12.0f));
+	EXPECT_FALSE(HordeEntryRules::circleOverlapsCircle(Point{1520.1f, 1500.0f}, 8.0f, tower, 12.0f));
+}
+
+TEST(HordeEntryRulesTest, EachMemberIsPaidItsBountyTimesTheCashBack)
+{
+	const auto ceil = [](float value) { return std::ceil(value); };
+	EXPECT_EQ(HordeEntryRules::memberPayment(8.0f, 2.0f, 1.0f, ceil), 16.0f);
+	EXPECT_EQ(HordeEntryRules::memberPayment(16.0f, 2.0f, 1.0f, ceil), 32.0f);
+	EXPECT_EQ(HordeEntryRules::memberPayment(0.0f, 2.0f, 1.0f, ceil), 0.0f);
 }

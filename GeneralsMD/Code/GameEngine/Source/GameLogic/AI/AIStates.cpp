@@ -7011,6 +7011,18 @@ void AIEnterState::loadPostProcess()
 	AIInternalMoveToState::loadPostProcess();
 }
 
+static Bool touchesBuilding(const Object* member, const Object* building)
+{
+	const GeometryInfo& shape = building->getGeometryInfo();
+	const Real radius = member->getGeometryInfo().getMajorRadius();
+	if (shape.getGeomType() != GEOMETRY_BOX)
+		return HordeEntryRules::circleOverlapsCircle(*member->getPosition(), radius,
+			*building->getPosition(), shape.getMajorRadius());
+	const Real angle = building->getOrientation();
+	return HordeEntryRules::circleOverlapsBox(*member->getPosition(), radius, *building->getPosition(),
+		WWMath::Cos(angle), WWMath::Sin(angle), shape.getMajorRadius(), shape.getMinorRadius());
+}
+
 static Bool findHordeWalkGoal(const Object* rider, const Object* goal, Coord3D& point)
 {
 	if (!goal || !HordeContain::get(rider))
@@ -7223,10 +7235,19 @@ StateReturnType AIEnterState::update()
 		return STATE_SUCCESS;
 	}
 
+	ContainModuleInterface* goalContain = goal->getContain();
+	OpenContain* goalOpen = goalContain ? goalContain->asOpenContain() : nullptr;
+	const Bool walksIn = goalOpen && goalOpen->isMemberWalkingIn(obj);
+	if (walksIn && touchesBuilding(obj, goal))
+	{
+		goalOpen->takeWalkingMember(obj);
+		return STATE_SUCCESS;
+	}
+
 	StateReturnType code = AIInternalMoveToState::update();
 	if (obj->getAI()->isEnterStandingBack())
 		return code;
-	if (hordeWalksToPoint)
+	if (hordeWalksToPoint || walksIn)
 		return code == STATE_SUCCESS ? STATE_CONTINUE : code;
 
 	// if it's airborne, wait for it to land

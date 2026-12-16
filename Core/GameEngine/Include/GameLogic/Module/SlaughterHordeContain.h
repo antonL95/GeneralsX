@@ -27,6 +27,10 @@ public:
 	Bool isValidContainerFor(const Object* passenger, Bool checkCapacity) const override;
 	void addToContain(Object* passenger) override;
 	const Coord3D* getHordeEntryOffset() const override;
+	Bool isMemberWalkingIn(const Object* member) const override;
+	void takeWalkingMember(Object* member) override;
+	void onRemoving(Object* rider) override;
+	UpdateSleepTime update() override;
 
 protected:
 	Bool canAcceptEntry(const Object* passenger) const;
@@ -35,7 +39,12 @@ protected:
 private:
 	Bool canSlaughter(const Object* passenger) const;
 	void slaughter(Object* passenger);
+	void payFor(Object* passenger);
 	void takeHorde(Object* horde);
+	Bool isTaken(const Object* member) const;
+	void removeHordeIfAllTaken(Object* horde);
+
+	std::vector<ObjectID> m_takenMembers;
 };
 
 class CitadelSlaughterHordeContainModuleData : public SlaughterHordeContainModuleData

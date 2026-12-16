@@ -1062,7 +1062,7 @@ void OpenContain::onCollide( Object *other, const Coord3D *loc, const Coord3D *n
 	if( !isValidContainerFor( other, TRUE ) )
 		return;
 
-	if (getHordeEntryOffset() && HordeContain::get(other))
+	if ((getHordeEntryOffset() && HordeContain::get(other)) || isMemberWalkingIn(other))
 		return;
 
 	addToContain(other);
