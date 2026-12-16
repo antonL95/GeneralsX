@@ -5953,6 +5953,7 @@ void AIUpdateInterface::xfer( Xfer *xfer )
 		xfer->xferUser(&m_preFearLocomotorSet, sizeof(m_preFearLocomotorSet));
 	else if (xfer->getXferMode() == XFER_LOAD)
 		m_preFearLocomotorSet = LOCOMOTORSET_INVALID;
+	xfer->xferUnsignedInt(&m_scriptIdleUntilFrame);
 
 
 	xferRetailBlocks(xfer, version >= 16);
@@ -6396,8 +6397,23 @@ void AIUpdateInterface::noteBlockedRetailPlannerPath()
 	}
 }
 
+void AIUpdateInterface::setScriptIdleForFrames(UnsignedInt frames)
+{
+	if (!TheGameLogic)
+		return;
+	const UnsignedInt now = TheGameLogic->getFrame();
+	m_scriptIdleUntilFrame = frames > 0 ? now + frames : 0;
+}
+
+Bool AIUpdateInterface::isScriptIdled() const
+{
+	return TheGameLogic && m_scriptIdleUntilFrame > 0 && TheGameLogic->getFrame() < m_scriptIdleUntilFrame;
+}
+
 Bool AIUpdateInterface::canAcceptRetailPlannerOrder(Bool attackObject) const
 {
+	if (isScriptIdled())
+		return FALSE;
 	const AICommandParms parms(attackObject ? AICMD_ATTACK_OBJECT : AICMD_ATTACKMOVE_TO_POSITION, CMD_FROM_AI);
 	return isAllowedToRespondToAiCommands(&parms);
 }

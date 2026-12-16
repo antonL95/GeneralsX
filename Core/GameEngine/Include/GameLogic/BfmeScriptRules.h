@@ -120,4 +120,14 @@ constexpr int militaryCaptionMilliseconds(float seconds)
 {
 	return seconds > 0.0f ? static_cast<int>(seconds * 1000.0f + 0.5f) : 0;
 }
+
+inline unsigned int scriptIdleDeadline(unsigned int frame, int idleFrames)
+{
+	return idleFrames > 0 ? frame + static_cast<unsigned int>(idleFrames) : 0u;
+}
+
+inline bool isScriptIdled(unsigned int frame, unsigned int deadline)
+{
+	return deadline > 0u && frame < deadline;
+}
 }

@@ -143,3 +143,15 @@ TEST(BfmeScriptRules, ConvertsCaptionSecondsToMilliseconds)
 	EXPECT_EQ(militaryCaptionMilliseconds(0.0f), 0);
 	EXPECT_EQ(militaryCaptionMilliseconds(-1.0f), 0);
 }
+
+TEST(BfmeScriptRules, HoldsScriptIdleUntilDeadline)
+{
+	const unsigned int until = scriptIdleDeadline(15u, secondsToFrames(600, 5));
+	EXPECT_EQ(until, 3015u);
+	EXPECT_TRUE(isScriptIdled(15u, until));
+	EXPECT_TRUE(isScriptIdled(3014u, until));
+	EXPECT_FALSE(isScriptIdled(3015u, until));
+	EXPECT_EQ(scriptIdleDeadline(15u, 0), 0u);
+	EXPECT_EQ(scriptIdleDeadline(15u, -5), 0u);
+	EXPECT_FALSE(isScriptIdled(15u, 0u));
+}

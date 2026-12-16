@@ -2329,7 +2329,7 @@ Bool AISkirmishPlayer::isRetailTacticRecruit(const Object& object) const
 {
 	const AIUpdateInterface* ai = object.getAI();
 	if (object.getTeam() != m_player->getDefaultTeam() || !object.isMobile() || !ai || !ai->isIdle() ||
-		object.isDisabled() || object.getContainedBy() || !isRetailDefenseRecruit(object) ||
+		ai->isScriptIdled() || object.isDisabled() || object.getContainedBy() || !isRetailDefenseRecruit(object) ||
 		object.testStatus(OBJECT_STATUS_IS_LEAVING_FACTORY) ||
 		isRetailRecruitReserved(object.getID()))
 		return FALSE;

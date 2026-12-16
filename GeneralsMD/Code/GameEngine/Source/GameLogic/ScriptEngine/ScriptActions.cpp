@@ -4486,6 +4486,7 @@ void ScriptActions::doUnitIdleForFramecount(const AsciiString& unitName, Int fra
 	}
 
 	ai->aiIdle(CMD_FROM_SCRIPT);
+	ai->setScriptIdleForFrames(framecount > 0 ? static_cast<UnsignedInt>(framecount) : 0u);
 	TheScriptEngine->setSequentialTimer(obj, framecount);
 }
 
@@ -7957,6 +7958,11 @@ void ScriptActions::executeAction( ScriptAction *pAction )
 
 		case ScriptAction::TEAM_IDLE_FOR_FRAMECOUNT:
 			doTeamIdleForFramecount(pAction->getParameter(0)->getString(), pAction->getParameter(1)->getInt());
+			return;
+
+		case ScriptAction::UNIT_IDLE_FOR_SECONDS:
+			doUnitIdleForFramecount(pAction->getParameter(0)->getString(),
+				BfmeScriptRules::secondsToFrames(pAction->getParameter(1)->getInt(), LOGICFRAMES_PER_SECOND));
 			return;
 
 		case ScriptAction::TEAM_IDLE_FOR_SECONDS:

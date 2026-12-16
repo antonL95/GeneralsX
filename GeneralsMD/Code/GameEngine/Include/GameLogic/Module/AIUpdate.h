@@ -561,6 +561,8 @@ public:
 	void endMoveOrientation() { if (m_orientingAfterMove) { m_orientingAfterMove = FALSE; m_hasArrivalFacing = FALSE; } }
 	Bool isReturningRetailRing() const { return m_retailRingReturn && getCurrentStateID() == AI_ENTER; }
 	Bool canAcceptRetailPlannerOrder(Bool attackObject) const;
+	void setScriptIdleForFrames(UnsignedInt frames);
+	Bool isScriptIdled() const;
 	Bool hasRetailPlannerAttack(const Object* target) const;
 	Bool hasRetailPlannerAdvance() const { return m_retailPlannerOrderActive && m_retailPlannerAttackTarget == INVALID_ID; }
 	Bool isExecutingRetailPlannerOrder(ObjectID target, UnsignedInt issuedFrame) const
@@ -870,6 +872,7 @@ private:
 	Coord3D m_autoAttackOrigin{};
 	ObjectID m_retailPlannerAttackTarget = INVALID_ID;
 	Bool m_retailPlannerOrderActive = FALSE;
+	UnsignedInt m_scriptIdleUntilFrame = 0;
 	Bool m_retailRingReturn = FALSE;
 	ObjectID m_retailGroupRouteLeader = INVALID_ID;
 	UnsignedInt m_retailGroupRouteFrame = 0;
