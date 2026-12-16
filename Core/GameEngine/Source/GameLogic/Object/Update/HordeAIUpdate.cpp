@@ -383,6 +383,14 @@ Bool HordeAIUpdate::hasStoppedShortOfPlainDestination()
 		locomotor->getCloseEnoughDist(), physics->getVelocityMagnitude());
 }
 
+Bool HordeAIUpdate::isEnteringAtPoint() const
+{
+	const Object* target = const_cast<HordeAIUpdate*>(this)->getEnterTarget();
+	ContainModuleInterface* contain = target ? target->getContain() : nullptr;
+	const OpenContain* open = contain ? contain->asOpenContain() : nullptr;
+	return open && open->getHordeEntryOffset();
+}
+
 Bool HordeAIUpdate::hasGuardOrder() const
 {
 	return isGuardOrder(m_order);

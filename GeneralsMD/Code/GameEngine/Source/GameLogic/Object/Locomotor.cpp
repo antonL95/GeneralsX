@@ -3365,12 +3365,14 @@ void Locomotor::steerVelocity(Object* obj, PhysicsBehavior *physics, const Coord
 	const Real actualSpeed = backing ? WWMath::SqrtfOrigin(speedSquared) : sqrtf(speedSquared);
 
 	Bool hordeAnchorStopsShort = FALSE;
+	Bool hordeEntersAtPoint = FALSE;
 	if (!getFlag(NO_SLOW_DOWN_AS_APPROACHING_DEST) && !backing && m_template->m_appearance == LOCO_HORDE)
 	{
 		const AIUpdateInterface* anchorAI = obj->getAI();
 		const auto* hordeAI = anchorAI && anchorAI->getModuleNameKey() == NAMEKEY("HordeAIUpdate")
 			? static_cast<const HordeAIUpdate*>(anchorAI) : nullptr;
 		hordeAnchorStopsShort = hordeAI && LogicRate::hordeAnchorStopShort(hordeAI->isMovingToPlainDestination()) > 0.0f;
+		hordeEntersAtPoint = hordeAI && hordeAI->isEnteringAtPoint();
 	}
 	if (hordeAnchorStopsShort)
 	{
@@ -3381,9 +3383,13 @@ void Locomotor::steerVelocity(Object* obj, PhysicsBehavior *physics, const Coord
 	else if (!getFlag(NO_SLOW_DOWN_AS_APPROACHING_DEST))
 	{
 		const Real minSpeed = (backing || formationSlot) ? 0.0f : getMinSpeed();
-		const Real slowDownDist = calcSlowDownDist(actualSpeed, minSpeed, getBraking());
-		if (slowDownTestDistance(onPathDistToGoal, actualSpeed) < slowDownDist)
-			goalSpeed = minSpeed;
+		const Real brakingFromSpeed = hordeEntersAtPoint ? getMaxSpeedForCondition(bdt, obj) : actualSpeed;
+		const Real slowDownDist = calcSlowDownDist(brakingFromSpeed, minSpeed, getBraking());
+		const Real brakingTestDistance = hordeEntersAtPoint
+			? LogicRate::distanceAfterStep(onPathDistToGoal, brakingFromSpeed)
+			: slowDownTestDistance(onPathDistToGoal, actualSpeed);
+		if (brakingTestDistance < slowDownDist)
+			goalSpeed = hordeEntersAtPoint ? std::max(minSpeed, getBraking()) : minSpeed;
 		const Real arrivalSpeedSquared = 2.0f * getBraking() * onPathDistToGoal;
 		const Real arrivalSpeed = backing ? WWMath::SqrtfOrigin(arrivalSpeedSquared) : sqrtf(arrivalSpeedSquared);
 		if (goalSpeed > arrivalSpeed)

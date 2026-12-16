@@ -12,6 +12,8 @@ public:
 
 	Real m_cashBack = 0.0f;
 	Int m_maxHordeCapacity = 0;
+	Coord3D m_entryOffset{};
+	Coord3D m_entryPosition{};
 };
 
 class SlaughterHordeContain : public OpenContain
@@ -24,6 +26,7 @@ public:
 
 	Bool isValidContainerFor(const Object* passenger, Bool checkCapacity) const override;
 	void addToContain(Object* passenger) override;
+	const Coord3D* getHordeEntryOffset() const override;
 
 protected:
 	Bool canAcceptEntry(const Object* passenger) const;
@@ -32,6 +35,7 @@ protected:
 private:
 	Bool canSlaughter(const Object* passenger) const;
 	void slaughter(Object* passenger);
+	void takeHorde(Object* horde);
 };
 
 class CitadelSlaughterHordeContainModuleData : public SlaughterHordeContainModuleData

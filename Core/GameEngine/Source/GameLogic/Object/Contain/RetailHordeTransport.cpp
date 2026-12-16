@@ -318,6 +318,12 @@ Bool HordeGarrisonContain::isEnclosingContainerFor(const Object* obj) const
 	return getHordeGarrisonContainModuleData()->m_objectStatusOfContained.test(OBJECT_STATUS_ENCLOSED);
 }
 
+const Coord3D* HordeGarrisonContain::getHordeEntryOffset() const
+{
+	const Coord3D& offset = getHordeGarrisonContainModuleData()->m_entryOffset;
+	return hasNonZeroOffset(offset) ? &offset : nullptr;
+}
+
 Bool HordeGarrisonContain::isExitBusy() const
 {
 	return TheGameLogic->getFrame() < m_frameExitNotBusy;

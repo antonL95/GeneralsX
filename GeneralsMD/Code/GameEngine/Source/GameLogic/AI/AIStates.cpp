@@ -59,6 +59,7 @@
 #include "GameLogic/Module/HordeAIUpdate.h"
 #include "GameLogic/AIPathfind.h"
 #include "GameLogic/AttackRetaliationRules.h"
+#include "GameLogic/HordeEntryRules.h"
 #include "GameLogic/Locomotor.h"
 #include "GameLogic/PartitionManager.h"
 #include "GameLogic/PolygonTrigger.h"
@@ -7010,6 +7011,21 @@ void AIEnterState::loadPostProcess()
 	AIInternalMoveToState::loadPostProcess();
 }
 
+static Bool findHordeWalkGoal(const Object* rider, const Object* goal, Coord3D& point)
+{
+	if (!goal || !HordeContain::get(rider))
+		return FALSE;
+	ContainModuleInterface* contain = goal->getContain();
+	const OpenContain* open = contain ? contain->asOpenContain() : nullptr;
+	const Coord3D* offset = open ? open->getHordeEntryOffset() : nullptr;
+	if (!offset)
+		return FALSE;
+	const Real angle = goal->getOrientation();
+	point = HordeEntryRules::walkGoal(*goal->getPosition(), WWMath::Cos(angle), WWMath::Sin(angle), *offset);
+	point.z = TheTerrainLogic->getGroundHeight(point.x, point.y);
+	return TRUE;
+}
+
 //----------------------------------------------------------------------------------------------------------
 StateReturnType AIEnterState::onEnter()
 {
@@ -7027,7 +7043,7 @@ StateReturnType AIEnterState::onEnter()
 		ContainModuleInterface* contain = goal->getContain();
 		if (const auto* tunnel = TunnelContain::find(goal))
 			m_goalPosition = tunnel->getEntryPosition();
-		else
+		else if (!findHordeWalkGoal(obj, goal, m_goalPosition))
 		{
 			m_goalPosition = *goal->getPosition();
 			SiegeAIUpdate::getClimbEntryPosition(goal, obj, m_goalPosition);
@@ -7062,6 +7078,7 @@ Bool AIEnterState::computePath()
 	if (const Object* goal = getMachineGoalObject())
 	{
 		Coord3D target = *goal->getPosition();
+		findHordeWalkGoal(source, goal, target);
 		if (!TheAI->pathfinder()->isNearTargetReachable(source, ai->getLocomotorSet(), target, approachReachRadius))
 		{
 			if (!findStandBackPoint(source, target))
@@ -7150,7 +7167,7 @@ StateReturnType AIEnterState::update()
 				return STATE_SUCCESS;
 			m_goalPosition = tunnel->getEntryPosition();
 		}
-		else if (!obj->getAI()->isEnterStandingBack())
+		else if (!obj->getAI()->isEnterStandingBack() && !findHordeWalkGoal(obj, goal, m_goalPosition))
 		{
 			m_goalPosition = *goal->getPosition();
 			SiegeAIUpdate::getClimbEntryPosition(goal, obj, m_goalPosition);
@@ -7183,6 +7200,9 @@ StateReturnType AIEnterState::update()
 			return STATE_FAILURE;
 		}
 
+		if (obj->getContainedBy() == goal)
+			return STATE_SUCCESS;
+
 		// If we are held, then we must have entered the goal.
 		if( getMachineOwner()->isDisabledByType( DISABLED_HELD ) )
 		{
@@ -7194,9 +7214,20 @@ StateReturnType AIEnterState::update()
 		return STATE_FAILURE;
 	}
 
+	Coord3D walkGoal;
+	const Bool hordeWalksToPoint = !obj->getAI()->isEnterStandingBack() && findHordeWalkGoal(obj, goal, walkGoal);
+	if (hordeWalksToPoint && HordeEntryRules::hasArrived(*obj->getPosition(), walkGoal))
+	{
+		obj->setPosition(goal->getPosition());
+		goal->getContain()->addToContain(obj);
+		return STATE_SUCCESS;
+	}
+
 	StateReturnType code = AIInternalMoveToState::update();
 	if (obj->getAI()->isEnterStandingBack())
 		return code;
+	if (hordeWalksToPoint)
+		return code == STATE_SUCCESS ? STATE_CONTINUE : code;
 
 	// if it's airborne, wait for it to land
 	// TheSuperHackers @bugfix Stubbjax 05/11/2025 Check for vertical overlap when entering containers.

@@ -33,6 +33,8 @@ void SlaughterHordeContainModuleData::buildFieldParse(MultiIniFieldParse& p)
 	static const FieldParse fields[] = {
 		{ "CashBackPercent", INI::parsePercentToReal, nullptr, offsetof(SlaughterHordeContainModuleData, m_cashBack) },
 		{ "MaxHordeCapacity", INI::parseInt, nullptr, offsetof(SlaughterHordeContainModuleData, m_maxHordeCapacity) },
+		{ "EntryOffset", INI::parseCoord3D, nullptr, offsetof(SlaughterHordeContainModuleData, m_entryOffset) },
+		{ "EntryPosition", INI::parseCoord3D, nullptr, offsetof(SlaughterHordeContainModuleData, m_entryPosition) },
 		{ nullptr, nullptr, nullptr, 0 }
 	};
 	p.add(fields);
@@ -125,16 +127,38 @@ void SlaughterHordeContain::addToContain(Object* passenger)
 	if (!SlaughterHordeContain::isValidContainerFor(passenger, TRUE))
 		return;
 	playEntrySound();
-	if (const auto* horde = HordeContain::get(passenger))
+	if (HordeContain::get(passenger))
+		takeHorde(passenger);
+	else
+		slaughter(passenger);
+}
+
+void SlaughterHordeContain::takeHorde(Object* horde)
+{
+	const auto* contents = HordeContain::get(horde)->getContainedItemsList();
+	const std::vector<Object*> members(contents->begin(), contents->end());
+	const Bool allCanEnter = std::all_of(members.begin(), members.end(),
+		[this](const Object* member) { return canSlaughter(member) && member->getAI(); });
+	if (!getHordeEntryOffset() || !allCanEnter)
 	{
-		const auto* contents = horde->getContainedItemsList();
-		std::vector<Object*> members(contents->begin(), contents->end());
 		for (Object* member : members)
 			if (canSlaughter(member))
 				slaughter(member);
+		return;
 	}
-	else
-		slaughter(passenger);
+	const CommandSourceType source = horde->getAI()->getLastCommandSource();
+	OpenContain::addToContain(horde);
+	for (Object* member : members)
+	{
+		addOrRemoveObjFromWorld(member, TRUE);
+		member->getAI()->aiEnter(getObject(), source);
+	}
+}
+
+const Coord3D* SlaughterHordeContain::getHordeEntryOffset() const
+{
+	const Coord3D& offset = getSlaughterHordeContainModuleData()->m_entryOffset;
+	return offset.x != 0.0f || offset.y != 0.0f ? &offset : nullptr;
 }
 
 void SlaughterHordeContain::crc(Xfer* xfer)

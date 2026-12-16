@@ -12,6 +12,7 @@ set(COREI_GOOGLETEST_SRC
     GameEngine/Common/INIRetailToleranceTest.cpp
     GameEngine/Common/HeightMapSamplesTest.cpp
     GameEngine/Common/HordeFormationTest.cpp
+    GameEngine/Common/HordeEntryRulesTest.cpp
     GameEngine/Common/RetailPositionalGainTest.cpp
     GameEngine/Common/RetailSuppressionCacheTest.cpp
     GameEngine/Common/RingStealthTimingTest.cpp

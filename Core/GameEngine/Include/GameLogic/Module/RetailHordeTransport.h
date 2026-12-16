@@ -65,6 +65,7 @@ public:
 	void onContaining(Object* obj, Bool wasSelected) override;
 	Bool isPassengerAllowedToFire(ObjectID id = INVALID_ID) const override;
 	void onRemoving(Object* obj) override;
+	const Coord3D* getHordeEntryOffset() const override;
 
 	void xferRetailBlocks(Xfer* xfer, Bool present);
 
