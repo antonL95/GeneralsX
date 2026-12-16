@@ -103,6 +103,7 @@ set(GAMEENGINE_SRC
     Include/GameLogic/ExperienceLevelRules.h
     Include/GameLogic/ExperienceLevelStore.h
     Include/GameLogic/WeaponCadenceRules.h
+    Include/GameLogic/AttackRetaliationRules.h
     Include/GameLogic/FeatureFence.h
     Include/GameLogic/RetailWallMesh.h
     Include/GameLogic/RetailSpawnFootprint.h

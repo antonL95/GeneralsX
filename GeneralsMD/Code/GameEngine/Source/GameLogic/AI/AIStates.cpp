@@ -58,6 +58,7 @@
 #include "GameLogic/AIStateMachine.h"
 #include "GameLogic/Module/HordeAIUpdate.h"
 #include "GameLogic/AIPathfind.h"
+#include "GameLogic/AttackRetaliationRules.h"
 #include "GameLogic/Locomotor.h"
 #include "GameLogic/PartitionManager.h"
 #include "GameLogic/PolygonTrigger.h"
@@ -285,17 +286,17 @@ AttackStateMachine::AttackStateMachine( Object *obj, AIAttackState* att, AsciiSt
 	// we want to use the CONTINUE mode (not NEW) since we already have acquired the target.
 	static const StateConditionInfo objectConditionsNormal[] =
 	{
+		StateConditionInfo(cannotPossiblyAttackObject, EXIT_MACHINE_WITH_FAILURE, (void*)ATTACK_CONTINUED_TARGET),
 		StateConditionInfo(outOfWeaponRangeObject, AttackStateMachine::CHASE_TARGET, nullptr),
 		StateConditionInfo(wantToSquishTarget, AttackStateMachine::CHASE_TARGET, nullptr),
-		StateConditionInfo(cannotPossiblyAttackObject, EXIT_MACHINE_WITH_FAILURE, (void*)ATTACK_CONTINUED_TARGET),
 		StateConditionInfo(nullptr, INVALID_STATE_ID, nullptr)
 	};
 
 	// we want to use the CONTINUE mode (not NEW) since we already have acquired the target.
 	static const StateConditionInfo objectConditionsForced[] =
 	{
-		StateConditionInfo(outOfWeaponRangeObject, AttackStateMachine::CHASE_TARGET, nullptr),
 		StateConditionInfo(cannotPossiblyAttackObject, EXIT_MACHINE_WITH_FAILURE, (void*)ATTACK_CONTINUED_TARGET_FORCED),
+		StateConditionInfo(outOfWeaponRangeObject, AttackStateMachine::CHASE_TARGET, nullptr),
 		StateConditionInfo(wantToSquishTarget, AttackStateMachine::CHASE_TARGET, nullptr),
 		StateConditionInfo(nullptr, INVALID_STATE_ID, nullptr)
 	};
@@ -2997,6 +2998,8 @@ StateReturnType AIAttackApproachTargetState::onEnter()
 	// urg. hacky. if we are a projectile, turn on precise z-pos.
 	//CRCDEBUG_LOG(("AIAttackApproachTargetState::onEnter() - object %d", getMachineOwner()->getID()));
 	Object* source = getMachineOwner();
+	if (!AttackRetaliationRules::canAdvanceTowardTarget(source->isAbleToAttack(), source->isKindOf(KINDOF_PROJECTILE)))
+		return STATE_FAILURE;
 	AIUpdateInterface* ai = source->getAI();
 	ai->setApproachWaitUntil(0);
 	ai->setApproachStart(*source->getPosition());
@@ -3158,6 +3161,8 @@ StateReturnType AIAttackApproachTargetState::updateInternal()
 
 	StateReturnType code = STATE_FAILURE;
  	Object* source = getMachineOwner();
+	if (!AttackRetaliationRules::canAdvanceTowardTarget(source->isAbleToAttack(), source->isKindOf(KINDOF_PROJECTILE)))
+		return STATE_FAILURE;
 	Weapon* weapon = source->getCurrentWeapon();
 	Object *victim = getMachineGoalObject();
 	if (victim)
@@ -3485,6 +3490,8 @@ StateReturnType AIAttackPursueTargetState::onEnter()
 	// contained by AIAttackState, so no separate timer
 	// If we return STATE_SUCCESS or STATE_FAILURE, we proceed to AIAttackApproachTargetState.
 	Object* source = getMachineOwner();
+	if (!AttackRetaliationRules::canAdvanceTowardTarget(source->isAbleToAttack(), source->isKindOf(KINDOF_PROJECTILE)))
+		return STATE_FAILURE;
 	AIUpdateInterface* ai = source->getAI();
 
 	if (source->isKindOf(KINDOF_PROJECTILE))
@@ -3573,6 +3580,8 @@ StateReturnType AIAttackPursueTargetState::updateInternal()
 	m_stopIfInRange = false;
 
 	Object* source = getMachineOwner();
+	if (!AttackRetaliationRules::canAdvanceTowardTarget(source->isAbleToAttack(), source->isKindOf(KINDOF_PROJECTILE)))
+		return STATE_FAILURE;
 	StateReturnType code = STATE_FAILURE;
  	Object *victim = getMachineGoalObject();
 	if (victim)
@@ -6204,6 +6213,10 @@ StateReturnType AIAttackState::onEnter()
 	//Don't allow units under construction to attack! The selection/action manager system was responsible for preventing this
 	//from ever happening, but failed in two cases which I fixed. This is an extra check to mitigate cheats.
 	if( source->testStatus( OBJECT_STATUS_UNDER_CONSTRUCTION ) )
+	{
+		return STATE_FAILURE;
+	}
+	if (!AttackRetaliationRules::canAdvanceTowardTarget(source->isAbleToAttack(), source->isKindOf(KINDOF_PROJECTILE)))
 	{
 		return STATE_FAILURE;
 	}

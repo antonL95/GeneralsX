@@ -50,6 +50,7 @@
 #include "GameLogic/AI.h"
 #include "GameLogic/AIPathfind.h"
 #include "GameLogic/Armor.h"
+#include "GameLogic/AttackRetaliationRules.h"
 #include "GameLogic/FeatureFence.h"
 #include "GameLogic/GameLogic.h"
 #include "GameLogic/LogicEvents.h"
@@ -931,7 +932,8 @@ void ActiveBody::attemptDamage( DamageInfo *damageInfo )
 				{
 					//But only if we can attack it!
 					CanAttackResult result = them->getAbleToAttackSpecificObject( ATTACK_NEW_TARGET, damager, CMD_FROM_AI );
-					if( result == ATTACKRESULT_POSSIBLE_AFTER_MOVING || result == ATTACKRESULT_POSSIBLE )
+					if( AttackRetaliationRules::canStartRetaliation( them->isAbleToAttack(),
+						result == ATTACKRESULT_POSSIBLE_AFTER_MOVING || result == ATTACKRESULT_POSSIBLE ) )
 					{
 						ai->aiGuardRetaliate( damager, them->getPosition(), NO_MAX_SHOTS_LIMIT, CMD_FROM_AI );
 					}
@@ -976,6 +978,9 @@ Bool ActiveBody::shouldRetaliateAgainstAggressor(Object *obj, Object *damager)
 //-------------------------------------------------------------------------------------------------
 Bool ActiveBody::shouldRetaliate(Object *obj)
 {
+	if (!obj->isAbleToAttack()) {
+		return false;
+	}
 	// Cannot retaliate objects dont. [8/25/2003]
 	if (obj->isKindOf(KINDOF_CANNOT_RETALIATE)) {
 		return false;
