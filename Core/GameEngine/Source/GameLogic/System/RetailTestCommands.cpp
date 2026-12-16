@@ -3698,6 +3698,12 @@ void loadCommandFile(const char* path)
 	std::fclose(file);
 }
 
+bool isCheckpointAction(std::string_view action)
+{
+	return action == "snapshot-share" || action == "snapshot-overlap" ||
+		action == "snapshot-path-queue" || action == "lifetime-particles-save";
+}
+
 void runFrame(unsigned int frame)
 {
 	if (!s_loaded)
@@ -3705,17 +3711,35 @@ void runFrame(unsigned int frame)
 	beginScene(frame);
 	if (sceneSwitchPending())
 		return;
+	const bool hasCommands = std::any_of(s_commands.begin(), s_commands.end(), [frame](const Command& command) {
+		return command.frame == frame && !isCheckpointAction(command.action);
+	});
+	std::vector<GameMessage*> preservedMessages;
+	if (hasCommands && TheMessageStream)
+	{
+		while (GameMessage* message = TheMessageStream->getFirstMessage())
+		{
+			TheMessageStream->removeMessage(message);
+			preservedMessages.push_back(message);
+		}
+	}
 	const unsigned int generation = s_commandGeneration;
 	for (std::size_t index = 0; index < s_commands.size(); ++index)
 	{
 		const Command& command = s_commands[index];
 		if (command.frame != frame)
 			continue;
-		if (command.action != "snapshot-share" && command.action != "snapshot-overlap" &&
-			command.action != "snapshot-path-queue" && command.action != "lifetime-particles-save")
+		if (!isCheckpointAction(command.action))
 			execute(command, frame);
 		if (s_commandGeneration != generation)
 			break;
+	}
+	if (hasCommands && TheMessageStream)
+	{
+		if (TheMessageStream->getFirstMessage() != nullptr)
+			TheMessageStream->propagateMessages();
+		for (GameMessage* message : preservedMessages)
+			TheMessageStream->GameMessageList::appendMessage(message);
 	}
 	if (s_commandGeneration == generation && !s_tracked.empty())
 		logTracked(frame);
