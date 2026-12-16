@@ -2385,9 +2385,7 @@ const SpecialPowerTemplate* AutoAbilityBehavior::getSpecialAbility() const
 
 Bool AutoAbilityBehavior::isAutoActive() const
 {
-	const Player* owner = getObject()->getControllingPlayer();
-	return AbilityRules::autoAbilityActive(getAutoAbilityBehaviorModuleData()->m_startsActive,
-		owner && owner->getPlayerType() == PLAYER_COMPUTER, m_toggledState);
+	return AbilityRules::autoAbilityActive(getAutoAbilityBehaviorModuleData()->m_startsActive, m_toggledState);
 }
 
 AutoAbilityBehavior* AutoAbilityBehavior::find(Object* obj, const SpecialPowerTemplate* power)

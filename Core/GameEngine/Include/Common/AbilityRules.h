@@ -110,13 +110,13 @@ inline float healAmount(float maxHealth, float amount, bool asPercent)
 	return asPercent ? maxHealth * amount : amount;
 }
 
-inline bool autoAbilityActive(bool startsActive, bool computerPlayer, int toggledState)
+inline bool autoAbilityActive(bool startsActive, int toggledState)
 {
 	if (toggledState > 0)
 		return true;
 	if (toggledState < 0)
 		return false;
-	return startsActive || computerPlayer;
+	return startsActive;
 }
 
 enum class CommandSetChoice

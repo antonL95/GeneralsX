@@ -85,13 +85,12 @@ TEST(AbilityRules, HealAmountIsAbsoluteOrAFractionOfMaxHealth)
 	EXPECT_FLOAT_EQ(healAmount(2000.0f, -1.0f, false), 0.0f);
 }
 
-TEST(AbilityRules, AutoAbilityDefaultsToStartsActiveOrComputer)
+TEST(AbilityRules, AutoAbilityRequiresStartsActiveOrToggle)
 {
-	EXPECT_FALSE(autoAbilityActive(false, false, 0));
-	EXPECT_TRUE(autoAbilityActive(true, false, 0));
-	EXPECT_TRUE(autoAbilityActive(false, true, 0));
-	EXPECT_TRUE(autoAbilityActive(false, false, 1));
-	EXPECT_FALSE(autoAbilityActive(true, true, -1));
+	EXPECT_FALSE(autoAbilityActive(false, 0));
+	EXPECT_TRUE(autoAbilityActive(true, 0));
+	EXPECT_TRUE(autoAbilityActive(false, 1));
+	EXPECT_FALSE(autoAbilityActive(true, -1));
 }
 
 TEST(AbilityRules, MonitorSwapsTheCommandSetOnlyOnChange)
