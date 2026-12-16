@@ -55,9 +55,9 @@ TEST(WeaponCadenceRulesTest, OnlyPerShotWeaponsWithoutAClipFollowTheRule)
 
 TEST(WeaponCadenceRulesTest, ClipReloadCadenceMatchesTheThreeMeasuredBowIntervals)
 {
-	EXPECT_TRUE(WeaponCadenceRules::usesFixedPerPositionReloadCadence(true, 1, 0, 0, 0));
-	EXPECT_FALSE(WeaponCadenceRules::usesFixedPerPositionReloadCadence(false, 1, 0, 0, 0));
-	EXPECT_FALSE(WeaponCadenceRules::usesFixedPerPositionReloadCadence(true, 0, 0, 0, 0));
+	EXPECT_TRUE(WeaponCadenceRules::usesFixedPerPositionReloadCadence(true, 1, 0, 0, 0, false));
+	EXPECT_FALSE(WeaponCadenceRules::usesFixedPerPositionReloadCadence(false, 1, 0, 0, 0, false));
+	EXPECT_FALSE(WeaponCadenceRules::usesFixedPerPositionReloadCadence(true, 0, 0, 0, 0, false));
 	EXPECT_EQ(WeaponCadenceRules::clipReloadCadence(RotwkDuration::clipReloadFrames(RotwkDuration::retailFrames(1000))), 5u);
 	EXPECT_EQ(WeaponCadenceRules::clipReloadCadence(RotwkDuration::clipReloadFrames(RotwkDuration::retailFrames(1200))), 9u);
 	EXPECT_EQ(WeaponCadenceRules::clipReloadCadence(RotwkDuration::clipReloadFrames(RotwkDuration::retailFrames(1300))), 9u);
@@ -73,9 +73,10 @@ TEST(WeaponCadenceRulesTest, HordeArcherAndDelayBowsAreExcludedFromFixedPerPosit
 	const unsigned eliteDelay = RotwkDuration::retailFrames(1500);
 	const unsigned haldirDelay = RotwkDuration::retailFrames(1100);
 	EXPECT_GT(gondorAndWoodmenRandom, 0u);
-	EXPECT_FALSE(WeaponCadenceRules::usesFixedPerPositionReloadCadence(true, 1, 0, 0, gondorAndWoodmenRandom));
-	EXPECT_FALSE(WeaponCadenceRules::usesFixedPerPositionReloadCadence(true, 1, eliteDelay, eliteDelay, gondorAndWoodmenRandom));
-	EXPECT_FALSE(WeaponCadenceRules::usesFixedPerPositionReloadCadence(true, 1, haldirDelay, haldirDelay, 0));
+	EXPECT_FALSE(WeaponCadenceRules::usesFixedPerPositionReloadCadence(true, 1, 0, 0, gondorAndWoodmenRandom, false));
+	EXPECT_FALSE(WeaponCadenceRules::usesFixedPerPositionReloadCadence(true, 1, eliteDelay, eliteDelay, gondorAndWoodmenRandom, false));
+	EXPECT_FALSE(WeaponCadenceRules::usesFixedPerPositionReloadCadence(true, 1, haldirDelay, haldirDelay, 0, false));
+	EXPECT_FALSE(WeaponCadenceRules::usesFixedPerPositionReloadCadence(true, 1, 0, 0, 0, true));
 }
 
 TEST(WeaponCadenceRulesTest, PerPositionSkipsPreAttackOnlyWhenFirerAndTargetStayPut)

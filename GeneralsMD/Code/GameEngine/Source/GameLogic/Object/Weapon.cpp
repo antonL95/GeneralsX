@@ -721,24 +721,41 @@ Int WeaponTemplate::getDelayBetweenShots(const WeaponBonus& bonus) const
 }
 
 //-------------------------------------------------------------------------------------------------
-Bool WeaponTemplate::usesFixedPerPositionReloadCadence() const
+static Bool isHordeMemberObject(const Object* source)
+{
+	if (!source)
+		return FALSE;
+	if (source->testStatus(OBJECT_STATUS_HORDE_MEMBER))
+		return TRUE;
+	const Object* container = source->getContainedBy();
+	return container && container->isKindOf(KINDOF_HORDE);
+}
+
+Bool WeaponTemplate::usesFixedPerPositionReloadCadence(const Object* source) const
 {
 	return WeaponCadenceRules::usesFixedPerPositionReloadCadence(
 		m_prefireType == PREFIRE_PER_POSITION,
 		m_clipSize,
 		m_maxDelayBetweenShots > 0 ? static_cast<unsigned>(m_maxDelayBetweenShots) : 0u,
 		m_firingDuration,
-		m_preAttackRandomAmount);
+		m_preAttackRandomAmount,
+		isHordeMemberObject(source));
 }
 
-Int WeaponTemplate::getClipReloadTime(const WeaponBonus& bonus, Bool rollRange) const
+Int WeaponTemplate::getClipReloadTime(const WeaponBonus& bonus, Bool rollRange, Bool hordeMember) const
 {
 	Int delay = m_clipReloadTime;
 	if (rollRange && m_clipReloadTime < m_maxClipReloadTime)
 		delay = GameLogicRandomValue(m_clipReloadTime, m_maxClipReloadTime);
 	const Real bonusROF = bonus.getField(WeaponBonus::RATE_OF_FIRE);
 	UnsignedInt frames = RotwkDuration::clipReloadFrames(delay);
-	if (usesFixedPerPositionReloadCadence())
+	if (WeaponCadenceRules::usesFixedPerPositionReloadCadence(
+			m_prefireType == PREFIRE_PER_POSITION,
+			m_clipSize,
+			m_maxDelayBetweenShots > 0 ? static_cast<unsigned>(m_maxDelayBetweenShots) : 0u,
+			m_firingDuration,
+			m_preAttackRandomAmount,
+			hordeMember))
 		frames = WeaponCadenceRules::reloadReadyFrames(frames);
 	return retailWeaponDelayInEngineFrames(frames, bonusROF);
 }
@@ -2354,7 +2371,7 @@ Int Weapon::getClipReloadTime(const Object *source) const
 {
 	WeaponBonus bonus;
 	computeBonus(source, 0, bonus);
-	return m_template->getClipReloadTime(bonus, FALSE);
+	return m_template->getClipReloadTime(bonus, FALSE, isHordeMemberObject(source));
 }
 
 //-------------------------------------------------------------------------------------------------
@@ -2402,7 +2419,7 @@ void Weapon::reloadWithBonus(const Object *sourceObj, const WeaponBonus& bonus, 
 		m_ammoInClip = 0x7fffffff;	// 0 == unlimited (or effectively so)
 
 	m_status = RELOADING_CLIP;
-	Real reloadTime = loadInstantly ? 0 : m_template->getClipReloadTime(bonus, TRUE);
+	Real reloadTime = loadInstantly ? 0 : m_template->getClipReloadTime(bonus, TRUE, isHordeMemberObject(sourceObj));
 	m_whenLastReloadStarted = TheGameLogic->getFrame();
 	m_whenWeCanFireAgain = m_whenLastReloadStarted + reloadTime;
 	if (!loadInstantly && RetailTestCommands::tracesCombat())
@@ -2464,7 +2481,7 @@ void Weapon::onWeaponBonusChange(const Object *source)
 
 	if( getStatus() == RELOADING_CLIP )
 	{
-		newDelay = m_template->getClipReloadTime(bonus, TRUE);
+		newDelay = m_template->getClipReloadTime(bonus, TRUE, isHordeMemberObject(source));
 		needUpdate = TRUE;
 	}
 	else if( getStatus() == BETWEEN_FIRING_SHOTS )
@@ -3295,7 +3312,7 @@ void Weapon::preFireWeapon( const Object *source, const Object *victim )
 	const Int delay = getPreAttackDelay(source, victim, randomDelay);
 	const UnsignedInt preAttackWait = delay > 0
 		? static_cast<UnsignedInt>(delay)
-		: (m_template->usesFixedPerPositionReloadCadence() && m_lastFireFrame != 0
+		: (m_template->usesFixedPerPositionReloadCadence(source) && m_lastFireFrame != 0
 			? WeaponCadenceRules::reloadFireDelayFrames()
 			: 0u);
 	if (preAttackWait > 0)
@@ -3518,7 +3535,7 @@ Int Weapon::getPreAttackDelay(const Object* source, const Object* victim, Int ra
 		if( source->getNumConsecutiveShotsFiredAtTarget( victim ) > 0 )
 			return 0;// I only delay once an attack, and I have already shot this guy
 	}
-	else if (type == PREFIRE_PER_POSITION && m_template->usesFixedPerPositionReloadCadence())
+	else if (type == PREFIRE_PER_POSITION && m_template->usesFixedPerPositionReloadCadence(source))
 	{
 		const Coord3D* srcPos = source ? source->getPosition() : nullptr;
 		const Coord3D* dstPos = victim ? victim->getPosition() : nullptr;

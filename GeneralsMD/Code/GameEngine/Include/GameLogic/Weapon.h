@@ -442,7 +442,7 @@ public:
 	Int getMinDelayBetweenShots() const { return m_minDelayBetweenShots; }
 	Int getMaxDelayBetweenShots() const { return m_maxDelayBetweenShots; }
 	Int getRawPreAttackDelay() const { return m_preAttackDelay; }
-	Int getClipReloadTime(const WeaponBonus& bonus, Bool rollRange) const;
+	Int getClipReloadTime(const WeaponBonus& bonus, Bool rollRange, Bool hordeMember = FALSE) const;
 	Real getPrimaryDamage(const WeaponBonus& bonus) const;
 	Real getPrimaryDamageRadius(const WeaponBonus& bonus) const;
 	Real getSecondaryDamage(const WeaponBonus& bonus) const;
@@ -483,7 +483,7 @@ public:
 	Bool getAutoReloadsClip() const { return m_reloadType == AUTO_RELOAD; }
 	Int getClipSize() const { return m_clipSize; }
 	UnsignedInt getFiringDuration() const { return m_firingDuration; }
-	Bool usesFixedPerPositionReloadCadence() const;
+	Bool usesFixedPerPositionReloadCadence(const Object* source) const;
 	UnsignedInt getIdleAfterFiringDelay() const { return m_idleAfterFiringDelay; }
 	Bool holdsDuringReload() const { return m_holdDuringReload; }
 	Bool canFireWhileMoving() const { return m_canFireWhileMoving; }
