@@ -10,6 +10,7 @@
 #include <utility>
 
 #include "Common/Errors.h"
+#include "Common/GameState.h"
 #include "Common/INI.h"
 #include "Common/Money.h"
 #include "Common/INIAudit.h"
@@ -159,6 +160,9 @@ void CastleBehavior::onDelete()
 void CastleBehavior::onCreate()
 {
 	m_buildComplete = FALSE;
+	if (!getObject()->testStatus(OBJECT_STATUS_UNDER_CONSTRUCTION) &&
+		(!TheGameState || !TheGameState->isInLoadGame()))
+		onBuildComplete();
 }
 
 void CastleBehavior::onBuildComplete()
