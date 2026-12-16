@@ -78,12 +78,12 @@ TEST(AttributeModifierRules, DifferentListsStackByKind)
 	stack.apply(a, 0, 0, defs, nullptr);
 	stack.apply(b, 0, 0, defs, nullptr);
 	const Totals totals = totalsOf({&stack}, defs);
-	EXPECT_FLOAT_EQ(totals.value[ARMOR], 0.5f);
+	EXPECT_NEAR(totals.value[ARMOR], 0.44f, 1e-5f);
 	EXPECT_FLOAT_EQ(totals.value[DAMAGE_MULT], 3.0f);
 	EXPECT_FLOAT_EQ(totals.value[SPEED], 1.2f);
 	EXPECT_FLOAT_EQ(totals.value[DAMAGE_ADD], 0.1f);
 	EXPECT_FLOAT_EQ(totals.damageDealtFactor(), 3.0f);
-	EXPECT_FLOAT_EQ(totals.damageTakenFactor(3, 0.75f), 0.5f);
+	EXPECT_NEAR(totals.damageTakenFactor(3, 0.75f), 0.56f, 1e-5f);
 	EXPECT_EQ(totals.lists, 2);
 }
 
@@ -181,6 +181,13 @@ TEST(AttributeModifierRules, ArmorIsCappedAndNeverHeals)
 	weak.apply(c, 0, 0, defs, nullptr);
 	EXPECT_EQ(weak.active().size(), 1u);
 	EXPECT_FLOAT_EQ(totalsOf({&weak}, defs).damageTakenFactor(0, 0.75f), 4.0f);
+
+	const int block = defs.add(FORMATION, {entry(ARMOR, 0.29f)});
+	const int aggressive = defs.add(CATEGORY_NONE, {entry(ARMOR, -0.17f)});
+	Stack mixed;
+	mixed.apply(block, 100, 0, defs, nullptr);
+	mixed.apply(aggressive, 100, 0, defs, nullptr);
+	EXPECT_NEAR(totalsOf({&mixed}, defs).damageTakenFactor(0, 0.75f), 0.71f * 1.17f, 1e-5f);
 }
 
 TEST(AttributeModifierRules, TypedArmorAndInvulnerabilityOnlyCoverTheirDamageTypes)

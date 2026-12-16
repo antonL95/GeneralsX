@@ -401,12 +401,13 @@ private:
 struct TypedArmor
 {
 	int damageType = -1;
-	float sum = 0.0f;
+	float scale = 1.0f;
 };
 
 struct Totals
 {
 	float value[KIND_COUNT];
+	float armorScale = 1.0f;
 	float damageMultWithoutInnate = 1.0f;
 	std::vector<TypedArmor> typedArmor;
 	std::vector<int> invulnerableTypes;
@@ -434,17 +435,24 @@ struct Totals
 				}
 				continue;
 			}
-			if (entry.kind == ARMOR && !entry.damageTypes.empty())
+			if (entry.kind == ARMOR)
 			{
-				for (int type : entry.damageTypes)
+				const float factor = std::max(0.0f, 1.0f - entry.value);
+				if (!entry.damageTypes.empty())
 				{
-					auto found = std::find_if(typedArmor.begin(), typedArmor.end(),
-						[type](const TypedArmor& armor) { return armor.damageType == type; });
-					if (found == typedArmor.end())
-						typedArmor.push_back(TypedArmor{type, entry.value});
-					else
-						found->sum += entry.value;
+					for (int type : entry.damageTypes)
+					{
+						auto found = std::find_if(typedArmor.begin(), typedArmor.end(),
+							[type](const TypedArmor& armor) { return armor.damageType == type; });
+						if (found == typedArmor.end())
+							typedArmor.push_back(TypedArmor{type, factor});
+						else
+							found->scale *= factor;
+					}
+					continue;
 				}
+				armorScale *= factor;
+				value[ARMOR] = 1.0f - armorScale;
 				continue;
 			}
 			if (isMultiplicative(entry.kind))
@@ -458,13 +466,13 @@ struct Totals
 
 	float armorFor(int damageType) const
 	{
-		float sum = value[ARMOR];
+		float factor = armorScale;
 		for (const TypedArmor& armor : typedArmor)
 		{
 			if (armor.damageType == damageType)
-				sum += armor.sum;
+				factor *= armor.scale;
 		}
-		return sum;
+		return 1.0f - factor;
 	}
 
 	float damageTakenFactor(int damageType, float maxBonus) const
