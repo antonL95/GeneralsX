@@ -52,3 +52,26 @@ TEST(WeaponCadenceRulesTest, OnlyPerShotWeaponsWithoutAClipFollowTheRule)
 	EXPECT_FALSE(WeaponCadenceRules::appliesTo(true, 3, 700));
 	EXPECT_FALSE(WeaponCadenceRules::appliesTo(true, 0, 0));
 }
+
+TEST(WeaponCadenceRulesTest, ClipReloadCadenceMatchesTheThreeMeasuredBowIntervals)
+{
+	EXPECT_TRUE(WeaponCadenceRules::usesClipReloadCadence(true, 1));
+	EXPECT_FALSE(WeaponCadenceRules::usesClipReloadCadence(false, 1));
+	EXPECT_FALSE(WeaponCadenceRules::usesClipReloadCadence(true, 0));
+	EXPECT_EQ(WeaponCadenceRules::clipReloadCadence(RotwkDuration::clipReloadFrames(RotwkDuration::retailFrames(1000))), 5u);
+	EXPECT_EQ(WeaponCadenceRules::clipReloadCadence(RotwkDuration::clipReloadFrames(RotwkDuration::retailFrames(1200))), 9u);
+	EXPECT_EQ(WeaponCadenceRules::clipReloadCadence(RotwkDuration::clipReloadFrames(RotwkDuration::retailFrames(1300))), 9u);
+	EXPECT_EQ(WeaponCadenceRules::clipReloadCadence(RotwkDuration::clipReloadFrames(RotwkDuration::retailFrames(1467))), 9u);
+	EXPECT_EQ(WeaponCadenceRules::clipReloadCadence(RotwkDuration::clipReloadFrames(RotwkDuration::retailFrames(1600))), 9u);
+	EXPECT_EQ(WeaponCadenceRules::clipReloadCadence(RotwkDuration::clipReloadFrames(RotwkDuration::retailFrames(1667))), 11u);
+	EXPECT_EQ(WeaponCadenceRules::clipReloadCadence(0), 0u);
+}
+
+TEST(WeaponCadenceRulesTest, PerPositionSkipsPreAttackOnlyWhenFirerAndTargetStayPut)
+{
+	EXPECT_FALSE(WeaponCadenceRules::sameAttackPosition(false, 0.0f, 0.0f, 0.0f, 0.0f, true, 75.0f, 0.0f, 75.0f, 0.0f));
+	EXPECT_TRUE(WeaponCadenceRules::sameAttackPosition(true, 10.0f, 20.0f, 10.0f, 20.0f, true, 85.0f, 20.0f, 85.0f, 20.0f));
+	EXPECT_FALSE(WeaponCadenceRules::sameAttackPosition(true, 10.0f, 20.0f, 15.0f, 20.0f, true, 85.0f, 20.0f, 85.0f, 20.0f));
+	EXPECT_FALSE(WeaponCadenceRules::sameAttackPosition(true, 10.0f, 20.0f, 10.0f, 20.0f, true, 85.0f, 20.0f, 90.0f, 20.0f));
+	EXPECT_TRUE(WeaponCadenceRules::sameAttackPosition(true, 10.0f, 20.0f, 10.0f, 20.0f, false, 0.0f, 0.0f, 99.0f, 99.0f));
+}

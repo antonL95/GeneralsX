@@ -143,6 +143,7 @@
 #include "GameLogic/PolygonTrigger.h"
 #include "GameLogic/ScriptEngine.h"
 #include "GameLogic/Weapon.h"
+#include "GameLogic/WeaponCadenceRules.h"
 #include "GameLogic/WeaponSet.h"
 
 #include "Common/CRCDebug.h"
@@ -2003,7 +2004,12 @@ void Object::preFireCurrentWeapon( const Object *victim )
 	//If we are going to be capable of firing our weapon NEXT frame, set the pre-attack
 	//up now. This gets called by AIAttackFireWeaponState::onEnter().. but the update happens
 	//next frame.
-	if (weapon && TheGameLogic->getFrame() + 1 >= weapon->getPossibleNextShotFrame() )
+	const Bool usesReloadCadence = weapon && WeaponCadenceRules::usesClipReloadCadence(
+		weapon->getTemplate()->getPrefireType() == PREFIRE_PER_POSITION, weapon->getTemplate()->getClipSize());
+	const UnsignedInt readyCheckFrame = usesReloadCadence && weapon->getLastShotFrame() != 0
+		? TheGameLogic->getFrame()
+		: TheGameLogic->getFrame() + 1;
+	if (weapon && readyCheckFrame >= weapon->getPossibleNextShotFrame() )
 	{
 		if (weapon->getTemplate()->shouldLockWhenUsing())
 			setWeaponLock(m_weaponSet.getCurWeaponSlot(), LOCKED_TEMPORARILY);

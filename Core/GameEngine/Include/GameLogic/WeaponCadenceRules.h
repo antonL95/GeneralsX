@@ -29,4 +29,44 @@ inline constexpr bool appliesTo(bool preAttackPerShot, int clipSize, unsigned de
 {
 	return preAttackPerShot && clipSize == 0 && delayMsecs > 0;
 }
+
+inline constexpr bool usesClipReloadCadence(bool preAttackPerPosition, int clipSize)
+{
+	return preAttackPerPosition && clipSize > 0;
+}
+
+inline constexpr unsigned reloadReadyFrames(unsigned snappedReloadFrames)
+{
+	return snappedReloadFrames == 0 ? 0 : (snappedReloadFrames | 1u);
+}
+
+inline constexpr unsigned reloadFireDelayFrames()
+{
+	return STATE_CHANGE_FRAMES;
+}
+
+inline constexpr unsigned clipReloadCadence(unsigned snappedReloadFrames)
+{
+	return snappedReloadFrames == 0 ? 0 : reloadReadyFrames(snappedReloadFrames) + reloadFireDelayFrames();
+}
+
+inline bool sameAttackPosition(bool hasPrevious, float prevSrcX, float prevSrcY, float srcX, float srcY,
+	bool hasTarget, float prevDstX, float prevDstY, float dstX, float dstY)
+{
+	if (!hasPrevious)
+		return false;
+	constexpr float epsilonSq = 0.01f;
+	const float dsx = srcX - prevSrcX;
+	const float dsy = srcY - prevSrcY;
+	if (dsx * dsx + dsy * dsy > epsilonSq)
+		return false;
+	if (hasTarget)
+	{
+		const float ddx = dstX - prevDstX;
+		const float ddy = dstY - prevDstY;
+		if (ddx * ddx + ddy * ddy > epsilonSq)
+			return false;
+	}
+	return true;
+}
 }

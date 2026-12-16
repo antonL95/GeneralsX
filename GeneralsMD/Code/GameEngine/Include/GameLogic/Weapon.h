@@ -952,6 +952,7 @@ protected:
 		Bool playFireFX = TRUE
 	);
 	Bool finishShot(const Object* sourceObj, const WeaponBonus& bonus, UnsignedInt now, Int linearDelay);
+	void recordLastFirePosition(const Coord3D& sourcePos, const Coord3D* targetPos);
 	Real estimateWeaponDamage(const Object *sourceObj, const Object *victimObj, const Coord3D* victimPos);
 	void reloadWithBonus(const Object *source, const WeaponBonus& bonus, Bool loadInstantly, Bool shareReload = TRUE);
 
@@ -973,6 +974,9 @@ private:
 	UnsignedInt								m_whenFollowThroughFinished = 0;
 	UnsignedInt								m_whenLastReloadStarted;		///< the frame the current reload/between-shots began. (only valid if status is RELOADING_CLIP or BETWEEN_FIRING_SHOTS)
 	UnsignedInt								m_lastFireFrame;						///< frame a shot was last fired on
+	Bool										m_hasLastFirePosition = FALSE;
+	Coord3D										m_lastFireSourcePos{};
+	Coord3D										m_lastFireTargetPos{};
 	UnsignedInt								m_suspendFXFrame;						///< The fireFX can be suspended for any delay, in frames, then they will execute as normal
 	ObjectID									m_projectileStreamID;				///< the object that is tracking our stream if we have one.  It can't go away without us.
 	Int												m_maxShotCount;							///< used for limiting consecutive firing

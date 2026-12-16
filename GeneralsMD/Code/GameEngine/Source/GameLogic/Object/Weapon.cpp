@@ -727,7 +727,10 @@ Int WeaponTemplate::getClipReloadTime(const WeaponBonus& bonus, Bool rollRange) 
 	if (rollRange && m_clipReloadTime < m_maxClipReloadTime)
 		delay = GameLogicRandomValue(m_clipReloadTime, m_maxClipReloadTime);
 	const Real bonusROF = bonus.getField(WeaponBonus::RATE_OF_FIRE);
-	return retailWeaponDelayInEngineFrames(RotwkDuration::clipReloadFrames(delay), bonusROF);
+	UnsignedInt frames = RotwkDuration::clipReloadFrames(delay);
+	if (WeaponCadenceRules::usesClipReloadCadence(m_prefireType == PREFIRE_PER_POSITION, m_clipSize))
+		frames = WeaponCadenceRules::reloadReadyFrames(frames);
+	return retailWeaponDelayInEngineFrames(frames, bonusROF);
 }
 
 //-------------------------------------------------------------------------------------------------
@@ -2188,6 +2191,9 @@ Weapon::Weapon(const Weapon& that)
 	this->m_curBarrel = 0;
 	this->m_numShotsForCurBarrel = m_template->getShotsPerBarrel();
 	this->m_lastFireFrame = 0;
+	this->m_hasLastFirePosition = FALSE;
+	this->m_lastFireSourcePos.zero();
+	this->m_lastFireTargetPos.zero();
 	this->m_suspendFXFrame = that.getSuspendFXFrame();
 }
 
@@ -2210,6 +2216,9 @@ Weapon& Weapon::operator=(const Weapon& that)
 		this->m_maxShotCount = NO_MAX_SHOTS_LIMIT;
 		this->m_curBarrel = 0;
 		this->m_lastFireFrame = 0;
+		this->m_hasLastFirePosition = FALSE;
+		this->m_lastFireSourcePos.zero();
+		this->m_lastFireTargetPos.zero();
 		this->m_suspendFXFrame = that.getSuspendFXFrame();
 		this->m_numShotsForCurBarrel = m_template->getShotsPerBarrel();
 		this->m_projectileStreamID = INVALID_ID;
@@ -3166,10 +3175,26 @@ Bool Weapon::privateFireWeapon(
 				isProjectileDetonation, ignoreRanges, this, projectileID, inflictDamage, detonationVictimID, playFireFX);
 		}
 
+		if (sourceObj && sourceObj->getPosition())
+		{
+			firing.current()->recordLastFirePosition(
+				*sourceObj->getPosition(),
+				victimObj && victimObj->getPosition() ? victimObj->getPosition() : victimPos);
+		}
 		reloaded = firing.current()->finishShot(sourceObj, bonus, now, linearDelay);
 	}
 
 	return reloaded;
+}
+
+void Weapon::recordLastFirePosition(const Coord3D& sourcePos, const Coord3D* targetPos)
+{
+	m_hasLastFirePosition = TRUE;
+	m_lastFireSourcePos = sourcePos;
+	if (targetPos)
+		m_lastFireTargetPos = *targetPos;
+	else
+		m_lastFireTargetPos.zero();
 }
 
 Bool Weapon::finishShot(const Object* sourceObj, const WeaponBonus& bonus, UnsignedInt now, Int linearDelay)
@@ -3258,18 +3283,25 @@ void Weapon::preFireWeapon( const Object *source, const Object *victim )
 		randomDelay = GameLogicRandomValue(0, m_template->m_preAttackRandomAmount);
 	}
 	const Int delay = getPreAttackDelay(source, victim, randomDelay);
-	if( delay > 0 )
+	const UnsignedInt preAttackWait = delay > 0
+		? static_cast<UnsignedInt>(delay)
+		: (WeaponCadenceRules::usesClipReloadCadence(m_template->getPrefireType() == PREFIRE_PER_POSITION, m_template->getClipSize()) &&
+			m_lastFireFrame != 0
+			? WeaponCadenceRules::reloadFireDelayFrames()
+			: 0u);
+	if (preAttackWait > 0)
 	{
 		const UnsignedInt frame = TheGameLogic->getFrame();
 		if (!isHoldingMovementForReload(frame))
 			setStatus(PRE_ATTACK);
-		setPreAttackFinishedFrame(frame + delay);
-		if (m_template->m_requireFollowThru && m_template->getFiringDuration())
+		setPreAttackFinishedFrame(frame + preAttackWait);
+		if (delay > 0 && m_template->m_requireFollowThru && m_template->getFiringDuration())
 			m_whenFollowThroughFinished = m_whenPreAttackFinished + m_template->getFiringDuration();
-		m_template->playPreAttackFX(*source, victim);
-		if( m_template->isLeechRangeWeapon() )
+		if (delay > 0)
+			m_template->playPreAttackFX(*source, victim);
+		if (m_template->isLeechRangeWeapon())
 		{
-			setLeechRangeActive( TRUE );
+			setLeechRangeActive(TRUE);
 		}
 	}
 }
@@ -3476,6 +3508,16 @@ Int Weapon::getPreAttackDelay(const Object* source, const Object* victim, Int ra
 	{
 		if( source->getNumConsecutiveShotsFiredAtTarget( victim ) > 0 )
 			return 0;// I only delay once an attack, and I have already shot this guy
+	}
+	else if (type == PREFIRE_PER_POSITION)
+	{
+		const Coord3D* srcPos = source ? source->getPosition() : nullptr;
+		const Coord3D* dstPos = victim ? victim->getPosition() : nullptr;
+		if (srcPos && WeaponCadenceRules::sameAttackPosition(
+			m_hasLastFirePosition, m_lastFireSourcePos.x, m_lastFireSourcePos.y, srcPos->x, srcPos->y,
+			dstPos != nullptr, m_lastFireTargetPos.x, m_lastFireTargetPos.y,
+			dstPos ? dstPos->x : 0.0f, dstPos ? dstPos->y : 0.0f))
+			return 0;
 	}
 	//else it is per shot, so it always applies
 
@@ -3783,6 +3825,9 @@ void Weapon::crc( Xfer *xfer )
 
 	// when last reload started
 	xfer->xferUnsignedInt( &m_whenLastReloadStarted );
+	xfer->xferBool(&m_hasLastFirePosition);
+	xfer->xferCoord3D(&m_lastFireSourcePos);
+	xfer->xferCoord3D(&m_lastFireTargetPos);
 #ifdef DEBUG_CRC
 	if (doLogging)
 	{
@@ -4037,14 +4082,23 @@ void Weapon::xfer( Xfer *xfer )
 void Weapon::xferRetailBlocks(Xfer* xfer, Bool present)
 {
 	const Bool loading = xfer->getXferMode() == XFER_LOAD;
-	if (!loading && !m_whenFollowThroughFinished)
+	if (!loading && !m_whenFollowThroughFinished && !m_hasLastFirePosition)
 	{
 		RetailSaveBlocks::transferSection<Xfer>(xfer, FALSE, present, {});
 		return;
 	}
 	RetailSaveBlocks::transferSection<Xfer>(xfer, loading, present, {
 		{"follow-through", [this](Xfer* x) { x->xferUnsignedInt(&m_whenFollowThroughFinished); },
-			[this] { m_whenFollowThroughFinished = 0; }}
+			[this] { m_whenFollowThroughFinished = 0; }},
+		{"last-fire-position", [this](Xfer* x) {
+			x->xferBool(&m_hasLastFirePosition);
+			x->xferCoord3D(&m_lastFireSourcePos);
+			x->xferCoord3D(&m_lastFireTargetPos);
+		}, [this] {
+			m_hasLastFirePosition = FALSE;
+			m_lastFireSourcePos.zero();
+			m_lastFireTargetPos.zero();
+		}}
 	});
 }
 
