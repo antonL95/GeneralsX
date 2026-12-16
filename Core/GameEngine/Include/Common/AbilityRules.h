@@ -119,6 +119,11 @@ inline bool autoAbilityActive(bool startsActive, int toggledState)
 	return startsActive;
 }
 
+inline bool aiSpecialPowerReady(bool moduleReady, bool retailCastAllowed, bool canUsePower, bool leavingFactory)
+{
+	return !leavingFactory && moduleReady && retailCastAllowed && canUsePower;
+}
+
 enum class CommandSetChoice
 {
 	Keep,

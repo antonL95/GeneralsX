@@ -93,6 +93,15 @@ TEST(AbilityRules, AutoAbilityRequiresStartsActiveOrToggle)
 	EXPECT_FALSE(autoAbilityActive(true, -1));
 }
 
+TEST(AbilityRules, AISpecialPowerReadyDependsOnModuleAndFactoryState)
+{
+	EXPECT_TRUE(aiSpecialPowerReady(true, true, true, false));
+	EXPECT_FALSE(aiSpecialPowerReady(false, true, true, false));
+	EXPECT_FALSE(aiSpecialPowerReady(true, false, true, false));
+	EXPECT_FALSE(aiSpecialPowerReady(true, true, false, false));
+	EXPECT_FALSE(aiSpecialPowerReady(true, true, true, true));
+}
+
 TEST(AbilityRules, MonitorSwapsTheCommandSetOnlyOnChange)
 {
 	EXPECT_EQ(monitorCommandSet(true, false), CommandSetChoice::UseToggle);

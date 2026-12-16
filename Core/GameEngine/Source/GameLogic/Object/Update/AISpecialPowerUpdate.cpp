@@ -3,6 +3,7 @@
 
 #include "GameLogic/Module/AISpecialPowerUpdate.h"
 
+#include "Common/AbilityRules.h"
 #include "Common/ActionManager.h"
 #include "Common/AttributeModifierRules.h"
 #include "Common/Money.h"
@@ -1224,17 +1225,16 @@ UpdateSleepTime AISpecialPowerUpdate::update()
 		return checkAgain;
 	}
 	const SpecialPowerTemplate* power = button->getSpecialPowerTemplate();
-	if (!power || TheRetailCommandCatalog->findPowerButton(source, power) != button ||
-		(BitIsSet(button->getOptions(), NEED_UPGRADE) && !HeroRoster::buttonUpgradesMet(button, player, source)))
+	if (!power || TheRetailCommandCatalog->findPowerButton(source, power) != button)
 		return checkAgain;
 	const auto* module = source->getSpecialPowerModule(power);
 	const UnsignedInt castOptions = button->isRetailPassive() ? button->getOptions() | COMMAND_OPTION_INTERNAL_AUTO : button->getOptions();
 	const Bool targetAreaSummon = policy == "AI_SPECIAL_POWER_TARGETAOE_SUMMON";
 	if (module && targetAreaSummon)
 		orderSummonTowardVictim(*source, *module);
-	if (!module || source->testStatus(OBJECT_STATUS_IS_LEAVING_FACTORY) ||
-		!module->isReady() || !module->isRetailCastAllowed(castOptions) ||
-		!TheSpecialPowerStore->canUseSpecialPower(source, power, castOptions))
+	if (!module || !AbilityRules::aiSpecialPowerReady(module->isReady(), module->isRetailCastAllowed(castOptions),
+		TheSpecialPowerStore->canUseSpecialPower(source, power, castOptions),
+		source->testStatus(OBJECT_STATUS_IS_LEAVING_FACTORY)))
 		return checkAgain;
 
 	if (weaponToggle || policy == "AI_SPECIAL_POWER_TOGGLE_MOUNTED")
