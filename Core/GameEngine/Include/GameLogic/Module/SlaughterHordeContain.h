@@ -30,6 +30,7 @@ public:
 	Bool isMemberWalkingIn(const Object* member) const override;
 	void takeWalkingMember(Object* member) override;
 	void onRemoving(Object* rider) override;
+	void onSelling() override;
 	UpdateSleepTime update() override;
 
 protected:

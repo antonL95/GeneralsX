@@ -68,3 +68,25 @@ TEST(HordeEntryRulesTest, EachMemberIsPaidItsBountyTimesTheCashBack)
 	EXPECT_EQ(HordeEntryRules::memberPayment(16.0f, 2.0f, 1.0f, ceil), 32.0f);
 	EXPECT_EQ(HordeEntryRules::memberPayment(0.0f, 2.0f, 1.0f, ceil), 0.0f);
 }
+
+TEST(HordeEntryRulesTest, AReservationTakesThePlaceBeforeTheHordeArrives)
+{
+	EXPECT_TRUE(HordeEntryRules::hasHordePlace(0, 0, 1));
+	EXPECT_FALSE(HordeEntryRules::hasHordePlace(0, 1, 1));
+	EXPECT_FALSE(HordeEntryRules::hasHordePlace(1, 0, 1));
+}
+
+TEST(HordeEntryRulesTest, ReservationsAndHordesInsideShareTheCapacity)
+{
+	EXPECT_TRUE(HordeEntryRules::hasHordePlace(1, 0, 2));
+	EXPECT_FALSE(HordeEntryRules::hasHordePlace(1, 1, 2));
+	EXPECT_TRUE(HordeEntryRules::hasHordePlace(3, 3, -1));
+}
+
+TEST(HordeEntryRulesTest, ARefusedClickOnAnOwnHordeBuildingBecomesAMove)
+{
+	EXPECT_TRUE(HordeEntryRules::refusedOrderMovesToBuilding(true, true, true));
+	EXPECT_FALSE(HordeEntryRules::refusedOrderMovesToBuilding(false, true, true));
+	EXPECT_FALSE(HordeEntryRules::refusedOrderMovesToBuilding(true, false, true));
+	EXPECT_FALSE(HordeEntryRules::refusedOrderMovesToBuilding(true, true, false));
+}

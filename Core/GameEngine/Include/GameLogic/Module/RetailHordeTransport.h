@@ -66,13 +66,24 @@ public:
 	Bool isPassengerAllowedToFire(ObjectID id = INVALID_ID) const override;
 	void onRemoving(Object* obj) override;
 	const Coord3D* getHordeEntryOffset() const override;
+	void takeArrivingHorde(Object* horde) override;
+	Bool isMemberWalkingIn(const Object* member) const override;
+	void takeWalkingMember(Object* member) override;
+	Bool isHordePlaceTaken(const Object* horde) const override;
+	void reserveHordePlace(const Object* horde) override;
+	UpdateSleepTime update() override;
 
 	void xferRetailBlocks(Xfer* xfer, Bool present);
 
 private:
 	void positionHordeAtContainer(Object* obj);
 	void releaseHordeMembers(Object* obj);
+	Bool holdsReservation(ObjectID id) const;
+	void finishWalkIn();
 	UnsignedInt m_frameExitNotBusy = 0;
+	std::vector<ObjectID> m_reservedHordes;
+	std::vector<ObjectID> m_walkingMembers;
+	ObjectID m_arrivingHorde = INVALID_ID;
 };
 
 class EvacuateDamageModuleData : public DamageModuleData

@@ -158,13 +158,23 @@ void SlaughterHordeContain::removeHordeIfAllTaken(Object* horde)
 
 void SlaughterHordeContain::onRemoving(Object* rider)
 {
+	OpenContain::onRemoving(rider);
 	if (const HordeContain* horde = HordeContain::get(rider))
 	{
-		for (Object* member : *horde->getContainedItemsList())
+		const std::vector<Object*> members(horde->getContainedItemsList()->begin(), horde->getContainedItemsList()->end());
+		for (Object* member : members)
 			if (std::erase(m_takenMembers, member->getID()))
-				member->clearDisabled(DISABLED_HELD);
+				TheGameLogic->destroyObject(member);
 	}
-	OpenContain::onRemoving(rider);
+}
+
+void SlaughterHordeContain::onSelling()
+{
+	const ContainedItemsList riders = getContainList();
+	for (Object* rider : riders)
+		if (HordeContain::get(rider))
+			removeFromContain(rider);
+	OpenContain::onSelling();
 }
 
 UpdateSleepTime SlaughterHordeContain::update()

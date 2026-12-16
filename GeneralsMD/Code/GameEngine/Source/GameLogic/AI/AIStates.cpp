@@ -7231,7 +7231,7 @@ StateReturnType AIEnterState::update()
 	if (hordeWalksToPoint && HordeEntryRules::hasArrived(*obj->getPosition(), walkGoal))
 	{
 		obj->setPosition(goal->getPosition());
-		goal->getContain()->addToContain(obj);
+		goal->getContain()->asOpenContain()->takeArrivingHorde(obj);
 		return STATE_SUCCESS;
 	}
 

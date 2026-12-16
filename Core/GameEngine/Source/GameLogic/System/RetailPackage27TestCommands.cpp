@@ -4,10 +4,16 @@
 #include <algorithm>
 #include <cstdio>
 
+#include "Common/BuildAssistant.h"
 #include "Common/SpecialPower.h"
 #include "Common/ThingTemplate.h"
 #include "Common/MessageStream.h"
+#include "GameClient/CommandXlat.h"
 #include "GameClient/ControlBar.h"
+#include "GameClient/Drawable.h"
+#include "GameClient/GameClient.h"
+#include "GameClient/InGameUI.h"
+#include "GameClient/Keyboard.h"
 #include "GameLogic/AIPathfind.h"
 #include "GameLogic/Module/AIUpdate.h"
 #include "GameLogic/Module/ContainModule.h"
@@ -85,6 +91,12 @@ void reportSiegeState(const RetailTestCommands::Context& ctx)
 		object->testStatus(OBJECT_STATUS_UNDER_CONSTRUCTION), object->getLayer() == LAYER_WALL);
 }
 
+class ClickKeyboard final : public Keyboard
+{
+	Bool getCapsState() override { return FALSE; }
+	void getKey(KeyboardIO* key) override { key->key = KEY_NONE; }
+};
+
 void issueOrder(const RetailTestCommands::Context& ctx)
 {
 	Object* object = ctx.requireObject();
@@ -99,6 +111,37 @@ void issueOrder(const RetailTestCommands::Context& ctx)
 		auto* message = TheMessageStream->appendMessage(GameMessage::MSG_ENTER);
 		message->appendObjectIDArgument(object->getID());
 		message->appendObjectIDArgument(ctx.target->getID());
+	}
+	else if (action == "pkg27-select")
+	{
+		if (!TheInGameUI || !object->getDrawable())
+			return;
+		RetailTestCommands::keepSelection();
+		TheInGameUI->deselectAllDrawables();
+		TheInGameUI->selectDrawable(object->getDrawable());
+		auto* selection = TheMessageStream->appendMessage(GameMessage::MSG_CREATE_SELECTED_GROUP);
+		selection->appendBooleanArgument(TRUE);
+		selection->appendObjectIDArgument(object->getID());
+	}
+	else if (action == "pkg27-click")
+	{
+		if (!TheInGameUI || !TheGameClient || !ctx.target->getDrawable())
+			return;
+		RetailTestCommands::keepSelection();
+		TheInGameUI->setGUICommand(nullptr);
+		ClickKeyboard clickKeyboard;
+		Keyboard* keyboard = std::exchange(TheKeyboard, TheKeyboard ? TheKeyboard : &clickKeyboard);
+		const auto order = TheGameClient->evaluateContextCommand(ctx.target->getDrawable(),
+			ctx.target->getPosition(), CommandTranslator::DO_COMMAND);
+		TheKeyboard = keyboard;
+		const std::string chosen = order == GameMessage::MSG_ENTER ? std::string("enter") :
+			order == GameMessage::MSG_DO_MOVETO ? std::string("move") : std::to_string(static_cast<int>(order));
+		std::fprintf(stderr, "TEST pkg27 click frame=%u object=%u order=%s\n", ctx.frame,
+			static_cast<unsigned>(object->getID()), chosen.c_str());
+	}
+	else if (action == "pkg27-sell")
+	{
+		TheBuildAssistant->sellObject(ctx.target);
 	}
 	else if (action == "pkg27-script-horde" || action == "pkg27-script-man")
 	{
@@ -122,6 +165,9 @@ void registerRetailPackage27TestCommands()
 	registerAction("pkg27-dock-settle", settleAtDock);
 	registerAction("pkg27-enter", issueOrder);
 	registerAction("pkg27-ai-dock", issueOrder);
+	registerAction("pkg27-select", issueOrder);
+	registerAction("pkg27-click", issueOrder);
+	registerAction("pkg27-sell", issueOrder);
 	registerAction("pkg27-script-dock", issueOrder);
 	registerAction("pkg27-script-horde", issueOrder);
 	registerAction("pkg27-script-man", issueOrder);

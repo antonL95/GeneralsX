@@ -45,6 +45,16 @@ bool circleOverlapsBox(const Point& centre, float radius, const Point& box, floa
 	return gapAlong * gapAlong + gapAcross * gapAcross <= radius * radius;
 }
 
+inline constexpr bool hasHordePlace(int inside, int reservedByOthers, int places)
+{
+	return places < 0 || inside + reservedByOthers < places;
+}
+
+inline constexpr bool refusedOrderMovesToBuilding(bool issuingOrder, bool ownBuilding, bool takesHordes)
+{
+	return issuingOrder && ownBuilding && takesHordes;
+}
+
 template <class Ceil>
 float memberPayment(float bounty, float cashBack, float costFactor, Ceil ceil)
 {

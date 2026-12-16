@@ -4448,10 +4448,19 @@ void AIUpdateInterface::privateEnter( Object *obj, CommandSourceType cmdSource )
 
 	if( TheActionManager->canEnterObject( me, obj, cmdSource, DONT_CHECK_CAPACITY ) )
 	{
+		ContainModuleInterface* contain = obj->getContain();
+		OpenContain* open = contain && HordeContain::get(me) ? contain->asOpenContain() : nullptr;
+		if (open && open->isHordePlaceTaken(me))
+		{
+			aiMoveToPosition(obj->getPosition(), cmdSource);
+			return;
+		}
 		getStateMachine()->clear();
 		getStateMachine()->setGoalObject( obj );
 		setLastCommandSource( cmdSource );
 		getStateMachine()->setState( AI_ENTER );
+		if (open)
+			open->reserveHordePlace(me);
 	}
 }
 

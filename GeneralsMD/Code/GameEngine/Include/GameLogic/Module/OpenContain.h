@@ -124,6 +124,9 @@ public:
 	virtual const Coord3D* getHordeEntryOffset() const { return nullptr; }
 	virtual Bool isMemberWalkingIn(const Object* member) const { return FALSE; }
 	virtual void takeWalkingMember(Object* member) {}
+	virtual void takeArrivingHorde(Object* horde) { addToContain(horde); }
+	virtual Bool isHordePlaceTaken(const Object* horde) const { return FALSE; }
+	virtual void reserveHordePlace(const Object* horde) {}
 	virtual Bool forcePassengerOrientation() const { return TRUE; }
 	virtual CollideModuleInterface* getCollide() override { return this; }
 	virtual DieModuleInterface* getDie() override { return this; }

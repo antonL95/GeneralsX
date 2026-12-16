@@ -5,6 +5,7 @@
 
 #include "Common/ThingTemplate.h"
 #include "Common/Xfer.h"
+#include "GameLogic/HordeEntryRules.h"
 #include "GameLogic/AI.h"
 #include "GameLogic/AIPathfind.h"
 #include "GameLogic/GameLogic.h"
@@ -298,19 +299,105 @@ Bool HordeGarrisonContain::isValidContainerFor(const Object* obj, Bool checkCapa
 {
 	if (!obj)
 		return FALSE;
-	const auto* data = getHordeGarrisonContainModuleData();
-	if (checkCapacity && data->m_maxHordeCapacity > 0 && HordeContain::get(obj))
-	{
-		Int hordeCount = 0;
-		for (const Object* existing : getContainList())
-		{
-			if (HordeContain::get(existing))
-				++hordeCount;
-		}
-		if (hordeCount >= data->m_maxHordeCapacity)
-			return FALSE;
-	}
+	if (isMemberWalkingIn(obj))
+		return TRUE;
+	if (checkCapacity && HordeContain::get(obj) && isHordePlaceTaken(obj))
+		return FALSE;
 	return GarrisonContain::isValidContainerFor(obj, checkCapacity);
+}
+
+Bool HordeGarrisonContain::holdsReservation(ObjectID id) const
+{
+	const Object* horde = TheGameLogic->findObjectByID(id);
+	if (!horde || horde->isEffectivelyDead() || horde->isDestroyed() || horde->getContainedBy() == getObject())
+		return FALSE;
+	AIUpdateInterface* ai = const_cast<Object*>(horde)->getAI();
+	return ai && ai->getEnterTarget() == getObject();
+}
+
+Bool HordeGarrisonContain::isHordePlaceTaken(const Object* horde) const
+{
+	const auto* data = getHordeGarrisonContainModuleData();
+	const Int places = data->m_maxHordeCapacity > 0 ? data->m_maxHordeCapacity : data->m_containMax;
+	Int inside = 0;
+	for (const Object* existing : getContainList())
+	{
+		if (existing != horde && HordeContain::get(existing))
+			++inside;
+	}
+	const auto reserved = std::count_if(m_reservedHordes.begin(), m_reservedHordes.end(),
+		[this, horde](ObjectID id) { return id != horde->getID() && holdsReservation(id); });
+	return !HordeEntryRules::hasHordePlace(inside, static_cast<Int>(reserved), places);
+}
+
+void HordeGarrisonContain::reserveHordePlace(const Object* horde)
+{
+	std::erase_if(m_reservedHordes, [this, horde](ObjectID id) { return id == horde->getID() || !holdsReservation(id); });
+	m_reservedHordes.push_back(horde->getID());
+}
+
+void HordeGarrisonContain::takeArrivingHorde(Object* horde)
+{
+	const HordeContain* contents = HordeContain::get(horde);
+	const CommandSourceType source = horde->getAI()->getLastCommandSource();
+	m_arrivingHorde = horde->getID();
+	addToContain(horde);
+	m_arrivingHorde = INVALID_ID;
+	if (horde->getContainedBy() != getObject())
+		return;
+	std::erase(m_reservedHordes, horde->getID());
+	const Bool enclosing = isEnclosingContainerFor(horde);
+	for (Object* member : *contents->getContainedItemsList())
+	{
+		if (!member->getAI())
+			continue;
+		if (enclosing)
+			addOrRemoveObjFromWorld(member, TRUE);
+		member->clearDisabled(DISABLED_HELD);
+		m_walkingMembers.push_back(member->getID());
+		member->getAI()->aiEnter(getObject(), source);
+	}
+}
+
+Bool HordeGarrisonContain::isMemberWalkingIn(const Object* member) const
+{
+	return std::find(m_walkingMembers.begin(), m_walkingMembers.end(), member->getID()) != m_walkingMembers.end();
+}
+
+void HordeGarrisonContain::takeWalkingMember(Object* member)
+{
+	std::erase(m_walkingMembers, member->getID());
+	member->setPosition(getObject()->getPosition());
+	if (PhysicsBehavior* physics = member->getPhysics())
+		physics->resetDynamicPhysics();
+	member->clearModelConditionState(MODELCONDITION_MOVING);
+	if (isEnclosingContainerFor(member->getContainedBy()))
+		addOrRemoveObjFromWorld(member, FALSE);
+	member->setDisabled(DISABLED_HELD);
+	if (m_walkingMembers.empty())
+		finishWalkIn();
+}
+
+void HordeGarrisonContain::finishWalkIn()
+{
+	for (Object* rider : getContainList())
+		if (HordeContain::get(rider))
+			rider->setPosition(getObject()->getPosition());
+}
+
+UpdateSleepTime HordeGarrisonContain::update()
+{
+	const UpdateSleepTime sleep = GarrisonContain::update();
+	if (!m_walkingMembers.empty())
+	{
+		std::erase_if(m_walkingMembers, [](ObjectID id) {
+			const Object* member = TheGameLogic->findObjectByID(id);
+			return !member || member->isEffectivelyDead() || member->isDestroyed();
+		});
+		if (m_walkingMembers.empty())
+			finishWalkIn();
+	}
+	return sleep;
 }
 
 Bool HordeGarrisonContain::isEnclosingContainerFor(const Object* obj) const
@@ -354,13 +441,14 @@ void HordeGarrisonContain::releaseHordeMembers(Object* obj)
 		if (PhysicsBehavior* physics = member->getPhysics())
 			physics->resetDynamicPhysics();
 		member->clearModelConditionState(MODELCONDITION_MOVING);
+		member->clearDisabled(DISABLED_HELD);
 	}
 }
 
 void HordeGarrisonContain::onContaining(Object* obj, Bool wasSelected)
 {
 	GarrisonContain::onContaining(obj, wasSelected);
-	if (!obj)
+	if (!obj || obj->getID() == m_arrivingHorde)
 		return;
 	positionHordeAtContainer(obj);
 }
@@ -372,6 +460,9 @@ void HordeGarrisonContain::onRemoving(Object* obj)
 		return;
 	const auto* data = getHordeGarrisonContainModuleData();
 	m_frameExitNotBusy = TheGameLogic->getFrame() + data->m_exitDelay;
+	if (const HordeContain* horde = HordeContain::get(obj))
+		for (const Object* member : *horde->getContainedItemsList())
+			std::erase(m_walkingMembers, member->getID());
 	releaseHordeMembers(obj);
 	if (getObject()->isEffectivelyDead() && !obj->isEffectivelyDead())
 		placeHordeAtPosition(obj, transformOffsetToWorld(getObject(), data->m_exitOffset), getObject()->getOrientation());
@@ -410,6 +501,8 @@ void HordeGarrisonContain::crc(Xfer* xfer)
 {
 	GarrisonContain::crc(xfer);
 	xferRetailBlocks(xfer, TRUE);
+	xfer->xferSTLObjectIDVector(&m_reservedHordes);
+	xfer->xferSTLObjectIDVector(&m_walkingMembers);
 }
 
 void HordeGarrisonContain::xfer(Xfer* xfer)
@@ -418,6 +511,8 @@ void HordeGarrisonContain::xfer(Xfer* xfer)
 	xfer->xferVersion(&version, 1);
 	GarrisonContain::xfer(xfer);
 	xferRetailBlocks(xfer, version >= 1);
+	xfer->xferSTLObjectIDVector(&m_reservedHordes);
+	xfer->xferSTLObjectIDVector(&m_walkingMembers);
 }
 
 void HordeGarrisonContain::loadPostProcess()

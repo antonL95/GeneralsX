@@ -29,6 +29,8 @@
 #include "PreRTS.h"	// This must go first in EVERY cpp file in the GameEngine
 #include "GameClient/Mouse.h"
 #include "GameClient/RetailClientAudio.h"
+#include "GameLogic/HordeEntryRules.h"
+#include "GameLogic/Module/OpenContain.h"
 #include "GameLogic/Module/RotwkModifierModules.h"
 #include "GameLogic/Module/CollideModule.h"
 
@@ -2257,8 +2259,14 @@ GameMessage::Type CommandTranslator::handleDefaultMoveCommand( Drawable *draw, D
 		// to do. Therefore, lets not issue a move command, and instead we'll return that there
 		// wasn't a command for us to perform.
 
+		const Object* building = draw ? draw->getObject() : nullptr;
+		ContainModuleInterface* contain = building ? building->getContain() : nullptr;
+		const OpenContain* open = contain ? contain->asOpenContain() : nullptr;
 		if ( draw == nullptr )
 			msgType = issueMoveToLocationCommand( pos, drawableInWay, type );
+		else if (HordeEntryRules::refusedOrderMovesToBuilding(type == DO_COMMAND,
+				building && building->isLocallyControlled(), open && open->getHordeEntryOffset()))
+			msgType = issueMoveToLocationCommand( building->getPosition(), drawableInWay, type );
 	}
 	else
 	{
