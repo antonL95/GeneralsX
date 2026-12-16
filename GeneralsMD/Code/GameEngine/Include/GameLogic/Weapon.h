@@ -442,7 +442,7 @@ public:
 	Int getMinDelayBetweenShots() const { return m_minDelayBetweenShots; }
 	Int getMaxDelayBetweenShots() const { return m_maxDelayBetweenShots; }
 	Int getRawPreAttackDelay() const { return m_preAttackDelay; }
-	Int getClipReloadTime(const WeaponBonus& bonus, Bool rollRange, Bool hordeMember = FALSE) const;
+	Int getClipReloadTime(const WeaponBonus& bonus, Bool rollRange, Bool applyFixedPerPositionCadence = FALSE) const;
 	Real getPrimaryDamage(const WeaponBonus& bonus) const;
 	Real getPrimaryDamageRadius(const WeaponBonus& bonus) const;
 	Real getSecondaryDamage(const WeaponBonus& bonus) const;

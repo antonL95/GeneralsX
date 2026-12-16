@@ -725,7 +725,7 @@ static Bool isHordeMemberObject(const Object* source)
 {
 	if (!source)
 		return FALSE;
-	if (source->testStatus(OBJECT_STATUS_HORDE_MEMBER))
+	if (HordeContain::isHordeMember(source))
 		return TRUE;
 	const Object* container = source->getContainedBy();
 	return container && container->isKindOf(KINDOF_HORDE);
@@ -742,20 +742,14 @@ Bool WeaponTemplate::usesFixedPerPositionReloadCadence(const Object* source) con
 		isHordeMemberObject(source));
 }
 
-Int WeaponTemplate::getClipReloadTime(const WeaponBonus& bonus, Bool rollRange, Bool hordeMember) const
+Int WeaponTemplate::getClipReloadTime(const WeaponBonus& bonus, Bool rollRange, Bool applyFixedPerPositionCadence) const
 {
 	Int delay = m_clipReloadTime;
 	if (rollRange && m_clipReloadTime < m_maxClipReloadTime)
 		delay = GameLogicRandomValue(m_clipReloadTime, m_maxClipReloadTime);
 	const Real bonusROF = bonus.getField(WeaponBonus::RATE_OF_FIRE);
 	UnsignedInt frames = RotwkDuration::clipReloadFrames(delay);
-	if (WeaponCadenceRules::usesFixedPerPositionReloadCadence(
-			m_prefireType == PREFIRE_PER_POSITION,
-			m_clipSize,
-			m_maxDelayBetweenShots > 0 ? static_cast<unsigned>(m_maxDelayBetweenShots) : 0u,
-			m_firingDuration,
-			m_preAttackRandomAmount,
-			hordeMember))
+	if (applyFixedPerPositionCadence)
 		frames = WeaponCadenceRules::reloadReadyFrames(frames);
 	return retailWeaponDelayInEngineFrames(frames, bonusROF);
 }
@@ -2371,7 +2365,8 @@ Int Weapon::getClipReloadTime(const Object *source) const
 {
 	WeaponBonus bonus;
 	computeBonus(source, 0, bonus);
-	return m_template->getClipReloadTime(bonus, FALSE, isHordeMemberObject(source));
+	const Bool applyCadence = m_lastFireFrame != 0 && m_template->usesFixedPerPositionReloadCadence(source);
+	return m_template->getClipReloadTime(bonus, FALSE, applyCadence);
 }
 
 //-------------------------------------------------------------------------------------------------
@@ -2419,7 +2414,8 @@ void Weapon::reloadWithBonus(const Object *sourceObj, const WeaponBonus& bonus, 
 		m_ammoInClip = 0x7fffffff;	// 0 == unlimited (or effectively so)
 
 	m_status = RELOADING_CLIP;
-	Real reloadTime = loadInstantly ? 0 : m_template->getClipReloadTime(bonus, TRUE, isHordeMemberObject(sourceObj));
+	const Bool applyCadence = m_lastFireFrame != 0 && m_template->usesFixedPerPositionReloadCadence(sourceObj);
+	Real reloadTime = loadInstantly ? 0 : m_template->getClipReloadTime(bonus, TRUE, applyCadence);
 	m_whenLastReloadStarted = TheGameLogic->getFrame();
 	m_whenWeCanFireAgain = m_whenLastReloadStarted + reloadTime;
 	if (!loadInstantly && RetailTestCommands::tracesCombat())
@@ -2481,7 +2477,8 @@ void Weapon::onWeaponBonusChange(const Object *source)
 
 	if( getStatus() == RELOADING_CLIP )
 	{
-		newDelay = m_template->getClipReloadTime(bonus, TRUE, isHordeMemberObject(source));
+		const Bool applyCadence = m_lastFireFrame != 0 && m_template->usesFixedPerPositionReloadCadence(source);
+		newDelay = m_template->getClipReloadTime(bonus, TRUE, applyCadence);
 		needUpdate = TRUE;
 	}
 	else if( getStatus() == BETWEEN_FIRING_SHOTS )
