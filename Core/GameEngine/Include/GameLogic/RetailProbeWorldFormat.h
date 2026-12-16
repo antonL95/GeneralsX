@@ -35,6 +35,14 @@ struct ObjectRow
 	unsigned int containedBy = 0;
 	bool hasHorde = false;
 	unsigned int horde = 0;
+	bool hasStealth = false;
+	bool stealthed = false;
+	bool detected = false;
+	bool canStealth = false;
+	bool camouflaged = false;
+	bool hasMemberState = false;
+	int memberAiState = -1;
+	const char* memberSubState = nullptr;
 };
 
 inline std::string formatObjectRow(const ObjectRow& row)
@@ -81,12 +89,27 @@ inline std::string formatObjectRow(const ObjectRow& row)
 	else
 		std::snprintf(hordeBuf, sizeof(hordeBuf), "-");
 
+	char stealthBuf[32];
+	if (row.hasStealth)
+		std::snprintf(stealthBuf, sizeof(stealthBuf), "%d,%d,%d,%d",
+			row.stealthed ? 1 : 0, row.detected ? 1 : 0, row.canStealth ? 1 : 0, row.camouflaged ? 1 : 0);
+	else
+		std::snprintf(stealthBuf, sizeof(stealthBuf), "-");
+
+	char memberStateBuf[64];
+	if (row.hasMemberState)
+		std::snprintf(memberStateBuf, sizeof(memberStateBuf), "%d,%s",
+			row.memberAiState, (row.memberSubState && *row.memberSubState) ? row.memberSubState : "-");
+	else
+		std::snprintf(memberStateBuf, sizeof(memberStateBuf), "-");
+
 	char line[1024];
 	const int n = std::snprintf(
 		line,
 		sizeof(line),
 		"%s%u\t%u\t%s\towner=%d\tpos=%.4f,%.4f,%.4f\theading=%.4f\thealth=%.4f\tmaxhealth=%.4f\taistate=%d"
-		"\tgoalobj=%u\tloctype=%s\tlocgoal=%s\tmove_speed=%s\tweapon_slot=%s\tweapon=%s\tcontained_by=%s\thorde=%s\n",
+		"\tgoalobj=%u\tloctype=%s\tlocgoal=%s\tmove_speed=%s\tweapon_slot=%s\tweapon=%s\tcontained_by=%s\thorde=%s"
+		"\tstealth=%s\tmember_state=%s\n",
 		row.prefix ? row.prefix : "",
 		row.frame,
 		row.id,
@@ -106,7 +129,26 @@ inline std::string formatObjectRow(const ObjectRow& row)
 		weaponSlotBuf,
 		weaponText,
 		containedByBuf,
-		hordeBuf);
+		hordeBuf,
+		stealthBuf,
+		memberStateBuf);
+	if (n <= 0)
+		return {};
+	const std::size_t len = static_cast<std::size_t>(n) < sizeof(line) ? static_cast<std::size_t>(n) : sizeof(line) - 1;
+	return std::string(line, len);
+}
+
+inline std::string formatGlobalResourcesRow(const char* prefix, unsigned int frame, int owner, unsigned int resources)
+{
+	char line[256];
+	const int n = std::snprintf(
+		line,
+		sizeof(line),
+		"%s%u\t0\tglobal\towner=%d\tresources=%u\n",
+		prefix ? prefix : "",
+		frame,
+		owner,
+		resources);
 	if (n <= 0)
 		return {};
 	const std::size_t len = static_cast<std::size_t>(n) < sizeof(line) ? static_cast<std::size_t>(n) : sizeof(line) - 1;

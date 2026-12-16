@@ -32,11 +32,20 @@ TEST(RetailProbeWorldFormat, WritesAllFieldsInOriginalOrder)
 	row.containedBy = 15;
 	row.hasHorde = true;
 	row.horde = 15;
+	row.hasStealth = true;
+	row.stealthed = true;
+	row.detected = false;
+	row.canStealth = true;
+	row.camouflaged = true;
+	row.hasMemberState = true;
+	row.memberAiState = 16;
+	row.memberSubState = "engaged";
 
 	EXPECT_EQ(
 		RetailProbeWorld::formatObjectRow(row),
 		"42\t17\tGondorFighter\towner=3\tpos=100.5000,200.2500,10.0000\theading=1.5000\thealth=350.0000\tmaxhealth=350.0000\taistate=16"
-		"\tgoalobj=29\tloctype=1\tlocgoal=300.0000,400.0000,10.0000\tmove_speed=6.2500\tweapon_slot=0\tweapon=GondorSword\tcontained_by=15\thorde=15\n");
+		"\tgoalobj=29\tloctype=1\tlocgoal=300.0000,400.0000,10.0000\tmove_speed=6.2500\tweapon_slot=0\tweapon=GondorSword\tcontained_by=15\thorde=15"
+		"\tstealth=1,0,1,1\tmember_state=16,engaged\n");
 }
 
 TEST(RetailProbeWorldFormat, WritesDashForAbsentOptionalFields)
@@ -55,5 +64,15 @@ TEST(RetailProbeWorldFormat, WritesDashForAbsentOptionalFields)
 	EXPECT_EQ(
 		RetailProbeWorld::formatObjectRow(row),
 		"PROBE\t5\t9\tGondorFarm\towner=1\tpos=0.0000,0.0000,0.0000\theading=0.0000\thealth=1500.0000\tmaxhealth=1500.0000\taistate=-1"
-		"\tgoalobj=0\tloctype=-\tlocgoal=-\tmove_speed=-\tweapon_slot=-\tweapon=-\tcontained_by=-\thorde=-\n");
+		"\tgoalobj=0\tloctype=-\tlocgoal=-\tmove_speed=-\tweapon_slot=-\tweapon=-\tcontained_by=-\thorde=-\tstealth=-\tmember_state=-\n");
+}
+
+TEST(RetailProbeWorldFormat, WritesGlobalResourcesRow)
+{
+	EXPECT_EQ(
+		RetailProbeWorld::formatGlobalResourcesRow("", 43, 3, 99500),
+		"43\t0\tglobal\towner=3\tresources=99500\n");
+	EXPECT_EQ(
+		RetailProbeWorld::formatGlobalResourcesRow("PROBE\t", 7, 4, 1000),
+		"PROBE\t7\t0\tglobal\towner=4\tresources=1000\n");
 }

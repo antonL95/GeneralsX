@@ -1,12 +1,15 @@
 #include "PreRTS.h"
+#include "Common/Money.h"
 #include "Common/NameKeyGenerator.h"
 #include "Common/Player.h"
+#include "Common/PlayerList.h"
 #include "Common/ThingTemplate.h"
 #include "GameLogic/GameLogic.h"
 #include "GameLogic/Object.h"
 #include "GameLogic/Weapon.h"
 #include "GameLogic/Module/AIUpdate.h"
 #include "GameLogic/Module/BodyModule.h"
+#include "GameLogic/Module/HordeAIUpdate.h"
 #include "GameLogic/Module/HordeContain.h"
 #include "GameLogic/Module/PhysicsUpdate.h"
 #include "GameLogic/RetailProbeWorldFormat.h"
@@ -66,6 +69,20 @@ bool parseUnsigned(std::string_view text, unsigned int& out)
 		return false;
 	out = static_cast<unsigned int>(val);
 	return true;
+}
+
+const char* hordeAttackStateName(const Object* anchor)
+{
+	const auto* hordeAI = anchor ? dynamic_cast<const HordeAIUpdate*>(anchor->getAI()) : nullptr;
+	if (!hordeAI)
+		return "-";
+	if (hordeAI->isEngaging())
+		return "engaged";
+	if (hordeAI->isCharging())
+		return "charge";
+	if (hordeAI->isApproachingAttackTarget())
+		return "approach";
+	return "none";
 }
 
 RetailProbeWorld::ObjectRow buildRow(Object* obj, UnsignedInt frame, const char* prefix)
@@ -136,6 +153,28 @@ RetailProbeWorld::ObjectRow buildRow(Object* obj, UnsignedInt frame, const char*
 			row.hasHorde = true;
 			row.horde = static_cast<unsigned int>(anchor->getID());
 		}
+		row.hasMemberState = true;
+		row.memberAiState = row.aiState;
+		row.memberSubState = hordeAttackStateName(anchor);
+	}
+	else if (HordeContain::get(obj) != nullptr)
+	{
+		row.hasMemberState = true;
+		row.memberAiState = row.aiState;
+		row.memberSubState = hordeAttackStateName(obj);
+	}
+
+	const Bool stealthed = obj->testStatus(OBJECT_STATUS_STEALTHED);
+	const Bool detected = obj->testStatus(OBJECT_STATUS_DETECTED);
+	const Bool canStealth = obj->testStatus(OBJECT_STATUS_CAN_STEALTH);
+	const Bool camouflaged = obj->getLogicModelConditions().test(MODELCONDITION_INVISIBLE_CAMOUFLAGE);
+	if (stealthed || detected || canStealth || camouflaged || obj->getStealth())
+	{
+		row.hasStealth = true;
+		row.stealthed = stealthed != FALSE;
+		row.detected = detected != FALSE;
+		row.canStealth = canStealth != FALSE;
+		row.camouflaged = camouflaged != FALSE;
 	}
 
 	return row;
@@ -143,6 +182,22 @@ RetailProbeWorld::ObjectRow buildRow(Object* obj, UnsignedInt frame, const char*
 
 void writeWorldObjects(FILE* out, const char* prefix, UnsignedInt frame, std::string_view playerFilter, std::string_view targetFilter)
 {
+	if (ThePlayerList && matches(targetFilter, "global"))
+	{
+		for (Int index = 0; index < ThePlayerList->getPlayerCount(); ++index)
+		{
+			const Player* player = ThePlayerList->getNthPlayer(index);
+			if (!player)
+				continue;
+			const char* ownerName = TheNameKeyGenerator->keyToName(player->getPlayerNameKey()).str();
+			if (!matches(playerFilter, ownerName))
+				continue;
+			const Money* money = player->getMoney();
+			const std::string line = RetailProbeWorld::formatGlobalResourcesRow(
+				prefix, frame, player->getPlayerIndex(), money ? money->countMoney() : 0u);
+			std::fwrite(line.data(), 1, line.size(), out);
+		}
+	}
 	for (Object* obj = TheGameLogic->getFirstObject(); obj; obj = obj->getNextObject())
 	{
 		const Player* owner = obj->getControllingPlayer();

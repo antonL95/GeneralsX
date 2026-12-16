@@ -135,7 +135,9 @@ void issueOrder(const RetailTestCommands::Context& ctx)
 			ctx.target->getPosition(), CommandTranslator::DO_COMMAND);
 		TheKeyboard = keyboard;
 		const std::string chosen = order == GameMessage::MSG_ENTER ? std::string("enter") :
-			order == GameMessage::MSG_DO_MOVETO ? std::string("move") : std::to_string(static_cast<int>(order));
+			order == GameMessage::MSG_DO_MOVETO ? std::string("move") :
+			order == GameMessage::MSG_DO_REPAIR ? std::string("repair") :
+			std::to_string(static_cast<int>(order));
 		std::fprintf(stderr, "TEST pkg27 click frame=%u object=%u order=%s\n", ctx.frame,
 			static_cast<unsigned>(object->getID()), chosen.c_str());
 	}
