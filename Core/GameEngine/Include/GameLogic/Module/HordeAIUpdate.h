@@ -72,6 +72,9 @@ private:
 	enum class AttackState : UnsignedByte { None, Approach, Charge, Engaged };
 	void approach(const Coord3D& position, Bool inRange, AttackState moving);
 	void advance(const Coord3D& position);
+	Bool isFootAttack() const;
+	Bool isMemberInReach() const;
+	Bool isHeldInRank(const Object* member, Real margin) const;
 	void xferOrder(Xfer* xfer);
 
 	ObjectID m_attackTarget = INVALID_ID;

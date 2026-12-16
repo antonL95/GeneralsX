@@ -529,14 +529,52 @@ void HordeAIUpdate::approach(const Coord3D& position, Bool inRange, AttackState 
 		advance(position);
 }
 
+Bool HordeAIUpdate::isFootAttack() const
+{
+	const Object* horde = getObject();
+	const HordeContain* contain = HordeContain::get(horde);
+	if ((m_order != AICMD_ATTACK_OBJECT && m_order != AICMD_FORCE_ATTACK_OBJECT) || horde->isKindOf(KINDOF_CAVALRY) ||
+		!contain || contain->isAodFormation() || !HordeContain::get(liveTarget(m_attackTarget)))
+		return FALSE;
+	const auto& members = *contain->getContainedItemsList();
+	return std::any_of(members.begin(), members.end(), [contain](const Object* member) {
+		const Weapon* weapon = member->getCurrentWeapon();
+		return weapon && !member->isEffectivelyDead() && contain->rankCanAttack(member) &&
+			weapon->getTemplate()->isMeleeWeapon();
+	});
+}
+
+Bool HordeAIUpdate::isMemberInReach() const
+{
+	const HordeContain* contain = HordeContain::get(getObject());
+	const auto& members = *contain->getContainedItemsList();
+	return std::any_of(members.begin(), members.end(), [this, contain](const Object* member) {
+		return member->getCurrentWeapon() && !member->isEffectivelyDead() && contain->rankCanAttack(member) &&
+			!isHeldInRank(member, 2.0f * PATHFIND_CELL_SIZE_F);
+	});
+}
+
+Bool HordeAIUpdate::isHeldInRank(const Object* member, Real margin) const
+{
+	const Weapon* weapon = member->getCurrentWeapon();
+	const Object* prey = HordeContain::get(liveTarget(m_attackTarget))->findNearestLivingMember(*member->getPosition());
+	if (!weapon || !prey)
+		return TRUE;
+	const Real reach = weapon->getAttackRange(member) + member->getGeometryInfo().getBoundingCircleRadius() +
+		prey->getGeometryInfo().getBoundingCircleRadius() + margin;
+	return distanceSquared(*member->getPosition(), *prey->getPosition()) > reach * reach;
+}
+
 Bool HordeAIUpdate::processCollision(PhysicsBehavior* physics, Object* other)
 {
-	return m_attackState != AttackState::Charge && AIUpdateInterface::processCollision(physics, other);
+	if (m_attackState == AttackState::Charge || (m_attackState != AttackState::None && isFootAttack()))
+		return FALSE;
+	return AIUpdateInterface::processCollision(physics, other);
 }
 
 Bool HordeAIUpdate::canComputeQuickPath()
 {
-	if (m_attackState == AttackState::Charge)
+	if (m_attackState == AttackState::Charge || (m_attackState != AttackState::None && isFootAttack()))
 	{
 		const Object* horde = getObject();
 		const Object* target = liveTarget(m_attackTarget);
@@ -813,10 +851,31 @@ UpdateSleepTime HordeAIUpdate::update()
 			const Coord3D through{beyond.x, beyond.y, destination.z};
 			approach(through, isCharging() ? passed || (!isMoving() && close) : close, AttackState::Charge);
 		}
+		else if (hordeWeapon && isFootAttack())
+		{
+			const Real engageRange = hordeWeapon->getAttackRange(horde) + targetRadius +
+				horde->getGeometryInfo().getBoundingCircleRadius();
+			if (distanceSquared(*horde->getPosition(), destination) <= engageRange * engageRange)
+				m_attackState = AttackState::Engaged;
+			else
+				approach(destination, FALSE, AttackState::Approach);
+		}
 		else
 			approach(destination, rankedAdvance ? rankReached : inRange, AttackState::Approach);
 		if (target && m_attackTarget == INVALID_ID)
 			target = nullptr;
+	}
+
+	const Bool footAttack = target && isEngaging() && isFootAttack();
+	if (footAttack)
+	{
+		if (isMemberInReach())
+		{
+			if (isMoving())
+				privateIdle(m_attackSource);
+		}
+		else if (isIdle() || distanceSquared(*getGoalPosition(), *target->getPosition()) > 100.0f)
+			advance(*target->getPosition());
 	}
 
 	const HordeContain* enemy = HordeContain::get(target);
@@ -864,7 +923,8 @@ UpdateSleepTime HordeAIUpdate::update()
 			continue;
 		}
 		const Bool recovered = backing == HordeContain::BackingPhase::Recovered;
-		if (isEngaging() && contain->rankCanAttack(member))
+		if (isEngaging() && contain->rankCanAttack(member) &&
+			(!footAttack || ai->isAttacking() || !isHeldInRank(member, PATHFIND_CELL_SIZE_F)))
 		{
 			if (target)
 			{
