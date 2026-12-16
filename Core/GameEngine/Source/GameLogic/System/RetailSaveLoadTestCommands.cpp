@@ -401,14 +401,22 @@ void registerRetailSaveLoadTestCommands()
 				REAL_TO_INT_FLOOR(pos->x / PATHFIND_CELL_SIZE_F), REAL_TO_INT_FLOOR(pos->y / PATHFIND_CELL_SIZE_F));
 			if (!cell || cell->getType() != PathfindCell::CELL_OBSTACLE)
 				continue;
-			const Object* owner = TheGameLogic->findObjectByID(cell->getObstacleID());
+			Object* owner = TheGameLogic->findObjectByID(cell->getObstacleID());
 			if (!owner || owner->isEffectivelyDead() || !owner->isKindOf(KINDOF_STRUCTURE) ||
 				owner->isKindOf(KINDOF_WALL_GATE) || owner->isKindOf(KINDOF_WALK_ON_TOP_OF_WALL) ||
 				owner->isKindOf(KINDOF_BRIDGE) || owner->isKindOf(KINDOF_BASE_FOUNDATION) ||
 				owner->isKindOf(KINDOF_BASE_SITE) || obj->getProducerID() == owner->getID() ||
 				(owner->testStatus(OBJECT_STATUS_UNDER_CONSTRUCTION) && obj->isKindOf(KINDOF_DOZER)))
 				continue;
+			const GeometryInfo probe(GEOMETRY_SPHERE, TRUE, 1.0f, 1.0f, 1.0f);
+			PartitionFilterWouldCollide query(*pos, probe, 0.0f, TRUE);
+			if (!query.allow(owner))
+				continue;
 			++unitInFootprint;
+			std::fprintf(stderr, "TEST match-footprint-hit frame=%u unit=%u(%s) pos=%.2f,%.2f owner=%u(%s) owner_pos=%.2f,%.2f producer=%u\n",
+				ctx.frame, static_cast<unsigned>(obj->getID()), obj->getTemplate()->getName().str(), pos->x, pos->y,
+				static_cast<unsigned>(owner->getID()), owner->getTemplate()->getName().str(),
+				owner->getPosition()->x, owner->getPosition()->y, static_cast<unsigned>(obj->getProducerID()));
 		}
 		std::fprintf(stderr, "TEST match-footprints frame=%u structure_overlaps=%d unit_in_footprint=%d\n",
 			ctx.frame, structureOverlaps, unitInFootprint);
