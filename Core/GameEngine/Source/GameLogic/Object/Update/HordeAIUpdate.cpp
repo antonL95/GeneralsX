@@ -43,6 +43,18 @@ constexpr UnsignedInt CONTACT_CHASE_EXTEND_SECONDS = 4;
 constexpr Real CONTACT_RELAY_REACH = 100.0f;
 
 constexpr Real RANGED_STAND_OFF_SLACK = 1.0f;
+constexpr Real CHARGE_PASS = 2.0f * PATHFIND_CELL_SIZE_F;
+
+Bool canTrample(const ContainedItemsList& members, const Object& horde, const Object* target)
+{
+	const HordeContain* foes = HordeContain::get(target);
+	const Object* prey = foes ? foes->findNearestLivingMember(*horde.getPosition()) : nullptr;
+	if (!prey)
+		return FALSE;
+	return std::any_of(members.begin(), members.end(), [prey](const Object* member) {
+		return member->canCrushOrSquish(const_cast<Object*>(prey));
+	});
+}
 
 Bool hasMeleeWeapon(const Object* horde)
 {
@@ -261,7 +273,7 @@ void HordeAIUpdate::respondToAttack(Object* attacker, Int maxShots, CommandSourc
 		m_maxShots = maxShots;
 		m_forceAttack = FALSE;
 	}
-	m_engaging = FALSE;
+	m_attackState = AttackState::None;
 	privateIdle(m_attackSource);
 	if (RetailTestCommands::tracesCombat())
 	{
@@ -323,7 +335,7 @@ void HordeAIUpdate::aiDoCommand(const AICommandParms* parms)
 			m_forceAttack = command == AICMD_FORCE_ATTACK_OBJECT;
 		}
 		m_attackTarget = target->getID();
-		m_engaging = FALSE;
+		m_attackState = AttackState::None;
 		privateIdle(m_attackSource);
 		return;
 	}
@@ -340,7 +352,7 @@ void HordeAIUpdate::aiDoCommand(const AICommandParms* parms)
 	m_order = NO_ORDER;
 	m_attackTarget = INVALID_ID;
 	m_chaseGiveUpFrame = 0;
-	m_engaging = FALSE;
+	m_attackState = AttackState::None;
 	if (isGuardOrder(command) || command == AICMD_ATTACKMOVE_TO_POSITION ||
 		command == AICMD_ATTACK_POSITION || command == AICMD_HUNT)
 	{
@@ -409,7 +421,7 @@ Object* HordeAIUpdate::updateOrder(Object* anchor, Object* target, Bool refresh)
 	{
 		m_order = NO_ORDER;
 		m_attackTarget = INVALID_ID;
-		m_engaging = FALSE;
+		m_attackState = AttackState::None;
 		privateIdle(m_attackSource);
 		return nullptr;
 	}
@@ -423,7 +435,7 @@ Object* HordeAIUpdate::updateOrder(Object* anchor, Object* target, Bool refresh)
 	if (target && guard && m_guardMode == GUARDMODE_GUARD_WITHOUT_PURSUIT && !filter.allow(target))
 	{
 		m_attackTarget = INVALID_ID;
-		m_engaging = FALSE;
+		m_attackState = AttackState::None;
 		privateIdle(m_attackSource);
 		target = nullptr;
 	}
@@ -495,7 +507,7 @@ void HordeAIUpdate::advance(const Coord3D& position)
 				m_blockedPlannerRevision = m_advanceRouteRevision;
 			m_order = NO_ORDER;
 			m_attackTarget = INVALID_ID;
-			m_engaging = FALSE;
+			m_attackState = AttackState::None;
 			m_plannerOrder = FALSE;
 			privateIdle(m_attackSource);
 			return;
@@ -508,13 +520,31 @@ void HordeAIUpdate::advance(const Coord3D& position)
 	privateMoveToPosition(&position, m_attackSource);
 }
 
-void HordeAIUpdate::approach(const Coord3D& position, Bool inRange)
+void HordeAIUpdate::approach(const Coord3D& position, Bool inRange, AttackState moving)
 {
-	m_engaging = inRange;
-	if (m_engaging && isMoving())
+	m_attackState = inRange ? AttackState::Engaged : moving;
+	if (inRange && isMoving())
 		privateIdle(m_attackSource);
-	else if (!m_engaging && (isIdle() || distanceSquared(*getGoalPosition(), position) > 100.0f))
+	else if (!inRange && (isIdle() || distanceSquared(*getGoalPosition(), position) > 100.0f))
 		advance(position);
+}
+
+Bool HordeAIUpdate::processCollision(PhysicsBehavior* physics, Object* other)
+{
+	return m_attackState != AttackState::Charge && AIUpdateInterface::processCollision(physics, other);
+}
+
+Bool HordeAIUpdate::canComputeQuickPath()
+{
+	if (m_attackState == AttackState::Charge)
+	{
+		const Object* horde = getObject();
+		const Object* target = liveTarget(m_attackTarget);
+		if (target && TheAI->pathfinder()->isGroundPathPassable(horde->getCrusherLevel() > 0, *horde->getPosition(),
+			horde->getLayer(), *target->getPosition(), 1))
+			return TRUE;
+	}
+	return AIUpdateInterface::canComputeQuickPath();
 }
 
 void HordeAIUpdate::startSiegeDeployment(ObjectID carrier, ObjectID wall)
@@ -591,7 +621,7 @@ UpdateSleepTime HordeAIUpdate::update()
 			m_plannerOrder = FALSE;
 		}
 		m_attackTarget = INVALID_ID;
-		m_engaging = FALSE;
+		m_attackState = AttackState::None;
 		privateIdle(m_attackSource);
 		target = nullptr;
 	}
@@ -664,10 +694,10 @@ UpdateSleepTime HordeAIUpdate::update()
 		if (m_order == AICMD_ATTACK_OBJECT || m_order == AICMD_FORCE_ATTACK_OBJECT)
 			m_order = NO_ORDER;
 		m_chaseGiveUpFrame = 0;
-		m_engaging = FALSE;
+		m_attackState = AttackState::None;
 		privateIdle(m_attackSource);
 	}
-	if (m_engaging && target && hasMeleeWeapon(horde))
+	if (isEngaging() && target && hasMeleeWeapon(horde))
 		horde->setStatus(MAKE_OBJECT_STATUS_MASK(OBJECT_STATUS_IS_MELEE_ATTACKING));
 	else
 		horde->clearStatus(MAKE_OBJECT_STATUS_MASK(OBJECT_STATUS_IS_MELEE_ATTACKING));
@@ -709,7 +739,7 @@ UpdateSleepTime HordeAIUpdate::update()
 			const Coord3D origin = m_orderPosition;
 			m_attackTarget = INVALID_ID;
 			m_chaseGiveUpFrame = 0;
-			m_engaging = FALSE;
+			m_attackState = AttackState::None;
 			if (distanceSquared(*horde->getPosition(), origin) > 16.0f)
 				privateMoveToPosition(&origin, CMD_FROM_AI);
 			else if (isMoving())
@@ -718,15 +748,15 @@ UpdateSleepTime HordeAIUpdate::update()
 		}
 	}
 	const Bool attackGround = m_order == AICMD_ATTACK_POSITION;
-	const Bool wasEngaging = m_engaging;
+	const Bool wasEngaging = isEngaging();
 	const auto& members = *contain->getContainedItemsList();
 	if (target && hold)
 	{
-		m_engaging = TRUE;
+		m_attackState = AttackState::Engaged;
 		if (isMoving())
 			privateIdle(m_attackSource);
 	}
-	else if ((target || attackGround) && (!m_engaging || autonomous) && (refresh || isIdle()))
+	else if ((target || attackGround) && (!isEngaging() || autonomous) && (refresh || isIdle()))
 	{
 		Real approachRange = 0.0f;
 		Bool meleeMembers = FALSE;
@@ -764,10 +794,27 @@ UpdateSleepTime HordeAIUpdate::update()
 				WWMath::SqrtfOrigin(distanceSquared(*horde->getPosition(), destination)));
 			const Coord3D stop{standOff.x, standOff.y, destination.z};
 			const Real reach = range + PATHFIND_CELL_SIZE_F;
-			approach(stop, !isMoving() && distanceSquared(*horde->getPosition(), destination) <= reach * reach);
+			approach(stop, !isMoving() && distanceSquared(*horde->getPosition(), destination) <= reach * reach,
+				AttackState::Approach);
+		}
+		else if (target && meleeMembers && horde->isKindOf(KINDOF_CAVALRY) && !contain->isAodFormation() &&
+			canTrample(members, *horde, target))
+		{
+			if (!isCharging())
+				m_chargeOrigin = *horde->getPosition();
+			const Real halted = targetRadius + contactDistance;
+			const Bool close = distanceSquared(*horde->getPosition(), destination) <= halted * halted;
+			const Real runUp = WWMath::SqrtfOrigin(distanceSquared(m_chargeOrigin, destination));
+			const HordePoint goal{destination.x, destination.y};
+			const HordePoint origin{m_chargeOrigin.x, m_chargeOrigin.y};
+			const Bool passed = HordeLayout::distancePast({horde->getPosition()->x, horde->getPosition()->y},
+				goal, origin, runUp) >= CHARGE_PASS;
+			const HordePoint beyond = HordeLayout::pointBeyond(goal, origin, 2.0f * targetRadius, runUp);
+			const Coord3D through{beyond.x, beyond.y, destination.z};
+			approach(through, isCharging() ? passed || (!isMoving() && close) : close, AttackState::Charge);
 		}
 		else
-			approach(destination, rankedAdvance ? rankReached : inRange);
+			approach(destination, rankedAdvance ? rankReached : inRange, AttackState::Approach);
 		if (target && m_attackTarget == INVALID_ID)
 			target = nullptr;
 	}
@@ -776,7 +823,7 @@ UpdateSleepTime HordeAIUpdate::update()
 	const auto attackType = m_forceAttack ? ATTACK_NEW_TARGET_FORCED : ATTACK_NEW_TARGET;
 	Bool groundAttackInProgress = FALSE;
 	Bool amoebaMelee = FALSE;
-	if (m_engaging && target && !attackGround && !hold &&
+	if (isEngaging() && target && !attackGround && !hold &&
 		melee->name.compareNoCase("Amoeba") == 0)
 	{
 		for (const Object* member : members)
@@ -817,7 +864,7 @@ UpdateSleepTime HordeAIUpdate::update()
 			continue;
 		}
 		const Bool recovered = backing == HordeContain::BackingPhase::Recovered;
-		if (m_engaging && contain->rankCanAttack(member))
+		if (isEngaging() && contain->rankCanAttack(member))
 		{
 			if (target)
 			{
@@ -927,10 +974,10 @@ UpdateSleepTime HordeAIUpdate::update()
 	if (contain->isAodFormation())
 		const_cast<HordeContain*>(contain)->updateAodFormation();
 
-	if (attackGround && m_engaging && !groundAttackInProgress)
+	if (attackGround && isEngaging() && !groundAttackInProgress)
 	{
 		m_order = NO_ORDER;
-		m_engaging = FALSE;
+		m_attackState = AttackState::None;
 	}
 	return UPDATE_SLEEP_NONE;
 }
@@ -951,7 +998,7 @@ void HordeAIUpdate::crc(Xfer* xfer)
 	xfer->xferUser(&m_attackSource, sizeof(m_attackSource));
 	xfer->xferInt(&m_maxShots);
 	xfer->xferBool(&m_forceAttack);
-	xfer->xferBool(&m_engaging);
+	xfer->xferUser(&m_attackState, sizeof(m_attackState));
 	xferOrder(xfer);
 	Real legacyRetaliationStartDistanceSquared = 0.0f;
 	xfer->xferReal(&legacyRetaliationStartDistanceSquared);
@@ -970,6 +1017,7 @@ void HordeAIUpdate::crc(Xfer* xfer)
 		xfer->xferReal(&legacyAccumulatedTurn);
 	}
 	crcReformState(xfer);
+	xfer->xferCoord3D(&m_chargeOrigin);
 	xferRetailBlocks(xfer, TRUE);
 }
 
@@ -983,7 +1031,8 @@ void HordeAIUpdate::xfer(Xfer* xfer)
 	xfer->xferUser(&m_attackSource, sizeof(m_attackSource));
 	xfer->xferInt(&m_maxShots);
 	xfer->xferBool(&m_forceAttack);
-	xfer->xferBool(&m_engaging);
+	xfer->xferUser(&m_attackState, sizeof(m_attackState));
+	xfer->xferCoord3D(&m_chargeOrigin);
 	if (version >= 2)
 		xferOrder(xfer);
 	if (version >= 3)

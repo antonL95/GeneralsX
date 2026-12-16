@@ -21,6 +21,8 @@ public:
 	HordeAIUpdate(Thing* thing, const ModuleData* data);
 	UpdateSleepTime update() override;
 	void aiDoCommand(const AICommandParms* parms) override;
+	Bool canComputeQuickPath() override;
+	Bool processCollision(PhysicsBehavior* physics, Object* other) override;
 	void startSiegeDeployment(ObjectID carrier, ObjectID wall);
 	Bool issuePlannerOrder(Object* target, const Coord3D& position);
 	static void retaliate(Object* victim, Object* attacker);
@@ -43,8 +45,9 @@ public:
 	{
 		return issuedFrame == m_plannerOrderFrame ? m_blockedPlannerRevision : 0;
 	}
-	Bool isEngaging() const { return m_engaging; }
-	Bool isApproachingAttackTarget() const { return m_attackTarget != INVALID_ID && !m_engaging && isMoving(); }
+	Bool isCharging() const { return m_attackState == AttackState::Charge; }
+	Bool isEngaging() const { return m_attackState == AttackState::Engaged; }
+	Bool isApproachingAttackTarget() const { return m_attackTarget != INVALID_ID && !isEngaging() && isMoving(); }
 	Real getCavalryTurn() const { return m_cavalryTurn; }
 	Bool isCavalryReforming() const { return m_cavalryReforming; }
 	void crcReformState(Xfer* xfer);
@@ -66,7 +69,8 @@ private:
 	Bool advanceSiegeDeployment();
 	void respondToAttack(Object* attacker, Int maxShots, CommandSourceType source);
 	Object* updateOrder(Object* anchor, Object* target, Bool refresh);
-	void approach(const Coord3D& position, Bool inRange);
+	enum class AttackState : UnsignedByte { None, Approach, Charge, Engaged };
+	void approach(const Coord3D& position, Bool inRange, AttackState moving);
 	void advance(const Coord3D& position);
 	void xferOrder(Xfer* xfer);
 
@@ -79,7 +83,8 @@ private:
 	CommandSourceType m_attackSource = CMD_FROM_AI;
 	Int m_maxShots = 0;
 	Bool m_forceAttack = FALSE;
-	Bool m_engaging = FALSE;
+	AttackState m_attackState = AttackState::None;
+	Coord3D m_chargeOrigin = {0.0f, 0.0f, 0.0f};
 	AICommandType m_order = NO_ORDER;
 	Coord3D m_orderPosition{};
 	UnsignedInt m_chaseGiveUpFrame = 0;

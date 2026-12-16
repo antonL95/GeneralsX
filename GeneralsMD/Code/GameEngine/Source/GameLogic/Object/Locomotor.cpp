@@ -3200,7 +3200,9 @@ void Locomotor::moveTowardsPositionHorde(Object* obj, PhysicsBehavior *physics, 
 			? static_cast<HordeAIUpdate*>(ai) : nullptr;
 		const Bool pacingReform = cavalryAI && cavalryAI->isCavalryReforming();
 		const HordeContain* horde = HordeContain::get(obj);
-		if (horde && (pacingReform || !HordeLayout::isRiderHeadingAligned(relAngle) || !horde->isHeadingAligned(desiredAngle)))
+		const Bool charging = cavalryAI && cavalryAI->isCharging();
+		if (horde && (pacingReform || !HordeLayout::isRiderHeadingAligned(relAngle) ||
+			(!charging && !horde->isHeadingAligned(desiredAngle))))
 			desiredSpeed *= 0.1f;
 	}
 

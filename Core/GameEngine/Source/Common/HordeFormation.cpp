@@ -327,6 +327,23 @@ float HordeLayout::approachRange(float hordeRange, bool rangedHorde, float membe
 	return rangedHorde ? hordeRange : std::max(memberRange, contactDistance);
 }
 
+HordePoint HordeLayout::pointBeyond(HordePoint target, HordePoint from, float distance, float separation)
+{
+	if (separation <= 0.0f)
+		return target;
+	HordePoint point;
+	point.x = target.x + (target.x - from.x) * (distance / separation);
+	point.y = target.y + (target.y - from.y) * (distance / separation);
+	return point;
+}
+
+float HordeLayout::distancePast(HordePoint position, HordePoint target, HordePoint from, float separation)
+{
+	if (separation <= 0.0f)
+		return 0.0f;
+	return ((position.x - target.x) * (target.x - from.x) + (position.y - target.y) * (target.y - from.y)) / separation;
+}
+
 HordePoint HordeLayout::standOffPoint(HordePoint target, HordePoint from, float distance, float separation)
 {
 	if (separation <= distance)

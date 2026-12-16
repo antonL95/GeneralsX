@@ -180,6 +180,15 @@ TEST(HordeFormation, StandOffPointLiesOnTheLineToTheTarget)
 	EXPECT_FLOAT_EQ(HordeLayout::standOffPoint({600.0f, 0.0f}, {400.0f, 0.0f}, 300.0f, 200.0f).x, 400.0f);
 }
 
+TEST(HordeFormation, ChargeAimsPastTheTarget)
+{
+	const HordePoint point = HordeLayout::pointBeyond({600.0f, 0.0f}, {0.0f, 0.0f}, 100.0f, 600.0f);
+	EXPECT_FLOAT_EQ(point.x, 700.0f);
+	EXPECT_FLOAT_EQ(point.y, 0.0f);
+	EXPECT_FLOAT_EQ(HordeLayout::distancePast({620.0f, 5.0f}, {600.0f, 0.0f}, {0.0f, 0.0f}, 600.0f), 20.0f);
+	EXPECT_FLOAT_EQ(HordeLayout::distancePast({500.0f, 0.0f}, {600.0f, 0.0f}, {0.0f, 0.0f}, 600.0f), -100.0f);
+}
+
 TEST(HordeFormation, AttackRankPolicyUsesAuthoredLists)
 {
 	EXPECT_TRUE(HordeLayout::rankCanAttack(1, {1, 2}, {3}));
