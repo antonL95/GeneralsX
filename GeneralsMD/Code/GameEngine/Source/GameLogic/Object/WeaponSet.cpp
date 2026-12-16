@@ -1305,6 +1305,13 @@ Bool WeaponSet::chooseBestWeaponForTarget(const Object* obj, const Object* victi
 	return found;
 }
 
+Bool WeaponSet::hasCurrentWeaponOnlyInCondition() const
+{
+	if (!m_curWeaponTemplateSet || m_curWeapon < PRIMARY_WEAPON || m_curWeapon >= WEAPONSLOT_COUNT)
+		return FALSE;
+	return m_curWeaponTemplateSet->getNthOnlyInCondition(m_curWeapon).any();
+}
+
 
 //-------------------------------------------------------------------------------------------------
 void WeaponSet::reloadAllAmmo(const Object *obj, Bool now)

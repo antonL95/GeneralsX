@@ -1930,6 +1930,11 @@ Bool Object::chooseBestWeaponForTarget(const Object* target, WeaponChoiceCriteri
 	return m_weaponSet.chooseBestWeaponForTarget(this, target, criteria, cmdSource );
 }
 
+Bool Object::hasCurrentWeaponOnlyInCondition() const
+{
+	return m_weaponSet.hasCurrentWeaponOnlyInCondition();
+}
+
 //DECLARE_PERF_TIMER(fireCurrentWeapon)
 //=============================================================================
 void Object::fireCurrentWeapon(Object *target)

@@ -67,6 +67,7 @@
 #include "GameLogic/Squad.h"
 #include "GameLogic/TurretAI.h"
 #include "GameLogic/Weapon.h"
+#include "GameLogic/WeaponSlotSelectionRules.h"
 
 #include "GameLogic/Module/AIUpdate.h"
 #include "GameLogic/Module/RetailGate.h"
@@ -5645,8 +5646,10 @@ StateReturnType AIAttackAimAtTargetState::onEnter()
 
 			Bool preventing = victimAI && victimAI->isTemporarilyPreventingAimSuccess();
 
-			// Contact weapons don't aim.  They just go boom.  jba.
-			if( weapon && weapon->isContactWeapon() && inFiringRange && !preventing )
+			const Bool deferForCondition = WeaponSlotSelectionRules::shouldDeferContactAimForCondition(
+				source->hasCurrentWeaponOnlyInCondition() != FALSE,
+				sourceAI->isMovementComplete() != FALSE);
+			if( weapon && weapon->isContactWeapon() && inFiringRange && !preventing && !deferForCondition )
 				return STATE_SUCCESS;
 		}
 	}

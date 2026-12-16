@@ -531,6 +531,7 @@ public:
 	// jba.
 	void friend_startingMove();
 	void friend_endingMove();
+	Bool isMovementComplete() const { return m_movementComplete; }
 
 	void friend_setPath(Path *newPath);
 	Path* friend_getPath() { return m_path; }

@@ -379,6 +379,7 @@ public:
 		Note that this DOES take weapon attack range into account.
 	*/
 	Bool chooseBestWeaponForTarget(const Object* obj, const Object* victim, WeaponChoiceCriteria criteria, CommandSourceType cmdSource);
+	Bool hasCurrentWeaponOnlyInCondition() const;
 
 	Weapon* getWeaponInWeaponSlot(WeaponSlotType wslot) const;
 

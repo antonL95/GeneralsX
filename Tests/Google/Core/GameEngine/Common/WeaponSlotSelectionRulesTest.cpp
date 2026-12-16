@@ -218,4 +218,59 @@ TEST(WeaponSlotSelectionRulesTest, DualWeaponRangeAndCooldownDecisions)
 	EXPECT_TRUE(mountedClose.shouldUseCloseRange);
 	EXPECT_TRUE(mountedClose.switched);
 }
+
+TEST(WeaponSlotSelectionRulesTest, ApproachStopFrameDefersOnlyInConditionContactAim)
+{
+	auto makeSlot = [](int slot, bool onlyAgainst, bool hasCondition, bool conditionMatched) {
+		SlotCandidateInput in;
+		in.slot = slot;
+		in.damage = 1.0f;
+		in.attackRange = 30.0f;
+		in.distance = 25.0f;
+		in.isMeleeOrContact = true;
+		in.baseReady = true;
+		in.onlyAgainstMatch = onlyAgainst;
+		in.hasOnlyInCondition = hasCondition;
+		in.onlyInConditionMatched = conditionMatched;
+		return evaluateSlotCandidate(in);
+	};
+
+	const std::vector<SlotEvaluation> scal11bMoving = {
+		makeSlot(0, false, false, false),
+		makeSlot(1, true, false, false),
+		makeSlot(2, false, true, true),
+	};
+	EXPECT_EQ(selectBestSlot(scal11bMoving, Criteria::PreferMostDamage), 2);
+	EXPECT_TRUE(shouldDeferContactAimForCondition(true, true));
+	const std::vector<SlotEvaluation> scal11bStopped = {
+		makeSlot(0, false, false, false),
+		makeSlot(1, true, false, false),
+		makeSlot(2, false, true, false),
+	};
+	EXPECT_EQ(selectBestSlot(scal11bStopped, Criteria::PreferMostDamage), 1);
+	EXPECT_FALSE(shouldDeferContactAimForCondition(false, false));
+
+	const std::vector<SlotEvaluation> pf08Moving = {
+		makeSlot(0, false, false, false),
+		makeSlot(2, false, true, true),
+	};
+	EXPECT_EQ(selectBestSlot(pf08Moving, Criteria::PreferMostDamage), 2);
+	EXPECT_TRUE(shouldDeferContactAimForCondition(true, true));
+	const std::vector<SlotEvaluation> pf08Stopped = {
+		makeSlot(0, false, false, false),
+		makeSlot(2, false, true, false),
+	};
+	EXPECT_EQ(selectBestSlot(pf08Stopped, Criteria::PreferMostDamage), 0);
+	EXPECT_FALSE(shouldDeferContactAimForCondition(false, false));
+
+	const std::vector<SlotEvaluation> barracks14Stationary = {
+		makeSlot(0, false, false, false),
+		makeSlot(1, false, true, false),
+		makeSlot(2, true, false, false),
+	};
+	EXPECT_EQ(selectBestSlot(barracks14Stationary, Criteria::PreferMostDamage), 2);
+	EXPECT_FALSE(shouldDeferContactAimForCondition(false, false));
+	EXPECT_FALSE(shouldDeferContactAimForCondition(false, true));
+	EXPECT_FALSE(shouldDeferContactAimForCondition(true, false));
+}
 }

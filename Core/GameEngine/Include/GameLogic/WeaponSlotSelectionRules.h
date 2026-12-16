@@ -315,4 +315,9 @@ inline DualWeaponDecision evaluateDualWeaponDecision(
 	out.nextLastSwitchFrame = currentFrame;
 	return out;
 }
+
+inline bool shouldDeferContactAimForCondition(bool hasOnlyInCondition, bool movementEnding)
+{
+	return hasOnlyInCondition && movementEnding;
+}
 }
