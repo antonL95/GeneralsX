@@ -55,9 +55,9 @@ TEST(WeaponCadenceRulesTest, OnlyPerShotWeaponsWithoutAClipFollowTheRule)
 
 TEST(WeaponCadenceRulesTest, ClipReloadCadenceMatchesTheThreeMeasuredBowIntervals)
 {
-	EXPECT_TRUE(WeaponCadenceRules::usesClipReloadCadence(true, 1));
-	EXPECT_FALSE(WeaponCadenceRules::usesClipReloadCadence(false, 1));
-	EXPECT_FALSE(WeaponCadenceRules::usesClipReloadCadence(true, 0));
+	EXPECT_TRUE(WeaponCadenceRules::usesFixedPerPositionReloadCadence(true, 1, 0, 0, 0));
+	EXPECT_FALSE(WeaponCadenceRules::usesFixedPerPositionReloadCadence(false, 1, 0, 0, 0));
+	EXPECT_FALSE(WeaponCadenceRules::usesFixedPerPositionReloadCadence(true, 0, 0, 0, 0));
 	EXPECT_EQ(WeaponCadenceRules::clipReloadCadence(RotwkDuration::clipReloadFrames(RotwkDuration::retailFrames(1000))), 5u);
 	EXPECT_EQ(WeaponCadenceRules::clipReloadCadence(RotwkDuration::clipReloadFrames(RotwkDuration::retailFrames(1200))), 9u);
 	EXPECT_EQ(WeaponCadenceRules::clipReloadCadence(RotwkDuration::clipReloadFrames(RotwkDuration::retailFrames(1300))), 9u);
@@ -65,6 +65,17 @@ TEST(WeaponCadenceRulesTest, ClipReloadCadenceMatchesTheThreeMeasuredBowInterval
 	EXPECT_EQ(WeaponCadenceRules::clipReloadCadence(RotwkDuration::clipReloadFrames(RotwkDuration::retailFrames(1600))), 9u);
 	EXPECT_EQ(WeaponCadenceRules::clipReloadCadence(RotwkDuration::clipReloadFrames(RotwkDuration::retailFrames(1667))), 11u);
 	EXPECT_EQ(WeaponCadenceRules::clipReloadCadence(0), 0u);
+}
+
+TEST(WeaponCadenceRulesTest, HordeArcherAndDelayBowsAreExcludedFromFixedPerPositionCadence)
+{
+	const unsigned gondorAndWoodmenRandom = RotwkDuration::retailFrames(200);
+	const unsigned eliteDelay = RotwkDuration::retailFrames(1500);
+	const unsigned haldirDelay = RotwkDuration::retailFrames(1100);
+	EXPECT_GT(gondorAndWoodmenRandom, 0u);
+	EXPECT_FALSE(WeaponCadenceRules::usesFixedPerPositionReloadCadence(true, 1, 0, 0, gondorAndWoodmenRandom));
+	EXPECT_FALSE(WeaponCadenceRules::usesFixedPerPositionReloadCadence(true, 1, eliteDelay, eliteDelay, gondorAndWoodmenRandom));
+	EXPECT_FALSE(WeaponCadenceRules::usesFixedPerPositionReloadCadence(true, 1, haldirDelay, haldirDelay, 0));
 }
 
 TEST(WeaponCadenceRulesTest, PerPositionSkipsPreAttackOnlyWhenFirerAndTargetStayPut)

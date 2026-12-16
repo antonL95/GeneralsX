@@ -483,6 +483,7 @@ public:
 	Bool getAutoReloadsClip() const { return m_reloadType == AUTO_RELOAD; }
 	Int getClipSize() const { return m_clipSize; }
 	UnsignedInt getFiringDuration() const { return m_firingDuration; }
+	Bool usesFixedPerPositionReloadCadence() const;
 	UnsignedInt getIdleAfterFiringDelay() const { return m_idleAfterFiringDelay; }
 	Bool holdsDuringReload() const { return m_holdDuringReload; }
 	Bool canFireWhileMoving() const { return m_canFireWhileMoving; }

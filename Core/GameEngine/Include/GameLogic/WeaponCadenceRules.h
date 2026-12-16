@@ -30,9 +30,10 @@ inline constexpr bool appliesTo(bool preAttackPerShot, int clipSize, unsigned de
 	return preAttackPerShot && clipSize == 0 && delayMsecs > 0;
 }
 
-inline constexpr bool usesClipReloadCadence(bool preAttackPerPosition, int clipSize)
+inline constexpr bool usesFixedPerPositionReloadCadence(
+	bool preAttackPerPosition, int clipSize, unsigned delayBetweenShots, unsigned firingDuration, unsigned preAttackRandomAmount)
 {
-	return preAttackPerPosition && clipSize > 0;
+	return preAttackPerPosition && clipSize > 0 && delayBetweenShots == 0 && firingDuration == 0 && preAttackRandomAmount == 0;
 }
 
 inline constexpr unsigned reloadReadyFrames(unsigned snappedReloadFrames)

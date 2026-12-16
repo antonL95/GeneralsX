@@ -2004,8 +2004,7 @@ void Object::preFireCurrentWeapon( const Object *victim )
 	//If we are going to be capable of firing our weapon NEXT frame, set the pre-attack
 	//up now. This gets called by AIAttackFireWeaponState::onEnter().. but the update happens
 	//next frame.
-	const Bool usesReloadCadence = weapon && WeaponCadenceRules::usesClipReloadCadence(
-		weapon->getTemplate()->getPrefireType() == PREFIRE_PER_POSITION, weapon->getTemplate()->getClipSize());
+	const Bool usesReloadCadence = weapon && weapon->getTemplate()->usesFixedPerPositionReloadCadence();
 	const UnsignedInt readyCheckFrame = usesReloadCadence && weapon->getLastShotFrame() != 0
 		? TheGameLogic->getFrame()
 		: TheGameLogic->getFrame() + 1;

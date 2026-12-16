@@ -721,6 +721,16 @@ Int WeaponTemplate::getDelayBetweenShots(const WeaponBonus& bonus) const
 }
 
 //-------------------------------------------------------------------------------------------------
+Bool WeaponTemplate::usesFixedPerPositionReloadCadence() const
+{
+	return WeaponCadenceRules::usesFixedPerPositionReloadCadence(
+		m_prefireType == PREFIRE_PER_POSITION,
+		m_clipSize,
+		m_maxDelayBetweenShots > 0 ? static_cast<unsigned>(m_maxDelayBetweenShots) : 0u,
+		m_firingDuration,
+		m_preAttackRandomAmount);
+}
+
 Int WeaponTemplate::getClipReloadTime(const WeaponBonus& bonus, Bool rollRange) const
 {
 	Int delay = m_clipReloadTime;
@@ -728,7 +738,7 @@ Int WeaponTemplate::getClipReloadTime(const WeaponBonus& bonus, Bool rollRange) 
 		delay = GameLogicRandomValue(m_clipReloadTime, m_maxClipReloadTime);
 	const Real bonusROF = bonus.getField(WeaponBonus::RATE_OF_FIRE);
 	UnsignedInt frames = RotwkDuration::clipReloadFrames(delay);
-	if (WeaponCadenceRules::usesClipReloadCadence(m_prefireType == PREFIRE_PER_POSITION, m_clipSize))
+	if (usesFixedPerPositionReloadCadence())
 		frames = WeaponCadenceRules::reloadReadyFrames(frames);
 	return retailWeaponDelayInEngineFrames(frames, bonusROF);
 }
@@ -3285,8 +3295,7 @@ void Weapon::preFireWeapon( const Object *source, const Object *victim )
 	const Int delay = getPreAttackDelay(source, victim, randomDelay);
 	const UnsignedInt preAttackWait = delay > 0
 		? static_cast<UnsignedInt>(delay)
-		: (WeaponCadenceRules::usesClipReloadCadence(m_template->getPrefireType() == PREFIRE_PER_POSITION, m_template->getClipSize()) &&
-			m_lastFireFrame != 0
+		: (m_template->usesFixedPerPositionReloadCadence() && m_lastFireFrame != 0
 			? WeaponCadenceRules::reloadFireDelayFrames()
 			: 0u);
 	if (preAttackWait > 0)
@@ -3509,7 +3518,7 @@ Int Weapon::getPreAttackDelay(const Object* source, const Object* victim, Int ra
 		if( source->getNumConsecutiveShotsFiredAtTarget( victim ) > 0 )
 			return 0;// I only delay once an attack, and I have already shot this guy
 	}
-	else if (type == PREFIRE_PER_POSITION)
+	else if (type == PREFIRE_PER_POSITION && m_template->usesFixedPerPositionReloadCadence())
 	{
 		const Coord3D* srcPos = source ? source->getPosition() : nullptr;
 		const Coord3D* dstPos = victim ? victim->getPosition() : nullptr;
