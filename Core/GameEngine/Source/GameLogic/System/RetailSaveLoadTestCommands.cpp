@@ -405,7 +405,8 @@ void registerRetailSaveLoadTestCommands()
 			if (!owner || owner->isEffectivelyDead() || !owner->isKindOf(KINDOF_STRUCTURE) ||
 				owner->isKindOf(KINDOF_WALL_GATE) || owner->isKindOf(KINDOF_WALK_ON_TOP_OF_WALL) ||
 				owner->isKindOf(KINDOF_BRIDGE) || owner->isKindOf(KINDOF_BASE_FOUNDATION) ||
-				owner->isKindOf(KINDOF_BASE_SITE) || obj->getProducerID() == owner->getID() ||
+				owner->isKindOf(KINDOF_BASE_SITE) || owner->isKindOf(KINDOF_CAPTUREFLAG) ||
+				obj->getProducerID() == owner->getID() ||
 				(owner->testStatus(OBJECT_STATUS_UNDER_CONSTRUCTION) && obj->isKindOf(KINDOF_DOZER)))
 				continue;
 			const GeometryInfo probe(GEOMETRY_SPHERE, TRUE, 1.0f, 1.0f, 1.0f);
