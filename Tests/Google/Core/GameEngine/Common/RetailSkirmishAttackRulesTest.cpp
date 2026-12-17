@@ -29,4 +29,17 @@ TEST(RetailSkirmishAttackRulesTest, RecruitsHeroesForEnemyStructureEnemyStartAnd
 	EXPECT_TRUE(shouldRecruitHeroesForTarget(false, true));
 	EXPECT_FALSE(shouldRecruitHeroesForTarget(false, false));
 }
+
+TEST(RetailSkirmishAttackRulesTest, ClearsExpiredSlotImmediatelyWhileCappingTeamsPerTarget)
+{
+	EXPECT_FALSE(shouldClearTargetSlot(false, false));
+	EXPECT_TRUE(shouldClearTargetSlot(true, false));
+	EXPECT_TRUE(shouldClearTargetSlot(false, true));
+	EXPECT_TRUE(shouldClearTargetSlot(true, true));
+
+	EXPECT_TRUE(canAcceptCandidateTeams(0, 1));
+	EXPECT_FALSE(canAcceptCandidateTeams(1, 1));
+	EXPECT_TRUE(canAcceptCandidateTeams(3, 7));
+	EXPECT_FALSE(canAcceptCandidateTeams(7, 7));
+}
 }

@@ -4011,19 +4011,20 @@ void AISkirmishPlayer::updateRetail()
 			teamCount(target) == 0,
 			opponentHasVisibleStructure != FALSE);
 		const Bool missing = lostStructure || dropStartTarget || (target.object != INVALID_ID && !liveObjective(object, target.owner));
-		if (!target.retiring && !missing &&
+		Bool expired = FALSE;
+		if (!missing &&
 			INT_TO_REAL(frame - target.selectedFrame) >= rules->targetLifetimeSeconds * static_cast<Real>(LOGICFRAMES_PER_SECOND))
 		{
 			if (GameLogicRandomValueReal(0.0f, 1.0f) < rules->targetRetentionChance)
 				target.selectedFrame = frame;
 			else
 			{
-				target.retiring = TRUE;
+				expired = TRUE;
 				if (trace)
 					std::fprintf(stderr, "AI_TARGET_EXPIRE\t%u\t%d\t%zu\t%d\n", frame, playerIndex, i, target.object);
 			}
 		}
-		if (missing || (target.retiring && teamCount(target) == 0))
+		if (RetailSkirmishAttackRules::shouldClearTargetSlot(missing != FALSE, expired != FALSE))
 			target = {};
 		else
 		{
@@ -4667,10 +4668,17 @@ void AISkirmishPlayer::updateRetail()
 						target.defendedStructure != candidate.defendedID())
 						continue;
 				}
-				else if (std::any_of(m_retailTargets.begin(), m_retailTargets.end(), [&](const RetailTacticalTarget& other) {
-					return other.selectedFrame != 0 && other.object == candidate.id() && other.owner == candidate.owner;
-				}))
-					continue;
+				else
+				{
+					if (std::any_of(m_retailTargets.begin(), m_retailTargets.end(), [&](const RetailTacticalTarget& other) {
+						return other.selectedFrame != 0 && other.object == candidate.id() && other.owner == candidate.owner;
+					}))
+						continue;
+					const auto active = activeTeams.find({candidate.id(), candidate.owner});
+					const Int candidateTeams = active == activeTeams.end() ? 0 : static_cast<Int>(active->second.size());
+					if (!RetailSkirmishAttackRules::canAcceptCandidateTeams(candidateTeams, limit))
+						continue;
+				}
 				if (candidate.defense && target.selectedFrame == 0)
 				{
 					defenseChoices.push_back(&candidate);

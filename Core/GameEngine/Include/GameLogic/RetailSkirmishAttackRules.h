@@ -20,4 +20,14 @@ inline bool shouldRecruitHeroesForTarget(bool isEnemyStructureSlot, bool isDefen
 {
 	return isEnemyStructureSlot || isDefense;
 }
+
+inline bool shouldClearTargetSlot(bool missing, bool expired)
+{
+	return missing || expired;
+}
+
+inline bool canAcceptCandidateTeams(int activeTeamsForCandidate, int maxTeamsPerTarget)
+{
+	return activeTeamsForCandidate < maxTeamsPerTarget;
+}
 }
