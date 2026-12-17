@@ -87,3 +87,14 @@ TEST(BuildingReachRulesTest, MeleeWeaponsSkipStructureCollisionGateAndCenterAppr
 	EXPECT_FALSE(BuildingReachRules::usesSelfOriginSplash(true, false));
 	EXPECT_FALSE(BuildingReachRules::usesSelfOriginSplash(false, true));
 }
+
+TEST(BuildingReachRulesTest, InfantryMeleeApproachRangeCapsAtStandardMeleeRange)
+{
+	EXPECT_FLOAT_EQ(BuildingReachRules::approachAttackRange(20.0f, true, true), 11.5f);
+	EXPECT_FLOAT_EQ(BuildingReachRules::approachAttackRange(25.0f, true, true), 11.5f);
+	EXPECT_FLOAT_EQ(BuildingReachRules::approachAttackRange(11.5f, true, true), 11.5f);
+	EXPECT_FLOAT_EQ(BuildingReachRules::approachAttackRange(10.0f, true, true), 10.0f);
+	EXPECT_FLOAT_EQ(BuildingReachRules::approachAttackRange(25.0f, true, false), 25.0f);
+	EXPECT_FLOAT_EQ(BuildingReachRules::approachAttackRange(30.0f, true, false), 30.0f);
+	EXPECT_FLOAT_EQ(BuildingReachRules::approachAttackRange(350.0f, false, true), 350.0f);
+}

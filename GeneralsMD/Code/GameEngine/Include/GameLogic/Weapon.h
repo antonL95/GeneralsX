@@ -785,6 +785,7 @@ public:
 	/** return true if the target is within attack range, false otherwise.
 	*/
 	Bool isWithinAttackRange(const Object *source, const Object *target) const;
+	Bool isWithinApproachAttackRange(const Object *source, const Object *target) const;
 	Bool isWithinAttackRange(const Object *source, const Coord3D* pos) const;
 
 	Bool isTooClose(const Object *source, const Object *target) const;

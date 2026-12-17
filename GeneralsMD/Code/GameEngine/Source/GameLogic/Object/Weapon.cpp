@@ -2628,7 +2628,10 @@ Bool Weapon::computeApproachTarget(const Object *source, const Object *target, c
 
 		// select a spot along the line between us, in range of our weapon
 		const Real ATTACK_RANGE_APPROACH_FUDGE = 0.9f;
-		Real attackRange = getAttackRange(source, targetPos) * ATTACK_RANGE_APPROACH_FUDGE;
+		Real attackRange = BuildingReachRules::approachAttackRange(
+			getAttackRange(source, targetPos),
+			m_template->isMeleeWeapon() != FALSE,
+			source && source->isKindOf(KINDOF_INFANTRY)) * ATTACK_RANGE_APPROACH_FUDGE;
 		approachTargetPos.x = attackRange * dir.x + targetPos->x;
 		approachTargetPos.y = attackRange * dir.y + targetPos->y;
 		approachTargetPos.z = attackRange * dir.z + targetPos->z;
@@ -2776,6 +2779,21 @@ Bool Weapon::isWithinAttackRange(const Object *source, const Object *target) con
 		return true;
 	}
 	return false;
+}
+
+Bool Weapon::isWithinApproachAttackRange(const Object *source, const Object *target) const
+{
+	if (!source || !target)
+		return false;
+	const Real fullRange = getAttackRange(source);
+	const Real cappedRange = BuildingReachRules::approachAttackRange(
+		fullRange, m_template->isMeleeWeapon() != FALSE, source->isKindOf(KINDOF_INFANTRY));
+	if (cappedRange >= fullRange)
+		return isWithinAttackRange(source, target);
+	if (!isWithinAttackRange(source, target))
+		return false;
+	const Real distSqr = ThePartitionManager->getDistanceSquared(source, target, ATTACK_RANGE_CALC_TYPE);
+	return distSqr <= sqr(cappedRange);
 }
 
 //-------------------------------------------------------------------------------------------------

@@ -3195,12 +3195,12 @@ StateReturnType AIAttackApproachTargetState::updateInternal()
 		}
 		ai->setCurrentVictim(victim);
 		// Attacking an object.
-		if (weapon && weapon->isContactWeapon() && weapon->isWithinAttackRange(source, victim))
+		if (weapon && weapon->isContactWeapon() && weapon->isWithinApproachAttackRange(source, victim))
 		{
 			updateMeleeAttacking(source, weapon, TRUE);
 			return STATE_SUCCESS;
 		}
-		if (m_stopIfInRange && weapon && weapon->isWithinAttackRange(source, victim))
+		if (m_stopIfInRange && weapon && weapon->isWithinApproachAttackRange(source, victim))
 		{
 			Bool viewBlocked = false;
 			if (victim && ai->isDoingGroundMovement() && !victim->isSignificantlyAboveTerrain())
