@@ -3804,6 +3804,35 @@ void AISkirmishPlayer::updateRetail()
 	};
 	{
 		PROFILER_SECTION_NAME("SkirmishAI::producers");
+	if (needsDozer)
+	{
+		for (Object* producer : producers)
+		{
+			ProductionUpdateInterface* production = producer->getProductionUpdateInterface();
+			const CommandSet* set = retailCommands(*producer);
+			if (!set || production->getProductionCount() != 0)
+				continue;
+			for (Int slot = 0; slot < CommandButtonRules::RETAIL_COMMANDS_PER_SET; ++slot)
+			{
+				const CommandButton* button = set->getCommandButton(slot);
+				if (replacementDozer->isEquivalentTo(armyRecipe(*producer, button)) &&
+					TheBuildAssistant->canMakeUnit(producer, replacementDozer) == CANMAKE_OK &&
+					production->queueCreateUnit(replacementDozer, production->requestUniqueUnitID()))
+				{
+					m_retailUnitPriorities.erase(replacementDozer->getName());
+					needsDozer = FALSE;
+					break;
+				}
+			}
+			if (!needsDozer)
+				break;
+		}
+		if (needsDozer)
+		{
+			spendingReserve = RetailSkirmishBuildRules::combineSpendingReserve(spendingReserve,
+				RetailSkirmishBuildRules::porterReserveCost(TRUE, replacementDozer->calcCostToBuild(m_player)));
+		}
+	}
 	for (Object* producer : producers)
 	{
 		ProductionUpdateInterface* production = producer->getProductionUpdateInterface();

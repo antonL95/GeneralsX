@@ -70,4 +70,6 @@ TEST(RetailSkirmishBuildRulesTest, TrainsAdditionalPortersInMidGameUpToFour)
 	EXPECT_TRUE(RetailSkirmishBuildRules::shouldTrainDozer(1, 3, 0));
 	EXPECT_FALSE(RetailSkirmishBuildRules::shouldTrainDozer(1, 4, 0));
 	EXPECT_FALSE(RetailSkirmishBuildRules::shouldTrainDozer(1, 2, 1));
+	EXPECT_EQ(RetailSkirmishBuildRules::porterReserveCost(true, 500), 500u);
+	EXPECT_EQ(RetailSkirmishBuildRules::porterReserveCost(false, 500), 0u);
 }

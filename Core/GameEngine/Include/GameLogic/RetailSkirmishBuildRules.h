@@ -72,4 +72,9 @@ inline constexpr bool shouldTrainDozer(int phase, int ownedDozers, int queuedDoz
 {
 	return queuedDozers == 0 && ownedDozers < desiredDozerCount(phase);
 }
+
+inline constexpr unsigned int porterReserveCost(bool needsDozer, int porterCost)
+{
+	return needsDozer && porterCost > 0 ? static_cast<unsigned int>(porterCost) : 0u;
+}
 }
