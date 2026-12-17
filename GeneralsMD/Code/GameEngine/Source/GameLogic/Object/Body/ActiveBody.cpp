@@ -538,12 +538,13 @@ void ActiveBody::attemptDamage( DamageInfo *damageInfo )
 	if( obj->isEffectivelyDead() )
 		return;
 
-	if (obj->testStatus(OBJECT_STATUS_UNATTACKABLE) && damageInfo->in.m_damageType != DAMAGE_UNRESISTABLE)
+	if ((obj->testStatus(OBJECT_STATUS_UNATTACKABLE) && damageInfo->in.m_damageType != DAMAGE_UNRESISTABLE) ||
+		(!damageInfo->in.m_kill && obj->getLogicModelConditions().test(MODELCONDITION_INVULNERABLE)))
+	{
+		if (RetailTestCommands::damageObserver)
+			RetailTestCommands::damageObserver(obj, *damageInfo, m_currentHealth);
 		return;
-
-	if (!damageInfo->in.m_kill &&
-		obj->getLogicModelConditions().test(MODELCONDITION_INVULNERABLE))
-		return;
+	}
 
 	Object *damager = TheGameLogic->findObjectByID( damageInfo->in.m_sourceID );
 	if( damager )

@@ -93,4 +93,16 @@ inline float constructionStep(int framesToBuild)
 {
 	return framesToBuild > 0 ? 100.0f / static_cast<float>(framesToBuild) : 100.0f;
 }
+
+inline bool wrapperProtected(bool buildComplete)
+{
+	return buildComplete;
+}
+
+inline bool damageBlockedByProtection(bool unattackable, bool invulnerable, bool unresistable, bool kill)
+{
+	if (unattackable && !unresistable)
+		return true;
+	return !kill && invulnerable;
+}
 }

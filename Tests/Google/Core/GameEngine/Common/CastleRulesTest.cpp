@@ -127,3 +127,16 @@ TEST(CastleRulesTest, ConstructionStepFinishesInBuildTimeFrames)
 	EXPECT_GE(frames, 900);
 	EXPECT_LE(frames, 901);
 }
+
+TEST(CastleRulesTest, WrapperProtectionStartsOnBuildCompleteAndBlocksNonKillDamage)
+{
+	EXPECT_FALSE(CastleRules::wrapperProtected(false));
+	EXPECT_TRUE(CastleRules::wrapperProtected(true));
+
+	EXPECT_FALSE(CastleRules::damageBlockedByProtection(false, false, false, false));
+	EXPECT_TRUE(CastleRules::damageBlockedByProtection(true, false, false, false));
+	EXPECT_FALSE(CastleRules::damageBlockedByProtection(true, false, true, false));
+	EXPECT_TRUE(CastleRules::damageBlockedByProtection(true, true, true, false));
+	EXPECT_FALSE(CastleRules::damageBlockedByProtection(true, true, true, true));
+	EXPECT_TRUE(CastleRules::damageBlockedByProtection(false, true, false, false));
+}

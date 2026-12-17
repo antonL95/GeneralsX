@@ -175,6 +175,11 @@ void CastleBehavior::onBuildComplete()
 	m_pendingUnpack = data->m_instantUnpack || data->m_preBuiltPlayer.isNotEmpty();
 	if (m_pendingUnpack || data->m_scanDistance > 0.0f)
 		setWakeFrame(getObject(), UPDATE_SLEEP_NONE);
+	if (Object* packed = getObject(); packed && CastleRules::wrapperProtected(m_buildComplete))
+	{
+		packed->setModelConditionState(MODELCONDITION_INVULNERABLE);
+		packed->setStatus(MAKE_OBJECT_STATUS_MASK(OBJECT_STATUS_UNATTACKABLE));
+	}
 }
 
 UpdateSleepTime CastleBehavior::update()
