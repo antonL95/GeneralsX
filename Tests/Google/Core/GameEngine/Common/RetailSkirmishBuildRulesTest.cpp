@@ -61,6 +61,16 @@ TEST(RetailSkirmishBuildRulesTest, ReservesCashForPendingLumberMills)
 	EXPECT_FALSE(RetailSkirmishBuildRules::shouldReserveForLumberMill(false, false, 0, 5));
 }
 
+TEST(RetailSkirmishBuildRulesTest, EnforcesMinimumFarmSpacing)
+{
+	EXPECT_FALSE(RetailSkirmishBuildRules::isFarmSiteSpaced(0.0f, RetailSkirmishBuildRules::FARM_MIN_SPACING));
+	EXPECT_FALSE(RetailSkirmishBuildRules::isFarmSiteSpaced(299.0f * 299.0f, RetailSkirmishBuildRules::FARM_MIN_SPACING));
+	EXPECT_TRUE(RetailSkirmishBuildRules::isFarmSiteSpaced(300.0f * 300.0f, RetailSkirmishBuildRules::FARM_MIN_SPACING));
+	EXPECT_TRUE(RetailSkirmishBuildRules::isFarmSiteSpaced(319.0f * 319.0f, RetailSkirmishBuildRules::FARM_MIN_SPACING));
+	EXPECT_FALSE(RetailSkirmishBuildRules::isFarmSiteSpaced(119.0f * 119.0f, RetailSkirmishBuildRules::FARM_FALLBACK_SPACING));
+	EXPECT_TRUE(RetailSkirmishBuildRules::isFarmSiteSpaced(120.0f * 120.0f, RetailSkirmishBuildRules::FARM_FALLBACK_SPACING));
+}
+
 TEST(RetailSkirmishBuildRulesTest, ScalesPostRushFarmCapFromMinimumFarms)
 {
 	EXPECT_EQ(RetailSkirmishBuildRules::farmPhaseCap(0, 9, 20), 9);

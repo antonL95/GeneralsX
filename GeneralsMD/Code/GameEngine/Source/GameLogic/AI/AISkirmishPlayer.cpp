@@ -1273,21 +1273,43 @@ const ThingTemplate* retailLumberMillOffer(Object& builder, const ThingTemplate&
 	return nullptr;
 }
 
-Bool placeRetailBuilding(Object& builder, const ThingTemplate& type, const Coord3D& center)
+Bool isSpacedFromFarms(const Coord3D& point, const std::vector<Coord3D>& farms, Real minSpacing)
+{
+	for (const Coord3D& farm : farms)
+	{
+		if (!RetailSkirmishBuildRules::isFarmSiteSpaced(tacticalDistanceSquared(point, farm), minSpacing))
+			return FALSE;
+	}
+	return TRUE;
+}
+
+Bool placeRetailBuilding(Object& builder, const ThingTemplate& type, const Coord3D& center,
+	const std::vector<Coord3D>* existingFarms = nullptr)
 {
 	static const Coord2D directions[] = {
 		{1, 0}, {1, 1}, {0, 1}, {-1, 1}, {-1, 0}, {-1, -1}, {0, -1}, {1, -1}
 	};
-	for (Real distance = 100.0f; distance <= 700.0f; distance += 25.0f)
-	{
-		for (const Coord2D& direction : directions)
+	const auto sweep = [&](Real maxDistance, Real minFarmSpacing) {
+		for (Real distance = 100.0f; distance <= maxDistance; distance += 25.0f)
 		{
-			const Coord3D point = {center.x + direction.x * distance, center.y + direction.y * distance, 0.0f};
-			if (constructRetailBuildingAt(builder, type, point))
-				return TRUE;
+			for (const Coord2D& direction : directions)
+			{
+				const Coord3D point = {center.x + direction.x * distance, center.y + direction.y * distance, 0.0f};
+				if (existingFarms && !isSpacedFromFarms(point, *existingFarms, minFarmSpacing))
+					continue;
+				if (constructRetailBuildingAt(builder, type, point))
+					return TRUE;
+			}
 		}
+		return FALSE;
+	};
+	if (existingFarms)
+	{
+		if (sweep(1200.0f, RetailSkirmishBuildRules::FARM_MIN_SPACING))
+			return TRUE;
+		return sweep(1200.0f, RetailSkirmishBuildRules::FARM_FALLBACK_SPACING);
 	}
-	return FALSE;
+	return sweep(700.0f, 0.0f);
 }
 
 Coord2D retailWallFacing(const Player& player, const Coord3D& center)
@@ -2907,6 +2929,7 @@ void AISkirmishPlayer::updateRetail()
 	std::vector<Object*> soldiers;
 	std::vector<Object*> owned;
 	std::vector<Object*> farmBuildings;
+	std::vector<Coord3D> ownedFarmPositions;
 	std::vector<Object*> roamBuildings;
 	{
 		PROFILER_SECTION_NAME("SkirmishAI::scanObjects");
@@ -2929,6 +2952,7 @@ void AISkirmishPlayer::updateRetail()
 		if (ordinaryFarm)
 		{
 			++farms;
+			ownedFarmPositions.push_back(*object->getPosition());
 			if (finished)
 				farmBuildings.push_back(object);
 		}
@@ -3706,7 +3730,7 @@ void AISkirmishPlayer::updateRetail()
 				return a.priority > b.priority;
 			return a.layout && !b.layout;
 		});
-		const auto farmSites = useOpeningPriorities && seekFarm && m_retailLastFarmFrame == 0
+		const auto farmSites = keep && seekFarm
 			? findRetailFarmSites(*keep->getPosition()) : std::vector<const MapObject*>{};
 		for (BuildRequest& request : requests)
 		{
@@ -3718,10 +3742,20 @@ void AISkirmishPlayer::updateRetail()
 				break;
 			}
 			const ThingTemplate* type = request.type;
-			const Bool useFarmSites = !farmSites.empty() && farm && type->isEquivalentTo(farm);
+			const Bool buildingFarm = isFarm(*type);
+			const Bool useFarmSites = !farmSites.empty() && buildingFarm;
 			Coord3D position = keep ? *keep->getPosition() : Coord3D{};
 			if (useFarmSites)
-				position = *farmSites.front()->getLocation();
+			{
+				for (const MapObject* site : farmSites)
+				{
+					if (isSpacedFromFarms(*site->getLocation(), ownedFarmPositions, RetailSkirmishBuildRules::FARM_MIN_SPACING))
+					{
+						position = *site->getLocation();
+						break;
+					}
+				}
+			}
 			if (request.layout)
 				position = retailLayoutSite(*request.layout, baseOrigin, baseRotation);
 			if (keep)
@@ -3738,14 +3772,18 @@ void AISkirmishPlayer::updateRetail()
 					if (offer.plot)
 						return offer.plot->construct(type, m_player) != nullptr;
 					const auto constructAtSite = [&](const CastleTemplates::Member& site) {
-						return constructRetailBuildingAt(*offer.builder, *type, retailLayoutSite(site, baseOrigin, baseRotation),
+						const Coord3D sitePos = retailLayoutSite(site, baseOrigin, baseRotation);
+						if (buildingFarm && !isSpacedFromFarms(sitePos, ownedFarmPositions, RetailSkirmishBuildRules::FARM_MIN_SPACING))
+							return false;
+						return constructRetailBuildingAt(*offer.builder, *type, sitePos,
 							normalizeAngle(site.angle + baseRotation)) != nullptr;
 					};
 					if (request.layout && constructAtSite(*request.layout))
 						return true;
 					if (useFarmSites)
 						for (const MapObject* site : farmSites)
-							if (constructRetailBuildingAt(*offer.builder, *type, *site->getLocation(), site->getAngle()))
+							if (isSpacedFromFarms(*site->getLocation(), ownedFarmPositions, RetailSkirmishBuildRules::FARM_MIN_SPACING) &&
+								constructRetailBuildingAt(*offer.builder, *type, *site->getLocation(), site->getAngle()))
 								return true;
 					if (base)
 					{
@@ -3758,7 +3796,8 @@ void AISkirmishPlayer::updateRetail()
 								return true;
 						}
 					}
-					return placeRetailBuilding(*offer.builder, *type, keep ? *keep->getPosition() : *offer.builder->getPosition()) != FALSE;
+					return placeRetailBuilding(*offer.builder, *type, keep ? *keep->getPosition() : *offer.builder->getPosition(),
+						buildingFarm ? &ownedFarmPositions : nullptr) != FALSE;
 				};
 				return offer.usesSavings ? spendWithSavings(type->calcCostToBuild(m_player), construct) : construct();
 			});

@@ -93,4 +93,12 @@ inline constexpr bool shouldReserveForLumberMill(bool needsArmy, bool hasScaveng
 {
 	return !needsArmy && hasScavengedBuildings && ownedMills < 5 && finishedFarms > ownedMills + 1;
 }
+
+inline constexpr float FARM_MIN_SPACING = 300.0f;
+inline constexpr float FARM_FALLBACK_SPACING = 120.0f;
+
+inline constexpr bool isFarmSiteSpaced(float distSq, float minSpacing)
+{
+	return distSq >= minSpacing * minSpacing;
+}
 }
