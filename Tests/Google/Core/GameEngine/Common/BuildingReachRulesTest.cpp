@@ -100,3 +100,14 @@ TEST(BuildingReachRulesTest, InfantryMeleeApproachRangeCapsAtStandardMeleeRange)
 	EXPECT_FLOAT_EQ(BuildingReachRules::approachAttackRange(30.0f, true, false, true), 30.0f);
 	EXPECT_FLOAT_EQ(BuildingReachRules::approachAttackRange(350.0f, false, true, true), 350.0f);
 }
+
+TEST(BuildingReachRulesTest, MeleeInitialAimDefersTwoFramesWithoutSlowingRepeatSwings)
+{
+	EXPECT_FALSE(BuildingReachRules::skipsContactAimOnEnter(true, true));
+	EXPECT_TRUE(BuildingReachRules::skipsContactAimOnEnter(true, false));
+	EXPECT_FALSE(BuildingReachRules::skipsContactAimOnEnter(false, false));
+
+	EXPECT_EQ(BuildingReachRules::meleeAimReadyFrame(true, false, 18u), 20u);
+	EXPECT_EQ(BuildingReachRules::meleeAimReadyFrame(true, true, 24u), 0u);
+	EXPECT_EQ(BuildingReachRules::meleeAimReadyFrame(false, false, 18u), 0u);
+}

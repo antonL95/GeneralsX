@@ -928,7 +928,8 @@ public:
 		m_isAttackingObject(attackingObject),
 		m_canTurnInPlace(false),
 		m_isForceAttacking(forceAttacking),
-		m_setLocomotor(false)
+		m_setLocomotor(false),
+		m_aimReadyFrame(0)
 	{
 	}
 	virtual Bool isAttack() const override { return TRUE; }
@@ -945,6 +946,7 @@ private:
 	Bool m_canTurnInPlace;
 	Bool m_setLocomotor;
 	Bool m_isForceAttacking;
+	UnsignedInt m_aimReadyFrame;
 };
 EMPTY_DTOR(AIAttackAimAtTargetState)
 

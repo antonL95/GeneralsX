@@ -69,6 +69,7 @@
 #include "GameLogic/Weapon.h"
 #include "GameLogic/WeaponNuggetRules.h"
 #include "GameLogic/WeaponNugget.h"
+#include "GameLogic/BuildingReachRules.h"
 #include "GameLogic/MeleeApproachRules.h"
 #include "GameLogic/WeaponSlotSelectionRules.h"
 
@@ -5552,6 +5553,7 @@ void AIAttackAimAtTargetState::xfer( Xfer *xfer )
 
 	xfer->xferBool(&m_canTurnInPlace);
 	xfer->xferBool(&m_setLocomotor);
+	xfer->xferUnsignedInt(&m_aimReadyFrame);
 
 }
 
@@ -5575,6 +5577,7 @@ StateReturnType AIAttackAimAtTargetState::onEnter()
 
 	Locomotor* curLoco = sourceAI->getCurLocomotor();
 	m_canTurnInPlace = curLoco ? curLoco->getMinSpeed() == 0.0f : false;
+	m_aimReadyFrame = 0;
 
 
 //	if (!victim)
@@ -5672,7 +5675,15 @@ StateReturnType AIAttackAimAtTargetState::onEnter()
 						aimPos->x - source->getPosition()->x, aimPos->y - source->getPosition()->y, arcs );
 				}
 			}
-			if( weapon && weapon->isContactWeapon() && inFiringRange && !preventing && !deferForCondition && facingArc )
+			const Bool isMeleeWeapon = weapon && weapon->getTemplate()->isMeleeWeapon() != FALSE &&
+				!HordeContain::getAnchor(source) && !source->isKindOf(KINDOF_HORDE);
+			const WeaponStatus weaponStatus = weapon ? weapon->getStatus() : OUT_OF_AMMO;
+			const Bool betweenShotsOrReloading =
+				weaponStatus == BETWEEN_FIRING_SHOTS || weaponStatus == RELOADING_CLIP || weaponStatus == PRE_ATTACK;
+			m_aimReadyFrame = BuildingReachRules::meleeAimReadyFrame(
+				isMeleeWeapon, betweenShotsOrReloading, TheGameLogic->getFrame());
+			if( weapon && BuildingReachRules::skipsContactAimOnEnter(weapon->isContactWeapon() != FALSE, isMeleeWeapon) &&
+				inFiringRange && !preventing && !deferForCondition && facingArc )
 				return STATE_SUCCESS;
 		}
 	}
@@ -5764,6 +5775,10 @@ StateReturnType AIAttackAimAtTargetState::update()
 
 		if (fabs(relAngle) < aimDelta /*&& !m_preAttackFrames*/ )
 		{
+			if (m_aimReadyFrame != 0 && TheGameLogic->getFrame() < m_aimReadyFrame)
+			{
+				return STATE_CONTINUE;
+			}
 			AIUpdateInterface* victimAI = victim ? victim->getAI() : nullptr;
 			// add ourself as a targeter BEFORE calling isTemporarilyPreventingAimSuccess().
 			// we do this every time thru, just in case we get into a squabble with our turret-ai

@@ -134,4 +134,18 @@ inline float approachAttackRange(float attackRange, bool isMeleeWeapon, bool isI
 		return kInfantryMeleeApproachRange;
 	return attackRange;
 }
+
+inline constexpr unsigned int kMeleeInitialAimFrames = 2u;
+
+inline bool skipsContactAimOnEnter(bool isContactWeapon, bool isMeleeWeapon)
+{
+	return isContactWeapon && !isMeleeWeapon;
+}
+
+inline unsigned int meleeAimReadyFrame(bool isMeleeWeapon, bool isBetweenShotsOrReloading, unsigned int enterFrame)
+{
+	if (!isMeleeWeapon || isBetweenShotsOrReloading)
+		return 0u;
+	return enterFrame + kMeleeInitialAimFrames;
+}
 }
