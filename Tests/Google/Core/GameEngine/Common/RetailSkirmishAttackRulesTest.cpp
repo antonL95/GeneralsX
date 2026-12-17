@@ -18,6 +18,7 @@ TEST(RetailSkirmishAttackRulesTest, AddsEnemyStartFallbackOnlyWithoutVisibleEnem
 	EXPECT_EQ(enemyStartMinFrame(1400), 840u);
 	EXPECT_FALSE(shouldAddEnemyStartCandidate(false, true, 779, 1300));
 	EXPECT_TRUE(shouldAddEnemyStartCandidate(false, true, 780, 1300));
+	EXPECT_TRUE(shouldAddEnemyStartCandidate(false, true, 10, 1300, false));
 	EXPECT_FALSE(shouldAddEnemyStartCandidate(false, true, 839, 1400));
 	EXPECT_TRUE(shouldAddEnemyStartCandidate(false, true, 840, 1400));
 }
@@ -63,6 +64,8 @@ TEST(RetailSkirmishAttackRulesTest, CapsRushAttackWavesAndKeepsHomeDefenseReserv
 	EXPECT_EQ(rushAttackRecruitCap(4, 0, 6), 2);
 	EXPECT_EQ(rushAttackRecruitCap(12, 1, 0), 12);
 	EXPECT_EQ(rushAttackRecruitCap(12, 1, 6), 6);
+	EXPECT_EQ(rushAttackRecruitCap(12, 0, 0, false), 12);
+	EXPECT_EQ(rushAttackRecruitCap(2, 0, 0, false), 2);
 }
 
 TEST(RetailSkirmishAttackRulesTest, EnforcesAttackWaveCooldownByPhase)
@@ -73,6 +76,7 @@ TEST(RetailSkirmishAttackRulesTest, EnforcesAttackWaveCooldownByPhase)
 
 	EXPECT_TRUE(canLaunchAttackWave(800, 0, 0));
 	EXPECT_FALSE(canLaunchAttackWave(1049, 800, 0));
+	EXPECT_TRUE(canLaunchAttackWave(1049, 800, 0, false));
 	EXPECT_TRUE(canLaunchAttackWave(1050, 800, 0));
 	EXPECT_FALSE(canLaunchAttackWave(1449, 1300, 1));
 	EXPECT_TRUE(canLaunchAttackWave(1450, 1300, 1));

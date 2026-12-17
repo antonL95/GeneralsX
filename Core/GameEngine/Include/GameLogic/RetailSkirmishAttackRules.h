@@ -17,17 +17,25 @@ inline unsigned int attackWaveCooldownFrames(int phase)
 	return phase == 0 ? RUSH_ATTACK_WAVE_COOLDOWN_FRAMES : POST_RUSH_ATTACK_WAVE_COOLDOWN_FRAMES;
 }
 
-inline bool canLaunchAttackWave(unsigned int frame, unsigned int lastWaveFrame, int phase)
+inline bool canLaunchAttackWave(
+	unsigned int frame,
+	unsigned int lastWaveFrame,
+	int phase,
+	bool targetHasStructure = true)
 {
-	if (lastWaveFrame == 0u)
+	if (!targetHasStructure || lastWaveFrame == 0u)
 		return true;
 	return frame >= lastWaveFrame && (frame - lastWaveFrame) >= attackWaveCooldownFrames(phase);
 }
 
-inline int rushAttackRecruitCap(int readyCount, int phase, int configuredMaximum)
+inline int rushAttackRecruitCap(
+	int readyCount,
+	int phase,
+	int configuredMaximum,
+	bool targetHasStructure = true)
 {
 	int cap = configuredMaximum > 0 ? configuredMaximum : readyCount;
-	if (phase == 0)
+	if (phase == 0 && targetHasStructure)
 	{
 		const int afterReserve = readyCount > RUSH_HOME_DEFENSE_RESERVE
 			? readyCount - RUSH_HOME_DEFENSE_RESERVE
@@ -44,10 +52,12 @@ inline bool shouldAddEnemyStartCandidate(
 	bool hasVisibleEnemyStructure,
 	bool hasOwnedStructure,
 	unsigned int frame = 0,
-	unsigned int rushDurationFrames = 0)
+	unsigned int rushDurationFrames = 0,
+	bool targetHasStructure = true)
 {
+	const unsigned int minFrame = targetHasStructure ? enemyStartMinFrame(rushDurationFrames) : 0u;
 	return !hasVisibleEnemyStructure && hasOwnedStructure &&
-		frame >= enemyStartMinFrame(rushDurationFrames);
+		frame >= minFrame;
 }
 
 inline bool shouldDropEnemyStartTarget(

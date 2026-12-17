@@ -4679,6 +4679,20 @@ void AISkirmishPlayer::updateRetail()
 		}
 	}
 	}
+	const auto playerHasStructure = [&](const Player* player) -> Bool {
+		if (!player)
+			return FALSE;
+		for (const Object* obj = TheGameLogic->getFirstObject(); obj; obj = obj->getNextObject())
+		{
+			if (obj->getControllingPlayer() == player && obj->isKindOf(KINDOF_STRUCTURE) &&
+				obj->isKindOf(KINDOF_IMMOBILE) && !obj->isEffectivelyDead() &&
+				!obj->isKindOf(KINDOF_INERT) && !obj->isKindOf(KINDOF_UNATTACKABLE) &&
+				!obj->isKindOf(KINDOF_BASE_FOUNDATION))
+				return TRUE;
+		}
+		return FALSE;
+	};
+	Bool strategicHasStructure = FALSE;
 	if (hasKind(RETAIL_TARGET_ENEMY_STRUCTURE))
 	{
 		for (Object* object = TheGameLogic->getFirstObject(); object; object = object->getNextObject())
@@ -4695,13 +4709,14 @@ void AISkirmishPlayer::updateRetail()
 		const Bool hasOwnedStructure = std::any_of(owned.begin(), owned.end(), [](const Object* obj) {
 			return obj && obj->isKindOf(KINDOF_STRUCTURE) && !obj->isEffectivelyDead();
 		});
+		Player* strategic = retailStrategicEnemy(*m_player);
+		strategicHasStructure = playerHasStructure(strategic);
 		const UnsignedInt rushDurationFrames = rules->rushSeconds > 0.0f
 			? static_cast<UnsignedInt>(rules->rushSeconds * static_cast<Real>(LOGICFRAMES_PER_SECOND))
 			: 0u;
 		if (RetailSkirmishAttackRules::shouldAddEnemyStartCandidate(
-			!structures.empty(), hasOwnedStructure != FALSE, frame, rushDurationFrames))
+			!structures.empty(), hasOwnedStructure != FALSE, frame, rushDurationFrames, strategicHasStructure != FALSE))
 		{
-			Player* strategic = retailStrategicEnemy(*m_player);
 			const Waypoint* start = (strategic && strategic->isPlayerActive() &&
 				m_player->getRelationship(strategic->getDefaultTeam()) == ENEMIES)
 				? retailPlayerStart(*strategic) : nullptr;
@@ -4802,9 +4817,13 @@ void AISkirmishPlayer::updateRetail()
 			auto& target = m_retailTargets[i];
 			const Int limit = slotLimit(i);
 			const Int teams = teamCount(target);
+			const Bool enemyStructureTargetHasStructure = kind == RETAIL_TARGET_ENEMY_STRUCTURE &&
+				(strategicHasStructure || std::any_of(structures.begin(), structures.end(), [](const TacticalCandidate& candidate) {
+					return candidate.object != nullptr;
+				}));
 			if (!candidates || target.retiring || (!target.hasPendingRequest() && teams >= limit) ||
 				(kind == RETAIL_TARGET_ENEMY_STRUCTURE && !target.hasPendingRequest() &&
-					!RetailSkirmishAttackRules::canLaunchAttackWave(frame, m_retailLastAttackWaveFrame, phase)) ||
+					!RetailSkirmishAttackRules::canLaunchAttackWave(frame, m_retailLastAttackWaveFrame, phase, enemyStructureTargetHasStructure != FALSE)) ||
 				(teams == 0) != requireEmpty)
 				continue;
 			std::vector<const TacticalCandidate*> defenseChoices;
@@ -5179,7 +5198,7 @@ void AISkirmishPlayer::updateRetail()
 				if (ready && eligible(*unit, target, objectiveOwner, *destination))
 					++readyCount;
 			recruitLimit = static_cast<size_t>(
-				RetailSkirmishAttackRules::rushAttackRecruitCap(readyCount, phase, 0));
+				RetailSkirmishAttackRules::rushAttackRecruitCap(readyCount, phase, 0, strategicHasStructure != FALSE));
 		}
 		for (const auto& [unit, ready] : wave)
 		{
