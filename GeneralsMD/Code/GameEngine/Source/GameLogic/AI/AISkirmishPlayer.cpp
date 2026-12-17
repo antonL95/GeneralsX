@@ -4695,7 +4695,11 @@ void AISkirmishPlayer::updateRetail()
 		const Bool hasOwnedStructure = std::any_of(owned.begin(), owned.end(), [](const Object* obj) {
 			return obj && obj->isKindOf(KINDOF_STRUCTURE) && !obj->isEffectivelyDead();
 		});
-		if (RetailSkirmishAttackRules::shouldAddEnemyStartCandidate(!structures.empty(), hasOwnedStructure != FALSE))
+		const UnsignedInt rushDurationFrames = rules->rushSeconds > 0.0f
+			? static_cast<UnsignedInt>(rules->rushSeconds * static_cast<Real>(LOGICFRAMES_PER_SECOND))
+			: 0u;
+		if (RetailSkirmishAttackRules::shouldAddEnemyStartCandidate(
+			!structures.empty(), hasOwnedStructure != FALSE, frame, rushDurationFrames))
 		{
 			Player* strategic = retailStrategicEnemy(*m_player);
 			const Waypoint* start = (strategic && strategic->isPlayerActive() &&

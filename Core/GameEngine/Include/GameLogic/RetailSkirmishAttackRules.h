@@ -2,9 +2,19 @@
 
 namespace RetailSkirmishAttackRules
 {
-inline bool shouldAddEnemyStartCandidate(bool hasVisibleEnemyStructure, bool hasOwnedStructure)
+inline unsigned int enemyStartMinFrame(unsigned int rushDurationFrames)
 {
-	return !hasVisibleEnemyStructure && hasOwnedStructure;
+	return (rushDurationFrames * 3u) / 5u;
+}
+
+inline bool shouldAddEnemyStartCandidate(
+	bool hasVisibleEnemyStructure,
+	bool hasOwnedStructure,
+	unsigned int frame = 0,
+	unsigned int rushDurationFrames = 0)
+{
+	return !hasVisibleEnemyStructure && hasOwnedStructure &&
+		frame >= enemyStartMinFrame(rushDurationFrames);
 }
 
 inline bool shouldDropEnemyStartTarget(

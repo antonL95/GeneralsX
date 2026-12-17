@@ -12,6 +12,14 @@ TEST(RetailSkirmishAttackRulesTest, AddsEnemyStartFallbackOnlyWithoutVisibleEnem
 	EXPECT_FALSE(shouldAddEnemyStartCandidate(false, false));
 	EXPECT_FALSE(shouldAddEnemyStartCandidate(true, true));
 	EXPECT_FALSE(shouldAddEnemyStartCandidate(true, false));
+
+	EXPECT_EQ(enemyStartMinFrame(0), 0u);
+	EXPECT_EQ(enemyStartMinFrame(1300), 780u);
+	EXPECT_EQ(enemyStartMinFrame(1400), 840u);
+	EXPECT_FALSE(shouldAddEnemyStartCandidate(false, true, 779, 1300));
+	EXPECT_TRUE(shouldAddEnemyStartCandidate(false, true, 780, 1300));
+	EXPECT_FALSE(shouldAddEnemyStartCandidate(false, true, 839, 1400));
+	EXPECT_TRUE(shouldAddEnemyStartCandidate(false, true, 840, 1400));
 }
 
 TEST(RetailSkirmishAttackRulesTest, DropsEnemyStartTargetWhenOpponentLostTeamGoneOrStructureVisible)
