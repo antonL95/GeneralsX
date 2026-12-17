@@ -178,9 +178,19 @@ inline constexpr bool aiSpecialPowerNeedsVisibleTarget(bool capturesFlag)
 	return !capturesFlag;
 }
 
-inline constexpr bool shouldKeepFlagSquad(std::size_t orderedCount)
+inline constexpr bool shouldKeepFlagSquad(std::size_t orderedCount, bool hasActiveCapture)
 {
-	return orderedCount > 0;
+	return orderedCount > 0 || hasActiveCapture;
+}
+
+inline constexpr bool isCaptureFlagCandidate(bool isCaptureFlag, bool alive, bool allied, bool reachableByLand)
+{
+	return isCaptureFlag && alive && !allied && reachableByLand;
+}
+
+inline constexpr bool shouldEnforceUnitShareLimit(bool isShip, bool producerLinkedToFlag)
+{
+	return isShip || producerLinkedToFlag;
 }
 
 inline constexpr int farmPhaseCap(int phase, int minimumFarms, int farmLimit)

@@ -2408,13 +2408,34 @@ Bool AISkirmishPlayer::updateRetailFlagCapture(const std::vector<Object*>& owned
 		center.scale(1.0f / static_cast<Real>(squad.size()));
 		return center;
 	};
-	const auto closestFlagTo = [this](const Coord3D& center) {
+	const auto hasActiveCapture = [](const std::vector<Object*>& squad) {
+		return std::any_of(squad.begin(), squad.end(), [](const Object* member) {
+			const auto* ability = member ? member->findSpecialAbilityUpdate(SPECIAL_INFANTRY_CAPTURE_BUILDING) : nullptr;
+			return ability && ability->isActive();
+		});
+	};
+	const auto closestFlagTo = [this, &canCapture](const Coord3D& center, const std::vector<Object*>& squad) {
+		const Object* mover = nullptr;
+		for (const Object* member : squad)
+		{
+			if (canCapture(member))
+			{
+				mover = member;
+				break;
+			}
+		}
+		if (!mover && !squad.empty())
+			mover = squad.front();
 		Object* flag = nullptr;
 		Real closest = 0.0f;
 		for (Object* target = TheGameLogic->getFirstObject(); target; target = target->getNextObject())
 		{
-			if (!target->isKindOf(KINDOF_CAPTUREFLAG) || target->isDestroyed() || target->isEffectivelyDead() ||
-				m_player->getRelationship(target->getTeam()) == ALLIES)
+			const Bool isFlag = target->isKindOf(KINDOF_CAPTUREFLAG);
+			const Bool alive = !target->isDestroyed() && !target->isEffectivelyDead();
+			const Bool allied = m_player->getRelationship(target->getTeam()) == ALLIES;
+			const Bool reachable = isFlag && alive && !allied && mover &&
+				TheAI->pathfinder()->quickDoesPathExistToObject(mover, mover->getPosition(), target);
+			if (!RetailSkirmishBuildRules::isCaptureFlagCandidate(isFlag != FALSE, alive != FALSE, allied != FALSE, reachable != FALSE))
 				continue;
 			const Real distance = (*target->getPosition() - center).asCoord2D().lengthSqr();
 			if (!flag || std::make_pair(distance, target->getID()) < std::make_pair(closest, flag->getID()))
@@ -2476,19 +2497,26 @@ Bool AISkirmishPlayer::updateRetailFlagCapture(const std::vector<Object*>& owned
 			if (static_cast<Real>(frame - m_retailFlagIdleSince) <
 					retailTuning.teamTimeUntilConsideredIdle * static_cast<Real>(LOGICFRAMES_PER_SECOND))
 				return TRUE;
-			Object* next = ready(squad) ? closestFlagTo(center) : nullptr;
+			Object* next = ready(squad) ? closestFlagTo(center, squad) : nullptr;
+			const Bool capturing = hasActiveCapture(squad);
 			if (next)
 			{
 				const size_t count = orderCapture(squad, *next);
 				if (trace)
 					std::fprintf(stderr, "AI_FLAG_REORDER\t%u\t%d\t%u\t%zu\t%zu\n", frame, m_player->getPlayerIndex(),
 						static_cast<unsigned>(next->getID()), count, squad.size());
-				if (RetailSkirmishBuildRules::shouldKeepFlagSquad(count))
+				if (RetailSkirmishBuildRules::shouldKeepFlagSquad(count, capturing != FALSE))
 				{
-					m_retailFlagTarget = next->getID();
+					if (count > 0)
+						m_retailFlagTarget = next->getID();
 					m_retailFlagIdleSince = frame;
 					return TRUE;
 				}
+			}
+			else if (RetailSkirmishBuildRules::shouldKeepFlagSquad(0, capturing != FALSE))
+			{
+				m_retailFlagIdleSince = frame;
+				return TRUE;
 			}
 		}
 		m_retailFlagSquad = {};
@@ -2506,12 +2534,12 @@ Bool AISkirmishPlayer::updateRetailFlagCapture(const std::vector<Object*>& owned
 		if (Object* unit = TheGameLogic->findObjectByID(id); unit && !unit->isEffectivelyDead() &&
 			(unit->isKindOf(KINDOF_CAN_ATTACK) || unit->isKindOf(KINDOF_SUPPORT)) && isRetailTacticRecruit(*unit))
 			recruits.push_back(unit);
-	if (recruits.empty() || !closestFlagTo(*recruits.front()->getPosition()))
+	if (recruits.empty() || !closestFlagTo(*recruits.front()->getPosition(), recruits))
 		return FALSE;
 
 	const size_t squadLimit = std::min(recruits.size(), static_cast<size_t>(GameLogicRandomValue(1, 3)));
 	std::vector<Object*> squad(recruits.begin(), recruits.begin() + static_cast<std::ptrdiff_t>(squadLimit));
-	Object* flag = closestFlagTo(squadCenterOf(squad));
+	Object* flag = closestFlagTo(squadCenterOf(squad), squad);
 	if (!flag)
 		return FALSE;
 
@@ -2521,7 +2549,7 @@ Bool AISkirmishPlayer::updateRetailFlagCapture(const std::vector<Object*>& owned
 		return FALSE;
 	}
 	const size_t count = orderCapture(squad, *flag);
-	if (!RetailSkirmishBuildRules::shouldKeepFlagSquad(count))
+	if (!RetailSkirmishBuildRules::shouldKeepFlagSquad(count, false))
 	{
 		if (trace)
 			std::fprintf(stderr, "AI_FLAG_REFUSED\t%u\t%d\t%d\t%zu\n", frame, m_player->getPlayerIndex(), flag->getID(), squad.size());
@@ -3120,7 +3148,9 @@ void AISkirmishPlayer::updateRetail()
 			const Real weight = armyWeight(*unit, FALSE);
 			if (weight <= 0.0f)
 				continue;
-			if (unit->isKindOf(KINDOF_SHIP) &&
+			if (RetailSkirmishBuildRules::shouldEnforceUnitShareLimit(
+					unit->isKindOf(KINDOF_SHIP) != FALSE,
+					producer.isKindOf(KINDOF_LINKED_TO_FLAG) != FALSE) &&
 				!RetailSkirmishBuildRules::withinArmyShareLimit(countType(unit), armySize, weight))
 				continue;
 			const Real score = weight / INT_TO_REAL(1 + countType(unit));

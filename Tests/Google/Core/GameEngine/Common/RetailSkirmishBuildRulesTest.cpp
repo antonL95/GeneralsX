@@ -267,9 +267,27 @@ TEST(RetailSkirmishBuildRulesTest, AiCapturesFlagsIntoShroudButOtherPowersNeedVi
 	EXPECT_TRUE(RetailSkirmishBuildRules::aiSpecialPowerNeedsVisibleTarget(false));
 }
 
-TEST(RetailSkirmishBuildRulesTest, FlagSquadIsHeldOnlyWhenSomeoneGotTheOrder)
+TEST(RetailSkirmishBuildRulesTest, FlagSquadIsHeldWhenOrderedOrActivelyCapturing)
 {
-	EXPECT_FALSE(RetailSkirmishBuildRules::shouldKeepFlagSquad(0));
-	EXPECT_TRUE(RetailSkirmishBuildRules::shouldKeepFlagSquad(1));
-	EXPECT_TRUE(RetailSkirmishBuildRules::shouldKeepFlagSquad(3));
+	EXPECT_FALSE(RetailSkirmishBuildRules::shouldKeepFlagSquad(0, false));
+	EXPECT_TRUE(RetailSkirmishBuildRules::shouldKeepFlagSquad(0, true));
+	EXPECT_TRUE(RetailSkirmishBuildRules::shouldKeepFlagSquad(1, false));
+	EXPECT_TRUE(RetailSkirmishBuildRules::shouldKeepFlagSquad(3, true));
+}
+
+TEST(RetailSkirmishBuildRulesTest, CaptureFlagCandidateRequiresLandReachability)
+{
+	EXPECT_TRUE(RetailSkirmishBuildRules::isCaptureFlagCandidate(true, true, false, true));
+	EXPECT_FALSE(RetailSkirmishBuildRules::isCaptureFlagCandidate(true, true, false, false));
+	EXPECT_FALSE(RetailSkirmishBuildRules::isCaptureFlagCandidate(true, true, true, true));
+	EXPECT_FALSE(RetailSkirmishBuildRules::isCaptureFlagCandidate(true, false, false, true));
+	EXPECT_FALSE(RetailSkirmishBuildRules::isCaptureFlagCandidate(false, true, false, true));
+}
+
+TEST(RetailSkirmishBuildRulesTest, EnforcesUnitShareLimitForShipsAndFlagLinkedProducers)
+{
+	EXPECT_TRUE(RetailSkirmishBuildRules::shouldEnforceUnitShareLimit(true, false));
+	EXPECT_TRUE(RetailSkirmishBuildRules::shouldEnforceUnitShareLimit(false, true));
+	EXPECT_TRUE(RetailSkirmishBuildRules::shouldEnforceUnitShareLimit(true, true));
+	EXPECT_FALSE(RetailSkirmishBuildRules::shouldEnforceUnitShareLimit(false, false));
 }
