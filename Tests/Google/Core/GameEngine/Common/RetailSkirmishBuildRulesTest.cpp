@@ -218,3 +218,13 @@ TEST(RetailSkirmishBuildRulesTest, StartsOneBuildPerFreeBuilderInPriorityOrder)
 	EXPECT_EQ(cash, 0u);
 	EXPECT_EQ(savings, 0u);
 }
+
+TEST(RetailSkirmishBuildRulesTest, HoldsProducerResearchUntilAfterRush)
+{
+	EXPECT_EQ(RetailSkirmishBuildRules::availableResearchSlots(0, 0), 0);
+	EXPECT_EQ(RetailSkirmishBuildRules::availableResearchSlots(0, 1), 0);
+	EXPECT_EQ(RetailSkirmishBuildRules::availableResearchSlots(1, 0), 1);
+	EXPECT_EQ(RetailSkirmishBuildRules::availableResearchSlots(1, 1), 0);
+	EXPECT_EQ(RetailSkirmishBuildRules::availableResearchSlots(2, 0), 3);
+	EXPECT_EQ(RetailSkirmishBuildRules::availableResearchSlots(2, 2), 1);
+}

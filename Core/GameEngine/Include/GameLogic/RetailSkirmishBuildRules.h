@@ -9,6 +9,13 @@ inline constexpr bool shouldRecruitHero(int phase, bool needsArmy)
 	return phase > 0 && !needsArmy;
 }
 
+inline constexpr int availableResearchSlots(int phase, int activeResearch)
+{
+	if (phase <= 0)
+		return 0;
+	return (phase == 1 ? 1 : 3) - activeResearch;
+}
+
 inline constexpr bool shouldBuildFortressExpansion(int phase, int farms, int soldierCount)
 {
 	return phase > 0 && farms >= 2 && soldierCount >= 2;

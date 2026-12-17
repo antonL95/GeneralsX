@@ -3351,7 +3351,7 @@ void AISkirmishPlayer::updateRetail()
 				if (entry->getProductionType() == PRODUCTION_UPGRADE)
 					++activeResearch;
 		}
-		researchSlots = phase == 0 ? 0 : (phase == 1 ? 1 : 3) - activeResearch;
+		researchSlots = RetailSkirmishBuildRules::availableResearchSlots(phase, activeResearch);
 		UpgradeOrder forcedRequest;
 		UpgradeOrder importantRequest;
 		UpgradeOrder researchRequest;
@@ -3973,42 +3973,6 @@ void AISkirmishPlayer::updateRetail()
 				deferredArmy = {};
 			}
 			continue;
-		}
-		const auto unlocksArmy = [&](const UpgradeTemplate* upgrade) {
-			for (Int slot = 0; slot < CommandButtonRules::RETAIL_COMMANDS_PER_SET; ++slot)
-			{
-				const CommandButton* button = set->getCommandButton(slot);
-				const ThingTemplate* unit = button ? button->getThingTemplate() : nullptr;
-				if (!unit || button->getCommandType() != GUI_COMMAND_UNIT_BUILD || armyWeight(*unit, TRUE) <= 0.0f)
-					continue;
-				const auto& needed = button->getNeededUpgrades();
-				if (std::find(needed.begin(), needed.end(), upgrade) != needed.end() &&
-					!HeroRoster::buttonUpgradesMet(button, m_player, producer))
-					return TRUE;
-			}
-			return FALSE;
-		};
-		if (!retailTuning.disableUnitUpgrading && farms >= 2)
-		{
-			PROFILER_SECTION_NAME("SkirmishAI::producerUpgrades");
-			for (Int slot = 0; slot < CommandButtonRules::RETAIL_COMMANDS_PER_SET; ++slot)
-			{
-				const CommandButton* button = set->getCommandButton(slot);
-				const UpgradeTemplate* upgrade = button ? button->getUpgradeTemplate() : nullptr;
-				if (!upgrade || (button->getCommandType() != GUI_COMMAND_PLAYER_UPGRADE &&
-					button->getCommandType() != GUI_COMMAND_OBJECT_UPGRADE))
-					continue;
-				const Bool research = producer->isKindOf(KINDOF_STRUCTURE);
-				const Bool unlock = unlocksArmy(upgrade);
-				if ((research && retailTuning.disableScienceUpgrading) ||
-					(!research || phase != 0 || !unlock) ||
-					(needsArmy && !unlock))
-					continue;
-				if (m_player->getMoney()->countMoney() >= static_cast<UnsignedInt>(std::max(0, upgrade->calcCostToBuild(m_player))) &&
-					button->getRequiredRank() <= producer->getExperienceTracker()->getRank() &&
-					HeroRoster::buttonUpgradesMet(button, m_player, producer) && production->queueUpgrade(upgrade))
-					break;
-			}
 		}
 		if (retailTuning.disableUnitBuilding || !m_player->getCanBuildUnits() || production->getProductionCount() != 0)
 			continue;
