@@ -58,6 +58,7 @@
 #include "GameLogic/AISkirmishPlayer.h"
 #include "GameLogic/CastleTemplateStore.h"
 #include "GameLogic/RetailSkirmishSpending.h"
+#include "GameLogic/RetailSkirmishAttackRules.h"
 #include "GameLogic/RetailProximityCluster.h"
 #include "GameLogic/HeroRoster.h"
 #include "GameLogic/SidesList.h"
@@ -3989,7 +3990,27 @@ void AISkirmishPlayer::updateRetail()
 			? ThePlayerList->getNthPlayer(target.owner) : nullptr;
 		const Bool lostOpponent = target.object == INVALID_ID && (!scoutOpponent || !scoutOpponent->isPlayerActive() ||
 			m_player->getRelationship(scoutOpponent->getDefaultTeam()) != ENEMIES);
-		const Bool missing = lostStructure || lostOpponent || (target.object != INVALID_ID && !liveObjective(object, target.owner));
+		Bool opponentHasVisibleStructure = FALSE;
+		if (target.object == INVALID_ID && !lostOpponent)
+		{
+			for (const Object* candidateObj = TheGameLogic->getFirstObject(); candidateObj; candidateObj = candidateObj->getNextObject())
+			{
+				if (candidateObj->getControllingPlayer() == scoutOpponent && candidateObj->isKindOf(KINDOF_STRUCTURE) &&
+					candidateObj->isKindOf(KINDOF_IMMOBILE) && !candidateObj->isEffectivelyDead() &&
+					!candidateObj->isKindOf(KINDOF_INERT) && !candidateObj->isKindOf(KINDOF_UNATTACKABLE) &&
+					!candidateObj->isKindOf(KINDOF_BASE_FOUNDATION) && isRetailTacticVisible(*candidateObj, playerIndex))
+				{
+					opponentHasVisibleStructure = TRUE;
+					break;
+				}
+			}
+		}
+		const Bool dropStartTarget = RetailSkirmishAttackRules::shouldDropEnemyStartTarget(
+			target.object == INVALID_ID,
+			lostOpponent != FALSE,
+			teamCount(target) == 0,
+			opponentHasVisibleStructure != FALSE);
+		const Bool missing = lostStructure || dropStartTarget || (target.object != INVALID_ID && !liveObjective(object, target.owner));
 		if (!target.retiring && !missing &&
 			INT_TO_REAL(frame - target.selectedFrame) >= rules->targetLifetimeSeconds * static_cast<Real>(LOGICFRAMES_PER_SECOND))
 		{
@@ -4516,6 +4537,7 @@ void AISkirmishPlayer::updateRetail()
 	}
 	}
 	if (hasKind(RETAIL_TARGET_ENEMY_STRUCTURE))
+	{
 		for (Object* object = TheGameLogic->getFirstObject(); object; object = object->getNextObject())
 		{
 			if (!object->isKindOf(KINDOF_STRUCTURE) || !object->isKindOf(KINDOF_IMMOBILE) || !visibleEnemy(*object))
@@ -4527,6 +4549,22 @@ void AISkirmishPlayer::updateRetail()
 				candidate.distance += sqr(RETAIL_DEFENDED_TARGET_DISTANCE);
 			structures.push_back(candidate);
 		}
+		if (RetailSkirmishAttackRules::shouldAddEnemyStartCandidate(!structures.empty()))
+		{
+			Player* strategic = retailStrategicEnemy(*m_player);
+			const Waypoint* start = (strategic && strategic->isPlayerActive() &&
+				m_player->getRelationship(strategic->getDefaultTeam()) == ENEMIES)
+				? retailPlayerStart(*strategic) : nullptr;
+			if (start)
+			{
+				TacticalCandidate candidate{nullptr, start->getLocation(),
+					static_cast<UnsignedInt>(strategic->getPlayerIndex()), OBJECTSHROUD_SHROUDED};
+				if (objectiveDistance(nullptr, candidate.owner, *candidate.position,
+					RETAIL_ATTACK_WAVE_MIN_UNITS, candidate.distance))
+					structures.push_back(candidate);
+			}
+		}
+	}
 	{
 		PROFILER_SECTION_NAME("SkirmishAI::opportunity");
 	if (hasOpportunity)
@@ -4880,7 +4918,9 @@ void AISkirmishPlayer::updateRetail()
 		return FALSE;
 	};
 	const auto recruitHeroes = [&](RetailTeamRecruitFilter filter, const auto& recruit) {
-		if (!structureRequest && !chosen->defense)
+		if (!RetailSkirmishAttackRules::shouldRecruitHeroesForTarget(
+				chosenKind == RETAIL_TARGET_ENEMY_STRUCTURE,
+				chosen->defense != nullptr))
 			return;
 		for (ObjectID id : m_retailUnitRegistry)
 			if (Object* unit = TheGameLogic->findObjectByID(id);
