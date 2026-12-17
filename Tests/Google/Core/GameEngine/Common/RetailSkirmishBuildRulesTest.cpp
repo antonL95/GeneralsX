@@ -44,6 +44,8 @@ TEST(RetailSkirmishBuildRulesTest, LimitsRushMilitaryBuildingsToOpeningLayout)
 {
 	EXPECT_EQ(RetailSkirmishBuildRules::desiredStructureCount(0, true, 0, 2, true), 0);
 	EXPECT_EQ(RetailSkirmishBuildRules::desiredStructureCount(0, true, 2, 3, true), 2);
+	EXPECT_EQ(RetailSkirmishBuildRules::desiredStructureCount(0, true, 3, 3, true), 2);
+	EXPECT_EQ(RetailSkirmishBuildRules::desiredStructureCount(0, true, 4, 4, false), 4);
 	EXPECT_EQ(RetailSkirmishBuildRules::desiredStructureCount(0, false, 0, 0, true), 1);
 	EXPECT_EQ(RetailSkirmishBuildRules::desiredStructureCount(1, true, 0, 0, true), 2);
 	EXPECT_EQ(RetailSkirmishBuildRules::desiredStructureCount(1, true, 0, 3, true), 3);

@@ -63,11 +63,17 @@ inline int selectOpeningLayoutIndex(const int* priorities, int count, int existi
 	return selected;
 }
 
+inline constexpr int RUSH_PRODUCER_CAP = 2;
+
 inline constexpr int desiredStructureCount(int phase, bool hasOpeningLayout, int openingLayoutCount,
 	int totalLayoutCount, bool producesArmy)
 {
 	if (phase == 0 && hasOpeningLayout)
+	{
+		if (producesArmy && openingLayoutCount > RUSH_PRODUCER_CAP)
+			return RUSH_PRODUCER_CAP;
 		return openingLayoutCount;
+	}
 	if (!producesArmy)
 		return 0;
 	if (phase == 0)
