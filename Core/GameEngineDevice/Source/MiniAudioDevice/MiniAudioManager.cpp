@@ -810,6 +810,8 @@ void MiniAudioManager::playAudioEvent(AudioRequest *req)
 					(event->getNextPlayPortion() == PP_Attack ? "attack" :
 					(event->getNextPlayPortion() == PP_Decay ? "decay" : "sound"));
 				traceEvent(req->m_isContinuation ? "segment" : "start", owner, event->getPlayingHandle(), event->getEventName(), portion);
+				if (!req->m_isContinuation)
+					std::fprintf(stderr, "AUDIO FILE event=%s file=%s\n", event->getEventName().str(), event->getFilename().str());
 			}
 		}
 		return;

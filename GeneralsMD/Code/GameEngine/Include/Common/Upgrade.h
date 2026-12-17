@@ -195,6 +195,7 @@ public:
 	UpgradeType getUpgradeType() const { return m_type; }
 	SkirmishUpgradeHeuristic getSkirmishAIHeuristic() const { return static_cast<SkirmishUpgradeHeuristic>(m_skirmishAIHeuristic); }
 	const AsciiString &getResearchCompleteEvaEvent() const { return m_researchCompleteEvaEvent; }
+	const AudioEventRTS &getResearchSound() const { return m_researchSound; }
 	const AsciiString& getGroupName() const { return m_groupName; }
 	const AsciiString& getLocalPlayerGainsUpgradeEvaEvent() const { return m_localPlayerGainsUpgradeEvaEvent; }
 	const AsciiString& getAlliedPlayerGainsUpgradeEvaEvent() const { return m_alliedPlayerGainsUpgradeEvaEvent; }

@@ -64,6 +64,7 @@
 #include "GameLogic/Module/CreateModule.h"
 #include "GameLogic/Module/ReplaceSelfUpgrade.h"
 #include "GameLogic/Module/RotwkParseOnlyModules.h"
+#include "Common/UpgradeSoundRules.h"
 #include "GameLogic/Module/ProductionUpdate.h"
 #include "GameLogic/Object.h"
 #include "GameLogic/ScriptEngine.h"
@@ -1083,8 +1084,23 @@ void ProductionUpdate::finishProduction(ProductionEntry *production, Player *pla
 
 		{
 			const AsciiString &name = upgrade->getResearchCompleteEvaEvent();
-			RetailEva::queue(us->getControllingPlayer(), name.isEmpty() ? AsciiString("GenericBuildingUpgraded") : name,
-				us->getPosition(), RetailEva::Ping::Upgrade);
+			const AudioEventRTS &researchSound = upgrade->getResearchSound();
+			const UpgradeSoundRules::Completion sounds =
+				UpgradeSoundRules::forCompletion(!researchSound.getEventName().isEmpty(), !name.isEmpty());
+			if (!name.isEmpty() || sounds.queueFallbackEva)
+				RetailEva::queue(us->getControllingPlayer(), name.isEmpty() ? AsciiString("GenericBuildingUpgraded") : name,
+					us->getPosition(), RetailEva::Ping::Upgrade);
+			if (TheAudio && TheAudio->isTraceEnabled())
+				std::fprintf(stderr, "AUDIO UPGRADE frame=%u upgrade=%s research=%s played=%d fallback=%d eva=%s\n",
+					TheGameLogic->getFrame(), upgrade->getUpgradeName().str(), researchSound.getEventName().str(),
+					sounds.playResearchSound, name.isEmpty() && sounds.queueFallbackEva, name.str());
+			if (sounds.playResearchSound)
+			{
+				AudioEventRTS sound = researchSound;
+				sound.setObjectID(us->getID());
+				sound.setPlayerIndex(us->getControllingPlayer()->getPlayerIndex());
+				TheGameLogic->playSound(sound);
+			}
 		}
 
 		// update the upgrade status in the player or give the upgrade to the object
