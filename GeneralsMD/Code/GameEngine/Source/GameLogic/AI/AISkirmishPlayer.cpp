@@ -2897,7 +2897,7 @@ void AISkirmishPlayer::updateRetail()
 
 	Object* keep = nullptr;
 	Bool fortressPresent = FALSE;
-	Bool hasDozer = FALSE;
+	Int dozerCount = 0;
 	std::vector<Object*> builders;
 	std::vector<Object*> plots;
 	std::vector<Object*> producers;
@@ -2914,7 +2914,8 @@ void AISkirmishPlayer::updateRetail()
 		owned.push_back(object);
 		AIUpdateInterface* ai = object->getAI();
 		DozerAIInterface* dozer = ai ? ai->getDozerAIInterface() : nullptr;
-		hasDozer |= dozer != nullptr;
+		if (dozer != nullptr)
+			++dozerCount;
 		const Bool ordinaryFarm = isFarm(*object->getTemplate());
 		const Bool finished = !object->testStatus(OBJECT_STATUS_UNDER_CONSTRUCTION);
 		if (difficulty == DIFFICULTY_EASY && finished &&
@@ -3081,16 +3082,24 @@ void AISkirmishPlayer::updateRetail()
 	};
 	const Bool canBuildArmy = !retailTuning.disableUnitBuilding && m_player->getCanBuildUnits();
 	const ThingTemplate* replacementDozer = nullptr;
-	if (!hasDozer && canBuildArmy && !retailTuning.disableBaseBuilding && m_player->getCanBuildBase())
+	if (dozerCount < RetailSkirmishBuildRules::desiredDozerCount(phase) && canBuildArmy &&
+		!retailTuning.disableBaseBuilding && m_player->getCanBuildBase())
 	{
 		const AsciiString assignment = TheAI->getAiData()->getRetailDozerAssignment(m_player->getSide());
 		if (assignment.isNotEmpty())
 			replacementDozer = TheThingFactory->findTemplate(assignment, FALSE);
 	}
-	Bool needsDozer = replacementDozer && !std::any_of(owned.begin(), owned.end(), [replacementDozer](Object* object) {
-		const ProductionUpdateInterface* production = object->getProductionUpdateInterface();
-		return production && production->countUnitTypeInQueue(replacementDozer) != 0;
-	});
+	Int queuedDozers = 0;
+	if (replacementDozer)
+	{
+		for (Object* object : owned)
+		{
+			if (const ProductionUpdateInterface* production = object->getProductionUpdateInterface())
+				queuedDozers += static_cast<Int>(production->countUnitTypeInQueue(replacementDozer));
+		}
+	}
+	Bool needsDozer = replacementDozer &&
+		RetailSkirmishBuildRules::shouldTrainDozer(phase, dozerCount, queuedDozers);
 	std::set<AsciiString> supportedUnitRequests;
 	if (canBuildArmy)
 	{

@@ -26,4 +26,14 @@ inline constexpr int farmPhaseCap(int phase, int minimumFarms, int farmLimit)
 	const int uncapped = scaledCap > baseCap ? scaledCap : baseCap;
 	return uncapped < farmLimit ? uncapped : farmLimit;
 }
+
+inline constexpr int desiredDozerCount(int phase)
+{
+	return phase > 0 ? 4 : 1;
+}
+
+inline constexpr bool shouldTrainDozer(int phase, int ownedDozers, int queuedDozers)
+{
+	return queuedDozers == 0 && ownedDozers < desiredDozerCount(phase);
+}
 }

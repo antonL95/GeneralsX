@@ -38,3 +38,14 @@ TEST(RetailSkirmishBuildRulesTest, ScalesPostRushFarmCapFromMinimumFarms)
 	EXPECT_EQ(RetailSkirmishBuildRules::farmPhaseCap(2, 4, 20), 10);
 	EXPECT_EQ(RetailSkirmishBuildRules::farmPhaseCap(1, 9, 6), 6);
 }
+
+TEST(RetailSkirmishBuildRulesTest, TrainsAdditionalPortersInMidGameUpToFour)
+{
+	EXPECT_TRUE(RetailSkirmishBuildRules::shouldTrainDozer(0, 0, 0));
+	EXPECT_FALSE(RetailSkirmishBuildRules::shouldTrainDozer(0, 1, 0));
+	EXPECT_FALSE(RetailSkirmishBuildRules::shouldTrainDozer(0, 2, 0));
+	EXPECT_TRUE(RetailSkirmishBuildRules::shouldTrainDozer(1, 2, 0));
+	EXPECT_TRUE(RetailSkirmishBuildRules::shouldTrainDozer(1, 3, 0));
+	EXPECT_FALSE(RetailSkirmishBuildRules::shouldTrainDozer(1, 4, 0));
+	EXPECT_FALSE(RetailSkirmishBuildRules::shouldTrainDozer(1, 2, 1));
+}
