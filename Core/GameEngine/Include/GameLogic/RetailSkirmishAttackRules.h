@@ -3,9 +3,15 @@
 namespace RetailSkirmishAttackRules
 {
 inline constexpr int RUSH_HOME_DEFENSE_RESERVE = 2;
+inline constexpr int RUSH_ATTACK_WAVE_MIN_UNITS = 3;
 inline constexpr int RUSH_ATTACK_WAVE_CAP = 5;
 inline constexpr unsigned int RUSH_ATTACK_WAVE_COOLDOWN_FRAMES = 250u;
 inline constexpr unsigned int POST_RUSH_ATTACK_WAVE_COOLDOWN_FRAMES = 250u;
+
+inline constexpr int rushAttackMinReadyUnits(int phase, int minWaveUnits, bool targetHasStructure = true)
+{
+	return (phase == 0 && targetHasStructure) ? minWaveUnits + RUSH_HOME_DEFENSE_RESERVE : minWaveUnits;
+}
 
 inline unsigned int enemyStartMinFrame(unsigned int rushDurationFrames)
 {
@@ -32,7 +38,8 @@ inline int rushAttackRecruitCap(
 	int readyCount,
 	int phase,
 	int configuredMaximum,
-	bool targetHasStructure = true)
+	bool targetHasStructure = true,
+	int minWaveUnits = RUSH_ATTACK_WAVE_MIN_UNITS)
 {
 	int cap = configuredMaximum > 0 ? configuredMaximum : readyCount;
 	if (phase == 0 && targetHasStructure)
@@ -44,6 +51,11 @@ inline int rushAttackRecruitCap(
 			cap = afterReserve;
 		if (configuredMaximum == 0 && RUSH_ATTACK_WAVE_CAP < cap)
 			cap = RUSH_ATTACK_WAVE_CAP;
+		const int minLeave = (configuredMaximum > 0 && configuredMaximum < minWaveUnits)
+			? configuredMaximum
+			: minWaveUnits;
+		if (cap < minLeave)
+			return 0;
 	}
 	return cap > 0 ? cap : 0;
 }

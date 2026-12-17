@@ -4727,8 +4727,10 @@ void AISkirmishPlayer::updateRetail()
 			{
 				TacticalCandidate candidate{nullptr, start->getLocation(),
 					static_cast<UnsignedInt>(strategic->getPlayerIndex()), OBJECTSHROUD_SHROUDED};
+				const Int enemyStartMinUnits = RetailSkirmishAttackRules::rushAttackMinReadyUnits(
+					phase, RETAIL_ATTACK_WAVE_MIN_UNITS, strategicHasStructure != FALSE);
 				if (objectiveDistance(nullptr, candidate.owner, *candidate.position,
-					RETAIL_ATTACK_WAVE_MIN_UNITS, candidate.distance))
+					enemyStartMinUnits, candidate.distance))
 					structures.push_back(candidate);
 			}
 		}
@@ -5145,7 +5147,8 @@ void AISkirmishPlayer::updateRetail()
 						matchesRequest(*unit, request.filter) && eligible(*unit, target, objectiveOwner, *destination))
 						++readyAvailable;
 				const size_t rushCap = static_cast<size_t>(
-					RetailSkirmishAttackRules::rushAttackRecruitCap(readyAvailable, phase, static_cast<Int>(request.maximum)));
+					RetailSkirmishAttackRules::rushAttackRecruitCap(
+						readyAvailable, phase, static_cast<Int>(request.maximum), true, RETAIL_ATTACK_WAVE_MIN_UNITS));
 				recruitBudget = std::min(recruitBudget, rushCap);
 			}
 			size_t recruitedNow = 0;
@@ -5201,7 +5204,8 @@ void AISkirmishPlayer::updateRetail()
 				if (ready && eligible(*unit, target, objectiveOwner, *destination))
 					++readyCount;
 			recruitLimit = static_cast<size_t>(
-				RetailSkirmishAttackRules::rushAttackRecruitCap(readyCount, phase, 0, strategicHasStructure != FALSE));
+				RetailSkirmishAttackRules::rushAttackRecruitCap(
+					readyCount, phase, 0, strategicHasStructure != FALSE, RETAIL_ATTACK_WAVE_MIN_UNITS));
 		}
 		for (const auto& [unit, ready] : wave)
 		{
