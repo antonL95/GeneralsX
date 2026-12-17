@@ -1,5 +1,9 @@
 #pragma once
 
+#include <cctype>
+#include <cstddef>
+#include <string_view>
+
 namespace RetailSkirmishBuildRules
 {
 inline constexpr float MIDGAME_BUILDING_PRIORITY = 2000.0f;
@@ -137,6 +141,36 @@ inline constexpr bool withinArmyShareLimit(int ownedOfType, int totalArmyUnits, 
 		return false;
 	const int denominator = totalArmyUnits > 0 ? totalArmyUnits : 1;
 	return static_cast<float>(ownedOfType) * 100.0f < static_cast<float>(denominator) * sharePercent;
+}
+
+inline bool equalNamesNoCase(std::string_view a, std::string_view b)
+{
+	if (a.size() != b.size())
+		return false;
+	for (std::size_t i = 0; i < a.size(); ++i)
+	{
+		if (std::tolower(static_cast<unsigned char>(a[i])) != std::tolower(static_cast<unsigned char>(b[i])))
+			return false;
+	}
+	return true;
+}
+
+template <typename Names>
+bool armyMemberMatches(std::string_view button, std::string_view member, const Names& memberEquivalents)
+{
+	if (equalNamesNoCase(button, member))
+		return true;
+	for (const auto& name : memberEquivalents)
+	{
+		std::string_view view;
+		if constexpr (requires { name.str(); })
+			view = name.str();
+		else
+			view = name;
+		if (equalNamesNoCase(button, view))
+			return true;
+	}
+	return false;
 }
 
 inline constexpr int farmPhaseCap(int phase, int minimumFarms, int farmLimit)

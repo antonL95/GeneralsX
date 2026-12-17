@@ -1,6 +1,7 @@
 #include <gtest/gtest.h>
 #include <algorithm>
 #include <set>
+#include <string>
 #include <vector>
 
 #include "GameLogic/RetailSkirmishBuildRules.h"
@@ -240,4 +241,22 @@ TEST(RetailSkirmishBuildRulesTest, LimitsUnitTypeToConfiguredArmyShare)
 	EXPECT_FALSE(RetailSkirmishBuildRules::withinArmyShareLimit(3, 15, 20.0f));
 	EXPECT_TRUE(RetailSkirmishBuildRules::withinArmyShareLimit(5, 20, 30.0f));
 	EXPECT_FALSE(RetailSkirmishBuildRules::withinArmyShareLimit(6, 20, 30.0f));
+}
+
+TEST(RetailSkirmishBuildRulesTest, ArmyMemberMatchesItsOwnButtonAndListedEquivalents)
+{
+	const std::vector<std::string> aiEquivalents = {"GoblinFighterHorde"};
+	const std::vector<std::string> plainEquivalents;
+	EXPECT_TRUE(RetailSkirmishBuildRules::armyMemberMatches("GoblinFighterHorde", "GoblinFighterHorde_AI", aiEquivalents));
+	EXPECT_TRUE(RetailSkirmishBuildRules::armyMemberMatches("goblinfighterhorde_ai", "GoblinFighterHorde_AI", aiEquivalents));
+	EXPECT_TRUE(RetailSkirmishBuildRules::armyMemberMatches("GoblinArcherHorde", "GoblinArcherHorde", plainEquivalents));
+}
+
+TEST(RetailSkirmishBuildRulesTest, ArmyMemberIgnoresVariantButtonsSharingItsEquivalent)
+{
+	const std::vector<std::string> aiEquivalents = {"GoblinFighterHorde"};
+	const std::vector<std::string> plainEquivalents;
+	EXPECT_FALSE(RetailSkirmishBuildRules::armyMemberMatches("GoblinFighterHorde_They", "GoblinFighterHorde_AI", aiEquivalents));
+	EXPECT_FALSE(RetailSkirmishBuildRules::armyMemberMatches("GoblinFighterHordeInn", "GoblinFighterHorde_AI", aiEquivalents));
+	EXPECT_FALSE(RetailSkirmishBuildRules::armyMemberMatches("GoblinArcherHorde_FromDefectedLair", "GoblinArcherHorde", plainEquivalents));
 }

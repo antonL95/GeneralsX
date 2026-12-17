@@ -786,15 +786,11 @@ const CommandSet* retailCommands(const Object& object)
 	return TheRetailCommandCatalog->findCommandSet(object.getCommandSetString());
 }
 
-Bool matchesArmyType(const ThingTemplate& actual, const ThingTemplate& planned)
+Bool matchesArmyType(const ThingTemplate& button, const ThingTemplate& member)
 {
-	const auto names = [](const ThingTemplate& type, const AsciiString& name) {
-		const auto& equivalents = type.getRotWKObjectData().equivalentTo;
-		return std::any_of(equivalents.begin(), equivalents.end(), [&](const AsciiString& equivalent) {
-			return equivalent.compareNoCase(name) == 0;
-		});
-	};
-	return actual.isEquivalentTo(&planned) || names(actual, planned.getName()) || names(planned, actual.getName());
+	return &button == &member ||
+		RetailSkirmishBuildRules::armyMemberMatches(button.getName().str(), member.getName().str(),
+			member.getRotWKObjectData().equivalentTo);
 }
 
 Real tacticalDistanceSquared(const Coord3D& a, const Coord3D& b)
@@ -3032,6 +3028,21 @@ void AISkirmishPlayer::updateRetail()
 	for (const RetailArmyMember& member : rules->members)
 		if (const ThingTemplate* unit = TheThingFactory->findTemplate(member.type, FALSE))
 			army.emplace_back(unit, &member);
+	const auto resolveArmyTemplate = [&](const ThingTemplate* type) -> const ThingTemplate* {
+		if (!type)
+			return nullptr;
+		const ThingTemplate* resolved = nullptr;
+		Real resolvedShare = -1.0f;
+		for (const auto& [planned, member] : army)
+		{
+			if (matchesArmyType(*type, *planned) && member->share[phase] > resolvedShare)
+			{
+				resolved = planned;
+				resolvedShare = member->share[phase];
+			}
+		}
+		return resolved ? resolved : type;
+	};
 	const auto armyWeight = [&](const ThingTemplate& unit, Bool anyPhase) {
 		Real weight = 0.0f;
 		for (const auto& [planned, member] : army)
@@ -3081,7 +3092,7 @@ void AISkirmishPlayer::updateRetail()
 			button->getRequiredRank() > producer.getExperienceTracker()->getRank() ||
 			!HeroRoster::buttonUpgradesMet(button, m_player, &producer))
 			return nullptr;
-		return button->getThingTemplate();
+		return resolveArmyTemplate(button->getThingTemplate());
 	};
 	const auto chooseArmyUnit = [&](Object& producer, const CommandSet& set, Bool request) -> const CommandButton* {
 		const CommandButton* selected = nullptr;
@@ -3154,7 +3165,7 @@ void AISkirmishPlayer::updateRetail()
 			for (Bool request : {TRUE, FALSE})
 			{
 				const CommandButton* button = chooseArmyUnit(*producer, *set, request);
-				const ThingTemplate* unit = button ? button->getThingTemplate() : nullptr;
+				const ThingTemplate* unit = button ? resolveArmyTemplate(button->getThingTemplate()) : nullptr;
 				if (unit && isOrdinaryArmyUnit(*unit))
 					m_retailUnitPriorities.try_emplace(unit->getName(), 0.0f);
 			}
@@ -3188,7 +3199,7 @@ void AISkirmishPlayer::updateRetail()
 			if (!set || producer->getProductionUpdateInterface()->getProductionCount() != 0)
 				continue;
 			const CommandButton* button = chooseArmyUnit(*producer, *set, FALSE);
-			const ThingTemplate* unit = button ? button->getThingTemplate() : nullptr;
+			const ThingTemplate* unit = button ? resolveArmyTemplate(button->getThingTemplate()) : nullptr;
 			if (unit)
 			{
 				const Real priority = unitPriority(*unit);
@@ -3972,7 +3983,7 @@ void AISkirmishPlayer::updateRetail()
 		{
 			if (deferredArmy.producer == producer)
 			{
-				train(deferredArmy.button->getThingTemplate(), deferredArmy.button);
+				train(resolveArmyTemplate(deferredArmy.button->getThingTemplate()), deferredArmy.button);
 				deferredArmy = {};
 			}
 			continue;
@@ -3999,7 +4010,7 @@ void AISkirmishPlayer::updateRetail()
 		PROFILER_SECTION_NAME("SkirmishAI::producerChooseUnit");
 		if (const CommandButton* selected = chooseArmyUnit(*producer, *set, FALSE))
 		{
-			const ThingTemplate* unit = selected->getThingTemplate();
+			const ThingTemplate* unit = resolveArmyTemplate(selected->getThingTemplate());
 			const UnsignedInt unitCost = static_cast<UnsignedInt>(std::max(0, unit->calcCostToBuild(m_player)));
 			if (RetailSkirmishBuildRules::canSpendAfterReserve(money->countMoney(), unitCost, spendingReserve, needsArmy != FALSE))
 				train(unit, selected);
