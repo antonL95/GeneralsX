@@ -20,6 +20,26 @@ TEST(RetailSkirmishBuildRulesTest, HoldsFortressExpansionsUntilMidGame)
 	EXPECT_TRUE(RetailSkirmishBuildRules::shouldBuildFortressExpansion(2, 2, 2));
 }
 
+TEST(RetailSkirmishBuildRulesTest, SelectsPerCopyOpeningLayoutEntryByDescendingPriority)
+{
+	const int distinct[] = {100, 300, 200};
+	EXPECT_EQ(RetailSkirmishBuildRules::selectOpeningLayoutIndex(distinct, 3, 0), 1);
+	EXPECT_EQ(RetailSkirmishBuildRules::selectOpeningLayoutIndex(distinct, 3, 1), 2);
+	EXPECT_EQ(RetailSkirmishBuildRules::selectOpeningLayoutIndex(distinct, 3, 2), 0);
+	EXPECT_EQ(RetailSkirmishBuildRules::selectOpeningLayoutIndex(distinct, 3, 3), -1);
+	EXPECT_EQ(RetailSkirmishBuildRules::selectOpeningLayoutIndex(distinct, 3, -1), -1);
+
+	const int tied[] = {200, 300, 200};
+	EXPECT_EQ(RetailSkirmishBuildRules::selectOpeningLayoutIndex(tied, 3, 0), 1);
+	EXPECT_EQ(RetailSkirmishBuildRules::selectOpeningLayoutIndex(tied, 3, 1), 0);
+	EXPECT_EQ(RetailSkirmishBuildRules::selectOpeningLayoutIndex(tied, 3, 2), 2);
+
+	const int equal[] = {100, 100, 100};
+	EXPECT_EQ(RetailSkirmishBuildRules::selectOpeningLayoutIndex(equal, 3, 0), 0);
+	EXPECT_EQ(RetailSkirmishBuildRules::selectOpeningLayoutIndex(equal, 3, 1), 1);
+	EXPECT_EQ(RetailSkirmishBuildRules::selectOpeningLayoutIndex(equal, 3, 2), 2);
+}
+
 TEST(RetailSkirmishBuildRulesTest, LimitsRushMilitaryBuildingsToOpeningLayout)
 {
 	EXPECT_EQ(RetailSkirmishBuildRules::desiredStructureCount(0, true, 0, 2, true), 0);

@@ -36,6 +36,33 @@ inline constexpr unsigned int combineSpendingReserve(unsigned int existingReserv
 	return existingReserve;
 }
 
+inline int selectOpeningLayoutIndex(const int* priorities, int count, int existing)
+{
+	if (!priorities || existing < 0 || existing >= count)
+		return -1;
+	int selected = -1;
+	for (int rank = 0; rank <= existing; ++rank)
+	{
+		int best = -1;
+		for (int i = 0; i < count; ++i)
+		{
+			if (selected >= 0)
+			{
+				const bool alreadyPicked = priorities[i] > priorities[selected] ||
+					(priorities[i] == priorities[selected] && i <= selected);
+				if (alreadyPicked)
+					continue;
+			}
+			if (best < 0 || priorities[i] > priorities[best])
+				best = i;
+		}
+		if (best < 0)
+			return -1;
+		selected = best;
+	}
+	return selected;
+}
+
 inline constexpr int desiredStructureCount(int phase, bool hasOpeningLayout, int openingLayoutCount,
 	int totalLayoutCount, bool producesArmy)
 {

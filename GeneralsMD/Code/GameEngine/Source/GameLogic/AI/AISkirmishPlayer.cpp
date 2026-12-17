@@ -3648,6 +3648,8 @@ void AISkirmishPlayer::updateRetail()
 						Int totalLayoutCount = 0;
 						if (base)
 						{
+							std::vector<decltype(layout)> openingMembers;
+							std::vector<int> openingPriorities;
 							for (const auto& member : base->members)
 							{
 								if (member.templateName != type->getName().str())
@@ -3656,10 +3658,14 @@ void AISkirmishPlayer::updateRetail()
 								if (useOpeningPriorities && member.phase == 1)
 								{
 									++openingCount;
-									if (!layout || member.priority > layout->priority)
-										layout = &member;
+									openingMembers.push_back(&member);
+									openingPriorities.push_back(member.priority);
 								}
 							}
+							const Int chosenIndex = RetailSkirmishBuildRules::selectOpeningLayoutIndex(
+								openingPriorities.data(), static_cast<int>(openingPriorities.size()), existing);
+							if (chosenIndex >= 0)
+								layout = openingMembers[static_cast<size_t>(chosenIndex)];
 						}
 						const ThingTemplate* replacement = automaticReplacement(*type);
 						const Bool armyProducer = producesArmy(*type) ||
