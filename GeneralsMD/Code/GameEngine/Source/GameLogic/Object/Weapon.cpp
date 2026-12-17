@@ -1847,7 +1847,7 @@ void WeaponStore::update()
 			{
 				const WeaponNugget& nugget = ddi->m_delayedWeapon->m_nuggets[ddi->m_nuggetIndex];
 				Object* victim = TheGameLogic->findObjectByID(ddi->m_delayIntendedVictimID);
-				if (victim && !victim->isDestroyed() && (!victim->isEffectivelyDead() || nugget.m_onlyWhenJustDied))
+				if (victim && !victim->isDestroyed())
 					if (PhysicsBehavior* physics = victim->getPhysics())
 						physics->launchFromWeaponImpact(ddi->m_metaImpactDirection, ddi->m_metaImpactAmount,
 							nugget.m_shockWaveZMult, ddi->m_launchTrigger);

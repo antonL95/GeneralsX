@@ -17,6 +17,7 @@
 #include "Common/Upgrade.h"
 #include "GameClient/FXList.h"
 #include "GameLogic/GameLogic.h"
+#include "GameLogic/KnockbackRules.h"
 #include "GameLogic/TerrainLogic.h"
 #include "GameLogic/Module/AIUpdate.h"
 #include "GameLogic/Module/BodyModule.h"
@@ -1063,9 +1064,11 @@ void WeaponTemplate::applyMetaImpactNugget(Int nuggetIndex, const Object* source
 	const auto affect = [&](Object* victim)
 	{
 		auto* physics = victim->getPhysics();
+		const BodyModuleInterface* body = victim->getBodyModule();
+		const UnsignedInt* lastDamageFrame = body ? body->getLastDamageTimestamp() : nullptr;
 		if (!physics || HordeContain::get(victim) || victim->isKindOf(KINDOF_PROJECTILE) ||
-			(victim->isEffectivelyDead() && (!nugget.m_onlyWhenJustDied || victim != primaryVictim)) ||
-			(nugget.m_onlyWhenJustDied && !victim->isEffectivelyDead()) ||
+			!KnockbackRules::metaImpactAllowsVictimLifeState(victim->isEffectivelyDead(), nugget.m_onlyWhenJustDied,
+				lastDamageFrame != nullptr, lastDamageFrame ? *lastDamageFrame : 0u, TheGameLogic->getFrame()) ||
 			judgeRadiusDamageVictim(source, victim, primaryVictim, m_affectsMask) != RADIUS_DAMAGE_AFFECT ||
 			!nugget.affects(source, victim))
 			return;

@@ -42,6 +42,7 @@
 #include "GameLogic/AI.h"
 #include "GameLogic/AIPathfind.h"
 #include "GameLogic/GameLogic.h"
+#include "GameLogic/KnockbackRules.h"
 #include "GameLogic/Locomotor.h"
 #include "GameLogic/Module/AIUpdate.h"
 #include "GameLogic/Module/AttributeModifierHelper.h"
@@ -1216,8 +1217,13 @@ void PhysicsBehavior::startImpactFlight(const Coord3D& velocity, UnsignedInt fra
 	setWakeFrame(victim, UPDATE_SLEEP_NONE);
 	if (RetailTestCommands::tracesCombat())
 	{
-		std::fprintf(stderr, "TEST launch frame=%u victim=%u velocity=%.3f,%.3f,%.3f\n",
-			TheGameLogic->getFrame(), unsigned(victim->getID()), m_vel.x, m_vel.y, m_vel.z);
+		const auto& cond = victim->getLogicModelConditions();
+		std::fprintf(stderr, "TEST launch frame=%u victim=%u velocity=%.3f,%.3f,%.3f dead=%d flailing=%d dying=%d exploded=%d\n",
+			TheGameLogic->getFrame(), unsigned(victim->getID()), m_vel.x, m_vel.y, m_vel.z,
+			victim->isEffectivelyDead() ? 1 : 0,
+			cond.test(MODELCONDITION_STUNNED_FLAILING) ? 1 : 0,
+			cond.test(MODELCONDITION_DYING) ? 1 : 0,
+			cond.test(MODELCONDITION_EXPLODED_FLAILING) ? 1 : 0);
 		std::fflush(stderr);
 	}
 }
@@ -1226,8 +1232,9 @@ void PhysicsBehavior::launchFromWeaponImpact(const Coord3D& direction, Real amou
 {
 	Object* victim = getObject();
 	Bool launched = FALSE;
-	if (amount > 0.0f && !victim->isKindOf(KINDOF_IMMOBILE) && !victim->isAirborneTarget() &&
-		!victim->getEnclosingContainedBy() && AttributeModifiers::value(victim, AttributeModifierRules::RESIST_KNOCKBACK) < 1.0f)
+	if (KnockbackRules::weaponImpactAllowsLaunch(amount, getIsStunned(), victim->isKindOf(KINDOF_IMMOBILE),
+		victim->isAirborneTarget(), victim->getEnclosingContainedBy() != nullptr,
+		AttributeModifiers::value(victim, AttributeModifierRules::RESIST_KNOCKBACK)))
 	{
 		const Real variance = GameLogicRandomValueReal(0.85f, 1.15f);
 		const Real speed = amount * variance / Real(RotwkDuration::FRAMES_PER_SECOND);
@@ -1255,6 +1262,7 @@ void PhysicsBehavior::finishImpactFlight()
 	m_vel.zero();
 	m_velMag = 0.0f;
 	victim->clearModelConditionState(MODELCONDITION_STUNNED_FLAILING);
+	victim->clearModelConditionState(MODELCONDITION_FREEFALL);
 	if (data->m_orientToFlightPath)
 		setAngles(victim->getOrientation(), 0.0f, 0.0f);
 	if (getFlag(KILL_WHEN_LANDING) || data->m_killWhenRestingOnGround)
@@ -1266,9 +1274,22 @@ void PhysicsBehavior::finishImpactFlight()
 		updateImpactRecovery();
 		return;
 	}
-	if (victim->isEffectivelyDead())
+	if (KnockbackRules::impactLandingOutcome(victim->isEffectivelyDead()) == KnockbackRules::ImpactLandingOutcome::DeadSplatted)
 	{
+		victim->setModelConditionState(MODELCONDITION_DYING);
+		victim->setModelConditionState(MODELCONDITION_SPLATTED);
 		updateImpactRecovery();
+		if (RetailTestCommands::tracesCombat())
+		{
+			const auto& cond = victim->getLogicModelConditions();
+			std::fprintf(stderr, "TEST land frame=%u victim=%u dead=1 flailing=%d dying=%d splatted=%d stunned=%d\n",
+				now, unsigned(victim->getID()),
+				cond.test(MODELCONDITION_STUNNED_FLAILING) ? 1 : 0,
+				cond.test(MODELCONDITION_DYING) ? 1 : 0,
+				cond.test(MODELCONDITION_SPLATTED) ? 1 : 0,
+				cond.test(MODELCONDITION_STUNNED) ? 1 : 0);
+			std::fflush(stderr);
+		}
 		return;
 	}
 
@@ -1279,6 +1300,17 @@ void PhysicsBehavior::finishImpactFlight()
 	m_impactEndFrame = m_impactStandFrame + data->m_shockStandingTime;
 	victim->setModelConditionState(MODELCONDITION_STUNNED);
 	updateImpactRecovery();
+	if (RetailTestCommands::tracesCombat())
+	{
+		const auto& cond = victim->getLogicModelConditions();
+		std::fprintf(stderr, "TEST land frame=%u victim=%u dead=0 flailing=%d dying=%d splatted=%d stunned=%d\n",
+			now, unsigned(victim->getID()),
+			cond.test(MODELCONDITION_STUNNED_FLAILING) ? 1 : 0,
+			cond.test(MODELCONDITION_DYING) ? 1 : 0,
+			cond.test(MODELCONDITION_SPLATTED) ? 1 : 0,
+			cond.test(MODELCONDITION_STUNNED) ? 1 : 0);
+		std::fflush(stderr);
+	}
 }
 
 void PhysicsBehavior::updateImpactRecovery()
@@ -1717,6 +1749,12 @@ Bool PhysicsBehavior::checkRetailCrushCollision(Object* victim)
 		return FALSE;
 
 	const auto& data = crusher->getTemplate()->getRotWKObjectData();
+	const Object* hordeContainer = crusher->getContainedBy();
+	const Bool inHorde = hordeContainer && HordeContain::get(hordeContainer) != nullptr;
+	const Object* knockbackSource = inHorde ? hordeContainer : crusher;
+	const auto& hordeData = knockbackSource->getTemplate()->getRotWKObjectData();
+	const auto knockback = KnockbackRules::resolveCrushKnockback(
+		inHorde, hordeData.crushKnockback, hordeData.crushZFactor, data.crushKnockback, data.crushZFactor);
 	const auto& victimData = victim->getTemplate()->getRotWKObjectData();
 	const auto* weapon = data.crushWeapon.isNotEmpty() ? TheWeaponStore->findWeaponTemplate(data.crushWeapon) : nullptr;
 	const auto* revenge = victimData.crushRevengeWeapon.isNotEmpty() ? TheWeaponStore->findWeaponTemplate(victimData.crushRevengeWeapon) : nullptr;
@@ -1726,7 +1764,7 @@ Bool PhysicsBehavior::checkRetailCrushCollision(Object* victim)
 	{
 		std::fprintf(stderr, "TEST crush frame=%u source=%u(%s) victim=%u(%s) speed=%.3f braced=%d knockback=%.2f\n",
 			TheGameLogic->getFrame(), unsigned(crusher->getID()), crusher->getTemplate()->getName().str(),
-			unsigned(victimID), victim->getTemplate()->getName().str(), speed, braced, braced ? 0.0f : data.crushKnockback);
+			unsigned(victimID), victim->getTemplate()->getName().str(), speed, braced, braced ? 0.0f : knockback.amount);
 		std::fflush(stderr);
 	}
 
@@ -1746,18 +1784,36 @@ Bool PhysicsBehavior::checkRetailCrushCollision(Object* victim)
 
 	if (auto* physics = victim->getPhysics())
 	{
-		Coord3D direction = { m_vel.x / speed, m_vel.y / speed, 0.0f };
-		if (data.ramPower > 0.0f)
+		const auto launchKind = KnockbackRules::selectCrushLaunch(knockback.amount, data.ramPower, physics->getIsStunned());
+		if (launchKind == KnockbackRules::CrushLaunchKind::CrushKnockback)
 		{
-			const Real dx = to.x - from.x;
-			const Real dy = to.y - from.y;
-			const Real distance = WWMath::SqrtfOrigin(sqr(dx) + sqr(dy));
-			if (distance > 0.0f)
-				direction = { dx / distance, dy / distance, 0.0f };
-			physics->launchFromImpact(direction, data.ramPower, data.ramZMult, TRUE);
+			if (victimData.shockwaveResistance < 100.0f &&
+				KnockbackRules::weaponImpactAllowsLaunch(knockback.amount, physics->getIsStunned(),
+					victim->isKindOf(KINDOF_IMMOBILE), victim->isAirborneTarget(),
+					victim->getEnclosingContainedBy() != nullptr,
+					AttributeModifiers::value(victim, AttributeModifierRules::RESIST_KNOCKBACK)))
+			{
+				const Coord3D& sourcePos = *knockbackSource->getPosition();
+				const auto velocity = KnockbackRules::crushKnockbackVelocity(knockbackSource->getOrientation(),
+					to.x - sourcePos.x, to.y - sourcePos.y, knockback.amount, knockback.zFactor,
+					Real(RotwkDuration::FRAMES_PER_SECOND));
+				physics->launchWithRetailVelocity({ velocity.x, velocity.y, velocity.z });
+			}
 		}
-		else
-			physics->launchFromImpact(direction, data.crushKnockback, data.crushZFactor);
+		else if (launchKind == KnockbackRules::CrushLaunchKind::RamPower)
+		{
+			Coord3D direction{ to.x - from.x, to.y - from.y, to.z - from.z };
+			const Real distance = WWMath::SqrtfOrigin(sqr(direction.x) + sqr(direction.y) + sqr(direction.z));
+			if (distance > 0.0f)
+			{
+				direction.x /= distance;
+				direction.y /= distance;
+				direction.z /= distance;
+			}
+			else
+				direction = { m_vel.x / speed, m_vel.y / speed, 0.0f };
+			physics->launchFromWeaponImpact(direction, data.ramPower, data.ramZMult, RETAIL_DAMAGE_FX_NONE);
+		}
 	}
 
 	const Real deceleration = data.crushDecelerationPercent * AttributeModifiers::value(crusher, AttributeModifierRules::CRUSH_DECELERATE);
