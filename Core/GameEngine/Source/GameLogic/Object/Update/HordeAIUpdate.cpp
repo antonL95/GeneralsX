@@ -1,5 +1,6 @@
 #include "PreRTS.h"
 
+#include "GameLogic/Module/GeometryUpgrade.h"
 #include "GameLogic/Module/HordeAIUpdate.h"
 
 #include "Common/Xfer.h"
@@ -219,6 +220,20 @@ Bool HordeAIUpdate::relaysContact(const Object* member, Object* other, const Obj
 	return static_cast<const HordeAIUpdate*>(otherAI)->hasRecentContactWith(memberTarget) && hasAttackStateMember(*otherContain);
 }
 
+Real structureAwareTargetRadius(const Object& observer, const Object* target)
+{
+	if (!target)
+		return 0.0f;
+	BuildingReachRules::PartSpec parts[16];
+	const UnsignedInt count = GeometryUpgrade::collectStructureReachParts(*target, parts, 16u);
+	if (count == 0u)
+		return target->getGeometryInfo().getBoundingCircleRadius();
+	static constexpr BuildingReachRules::MathOps kReachMath{ &WWMath::SqrtfOrigin };
+	const Coord3D& from = *observer.getPosition();
+	const Coord3D& to = *target->getPosition();
+	return BuildingReachRules::directionalTargetRadius2D(from.x, from.y, to.x, to.y, parts, count, kReachMath);
+}
+
 Bool HordeAIUpdate::hasRecentContactWith(const Object* other) const
 {
 	const Object* contact = other && hasRecentContact() ? TheGameLogic->findObjectByID(m_contactTarget) : nullptr;
@@ -226,7 +241,7 @@ Bool HordeAIUpdate::hasRecentContactWith(const Object* other) const
 		return FALSE;
 	const Object* horde = getObject();
 	const Real gap = WWMath::SqrtfOrigin(distanceSquared(*other->getPosition(), *horde->getPosition())) -
-		other->getGeometryInfo().getBoundingCircleRadius() - horde->getGeometryInfo().getBoundingCircleRadius();
+		structureAwareTargetRadius(*horde, other) - horde->getGeometryInfo().getBoundingCircleRadius();
 	return std::max(gap, 0.0f) < CONTACT_RELAY_REACH || hordeOf(contact) == hordeOf(other);
 }
 
@@ -827,7 +842,7 @@ UpdateSleepTime HordeAIUpdate::update()
 		}
 
 		const Real contactDistance = std::max(8.0f, formation->m_meleeAttackLeashDistance);
-		const Real targetRadius = target ? target->getGeometryInfo().getBoundingCircleRadius() : 0.0f;
+		const Real targetRadius = structureAwareTargetRadius(*horde, target);
 		const Weapon* hordeWeapon = horde->getCurrentWeapon();
 		const Bool rangedHorde = hordeWeapon && !meleeMembers &&
 			hordeWeapon->getAttackRange(horde) > contactDistance;
@@ -979,7 +994,7 @@ UpdateSleepTime HordeAIUpdate::update()
 						const Bool inContactReach = weapon && weapon->isWithinAttackRange(member, victim);
 						const Real closeRange = (weapon ? weapon->getAttackRange(member) : 0.0f) +
 							member->getGeometryInfo().getBoundingCircleRadius() +
-							victim->getGeometryInfo().getBoundingCircleRadius() + 10.0f;
+							structureAwareTargetRadius(*member, victim) + 10.0f;
 						const Bool victimOutside = outer > 0.0f &&
 							distanceSquared(*horde->getPosition(), *victim->getPosition()) > outer * outer;
 						const Bool closeEnough = !memberOutside && !victimOutside &&

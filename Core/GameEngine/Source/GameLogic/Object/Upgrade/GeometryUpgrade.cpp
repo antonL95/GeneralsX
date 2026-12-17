@@ -279,6 +279,110 @@ Bool GeometryUpgrade::collectLocalShapes(const Object& object, std::vector<Local
 	return TRUE;
 }
 
+UnsignedInt GeometryUpgrade::collectStructureReachParts(const Object& object,
+	BuildingReachRules::PartSpec* outParts, UnsignedInt maxParts)
+{
+	if (!outParts || maxParts == 0u || !object.isKindOf(KINDOF_STRUCTURE))
+		return 0u;
+	const ThingTemplate* definition = object.getTemplate();
+	const auto& data = definition->getRotWKObjectData();
+	const auto& primary = data.primaryGeometry;
+	const Bool hasAdditional = !data.additionalGeometries.empty();
+	const Bool hasOffset = primary.offset.x != 0.0f || primary.offset.y != 0.0f || primary.offset.z != 0.0f;
+	const GeometryInfo& baseShape = definition->getTemplateGeometryInfo();
+	const GeometryInfo& currentShape = object.getGeometryInfo();
+	const Bool isBox = currentShape.getGeomType() == GEOMETRY_BOX || baseShape.getGeomType() == GEOMETRY_BOX;
+	const Bool bookending = object.testStatus(OBJECT_STATUS_BOOKENDING);
+	const Bool hasLua = object.hasLuaGeometryOverrides();
+
+	static const NameKeyType key = NAMEKEY("GeometryUpgrade");
+	const GeometryUpgradeModuleData* upgrades[16];
+	UnsignedInt upgradeCount = 0u;
+	for (BehaviorModule** module = object.getBehaviorModules(); *module; ++module)
+	{
+		if ((*module)->getModuleNameKey() != key)
+			continue;
+		const auto* upgrade = static_cast<const GeometryUpgrade*>(*module);
+		if (upgrade->isAlreadyUpgraded() && upgradeCount < 16u)
+			upgrades[upgradeCount++] = upgrade->getGeometryUpgradeModuleData();
+	}
+
+	if (!hasAdditional && !hasOffset && !isBox && primary.active && !bookending && !hasLua && upgradeCount == 0u)
+		return 0u;
+
+	const auto isPartActive = [&](const ThingTemplate::GeometryDetails& details) -> Bool
+	{
+		if (bookending)
+			return details.name.compareNoCase("Bookend") == 0;
+		Bool active = details.active;
+		active = object.getLuaGeometryActive(details.name, active);
+		for (UnsignedInt i = 0u; i < upgradeCount; ++i)
+		{
+			if (containsGeometry(upgrades[i]->m_showGeometry, details.name))
+				active = TRUE;
+			if (containsGeometry(upgrades[i]->m_hideGeometry, details.name))
+				active = FALSE;
+		}
+		return active;
+	};
+
+	const auto hasUpgrade = [&](const ThingTemplate::GeometryDetails& details) -> Bool
+	{
+		for (UnsignedInt i = 0u; i < upgradeCount; ++i)
+		{
+			if (affectsGeometry(*upgrades[i], details.name))
+				return TRUE;
+		}
+		return FALSE;
+	};
+
+	Bool upgraded = FALSE;
+	if (upgradeCount > 0u)
+	{
+		upgraded = hasUpgrade(primary);
+		for (const auto& geometry : data.additionalGeometries)
+		{
+			if (upgraded)
+				break;
+			upgraded = hasUpgrade(geometry.details);
+		}
+	}
+	const Bool adjusted = upgraded || hasLua || bookending;
+
+	const Coord3D& position = *object.getPosition();
+	const Real angle = object.getOrientation();
+	const Real cosAngle = WWMath::CosTrig(angle);
+	const Real sinAngle = WWMath::SinTrig(angle);
+	UnsignedInt count = 0u;
+
+	const auto appendPart = [&](const GeometryInfo& shape, const ThingTemplate::GeometryDetails& details)
+	{
+		if (count >= maxParts || !isPartActive(details))
+			return;
+		BuildingReachRules::ShapeKind kind = BuildingReachRules::ShapeKind::Cylinder;
+		if (shape.getGeomType() == GEOMETRY_BOX)
+			kind = BuildingReachRules::ShapeKind::Box;
+		else if (shape.getGeomType() == GEOMETRY_SPHERE)
+			kind = BuildingReachRules::ShapeKind::Sphere;
+		outParts[count++] = {
+			kind,
+			position.x + details.offset.x * cosAngle - details.offset.y * sinAngle,
+			position.y + details.offset.x * sinAngle + details.offset.y * cosAngle,
+			position.z + details.offset.z,
+			shape.getMajorRadius(),
+			shape.getMinorRadius(),
+			shape.getMaxHeightAbovePosition(),
+			cosAngle,
+			sinAngle,
+		};
+	};
+
+	appendPart(adjusted ? baseShape : currentShape, primary);
+	for (const auto& geometry : data.additionalGeometries)
+		appendPart(geometry.shape, geometry.details);
+	return count;
+}
+
 void GeometryUpgrade::refreshLuaBounds(Object& object)
 {
 	const ThingTemplate* definition = object.getTemplate();

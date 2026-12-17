@@ -1,0 +1,123 @@
+#pragma once
+
+#include <algorithm>
+
+namespace BuildingReachRules
+{
+struct MathOps
+{
+	float (*sqrt)(float);
+};
+
+enum class ShapeKind
+{
+	Sphere,
+	Cylinder,
+	Box,
+};
+
+struct PartSpec
+{
+	ShapeKind kind;
+	float centerX;
+	float centerY;
+	float centerZ;
+	float majorRadius;
+	float minorRadius;
+	float height;
+	float cosAngle;
+	float sinAngle;
+};
+
+inline float absFloat(float value)
+{
+	return value < 0.0f ? -value : value;
+}
+
+inline float surfaceDistance2D(float px, float py, const PartSpec& part, const MathOps& math)
+{
+	const float dx = px - part.centerX;
+	const float dy = py - part.centerY;
+	if (part.kind == ShapeKind::Box)
+	{
+		const float localX = dx * part.cosAngle + dy * part.sinAngle;
+		const float localY = -dx * part.sinAngle + dy * part.cosAngle;
+		const float excessX = absFloat(localX) - part.majorRadius;
+		const float excessY = absFloat(localY) - part.minorRadius;
+		const float clampedX = excessX > 0.0f ? excessX : 0.0f;
+		const float clampedY = excessY > 0.0f ? excessY : 0.0f;
+		if (clampedX == 0.0f && clampedY == 0.0f)
+			return 0.0f;
+		return math.sqrt(clampedX * clampedX + clampedY * clampedY);
+	}
+	const float dist = math.sqrt(dx * dx + dy * dy);
+	return dist > part.majorRadius ? dist - part.majorRadius : 0.0f;
+}
+
+inline float surfaceDistance3D(float px, float py, float pz, const PartSpec& part, const MathOps& math)
+{
+	const float horiz = surfaceDistance2D(px, py, part, math);
+	float vert = 0.0f;
+	if (pz < part.centerZ)
+		vert = part.centerZ - pz;
+	else if (pz > part.centerZ + part.height)
+		vert = pz - (part.centerZ + part.height);
+	if (horiz == 0.0f && vert == 0.0f)
+		return 0.0f;
+	return math.sqrt(horiz * horiz + vert * vert);
+}
+
+inline float nearestSurfaceDistance2D(float px, float py, float sourceRadius,
+	const PartSpec* parts, unsigned int count, const MathOps& math)
+{
+	if (!parts || count == 0u)
+		return 0.0f;
+	float best = surfaceDistance2D(px, py, parts[0], math);
+	for (unsigned int i = 1u; i < count; ++i)
+	{
+		const float candidate = surfaceDistance2D(px, py, parts[i], math);
+		if (candidate < best)
+			best = candidate;
+	}
+	const float radius = sourceRadius > 0.0f ? sourceRadius : 0.0f;
+	return best > radius ? best - radius : 0.0f;
+}
+
+inline float nearestSurfaceDistance3D(float px, float py, float pz, float sourceRadius,
+	const PartSpec* parts, unsigned int count, const MathOps& math)
+{
+	if (!parts || count == 0u)
+		return 0.0f;
+	float best = surfaceDistance3D(px, py, pz, parts[0], math);
+	for (unsigned int i = 1u; i < count; ++i)
+	{
+		const float candidate = surfaceDistance3D(px, py, pz, parts[i], math);
+		if (candidate < best)
+			best = candidate;
+	}
+	const float radius = sourceRadius > 0.0f ? sourceRadius : 0.0f;
+	return best > radius ? best - radius : 0.0f;
+}
+
+inline float directionalTargetRadius2D(float px, float py, float targetX, float targetY,
+	const PartSpec* parts, unsigned int count, const MathOps& math)
+{
+	if (!parts || count == 0u)
+		return 0.0f;
+	const float dx = px - targetX;
+	const float dy = py - targetY;
+	const float centerDist = math.sqrt(dx * dx + dy * dy);
+	const float surfaceDist = nearestSurfaceDistance2D(px, py, 0.0f, parts, count, math);
+	return centerDist > surfaceDist ? centerDist - surfaceDist : 0.0f;
+}
+
+inline bool usesStructureCollisionGate(bool isContactWeapon, bool isMeleeWeapon, bool targetIsStructure)
+{
+	return isContactWeapon && !isMeleeWeapon && targetIsStructure;
+}
+
+inline bool usesCenterApproach(bool isContactWeapon, bool isMeleeWeapon, bool targetIsStructure)
+{
+	return isContactWeapon && !(isMeleeWeapon && targetIsStructure);
+}
+}

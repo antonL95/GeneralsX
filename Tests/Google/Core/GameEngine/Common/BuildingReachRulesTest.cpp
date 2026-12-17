@@ -1,0 +1,85 @@
+#include <cmath>
+#include <gtest/gtest.h>
+
+#include "GameLogic/BuildingReachRules.h"
+
+namespace
+{
+float testSqrt(float v) { return std::sqrt(v); }
+
+constexpr BuildingReachRules::MathOps kTestMath{ &testSqrt };
+}
+
+TEST(BuildingReachRulesTest, SingleUnoffsetCylinderMatchesRadialSubtraction)
+{
+	const BuildingReachRules::PartSpec tower{
+		BuildingReachRules::ShapeKind::Cylinder, 0.0f, 0.0f, 0.0f, 30.0f, 30.0f, 150.0f, 1.0f, 0.0f
+	};
+	EXPECT_NEAR(BuildingReachRules::nearestSurfaceDistance2D(-45.0f, 0.0f, 8.0f, &tower, 1u, kTestMath), 7.0f, 1e-4f);
+	EXPECT_NEAR(BuildingReachRules::nearestSurfaceDistance2D(-75.0f, 0.0f, 17.6f, &tower, 1u, kTestMath), 27.4f, 1e-4f);
+	EXPECT_FLOAT_EQ(BuildingReachRules::nearestSurfaceDistance2D(-35.0f, 0.0f, 8.0f, &tower, 1u, kTestMath), 0.0f);
+}
+
+TEST(BuildingReachRulesTest, OrientedOffsetBoxUsesExactFaceDistanceAlongBothAxesAndRotation)
+{
+	const BuildingReachRules::PartSpec unrotatedBox{
+		BuildingReachRules::ShapeKind::Box, 0.0f, -6.8f, 0.0f, 48.0f, 35.0f, 73.0f, 1.0f, 0.0f
+	};
+	EXPECT_NEAR(BuildingReachRules::nearestSurfaceDistance2D(60.5f, 0.0f, 0.0f, &unrotatedBox, 1u, kTestMath), 12.5f, 1e-4f);
+	EXPECT_NEAR(BuildingReachRules::nearestSurfaceDistance2D(0.0f, 40.5f, 0.0f, &unrotatedBox, 1u, kTestMath), 12.3f, 1e-4f);
+
+	const BuildingReachRules::PartSpec rotated90Box{
+		BuildingReachRules::ShapeKind::Box, 6.8f, 0.0f, 0.0f, 48.0f, 35.0f, 73.0f, 0.0f, 1.0f
+	};
+	EXPECT_NEAR(BuildingReachRules::nearestSurfaceDistance2D(0.0f, 60.5f, 0.0f, &rotated90Box, 1u, kTestMath), 12.5f, 1e-4f);
+	EXPECT_NEAR(BuildingReachRules::nearestSurfaceDistance2D(-40.5f, 0.0f, 0.0f, &rotated90Box, 1u, kTestMath), 12.3f, 1e-4f);
+}
+
+TEST(BuildingReachRulesTest, MultiShapeGondorBarracksUsesNearestAdditionalBoxFace)
+{
+	const BuildingReachRules::PartSpec parts[] = {
+		{ BuildingReachRules::ShapeKind::Cylinder, 0.0f, 0.0f, 0.0f, 8.0f, 8.0f, 10.0f, 1.0f, 0.0f },
+		{ BuildingReachRules::ShapeKind::Box, 6.27f, -14.2f, 0.0f, 38.7f, 58.0f, 68.0f, 1.0f, 0.0f },
+		{ BuildingReachRules::ShapeKind::Box, -23.3f, 37.6f, 0.0f, 12.25f, 12.25f, 104.0f, 1.0f, 0.0f },
+	};
+	const float boromirDist = BuildingReachRules::nearestSurfaceDistance2D(-45.0f, 0.0f, 8.0f, parts, 3u, kTestMath);
+	EXPECT_NEAR(boromirDist, 4.57f, 1e-2f);
+	EXPECT_LE(boromirDist, 11.5f);
+}
+
+TEST(BuildingReachRulesTest, MultiShapeMordorOrcPitUsesAdditionalCylinder)
+{
+	const BuildingReachRules::PartSpec parts[] = {
+		{ BuildingReachRules::ShapeKind::Cylinder, 0.0f, 0.0f, 0.0f, 8.0f, 8.0f, 10.0f, 1.0f, 0.0f },
+		{ BuildingReachRules::ShapeKind::Cylinder, 0.0f, 0.0f, 0.0f, 58.0f, 58.0f, 36.0f, 1.0f, 0.0f },
+	};
+	const float dist = BuildingReachRules::nearestSurfaceDistance2D(-70.0f, 0.0f, 8.0f, parts, 2u, kTestMath);
+	EXPECT_NEAR(dist, 4.0f, 1e-4f);
+	EXPECT_LE(dist, 11.5f);
+}
+
+TEST(BuildingReachRulesTest, DirectionalTargetRadiusMatchesActiveWallAlongApproach)
+{
+	const BuildingReachRules::PartSpec barracks[] = {
+		{ BuildingReachRules::ShapeKind::Cylinder, 0.0f, 0.0f, 0.0f, 8.0f, 8.0f, 10.0f, 1.0f, 0.0f },
+		{ BuildingReachRules::ShapeKind::Box, 6.27f, -14.2f, 0.0f, 38.7f, 58.0f, 68.0f, 1.0f, 0.0f },
+	};
+	EXPECT_NEAR(BuildingReachRules::directionalTargetRadius2D(-75.0f, 0.0f, 0.0f, 0.0f, barracks, 2u, kTestMath), 32.43f, 1e-2f);
+
+	const BuildingReachRules::PartSpec box{
+		BuildingReachRules::ShapeKind::Box, 0.0f, -6.8f, 0.0f, 48.0f, 35.0f, 73.0f, 1.0f, 0.0f
+	};
+	EXPECT_NEAR(BuildingReachRules::directionalTargetRadius2D(80.0f, 0.0f, 0.0f, 0.0f, &box, 1u, kTestMath), 48.0f, 1e-4f);
+	EXPECT_NEAR(BuildingReachRules::directionalTargetRadius2D(0.0f, 60.0f, 0.0f, 0.0f, &box, 1u, kTestMath), 28.2f, 1e-4f);
+}
+
+TEST(BuildingReachRulesTest, MeleeWeaponsSkipStructureCollisionGateAndCenterApproach)
+{
+	EXPECT_FALSE(BuildingReachRules::usesStructureCollisionGate(true, true, true));
+	EXPECT_TRUE(BuildingReachRules::usesStructureCollisionGate(true, false, true));
+	EXPECT_FALSE(BuildingReachRules::usesStructureCollisionGate(true, false, false));
+
+	EXPECT_FALSE(BuildingReachRules::usesCenterApproach(true, true, true));
+	EXPECT_TRUE(BuildingReachRules::usesCenterApproach(true, true, false));
+	EXPECT_TRUE(BuildingReachRules::usesCenterApproach(true, false, true));
+}

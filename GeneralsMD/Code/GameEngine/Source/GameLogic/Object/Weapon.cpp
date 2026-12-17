@@ -58,6 +58,7 @@
 #include "GameClient/InGameUI.h"
 #include "GameClient/ParticleSys.h"
 
+#include "GameLogic/BuildingReachRules.h"
 #include "GameLogic/Damage.h"
 #include "GameLogic/ExperienceTracker.h"
 #include "GameLogic/GameLogic.h"
@@ -2601,10 +2602,9 @@ Bool Weapon::computeApproachTarget(const Object *source, const Object *target, c
 	}
 	else
 	{
-		if (isContactWeapon())
+		if (BuildingReachRules::usesCenterApproach(isContactWeapon(), m_template->isMeleeWeapon(),
+			target && target->isKindOf(KINDOF_STRUCTURE)))
 		{
-			// Weapon is basically a contact weapon, like a car bomb.  The approach target logic
-			// has been modified to let it approach the object, so just return the target position.	jba.
 			approachTargetPos = *targetPos;
 			return false;
 		}
@@ -2751,7 +2751,8 @@ Bool Weapon::isWithinAttackRange(const Object *source, const Object *target) con
 		// Note - only compare contact weapons with structures.  If you do the collision check
 		// against vehicles, the attacker may get close enough to the vehicle to get crushed
 		// before it fires its weapon.  jba.
-		if( isContactWeapon() && target->isKindOf(KINDOF_STRUCTURE))
+		if (BuildingReachRules::usesStructureCollisionGate(isContactWeapon(), m_template->isMeleeWeapon(),
+			target->isKindOf(KINDOF_STRUCTURE)))
 		{
 			//We're close enough to fire off ranged weapons -- but in the case of contact weapons
 			//we want to do a more detailed check to see if we're actually colliding with the target.

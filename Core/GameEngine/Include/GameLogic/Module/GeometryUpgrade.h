@@ -2,6 +2,7 @@
 
 #include <vector>
 
+#include "GameLogic/BuildingReachRules.h"
 #include "GameLogic/Module/UpgradeModule.h"
 #include "Common/SpecialPowerINI.h"
 
@@ -62,6 +63,8 @@ public:
 	static Bool collectCollisionParts(const Object& object, std::vector<CollisionPart>& parts,
 		Bool includeAuthored = FALSE);
 	static Bool collectLocalShapes(const Object& object, std::vector<LocalShape>& shapes);
+	static UnsignedInt collectStructureReachParts(const Object& object,
+		BuildingReachRules::PartSpec* outParts, UnsignedInt maxParts);
 	const GeometryUpgradeModuleData* getWallRampData() const { return getGeometryUpgradeModuleData(); }
 	static void refreshLuaBounds(Object& object);
 

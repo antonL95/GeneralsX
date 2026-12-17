@@ -797,6 +797,10 @@ static Bool distCalcProc_CenterAndCenter_2D(
 }
 
 //-----------------------------------------------------------------------------
+static constexpr BuildingReachRules::MathOps kRetailReachMath{
+	&WWMath::SqrtfOrigin,
+};
+
 static Bool distCalcProc_BoundaryAndBoundary_2D(
 	const Coord3D *posA,
 	const Object *objA,
@@ -816,22 +820,46 @@ static Bool distCalcProc_BoundaryAndBoundary_2D(
 
 	Real shrinkFactor = 1.0f;
 	Real shrunkenDistSqr = actualDistSqr;
-	Real totalRad = (objA ? objA->getGeometryInfo().getBoundingCircleRadius() : 0.0f) +
+
+	BuildingReachRules::PartSpec parts[16];
+	UnsignedInt partCount = objB ? GeometryUpgrade::collectStructureReachParts(*objB, parts, 16u) : 0u;
+	if (partCount > 0u)
+	{
+		const Real sourceRad = objA ? objA->getGeometryInfo().getBoundingCircleRadius() : 0.0f;
+		const Real shrunkenDist = BuildingReachRules::nearestSurfaceDistance2D(
+			posA->x, posA->y, sourceRad, parts, partCount, kRetailReachMath);
+		const Real actualDist = WWMath::SqrtfOrigin(actualDistSqr);
+		shrinkFactor = actualDist > 0.0f ? std::clamp(shrunkenDist / actualDist, 0.0f, 1.0f) : 0.0f;
+		shrunkenDistSqr = sqr(shrunkenDist);
+	}
+	else if (objA && (partCount = GeometryUpgrade::collectStructureReachParts(*objA, parts, 16u)) > 0u)
+	{
+		const Real sourceRad = objB ? objB->getGeometryInfo().getBoundingCircleRadius() : 0.0f;
+		const Real shrunkenDist = BuildingReachRules::nearestSurfaceDistance2D(
+			posB->x, posB->y, sourceRad, parts, partCount, kRetailReachMath);
+		const Real actualDist = WWMath::SqrtfOrigin(actualDistSqr);
+		shrinkFactor = actualDist > 0.0f ? std::clamp(shrunkenDist / actualDist, 0.0f, 1.0f) : 0.0f;
+		shrunkenDistSqr = sqr(shrunkenDist);
+	}
+	else
+	{
+		Real totalRad = (objA ? objA->getGeometryInfo().getBoundingCircleRadius() : 0.0f) +
 							(objB ? objB->getGeometryInfo().getBoundingCircleRadius() : 0.0f);
 
-	if (totalRad > 0.0f)
-	{
-		Real actualDist = WWMath::SqrtfOrigin(actualDistSqr);
-		Real shrunkenDist = actualDist - totalRad;
-		if (shrunkenDist <= 0.0f)
+		if (totalRad > 0.0f)
 		{
-			shrinkFactor = 0.0f;
-			shrunkenDistSqr = 0.0f;	// sorry, distances can't be negative
-		}
-		else
-		{
-			shrinkFactor = shrunkenDist / actualDist;
-			shrunkenDistSqr = sqr(shrunkenDist);
+			Real actualDist = WWMath::SqrtfOrigin(actualDistSqr);
+			Real shrunkenDist = actualDist - totalRad;
+			if (shrunkenDist <= 0.0f)
+			{
+				shrinkFactor = 0.0f;
+				shrunkenDistSqr = 0.0f;
+			}
+			else
+			{
+				shrinkFactor = shrunkenDist / actualDist;
+				shrunkenDistSqr = sqr(shrunkenDist);
+			}
 		}
 	}
 
@@ -906,20 +934,46 @@ static Bool distCalcProc_BoundaryAndBoundary_3D(
 
 	Real shrinkFactor = 1.0f;
 	Real shrunkenDistSqr = actualDistSqr;
-	Real totalRad = (geomA?geomA->getBoundingSphereRadius():0) + (geomB?geomB->getBoundingSphereRadius():0);
-	if (totalRad > 0.0f)
+
+	BuildingReachRules::PartSpec parts[16];
+	UnsignedInt partCount = objB ? GeometryUpgrade::collectStructureReachParts(*objB, parts, 16u) : 0u;
+	if (partCount > 0u)
 	{
-		Real actualDist = WWMath::SqrtfOrigin(actualDistSqr);
-		Real shrunkenDist = actualDist - totalRad;
-		if (shrunkenDist <= 0.0f)
+		const Real sourceRad = geomA ? geomA->getBoundingSphereRadius() : 0.0f;
+		const Real shrunkenDist = BuildingReachRules::nearestSurfaceDistance3D(
+			posA->x, posA->y, posA->z + (geomA ? geomA->getZDeltaToCenterPosition() : 0.0f),
+			sourceRad, parts, partCount, kRetailReachMath);
+		const Real actualDist = WWMath::SqrtfOrigin(actualDistSqr);
+		shrinkFactor = actualDist > 0.0f ? std::clamp(shrunkenDist / actualDist, 0.0f, 1.0f) : 0.0f;
+		shrunkenDistSqr = sqr(shrunkenDist);
+	}
+	else if (objA && (partCount = GeometryUpgrade::collectStructureReachParts(*objA, parts, 16u)) > 0u)
+	{
+		const Real sourceRad = geomB ? geomB->getBoundingSphereRadius() : 0.0f;
+		const Real shrunkenDist = BuildingReachRules::nearestSurfaceDistance3D(
+			posB->x, posB->y, posB->z + (geomB ? geomB->getZDeltaToCenterPosition() : 0.0f),
+			sourceRad, parts, partCount, kRetailReachMath);
+		const Real actualDist = WWMath::SqrtfOrigin(actualDistSqr);
+		shrinkFactor = actualDist > 0.0f ? std::clamp(shrunkenDist / actualDist, 0.0f, 1.0f) : 0.0f;
+		shrunkenDistSqr = sqr(shrunkenDist);
+	}
+	else
+	{
+		Real totalRad = (geomA?geomA->getBoundingSphereRadius():0) + (geomB?geomB->getBoundingSphereRadius():0);
+		if (totalRad > 0.0f)
 		{
-			shrinkFactor = 0.0f;
-			shrunkenDistSqr = 0.0f;	// sorry, distances can't be negative
-		}
-		else
-		{
-			shrinkFactor = shrunkenDist / actualDist;
-			shrunkenDistSqr = sqr(shrunkenDist);
+			Real actualDist = WWMath::SqrtfOrigin(actualDistSqr);
+			Real shrunkenDist = actualDist - totalRad;
+			if (shrunkenDist <= 0.0f)
+			{
+				shrinkFactor = 0.0f;
+				shrunkenDistSqr = 0.0f;
+			}
+			else
+			{
+				shrinkFactor = shrunkenDist / actualDist;
+				shrunkenDistSqr = sqr(shrunkenDist);
+			}
 		}
 	}
 
