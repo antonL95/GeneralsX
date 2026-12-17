@@ -51,6 +51,10 @@ TEST(RetailSkirmishBuildRulesTest, LimitsRushMilitaryBuildingsToOpeningLayout)
 	EXPECT_EQ(RetailSkirmishBuildRules::desiredStructureCount(1, true, 0, 3, true), 3);
 	EXPECT_EQ(RetailSkirmishBuildRules::desiredStructureCount(1, true, 0, 5, true), 3);
 	EXPECT_EQ(RetailSkirmishBuildRules::desiredStructureCount(1, true, 0, 2, false), 0);
+	EXPECT_EQ(RetailSkirmishBuildRules::effectiveStructureCount(0, 0), 0);
+	EXPECT_EQ(RetailSkirmishBuildRules::effectiveStructureCount(1, 0), 1);
+	EXPECT_EQ(RetailSkirmishBuildRules::effectiveStructureCount(0, 2), 2);
+	EXPECT_EQ(RetailSkirmishBuildRules::effectiveStructureCount(1, 2), 3);
 }
 
 TEST(RetailSkirmishBuildRulesTest, FallsBackToCheaperUnitOnlyWhenArmyIsNeeded)

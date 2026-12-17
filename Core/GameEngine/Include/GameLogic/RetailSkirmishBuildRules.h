@@ -65,6 +65,11 @@ inline int selectOpeningLayoutIndex(const int* priorities, int count, int existi
 
 inline constexpr int RUSH_PRODUCER_CAP = 2;
 
+inline constexpr int effectiveStructureCount(int directCount, int replacementCount)
+{
+	return directCount + replacementCount;
+}
+
 inline constexpr int desiredStructureCount(int phase, bool hasOpeningLayout, int openingLayoutCount,
 	int totalLayoutCount, bool producesArmy)
 {

@@ -3631,7 +3631,9 @@ void AISkirmishPlayer::updateRetail()
 				}
 				else
 				{
-					const Int existing = countType(type);
+					const ThingTemplate* replacement = automaticReplacement(*type);
+					const Int existing = RetailSkirmishBuildRules::effectiveStructureCount(
+						countType(type), replacement ? countType(replacement) : 0);
 					if (existing == 0 && replaceFortress && isRetailFortress(*type))
 					{
 						usesSavings = TRUE;
@@ -3652,7 +3654,9 @@ void AISkirmishPlayer::updateRetail()
 							std::vector<int> openingPriorities;
 							for (const auto& member : base->members)
 							{
-								if (member.templateName != type->getName().str())
+								const Bool matchesTemplate = member.templateName == type->getName().str() ||
+									(replacement && member.templateName == replacement->getName().str());
+								if (!matchesTemplate)
 									continue;
 								++totalLayoutCount;
 								if (useOpeningPriorities && member.phase == 1)
@@ -3667,9 +3671,8 @@ void AISkirmishPlayer::updateRetail()
 							if (chosenIndex >= 0)
 								layout = openingMembers[static_cast<size_t>(chosenIndex)];
 						}
-						const ThingTemplate* replacement = automaticReplacement(*type);
 						const Bool armyProducer = producesArmy(*type) ||
-							(replacement && countType(replacement) == 0 && producesArmy(*replacement));
+							(replacement && producesArmy(*replacement));
 						const Int targetCount = RetailSkirmishBuildRules::desiredStructureCount(
 							phase, useOpeningPriorities != FALSE, openingCount, totalLayoutCount, armyProducer != FALSE);
 						if (existing < targetCount)
