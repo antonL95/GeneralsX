@@ -50,4 +50,18 @@ TEST(RetailSkirmishAttackRulesTest, ClearsExpiredSlotImmediatelyWhileCappingTeam
 	EXPECT_TRUE(canAcceptCandidateTeams(3, 7));
 	EXPECT_FALSE(canAcceptCandidateTeams(7, 7));
 }
+
+TEST(RetailSkirmishAttackRulesTest, CapsRushAttackWavesAndKeepsHomeDefenseReserve)
+{
+	EXPECT_EQ(rushAttackRecruitCap(0, 0, 0), 0);
+	EXPECT_EQ(rushAttackRecruitCap(2, 0, 0), 0);
+	EXPECT_EQ(rushAttackRecruitCap(3, 0, 0), 1);
+	EXPECT_EQ(rushAttackRecruitCap(4, 0, 0), 2);
+	EXPECT_EQ(rushAttackRecruitCap(7, 0, 0), 5);
+	EXPECT_EQ(rushAttackRecruitCap(12, 0, 0), 5);
+	EXPECT_EQ(rushAttackRecruitCap(12, 0, 4), 4);
+	EXPECT_EQ(rushAttackRecruitCap(4, 0, 6), 2);
+	EXPECT_EQ(rushAttackRecruitCap(12, 1, 0), 12);
+	EXPECT_EQ(rushAttackRecruitCap(12, 1, 6), 6);
+}
 }

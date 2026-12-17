@@ -4999,7 +4999,8 @@ void AISkirmishPlayer::updateRetail()
 		case RetailAttackTactic::SimpleAttack:
 		case RetailAttackTactic::FlankAttack:
 			setSize(first, structureRequest
-				? GameLogicRandomValue(RETAIL_STRUCTURE_TEAM_MINIMUM_LOW, RETAIL_STRUCTURE_TEAM_MINIMUM_HIGH) : 1);
+				? GameLogicRandomValue(RETAIL_STRUCTURE_TEAM_MINIMUM_LOW, RETAIL_STRUCTURE_TEAM_MINIMUM_HIGH) : 1,
+				(structureRequest && phase == 0) ? RetailSkirmishAttackRules::RUSH_ATTACK_WAVE_CAP : 0);
 			break;
 		case RetailAttackTactic::FormationAttack:
 			setSize(first, 2, 6);
@@ -5111,13 +5112,29 @@ void AISkirmishPlayer::updateRetail()
 			if (request.minimum == 0)
 				continue;
 			const size_t maximum = request.maximum > 0 ? static_cast<size_t>(request.maximum) : wave.size() + reserved.size();
+			size_t recruitBudget = maximum > request.members.size() ? maximum - request.members.size() : 0;
+			if (structureRequest && phase == 0 && recruitBudget > 0)
+			{
+				Int readyAvailable = 0;
+				for (const auto& [unit, ready] : wave)
+					if (ready && !reserved.contains(unit->getID()) &&
+						matchesRequest(*unit, request.filter) && eligible(*unit, target, objectiveOwner, *destination))
+						++readyAvailable;
+				const size_t rushCap = static_cast<size_t>(
+					RetailSkirmishAttackRules::rushAttackRecruitCap(readyAvailable, phase, static_cast<Int>(request.maximum)));
+				recruitBudget = std::min(recruitBudget, rushCap);
+			}
+			size_t recruitedNow = 0;
 			for (const auto& [unit, ready] : wave)
 			{
-				if (request.members.size() >= maximum)
+				if (request.members.size() >= maximum || recruitedNow >= recruitBudget)
 					break;
 				if (matchesRequest(*unit, request.filter) && eligible(*unit, target, objectiveOwner, *destination) &&
 					reserved.insert(unit->getID()).second)
+				{
 					request.members.push_back(unit->getID());
+					++recruitedNow;
+				}
 			}
 			recruitHeroes(request.filter, [&](Object* hero) {
 				if (reserved.insert(hero->getID()).second)
@@ -5153,15 +5170,25 @@ void AISkirmishPlayer::updateRetail()
 	}
 	else
 	{
+		if (!chosen->defense && chosenKind == RETAIL_TARGET_ENEMY_STRUCTURE && !target)
+		{
+			Int readyCount = 0;
+			for (const auto& [unit, ready] : wave)
+				if (ready && eligible(*unit, target, objectiveOwner, *destination))
+					++readyCount;
+			recruitLimit = static_cast<size_t>(
+				RetailSkirmishAttackRules::rushAttackRecruitCap(readyCount, phase, 0));
+		}
 		for (const auto& [unit, ready] : wave)
 		{
+			if (static_cast<size_t>(committed) >= recruitLimit)
+				break;
 			if ((!ready && !target) || !eligible(*unit, target, objectiveOwner, *destination))
 				continue;
 			issueOrder(unit, FALSE);
-			if (static_cast<size_t>(committed) >= recruitLimit)
-				break;
 		}
-		recruitHeroes(RetailTeamRecruitFilter::Any, [&](Object* hero) { issueOrder(hero, FALSE); });
+		if (recruitLimit > 0)
+			recruitHeroes(RetailTeamRecruitFilter::Any, [&](Object* hero) { issueOrder(hero, FALSE); });
 	}
 	if (committed > 0 && assigned.selectedFrame == 0)
 		assigned = {chosen->id(), chosen->defendedID(), objectiveOwner, frame, FALSE};
