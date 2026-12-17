@@ -126,3 +126,20 @@ TEST(WeightedAudioRules, UsesRealFallbackWhenWeightSumExceedsIntMax)
 	EXPECT_EQ(intCalls, 0);
 	EXPECT_EQ(pick, 1);
 }
+
+TEST(WeightedAudioRules, RepeatedSoundsLinesAppendWhenNotReplacing)
+{
+	std::vector<std::string> list;
+	applySoundsLine(list, std::vector<const char*>{"ClipA", "ClipB:250"}, false);
+	applySoundsLine(list, std::vector<const char*>{"ClipC"}, false);
+	applySoundsLine(list, std::vector<const char*>{"ClipD:40", "ClipE"}, false);
+	EXPECT_EQ(list, (std::vector<std::string>{"ClipA", "ClipB:250", "ClipC", "ClipD:40", "ClipE"}));
+}
+
+TEST(WeightedAudioRules, ReplacingLineKeepsOnlyTheLastLine)
+{
+	std::vector<std::string> list;
+	applySoundsLine(list, std::vector<const char*>{"One", "Two"}, true);
+	applySoundsLine(list, std::vector<const char*>{"Three"}, true);
+	EXPECT_EQ(list, (std::vector<std::string>{"Three"}));
+}

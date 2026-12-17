@@ -35,6 +35,15 @@ inline ParsedWeightedAudioToken parseWeightedAudioToken(const char* token)
 	return parsed;
 }
 
+template <typename Entry, typename Tokens>
+inline void applySoundsLine(std::vector<Entry>& list, const Tokens& tokens, bool replacePrevious)
+{
+	if (replacePrevious)
+		list.clear();
+	for (const auto& token : tokens)
+		list.emplace_back(token);
+}
+
 template <typename WeightFn, typename IntRandomFn, typename RealRandomFn>
 inline int pickWeightedAudioIndex(int count, int previous, WeightFn&& weightOf, IntRandomFn&& intRandom, RealRandomFn&& realRandom)
 {
