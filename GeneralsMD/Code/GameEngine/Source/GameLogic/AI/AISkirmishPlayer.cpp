@@ -4549,7 +4549,10 @@ void AISkirmishPlayer::updateRetail()
 				candidate.distance += sqr(RETAIL_DEFENDED_TARGET_DISTANCE);
 			structures.push_back(candidate);
 		}
-		if (RetailSkirmishAttackRules::shouldAddEnemyStartCandidate(!structures.empty()))
+		const Bool hasOwnedStructure = std::any_of(owned.begin(), owned.end(), [](const Object* obj) {
+			return obj && obj->isKindOf(KINDOF_STRUCTURE) && !obj->isEffectivelyDead();
+		});
+		if (RetailSkirmishAttackRules::shouldAddEnemyStartCandidate(!structures.empty(), hasOwnedStructure != FALSE))
 		{
 			Player* strategic = retailStrategicEnemy(*m_player);
 			const Waypoint* start = (strategic && strategic->isPlayerActive() &&

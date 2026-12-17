@@ -2,9 +2,9 @@
 
 namespace RetailSkirmishAttackRules
 {
-inline bool shouldAddEnemyStartCandidate(bool hasVisibleEnemyStructure)
+inline bool shouldAddEnemyStartCandidate(bool hasVisibleEnemyStructure, bool hasOwnedStructure)
 {
-	return !hasVisibleEnemyStructure;
+	return !hasVisibleEnemyStructure && hasOwnedStructure;
 }
 
 inline bool shouldDropEnemyStartTarget(

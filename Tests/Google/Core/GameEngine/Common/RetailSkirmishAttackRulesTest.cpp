@@ -8,8 +8,10 @@ using namespace RetailSkirmishAttackRules;
 
 TEST(RetailSkirmishAttackRulesTest, AddsEnemyStartFallbackOnlyWithoutVisibleEnemyStructures)
 {
-	EXPECT_TRUE(shouldAddEnemyStartCandidate(false));
-	EXPECT_FALSE(shouldAddEnemyStartCandidate(true));
+	EXPECT_TRUE(shouldAddEnemyStartCandidate(false, true));
+	EXPECT_FALSE(shouldAddEnemyStartCandidate(false, false));
+	EXPECT_FALSE(shouldAddEnemyStartCandidate(true, true));
+	EXPECT_FALSE(shouldAddEnemyStartCandidate(true, false));
 }
 
 TEST(RetailSkirmishAttackRulesTest, DropsEnemyStartTargetWhenOpponentLostTeamGoneOrStructureVisible)
