@@ -89,4 +89,10 @@ TEST(RetailSkirmishAttackRulesTest, EnforcesAttackWaveCooldownByPhase)
 	EXPECT_TRUE(canLaunchAttackWave(1550, 1300, 1));
 	EXPECT_FALSE(canLaunchAttackWave(700, 800, 0));
 }
+
+TEST(RetailSkirmishAttackRulesTest, ExcludesShipsFromLandAttackWaves)
+{
+	EXPECT_TRUE(isLandAttackWaveUnit(false));
+	EXPECT_FALSE(isLandAttackWaveUnit(true));
+}
 }

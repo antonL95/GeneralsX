@@ -4567,6 +4567,7 @@ void AISkirmishPlayer::updateRetail()
 	}
 	}
 	std::vector<std::pair<Object*, Bool>> wave;
+	std::vector<Object*> idleShips;
 	{
 		PROFILER_SECTION_NAME("SkirmishAI::soldiers");
 	for (Object* unit : soldiers)
@@ -4577,6 +4578,12 @@ void AISkirmishPlayer::updateRetail()
 		const AIUpdateInterface* ai = unit->getAI();
 		const auto* horde = static_cast<const HordeAIUpdate*>(unit->findUpdateModule(NAMEKEY("HordeAIUpdate")));
 		const Bool ready = ai->isIdle() && (!horde || (!horde->hasAttackOrder() && !horde->hasGuardOrder()));
+		if (!RetailSkirmishAttackRules::isLandAttackWaveUnit(unit->isKindOf(KINDOF_SHIP) != FALSE))
+		{
+			if (ready && !unit->testStatus(OBJECT_STATUS_IS_LEAVING_FACTORY) && ai->canAcceptRetailPlannerOrder(FALSE))
+				idleShips.push_back(unit);
+			continue;
+		}
 		Bool scouting = horde && horde->isOnPlannerAdvance() && !horde->isEngaging();
 		if (!horde && ai->getCurrentStateID() == AI_ATTACK_MOVE_TO && ai->getLastCommandSource() == CMD_FROM_AI)
 		{
@@ -4587,6 +4594,68 @@ void AISkirmishPlayer::updateRetail()
 		if (ready || scouting || isRetailRecruitReserved(unit->getID()))
 			wave.emplace_back(unit, ready);
 	}
+	}
+	if (!idleShips.empty() && hasKind(RETAIL_TARGET_ENEMY_STRUCTURE))
+	{
+		const auto visibleNavalEnemy = [&](const Object& object) {
+			const Player* owner = object.getControllingPlayer();
+			if (!owner || !owner->isPlayableSide() || !owner->isPlayerActive() || object.isEffectivelyDead() ||
+				object.isKindOf(KINDOF_INERT) || object.isKindOf(KINDOF_UNATTACKABLE) ||
+				object.isKindOf(KINDOF_BASE_FOUNDATION) || m_player->getRelationship(object.getTeam()) != ENEMIES)
+				return false;
+			return (object.isKindOf(KINDOF_SHIP) || (object.isKindOf(KINDOF_STRUCTURE) && object.isKindOf(KINDOF_IMMOBILE))) &&
+				isRetailTacticVisible(object, playerIndex);
+		};
+		std::vector<Object*> navalTargets;
+		for (Object* object = TheGameLogic->getFirstObject(); object; object = object->getNextObject())
+			if (visibleNavalEnemy(*object))
+				navalTargets.push_back(object);
+		Player* strategic = retailStrategicEnemy(*m_player);
+		const Waypoint* strategicStart = (strategic && strategic->isPlayerActive() &&
+			m_player->getRelationship(strategic->getDefaultTeam()) == ENEMIES)
+			? retailPlayerStart(*strategic) : nullptr;
+		const UnsignedInt rushDurationFrames = rules->rushSeconds > 0.0f
+			? static_cast<UnsignedInt>(rules->rushSeconds * static_cast<Real>(LOGICFRAMES_PER_SECOND))
+			: 0u;
+		const Bool canAdvanceStart = strategicStart != nullptr &&
+			frame >= RetailSkirmishAttackRules::enemyStartMinFrame(rushDurationFrames);
+		for (Object* ship : idleShips)
+		{
+			Object* bestTarget = nullptr;
+			Real bestDistSq = 0.0f;
+			for (Object* candidate : navalTargets)
+			{
+				const UnsignedInt owner = candidate->getTeam()->getID();
+				if (m_retailObjectives.contains({ship->getID(), candidate->getID(), owner}) ||
+					!canRetailTacticAttack(*ship, *candidate))
+					continue;
+				const Real distSq = tacticalDistanceSquared(*ship->getPosition(), *candidate->getPosition());
+				if (!bestTarget || std::make_pair(distSq, candidate->getID()) < std::make_pair(bestDistSq, bestTarget->getID()))
+				{
+					bestTarget = candidate;
+					bestDistSq = distSq;
+				}
+			}
+			if (bestTarget && issueRetailTacticAttack(*ship, *bestTarget))
+			{
+				m_retailObjectives.emplace(
+					std::make_tuple(ship->getID(), bestTarget->getID(), bestTarget->getTeam()->getID()),
+					RetailObjective{frame, 0, 0});
+			}
+			else if (canAdvanceStart)
+			{
+				const UnsignedInt owner = static_cast<UnsignedInt>(strategic->getPlayerIndex());
+				const Coord3D& point = *strategicStart->getLocation();
+				const Coord3D delta = point - *ship->getPosition();
+				if (!m_retailObjectives.contains({ship->getID(), INVALID_ID, owner}) &&
+					delta.x * delta.x + delta.y * delta.y > sqr(ship->getGeometryInfo().getBoundingCircleRadius()) &&
+					ship->getAI()->issueRetailPlannerAdvance(point))
+				{
+					m_retailObjectives.emplace(std::make_tuple(ship->getID(), INVALID_ID, owner),
+						RetailObjective{frame, 0, 0});
+				}
+			}
+		}
 	}
 	if (wave.empty() && !ringPickup)
 		return;

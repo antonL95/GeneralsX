@@ -8,6 +8,11 @@ inline constexpr int RUSH_ATTACK_WAVE_CAP = 5;
 inline constexpr unsigned int RUSH_ATTACK_WAVE_COOLDOWN_FRAMES = 250u;
 inline constexpr unsigned int POST_RUSH_ATTACK_WAVE_COOLDOWN_FRAMES = 250u;
 
+inline constexpr bool isLandAttackWaveUnit(bool isShip)
+{
+	return !isShip;
+}
+
 inline constexpr int rushAttackMinReadyUnits(int phase, int minWaveUnits, bool targetHasStructure = true)
 {
 	return (phase == 0 && targetHasStructure) ? minWaveUnits + RUSH_HOME_DEFENSE_RESERVE : minWaveUnits;
