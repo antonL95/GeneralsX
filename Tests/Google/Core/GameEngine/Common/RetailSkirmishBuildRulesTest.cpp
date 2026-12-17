@@ -37,6 +37,20 @@ TEST(RetailSkirmishBuildRulesTest, FallsBackToCheaperUnitOnlyWhenArmyIsNeeded)
 	EXPECT_FALSE(RetailSkirmishBuildRules::shouldFallBackToCheaperUnit(false));
 }
 
+TEST(RetailSkirmishBuildRulesTest, MidGameFirstBuildingsOutrankUnitsAndReserveCash)
+{
+	EXPECT_FLOAT_EQ(RetailSkirmishBuildRules::buildingPriority(1, 0, true, false, 50.0f), 2000.0f);
+	EXPECT_FLOAT_EQ(RetailSkirmishBuildRules::buildingPriority(1, 1, true, false, 50.0f), 25.0f);
+	EXPECT_FLOAT_EQ(RetailSkirmishBuildRules::buildingPriority(0, 0, true, false, 50.0f), 50.0f);
+	EXPECT_FLOAT_EQ(RetailSkirmishBuildRules::buildingPriority(1, 0, true, true, 50.0f), 50.0f);
+	EXPECT_FALSE(RetailSkirmishBuildRules::canSpendAfterReserve(500, 300, 600, false));
+	EXPECT_TRUE(RetailSkirmishBuildRules::canSpendAfterReserve(900, 300, 600, false));
+	EXPECT_TRUE(RetailSkirmishBuildRules::canSpendAfterReserve(500, 300, 600, true));
+	EXPECT_EQ(RetailSkirmishBuildRules::combineSpendingReserve(0, 600), 600u);
+	EXPECT_EQ(RetailSkirmishBuildRules::combineSpendingReserve(600, 500), 500u);
+	EXPECT_EQ(RetailSkirmishBuildRules::combineSpendingReserve(500, 800), 500u);
+}
+
 TEST(RetailSkirmishBuildRulesTest, ScalesPostRushFarmCapFromMinimumFarms)
 {
 	EXPECT_EQ(RetailSkirmishBuildRules::farmPhaseCap(0, 9, 20), 9);

@@ -2,6 +2,8 @@
 
 namespace RetailSkirmishBuildRules
 {
+inline constexpr float MIDGAME_BUILDING_PRIORITY = 2000.0f;
+
 inline constexpr bool shouldRecruitHero(int phase, bool needsArmy)
 {
 	return phase > 0 && !needsArmy;
@@ -10,6 +12,28 @@ inline constexpr bool shouldRecruitHero(int phase, bool needsArmy)
 inline constexpr bool shouldBuildFortressExpansion(int phase, int farms, int soldierCount)
 {
 	return phase > 0 && farms >= 2 && soldierCount >= 2;
+}
+
+inline constexpr float buildingPriority(int phase, int existingCount, bool isMidgamePriorityBuilding,
+	bool needsArmy, float defaultPriority)
+{
+	if (phase > 0 && existingCount == 0 && isMidgamePriorityBuilding && !needsArmy)
+		return MIDGAME_BUILDING_PRIORITY;
+	return existingCount > 0 ? defaultPriority * 0.5f : defaultPriority;
+}
+
+inline constexpr bool canSpendAfterReserve(unsigned int cash, unsigned int cost, unsigned int reserve, bool needsArmy)
+{
+	return needsArmy || (cash >= cost && cash - cost >= reserve);
+}
+
+inline constexpr unsigned int combineSpendingReserve(unsigned int existingReserve, unsigned int neededCost)
+{
+	if (neededCost == 0)
+		return existingReserve;
+	if (existingReserve == 0 || neededCost < existingReserve)
+		return neededCost;
+	return existingReserve;
 }
 
 inline constexpr int desiredStructureCount(int phase, bool hasOpeningLayout, int openingLayoutCount,

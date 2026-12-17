@@ -3458,6 +3458,7 @@ void AISkirmishPlayer::updateRetail()
 			commandPointUsage, rules->mustUseCommandPoints[phase], rules->lowUnitPriority[phase], rules->defaultPriority,
 			owned.size() > 1 ? std::max(baseUnitPriority, adjustUnitPriority(baseUnitPriority)) : baseUnitPriority);
 	Bool deferBuildingForUnit = FALSE;
+	UnsignedInt spendingReserve = 0;
 	UnsignedInt openingUnitReserve = 0;
 	if (needsArmy && farms >= 2 && farmLimit > farms &&
 		!retailTuning.disableUnitBuilding && m_player->getCanBuildUnits())
@@ -3643,13 +3644,13 @@ void AISkirmishPlayer::updateRetail()
 						if (existing < targetCount)
 						{
 							score = layout ? static_cast<Real>(layout->priority)
-								: (existing > 0 ? rules->defaultPriority * 0.5f : rules->defaultPriority);
+								: RetailSkirmishBuildRules::buildingPriority(phase, existing, TRUE, needsArmy != FALSE, rules->defaultPriority);
 						}
 						else if (existing == 0 && plot &&
 							RetailSkirmishBuildRules::shouldBuildFortressExpansion(phase, farms, static_cast<Int>(soldiers.size())) &&
 							type->isKindOf(KINDOF_FS_BASE_DEFENSE))
 						{
-							score = rules->defaultPriority;
+							score = RetailSkirmishBuildRules::buildingPriority(phase, existing, TRUE, needsArmy != FALSE, rules->defaultPriority);
 						}
 						if (score > 0.0f && existing == 0 && m_retailBuiltStructures.contains(type->getName()))
 						{
@@ -3663,7 +3664,16 @@ void AISkirmishPlayer::updateRetail()
 				const auto cost = static_cast<UnsignedInt>(std::max(0, type->calcCostToBuild(m_player)));
 				const auto cash = money->countMoney();
 				if (cost > cash && (!usesSavings || cost - cash > m_retailSavings))
+				{
+					if (score >= RetailSkirmishBuildRules::MIDGAME_BUILDING_PRIORITY && !needsArmy)
+					{
+						const Bool canBuildIfFunded = plot ? m_player->canBuild(type)
+							: TheBuildAssistant->canMakeUnit(&builder, type) == CANMAKE_NO_MONEY;
+						if (canBuildIfFunded)
+							spendingReserve = RetailSkirmishBuildRules::combineSpendingReserve(spendingReserve, cost);
+					}
 					continue;
+				}
 				if (plot)
 				{
 					if (!m_player->canBuild(type))
@@ -3883,6 +3893,9 @@ void AISkirmishPlayer::updateRetail()
 				HeroRules::Price price;
 				if (!production->getUnitPriceOverride(hero, price, &rosterPrice))
 					price = rosterPrice;
+				const UnsignedInt heroCost = static_cast<UnsignedInt>(std::max(0, price.cost));
+				if (!RetailSkirmishBuildRules::canSpendAfterReserve(money->countMoney() + m_retailSavings, heroCost, spendingReserve, FALSE))
+					continue;
 				if (spendWithSavings(price.cost, [&] { return train(hero, nullptr); }))
 					break;
 			}
@@ -3891,7 +3904,12 @@ void AISkirmishPlayer::updateRetail()
 			continue;
 		PROFILER_SECTION_NAME("SkirmishAI::producerChooseUnit");
 		if (const CommandButton* selected = chooseArmyUnit(*producer, *set, FALSE))
-			train(selected->getThingTemplate(), selected);
+		{
+			const ThingTemplate* unit = selected->getThingTemplate();
+			const UnsignedInt unitCost = static_cast<UnsignedInt>(std::max(0, unit->calcCostToBuild(m_player)));
+			if (RetailSkirmishBuildRules::canSpendAfterReserve(money->countMoney(), unitCost, spendingReserve, needsArmy != FALSE))
+				train(unit, selected);
+		}
 	}
 	}
 
