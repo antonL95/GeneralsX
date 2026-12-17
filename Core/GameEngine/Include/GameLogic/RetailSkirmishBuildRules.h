@@ -77,4 +77,12 @@ inline constexpr unsigned int porterReserveCost(bool needsDozer, int porterCost)
 {
 	return needsDozer && porterCost > 0 ? static_cast<unsigned int>(porterCost) : 0u;
 }
+
+inline constexpr unsigned int LUMBER_MILL_RESERVE = 600u;
+
+inline constexpr bool shouldReserveForLumberMill(bool needsArmy, bool hasScavengedBuildings,
+	int ownedMills, int finishedFarms)
+{
+	return !needsArmy && hasScavengedBuildings && ownedMills < 5 && finishedFarms > ownedMills + 1;
+}
 }

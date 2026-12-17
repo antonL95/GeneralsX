@@ -51,6 +51,16 @@ TEST(RetailSkirmishBuildRulesTest, MidGameFirstBuildingsOutrankUnitsAndReserveCa
 	EXPECT_EQ(RetailSkirmishBuildRules::combineSpendingReserve(500, 800), 500u);
 }
 
+TEST(RetailSkirmishBuildRulesTest, ReservesCashForPendingLumberMills)
+{
+	EXPECT_TRUE(RetailSkirmishBuildRules::shouldReserveForLumberMill(false, true, 0, 2));
+	EXPECT_TRUE(RetailSkirmishBuildRules::shouldReserveForLumberMill(false, true, 4, 6));
+	EXPECT_FALSE(RetailSkirmishBuildRules::shouldReserveForLumberMill(false, true, 5, 10));
+	EXPECT_FALSE(RetailSkirmishBuildRules::shouldReserveForLumberMill(false, true, 2, 3));
+	EXPECT_FALSE(RetailSkirmishBuildRules::shouldReserveForLumberMill(true, true, 0, 5));
+	EXPECT_FALSE(RetailSkirmishBuildRules::shouldReserveForLumberMill(false, false, 0, 5));
+}
+
 TEST(RetailSkirmishBuildRulesTest, ScalesPostRushFarmCapFromMinimumFarms)
 {
 	EXPECT_EQ(RetailSkirmishBuildRules::farmPhaseCap(0, 9, 20), 9);

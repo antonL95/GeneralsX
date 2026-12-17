@@ -3802,6 +3802,25 @@ void AISkirmishPlayer::updateRetail()
 		}
 		return *absentHeroes;
 	};
+	if (!retailTuning.disableBaseBuilding && !retailTuning.disableEconomyBuilding && m_player->getCanBuildBase() &&
+		!builders.empty() && money->countMoney() + m_retailSavings <= 599)
+	{
+		std::vector<Object*> mills;
+		for (Object* object : owned)
+			if (object->isKindOf(KINDOF_SUPPLY_GATHERING_CENTER) && !object->isKindOf(KINDOF_LINKED_TO_FLAG))
+				mills.push_back(object);
+		if (RetailSkirmishBuildRules::shouldReserveForLumberMill(needsArmy != FALSE, !rules->scavengedBuildings.empty(),
+				static_cast<Int>(mills.size()), static_cast<Int>(farmBuildings.size())))
+		{
+			const Waypoint* start = retailPlayerStart(*m_player);
+			if (const Coord3D* lumberHome = keep ? keep->getPosition() : (start ? start->getLocation() : nullptr))
+			{
+				if (!findRetailLumberGroves(lumberHome, farmBuildings, mills).empty())
+					spendingReserve = RetailSkirmishBuildRules::combineSpendingReserve(
+						spendingReserve, RetailSkirmishBuildRules::LUMBER_MILL_RESERVE);
+			}
+		}
+	}
 	{
 		PROFILER_SECTION_NAME("SkirmishAI::producers");
 	if (needsDozer)
