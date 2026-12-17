@@ -5,7 +5,7 @@ namespace RetailSkirmishAttackRules
 inline constexpr int RUSH_HOME_DEFENSE_RESERVE = 2;
 inline constexpr int RUSH_ATTACK_WAVE_CAP = 5;
 inline constexpr unsigned int RUSH_ATTACK_WAVE_COOLDOWN_FRAMES = 250u;
-inline constexpr unsigned int POST_RUSH_ATTACK_WAVE_COOLDOWN_FRAMES = 150u;
+inline constexpr unsigned int POST_RUSH_ATTACK_WAVE_COOLDOWN_FRAMES = 250u;
 
 inline unsigned int enemyStartMinFrame(unsigned int rushDurationFrames)
 {
