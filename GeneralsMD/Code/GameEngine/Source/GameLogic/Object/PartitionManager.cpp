@@ -822,10 +822,10 @@ static Bool distCalcProc_BoundaryAndBoundary_2D(
 	Real shrunkenDistSqr = actualDistSqr;
 
 	BuildingReachRules::PartSpec parts[16];
-	const UnsignedInt partCount = objB ? GeometryUpgrade::collectStructureReachParts(*objB, parts, 16u) : 0u;
+	const UnsignedInt partCount = (objA && objB) ? GeometryUpgrade::collectStructureReachParts(*objB, parts, 16u) : 0u;
 	if (partCount > 0u)
 	{
-		const Real sourceRad = objA ? objA->getGeometryInfo().getBoundingCircleRadius() : 0.0f;
+		const Real sourceRad = objA->getGeometryInfo().getBoundingCircleRadius();
 		const Real shrunkenDist = BuildingReachRules::nearestSurfaceDistance2D(
 			posA->x, posA->y, sourceRad, parts, partCount, kRetailReachMath);
 		const Real actualDist = WWMath::SqrtfOrigin(actualDistSqr);
@@ -927,10 +927,10 @@ static Bool distCalcProc_BoundaryAndBoundary_3D(
 	Real shrunkenDistSqr = actualDistSqr;
 
 	BuildingReachRules::PartSpec parts[16];
-	const UnsignedInt partCount = objB ? GeometryUpgrade::collectStructureReachParts(*objB, parts, 16u) : 0u;
+	const UnsignedInt partCount = (objA && objB) ? GeometryUpgrade::collectStructureReachParts(*objB, parts, 16u) : 0u;
 	if (partCount > 0u)
 	{
-		const Real sourceRad = geomA ? geomA->getBoundingSphereRadius() : 0.0f;
+		const Real sourceRad = geomA->getBoundingSphereRadius();
 		const Real shrunkenDist = BuildingReachRules::nearestSurfaceDistance3D(
 			posA->x, posA->y, posA->z + (geomA ? geomA->getZDeltaToCenterPosition() : 0.0f),
 			sourceRad, parts, partCount, kRetailReachMath);
