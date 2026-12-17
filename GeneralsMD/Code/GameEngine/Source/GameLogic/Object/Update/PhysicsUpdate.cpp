@@ -1154,7 +1154,10 @@ Bool PhysicsBehavior::launchFromImpact(const Coord3D& direction, Real amount, Re
 	const Real flight = flightGravity > 0.0f ? 2.0f * lift / flightGravity : 0.0f;
 	const Real clampedFlight = std::clamp(flight, 1.0f, 12.0f * LOGICFRAMES_PER_SECONDS_REAL);
 	const UnsignedInt frames = static_cast<UnsignedInt>(WWMath::Ceil(clampedFlight));
-	startImpactFlight({direction.x * speed, direction.y * speed, lift}, frames, lift * Real(frames) * 0.25f);
+	const Coord3D start = *victim->getPosition();
+	Coord3D endPosition{start.x + direction.x * speed * Real(frames), start.y + direction.y * speed * Real(frames), 0.0f};
+	endPosition.z = TheTerrainLogic->getLayerHeight(endPosition.x, endPosition.y, victim->getLayer());
+	startImpactFlight({direction.x * speed, direction.y * speed, lift}, endPosition, frames, lift * Real(frames) * 0.25f);
 	return TRUE;
 }
 
@@ -1163,15 +1166,29 @@ void PhysicsBehavior::launchFromContainment(const Coord3D& velocity)
 	launchWithRetailVelocity(velocity);
 }
 
+namespace
+{
+constexpr KnockbackRules::MathOps kRetailKnockbackMath{
+	static_cast<float (*)(float, float)>(&WWMath::Atan2Origin),
+	&WWMath::Cos,
+	&WWMath::Sin,
+	&WWMath::SqrtfOrigin,
+	&WWMath::Ceil,
+};
+}
+
 Bool PhysicsBehavior::launchWithRetailVelocity(const Coord3D& velocity)
 {
 	Object* victim = getObject();
 	if (victim->getEnclosingContainedBy())
 		return FALSE;
+	const auto* data = getPhysicsBehaviorModuleData();
 	const Coord3D& position = *victim->getPosition();
 	const Real ground = TheTerrainLogic->getLayerHeight(position.x, position.y, victim->getLayer());
-	Real remainingHeight = position.z - ground;
-	const Real gravity = std::abs(TheGlobalData->m_gravity) * getPhysicsBehaviorModuleData()->m_gravityMult;
+	const Real startHeight = std::max(0.0f, position.z - ground);
+	Real remainingHeight = startHeight;
+	const Real baseGravity = std::abs(TheGlobalData->m_gravity);
+	const Real gravity = baseGravity * data->m_gravityMult;
 	if (!(gravity > 0.0f))
 	{
 		setAllowToFall(TRUE);
@@ -1190,21 +1207,24 @@ Bool PhysicsBehavior::launchWithRetailVelocity(const Coord3D& velocity)
 	const Real flight = std::abs(2.0f * lift / gravity);
 	const UnsignedInt airTicks = static_cast<UnsignedInt>(std::clamp(flight, 1.0f, 360.0f));
 	const UnsignedInt ticks = fallTicks + airTicks;
-	startImpactFlight({velocity.x, velocity.y, lift},
-		ticks, std::max(0.0f, lift * Real(ticks) * 0.25f));
+	const Real height = std::max(0.0f, lift * Real(ticks) * 0.25f);
+	Coord3D endPosition{position.x + velocity.x * Real(ticks), position.y + velocity.y * Real(ticks), 0.0f};
+	endPosition.z = TheTerrainLogic->getLayerHeight(endPosition.x, endPosition.y, victim->getLayer());
+	const UnsignedInt frames = KnockbackRules::impactFlightFramesFromCurve(
+		endPosition.x - position.x, endPosition.y - position.y, endPosition.z - position.z,
+		height, data->m_firstHeight, data->m_secondHeight, startHeight, baseGravity, ticks, kRetailKnockbackMath);
+	startImpactFlight({velocity.x, velocity.y, lift}, endPosition, frames, height);
 	return TRUE;
 }
 
-void PhysicsBehavior::startImpactFlight(const Coord3D& velocity, UnsignedInt frames, Real height)
+void PhysicsBehavior::startImpactFlight(const Coord3D& velocity, const Coord3D& endPosition, UnsignedInt frames, Real height)
 {
 	Object* victim = getObject();
 	m_impactFlightDuration = frames;
 	m_impactFlightFrames = frames;
 	m_impactHeight = height;
 	m_impactStart = *victim->getPosition();
-	m_impactEnd = {m_impactStart.x + velocity.x * Real(frames),
-		m_impactStart.y + velocity.y * Real(frames), 0.0f};
-	m_impactEnd.z = TheTerrainLogic->getLayerHeight(m_impactEnd.x, m_impactEnd.y, victim->getLayer());
+	m_impactEnd = endPosition;
 	m_impactStandFrame = 0;
 	m_impactEndFrame = 0;
 	m_vel = velocity;
@@ -1282,8 +1302,19 @@ void PhysicsBehavior::finishImpactFlight()
 		if (RetailTestCommands::tracesCombat())
 		{
 			const auto& cond = victim->getLogicModelConditions();
-			std::fprintf(stderr, "TEST land frame=%u victim=%u dead=1 flailing=%d dying=%d splatted=%d stunned=%d\n",
+			const Real dist = WWMath::SqrtfOrigin(sqr(m_impactEnd.x - m_impactStart.x) + sqr(m_impactEnd.y - m_impactStart.y));
+			Real maxRise = 0.0f;
+			for (UnsignedInt i = 1; i < m_impactFlightDuration; ++i)
+			{
+				const Real t = Real(i) / Real(m_impactFlightDuration);
+				const Real u = 1.0f - t;
+				const Real z = m_impactStart.z * u + m_impactEnd.z * t +
+					3.0f * t * u * m_impactHeight * (u * data->m_firstHeight + t * data->m_secondHeight);
+				maxRise = std::max(maxRise, z - m_impactStart.z);
+			}
+			std::fprintf(stderr, "TEST land frame=%u victim=%u air=%u dist=%.1f rise=%.1f dead=1 flailing=%d dying=%d splatted=%d stunned=%d\n",
 				now, unsigned(victim->getID()),
+				KnockbackRules::impactAirFramesAboveGround(m_impactFlightDuration), dist, maxRise,
 				cond.test(MODELCONDITION_STUNNED_FLAILING) ? 1 : 0,
 				cond.test(MODELCONDITION_DYING) ? 1 : 0,
 				cond.test(MODELCONDITION_SPLATTED) ? 1 : 0,
@@ -1303,8 +1334,19 @@ void PhysicsBehavior::finishImpactFlight()
 	if (RetailTestCommands::tracesCombat())
 	{
 		const auto& cond = victim->getLogicModelConditions();
-		std::fprintf(stderr, "TEST land frame=%u victim=%u dead=0 flailing=%d dying=%d splatted=%d stunned=%d\n",
+		const Real dist = WWMath::SqrtfOrigin(sqr(m_impactEnd.x - m_impactStart.x) + sqr(m_impactEnd.y - m_impactStart.y));
+		Real maxRise = 0.0f;
+		for (UnsignedInt i = 1; i < m_impactFlightDuration; ++i)
+		{
+			const Real t = Real(i) / Real(m_impactFlightDuration);
+			const Real u = 1.0f - t;
+			const Real z = m_impactStart.z * u + m_impactEnd.z * t +
+				3.0f * t * u * m_impactHeight * (u * data->m_firstHeight + t * data->m_secondHeight);
+			maxRise = std::max(maxRise, z - m_impactStart.z);
+		}
+		std::fprintf(stderr, "TEST land frame=%u victim=%u air=%u dist=%.1f rise=%.1f dead=0 flailing=%d dying=%d splatted=%d stunned=%d\n",
 			now, unsigned(victim->getID()),
+			KnockbackRules::impactAirFramesAboveGround(m_impactFlightDuration), dist, maxRise,
 			cond.test(MODELCONDITION_STUNNED_FLAILING) ? 1 : 0,
 			cond.test(MODELCONDITION_DYING) ? 1 : 0,
 			cond.test(MODELCONDITION_SPLATTED) ? 1 : 0,
@@ -1796,7 +1838,7 @@ Bool PhysicsBehavior::checkRetailCrushCollision(Object* victim)
 				const Coord3D& sourcePos = *knockbackSource->getPosition();
 				const auto velocity = KnockbackRules::crushKnockbackVelocity(knockbackSource->getOrientation(),
 					to.x - sourcePos.x, to.y - sourcePos.y, knockback.amount, knockback.zFactor,
-					Real(RotwkDuration::FRAMES_PER_SECOND));
+					Real(RotwkDuration::FRAMES_PER_SECOND), kRetailKnockbackMath);
 				physics->launchWithRetailVelocity({ velocity.x, velocity.y, velocity.z });
 			}
 		}

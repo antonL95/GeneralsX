@@ -1,6 +1,20 @@
+#include <cmath>
 #include <gtest/gtest.h>
 
 #include "GameLogic/KnockbackRules.h"
+
+namespace
+{
+float testAtan2(float y, float x) { return std::atan2(y, x); }
+float testCos(float a) { return std::cos(a); }
+float testSin(float a) { return std::sin(a); }
+float testSqrt(float v) { return std::sqrt(v); }
+float testCeil(float v) { return std::ceil(v); }
+
+constexpr KnockbackRules::MathOps kTestMath{
+	&testAtan2, &testCos, &testSin, &testSqrt, &testCeil,
+};
+}
 
 TEST(KnockbackRulesTest, CrushKnockbackResolvesFromContainingHorde)
 {
@@ -24,12 +38,12 @@ TEST(KnockbackRulesTest, CrushKnockbackTakesPriorityOverRamPowerAndSkipsStunned)
 
 TEST(KnockbackRulesTest, CrushVelocityUsesLinearRateAndClampsAngleToForwardHemisphere)
 {
-	const auto forward = KnockbackRules::crushKnockbackVelocity(0.0f, 10.0f, 0.0f, 40.0f, 1.0f, 5.0f);
+	const auto forward = KnockbackRules::crushKnockbackVelocity(0.0f, 10.0f, 0.0f, 40.0f, 1.0f, 5.0f, kTestMath);
 	EXPECT_NEAR(forward.x, 8.0f, 1e-5f);
 	EXPECT_NEAR(forward.y, 0.0f, 1e-5f);
 	EXPECT_NEAR(forward.z, 8.0f, 1e-5f);
 
-	const auto behind = KnockbackRules::crushKnockbackVelocity(0.0f, -10.0f, 1.0f, 40.0f, 1.0f, 5.0f);
+	const auto behind = KnockbackRules::crushKnockbackVelocity(0.0f, -10.0f, 1.0f, 40.0f, 1.0f, 5.0f, kTestMath);
 	EXPECT_NEAR(behind.x, 0.0f, 1e-4f);
 	EXPECT_NEAR(behind.y, 8.0f, 1e-4f);
 	EXPECT_NEAR(behind.z, 8.0f, 1e-5f);
@@ -63,4 +77,22 @@ TEST(KnockbackRulesTest, ImpactLandingDistinguishesDeadSplattedFromAliveStunned)
 {
 	EXPECT_EQ(KnockbackRules::impactLandingOutcome(true), KnockbackRules::ImpactLandingOutcome::DeadSplatted);
 	EXPECT_EQ(KnockbackRules::impactLandingOutcome(false), KnockbackRules::ImpactLandingOutcome::AliveStunned);
+}
+
+TEST(KnockbackRulesTest, ImpactFlightFramesFollowLaunchCurveArcLengthWithMinimumThree)
+{
+	const unsigned int knightsFrames = KnockbackRules::impactFlightFramesFromCurve(
+		40.0f, 0.0f, 0.0f, 10.0f, 1.3f, 1.3f, 0.0f, 2.56f, 5u, kTestMath);
+	EXPECT_EQ(knightsFrames, 4u);
+	EXPECT_EQ(KnockbackRules::impactAirFramesAboveGround(knightsFrames), 3u);
+
+	const unsigned int blastFrames = KnockbackRules::impactFlightFramesFromCurve(
+		92.0f, 0.0f, 0.0f, 23.0f, 1.3f, 1.3f, 0.0f, 2.56f, 8u, kTestMath);
+	EXPECT_LT(blastFrames, 8u);
+	EXPECT_GE(blastFrames, 3u);
+
+	const unsigned int shortFrames = KnockbackRules::impactFlightFramesFromCurve(
+		4.0f, 0.0f, 0.0f, 1.0f, 1.3f, 1.3f, 0.0f, 2.56f, 1u, kTestMath);
+	EXPECT_EQ(shortFrames, 3u);
+	EXPECT_EQ(KnockbackRules::impactAirFramesAboveGround(0u), 0u);
 }

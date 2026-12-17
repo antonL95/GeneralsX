@@ -241,7 +241,7 @@ protected:
 	Real getZFriction() const;
 
 	void applyGravitationalForces();
-	void startImpactFlight(const Coord3D& velocity, UnsignedInt frames, Real height);
+	void startImpactFlight(const Coord3D& velocity, const Coord3D& endPosition, UnsignedInt frames, Real height);
 	Bool launchWithRetailVelocity(const Coord3D& velocity);
 	void applyFrictionalForces();
 	Bool handleBounce(Real oldZ, const Coord3D& landing, Real groundZ, Coord3D* bounceForce);
