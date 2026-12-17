@@ -2898,6 +2898,9 @@ void AISkirmishPlayer::updateRetail()
 	Object* keep = nullptr;
 	Bool fortressPresent = FALSE;
 	Int dozerCount = 0;
+	const AsciiString dozerAssignment = TheAI->getAiData()->getRetailDozerAssignment(m_player->getSide());
+	const ThingTemplate* assignedDozer = dozerAssignment.isNotEmpty()
+		? TheThingFactory->findTemplate(dozerAssignment, FALSE) : nullptr;
 	std::vector<Object*> builders;
 	std::vector<Object*> plots;
 	std::vector<Object*> producers;
@@ -2914,7 +2917,9 @@ void AISkirmishPlayer::updateRetail()
 		owned.push_back(object);
 		AIUpdateInterface* ai = object->getAI();
 		DozerAIInterface* dozer = ai ? ai->getDozerAIInterface() : nullptr;
-		if (dozer != nullptr)
+		if (RetailSkirmishBuildRules::isCountedDozer(dozer != nullptr, assignedDozer != nullptr,
+			assignedDozer && object->getTemplate()->isEquivalentTo(assignedDozer),
+			!object->isKindOf(KINDOF_SELECTABLE)))
 			++dozerCount;
 		const Bool ordinaryFarm = isFarm(*object->getTemplate());
 		const Bool finished = !object->testStatus(OBJECT_STATUS_UNDER_CONSTRUCTION);
@@ -3091,11 +3096,7 @@ void AISkirmishPlayer::updateRetail()
 	const ThingTemplate* replacementDozer = nullptr;
 	if (dozerCount < RetailSkirmishBuildRules::desiredDozerCount(phase) && canBuildArmy &&
 		!retailTuning.disableBaseBuilding && m_player->getCanBuildBase())
-	{
-		const AsciiString assignment = TheAI->getAiData()->getRetailDozerAssignment(m_player->getSide());
-		if (assignment.isNotEmpty())
-			replacementDozer = TheThingFactory->findTemplate(assignment, FALSE);
-	}
+		replacementDozer = assignedDozer;
 	Int queuedDozers = 0;
 	if (replacementDozer)
 	{

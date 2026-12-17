@@ -82,4 +82,10 @@ TEST(RetailSkirmishBuildRulesTest, TrainsAdditionalPortersInMidGameUpToFour)
 	EXPECT_FALSE(RetailSkirmishBuildRules::shouldTrainDozer(1, 2, 1));
 	EXPECT_EQ(RetailSkirmishBuildRules::porterReserveCost(true, 500), 500u);
 	EXPECT_EQ(RetailSkirmishBuildRules::porterReserveCost(false, 500), 0u);
+	EXPECT_TRUE(RetailSkirmishBuildRules::isCountedDozer(true, true, true, false));
+	EXPECT_FALSE(RetailSkirmishBuildRules::isCountedDozer(true, true, false, false));
+	EXPECT_FALSE(RetailSkirmishBuildRules::isCountedDozer(true, true, true, true));
+	EXPECT_FALSE(RetailSkirmishBuildRules::isCountedDozer(true, false, false, true));
+	EXPECT_TRUE(RetailSkirmishBuildRules::isCountedDozer(true, false, false, false));
+	EXPECT_FALSE(RetailSkirmishBuildRules::isCountedDozer(false, false, false, false));
 }
