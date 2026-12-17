@@ -97,6 +97,18 @@ TEST(RetailSkirmishBuildRulesTest, EnforcesMinimumFarmSpacing)
 	EXPECT_TRUE(RetailSkirmishBuildRules::isFarmSiteSpaced(120.0f * 120.0f, RetailSkirmishBuildRules::FARM_FALLBACK_SPACING));
 }
 
+TEST(RetailSkirmishBuildRulesTest, RushFarmRequestStaysOpenBelowFloorWithoutInterval)
+{
+	EXPECT_TRUE(RetailSkirmishBuildRules::isFarmDue(0, 0, 9, 9, 0.0f));
+	EXPECT_TRUE(RetailSkirmishBuildRules::isFarmDue(0, 3, 9, 9, 1.0f));
+	EXPECT_TRUE(RetailSkirmishBuildRules::isFarmDue(0, 8, 9, 9, 7.0f));
+	EXPECT_FALSE(RetailSkirmishBuildRules::isFarmDue(0, 9, 9, 9, 100.0f));
+	EXPECT_TRUE(RetailSkirmishBuildRules::isFarmDue(1, 5, 9, 11, 0.0f));
+	EXPECT_FALSE(RetailSkirmishBuildRules::isFarmDue(1, 9, 9, 11, 30.0f));
+	EXPECT_TRUE(RetailSkirmishBuildRules::isFarmDue(1, 9, 9, 11, 31.0f));
+	EXPECT_FALSE(RetailSkirmishBuildRules::isFarmDue(1, 11, 9, 11, 100.0f));
+}
+
 TEST(RetailSkirmishBuildRulesTest, ScalesPostRushFarmCapFromMinimumFarms)
 {
 	EXPECT_EQ(RetailSkirmishBuildRules::farmPhaseCap(0, 9, 20), 9);

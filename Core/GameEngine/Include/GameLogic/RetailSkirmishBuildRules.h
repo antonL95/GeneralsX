@@ -101,6 +101,14 @@ inline constexpr int farmPhaseCap(int phase, int minimumFarms, int farmLimit)
 	return uncapped < farmLimit ? uncapped : farmLimit;
 }
 
+inline constexpr bool isFarmDue(int phase, int farms, int minimumFarms, int phaseCap, float secondsSinceFarm)
+{
+	const bool belowFarmFloor = farms < minimumFarms;
+	if (phase == 0)
+		return belowFarmFloor;
+	return belowFarmFloor || (farms < phaseCap && secondsSinceFarm > 30.0f);
+}
+
 inline constexpr int desiredDozerCount(int phase)
 {
 	return phase > 0 ? 4 : 1;
