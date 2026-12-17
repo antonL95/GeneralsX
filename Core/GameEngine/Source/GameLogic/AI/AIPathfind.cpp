@@ -29,6 +29,7 @@
 
 #include "WWMath/wwmath.h"
 #include "GameLogic/AIPathfind.h"
+#include "GameLogic/PathfindReachRules.h"
 #include "GameLogic/Pathfinder/PathfindCycleGuard.h"
 #include "GameLogic/Pathfinder/PathfindConstants.h"
 
@@ -5157,14 +5158,13 @@ Bool Pathfinder::quickDoesPathExistToObject( const Object *obj, const Coord3D *f
 		return TRUE;
 	struct PerimeterProbe
 	{
-		ObjectID obstacleID;
 		Int zone;
 	};
 	const auto exitObstacle = [](Pathfinder*, PathfindCell*, PathfindCell* to, Int, Int, void* userData) -> Int {
 		auto* probe = static_cast<PerimeterProbe*>(userData);
 		if (!to)
 			return 0;
-		if (to->getObstacleID() != probe->obstacleID)
+		if (PathfindReachRules::shouldAcceptPerimeterCell(to->getType() == PathfindCell::CELL_OBSTACLE))
 		{
 			probe->zone = to->getZone();
 			return 1;
@@ -5173,13 +5173,11 @@ Bool Pathfinder::quickDoesPathExistToObject( const Object *obj, const Coord3D *f
 	};
 	ICoord2D centerCell;
 	worldToCell(&targetPos, &centerCell);
-	const ObjectID obstacleID = goalCell->getObstacleID();
 	const Int offset = 2 + static_cast<Int>(target->getGeometryInfo().getBoundingCircleRadius() / PATHFIND_CELL_SIZE);
-	const ICoord2D deltas[] = {{offset, 0}, {-offset, 0}, {0, offset}, {0, -offset}};
-	for (const ICoord2D& delta : deltas)
+	for (const PathfindReachRules::ProbeOffset& delta : PathfindReachRules::perimeterProbeOffsets(offset))
 	{
-		ICoord2D endCell = {centerCell.x + delta.x, centerCell.y + delta.y};
-		PerimeterProbe probe{obstacleID, PathfindZoneManager::UNINITIALIZED_ZONE};
+		ICoord2D endCell = {centerCell.x + delta.dx, centerCell.y + delta.dy};
+		PerimeterProbe probe{PathfindZoneManager::UNINITIALIZED_ZONE};
 		if (iterateCellsAlongLine(centerCell, endCell, toLayer, exitObstacle, &probe) &&
 			probe.zone != PathfindZoneManager::UNINITIALIZED_ZONE)
 		{
