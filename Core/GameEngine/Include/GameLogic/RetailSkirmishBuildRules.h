@@ -12,11 +12,23 @@ inline constexpr bool shouldBuildFortressExpansion(int phase, int farms, int sol
 	return phase > 0 && farms >= 2 && soldierCount >= 2;
 }
 
-inline constexpr int desiredStructureCount(int phase, bool hasOpeningLayout, int openingLayoutCount, bool producesArmy)
+inline constexpr int desiredStructureCount(int phase, bool hasOpeningLayout, int openingLayoutCount,
+	int totalLayoutCount, bool producesArmy)
 {
 	if (phase == 0 && hasOpeningLayout)
 		return openingLayoutCount;
-	return producesArmy ? 1 : 0;
+	if (!producesArmy)
+		return 0;
+	if (phase == 0)
+		return 1;
+	if (totalLayoutCount > 1)
+		return totalLayoutCount < 3 ? totalLayoutCount : 3;
+	return 2;
+}
+
+inline constexpr bool shouldFallBackToCheaperUnit(bool needsArmy)
+{
+	return needsArmy;
 }
 
 inline constexpr int farmPhaseCap(int phase, int minimumFarms, int farmLimit)

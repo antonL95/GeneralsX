@@ -3054,10 +3054,13 @@ void AISkirmishPlayer::updateRetail()
 			return nullptr;
 		return button->getThingTemplate();
 	};
-	const auto chooseArmyUnit = [&](Object& producer, const CommandSet& set, Bool request) {
+	const auto chooseArmyUnit = [&](Object& producer, const CommandSet& set, Bool request) -> const CommandButton* {
 		const CommandButton* selected = nullptr;
+		Bool selectedAffordable = FALSE;
 		Real bestPriority = baseUnitPriority;
 		Real bestWeight = 0.0f;
+		const Bool allowUnaffordableWinner = !request &&
+			!RetailSkirmishBuildRules::shouldFallBackToCheaperUnit(needsArmy != FALSE);
 		for (Int slot = 0; slot < CommandButtonRules::RETAIL_COMMANDS_PER_SET; ++slot)
 		{
 			const CommandButton* button = set.getCommandButton(slot);
@@ -3072,13 +3075,17 @@ void AISkirmishPlayer::updateRetail()
 			if (priority < bestPriority || (priority == bestPriority && score <= bestWeight))
 				continue;
 			const CanMakeType status = TheBuildAssistant->canMakeUnit(&producer, unit);
-			if (status != CANMAKE_OK && (!request || (status != CANMAKE_NO_MONEY && status != CANMAKE_NO_COMMAND_POINTS)))
+			const Bool allowed = status == CANMAKE_OK ||
+				(request && (status == CANMAKE_NO_MONEY || status == CANMAKE_NO_COMMAND_POINTS)) ||
+				(allowUnaffordableWinner && status == CANMAKE_NO_MONEY);
+			if (!allowed)
 				continue;
 			bestPriority = priority;
 			bestWeight = score;
 			selected = button;
+			selectedAffordable = request || status == CANMAKE_OK;
 		}
-		return selected;
+		return selectedAffordable ? selected : nullptr;
 	};
 	const Bool canBuildArmy = !retailTuning.disableUnitBuilding && m_player->getCanBuildUnits();
 	const ThingTemplate* replacementDozer = nullptr;
@@ -3612,11 +3619,15 @@ void AISkirmishPlayer::updateRetail()
 					else
 					{
 						Int openingCount = 0;
-						if (useOpeningPriorities)
+						Int totalLayoutCount = 0;
+						if (base)
 						{
 							for (const auto& member : base->members)
 							{
-								if (member.phase == 1 && member.templateName == type->getName().str())
+								if (member.templateName != type->getName().str())
+									continue;
+								++totalLayoutCount;
+								if (useOpeningPriorities && member.phase == 1)
 								{
 									++openingCount;
 									if (!layout || member.priority > layout->priority)
@@ -3628,10 +3639,11 @@ void AISkirmishPlayer::updateRetail()
 						const Bool armyProducer = producesArmy(*type) ||
 							(replacement && countType(replacement) == 0 && producesArmy(*replacement));
 						const Int targetCount = RetailSkirmishBuildRules::desiredStructureCount(
-							phase, useOpeningPriorities != FALSE, openingCount, armyProducer != FALSE);
+							phase, useOpeningPriorities != FALSE, openingCount, totalLayoutCount, armyProducer != FALSE);
 						if (existing < targetCount)
 						{
-							score = layout ? static_cast<Real>(layout->priority) : rules->defaultPriority;
+							score = layout ? static_cast<Real>(layout->priority)
+								: (existing > 0 ? rules->defaultPriority * 0.5f : rules->defaultPriority);
 						}
 						else if (existing == 0 && plot &&
 							RetailSkirmishBuildRules::shouldBuildFortressExpansion(phase, farms, static_cast<Int>(soldiers.size())) &&

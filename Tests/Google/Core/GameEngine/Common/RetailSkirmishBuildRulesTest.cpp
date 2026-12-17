@@ -22,11 +22,19 @@ TEST(RetailSkirmishBuildRulesTest, HoldsFortressExpansionsUntilMidGame)
 
 TEST(RetailSkirmishBuildRulesTest, LimitsRushMilitaryBuildingsToOpeningLayout)
 {
-	EXPECT_EQ(RetailSkirmishBuildRules::desiredStructureCount(0, true, 0, true), 0);
-	EXPECT_EQ(RetailSkirmishBuildRules::desiredStructureCount(0, true, 2, true), 2);
-	EXPECT_EQ(RetailSkirmishBuildRules::desiredStructureCount(0, false, 0, true), 1);
-	EXPECT_EQ(RetailSkirmishBuildRules::desiredStructureCount(1, true, 0, true), 1);
-	EXPECT_EQ(RetailSkirmishBuildRules::desiredStructureCount(1, true, 0, false), 0);
+	EXPECT_EQ(RetailSkirmishBuildRules::desiredStructureCount(0, true, 0, 2, true), 0);
+	EXPECT_EQ(RetailSkirmishBuildRules::desiredStructureCount(0, true, 2, 3, true), 2);
+	EXPECT_EQ(RetailSkirmishBuildRules::desiredStructureCount(0, false, 0, 0, true), 1);
+	EXPECT_EQ(RetailSkirmishBuildRules::desiredStructureCount(1, true, 0, 0, true), 2);
+	EXPECT_EQ(RetailSkirmishBuildRules::desiredStructureCount(1, true, 0, 3, true), 3);
+	EXPECT_EQ(RetailSkirmishBuildRules::desiredStructureCount(1, true, 0, 5, true), 3);
+	EXPECT_EQ(RetailSkirmishBuildRules::desiredStructureCount(1, true, 0, 2, false), 0);
+}
+
+TEST(RetailSkirmishBuildRulesTest, FallsBackToCheaperUnitOnlyWhenArmyIsNeeded)
+{
+	EXPECT_TRUE(RetailSkirmishBuildRules::shouldFallBackToCheaperUnit(true));
+	EXPECT_FALSE(RetailSkirmishBuildRules::shouldFallBackToCheaperUnit(false));
 }
 
 TEST(RetailSkirmishBuildRulesTest, ScalesPostRushFarmCapFromMinimumFarms)
