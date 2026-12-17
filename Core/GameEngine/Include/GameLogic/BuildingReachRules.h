@@ -120,4 +120,9 @@ inline bool usesCenterApproach(bool isContactWeapon, bool isMeleeWeapon, bool ta
 {
 	return isContactWeapon && !(isMeleeWeapon && targetIsStructure);
 }
+
+inline bool usesSelfOriginSplash(bool damageDealtAtSelfPosition, bool hasSource)
+{
+	return damageDealtAtSelfPosition && hasSource;
+}
 }

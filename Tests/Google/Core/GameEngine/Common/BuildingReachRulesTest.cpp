@@ -82,4 +82,8 @@ TEST(BuildingReachRulesTest, MeleeWeaponsSkipStructureCollisionGateAndCenterAppr
 	EXPECT_FALSE(BuildingReachRules::usesCenterApproach(true, true, true));
 	EXPECT_TRUE(BuildingReachRules::usesCenterApproach(true, true, false));
 	EXPECT_TRUE(BuildingReachRules::usesCenterApproach(true, false, true));
+
+	EXPECT_TRUE(BuildingReachRules::usesSelfOriginSplash(true, true));
+	EXPECT_FALSE(BuildingReachRules::usesSelfOriginSplash(true, false));
+	EXPECT_FALSE(BuildingReachRules::usesSelfOriginSplash(false, true));
 }

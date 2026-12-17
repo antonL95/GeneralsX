@@ -1567,7 +1567,10 @@ void WeaponTemplate::dealDamageInternal(ObjectID sourceID, ObjectID victimID, co
 		Real radius = max(primaryRadius, secondaryRadius);
 		if (radius > 0.0f)
 		{
-			iter = ThePartitionManager->iterateObjectsInRange(pos, radius, DAMAGE_RANGE_CALC_TYPE, nullptr, ITER_SORTED_BY_ID);
+			if (BuildingReachRules::usesSelfOriginSplash(getDamageDealtAtSelfPosition() != FALSE, source != nullptr))
+				iter = ThePartitionManager->iterateObjectsInRange(source, radius, DAMAGE_RANGE_CALC_TYPE, nullptr, ITER_SORTED_BY_ID);
+			else
+				iter = ThePartitionManager->iterateObjectsInRange(pos, radius, DAMAGE_RANGE_CALC_TYPE, nullptr, ITER_SORTED_BY_ID);
 			curVictim = iter->firstWithNumeric(&curVictimDistSqr);
 		}
 		else

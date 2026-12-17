@@ -16,6 +16,7 @@
 #include "Common/ThingTemplate.h"
 #include "Common/Upgrade.h"
 #include "GameClient/FXList.h"
+#include "GameLogic/BuildingReachRules.h"
 #include "GameLogic/GameLogic.h"
 #include "GameLogic/KnockbackRules.h"
 #include "GameLogic/TerrainLogic.h"
@@ -1350,8 +1351,12 @@ void WeaponTemplate::dealNuggetDamage(Int nuggetIndex, ObjectID sourceID, Object
 	Real curVictimDistSqr = 0.0f;
 	if (radius > 0.0f)
 	{
-		iter = ThePartitionManager->iterateObjectsInRange(pos, radius, FROM_BOUNDINGSPHERE_3D, nullptr,
-			ITER_SORTED_BY_ID);
+		if (BuildingReachRules::usesSelfOriginSplash(getDamageDealtAtSelfPosition() != FALSE, source != nullptr))
+			iter = ThePartitionManager->iterateObjectsInRange(source, radius, FROM_BOUNDINGSPHERE_3D, nullptr,
+				ITER_SORTED_BY_ID);
+		else
+			iter = ThePartitionManager->iterateObjectsInRange(pos, radius, FROM_BOUNDINGSPHERE_3D, nullptr,
+				ITER_SORTED_BY_ID);
 		curVictim = iter->firstWithNumeric(&curVictimDistSqr);
 	}
 	else if (!curVictim && source && (m_affectsMask & WEAPON_AFFECTS_SELF) &&
