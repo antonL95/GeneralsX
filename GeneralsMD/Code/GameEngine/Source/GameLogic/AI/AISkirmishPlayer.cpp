@@ -3740,42 +3740,73 @@ void AISkirmishPlayer::updateRetail()
 		});
 		const auto farmSites = keep && seekFarm
 			? findRetailFarmSites(*keep->getPosition()) : std::vector<const MapObject*>{};
-		for (BuildRequest& request : requests)
-		{
-			if (!upgrades.empty())
-				buyUpgradesAbove(std::max(prioritizedArmyOrder().priority, request.priority));
-			if (prioritizedArmyOrder().priority > request.priority)
-			{
-				deferBuildingForUnit = TRUE;
-				break;
-			}
-			const ThingTemplate* type = request.type;
-			const Bool buildingFarm = isFarm(*type);
-			const Bool useFarmSites = !farmSites.empty() && buildingFarm;
-			Coord3D position = keep ? *keep->getPosition() : Coord3D{};
-			if (useFarmSites)
-			{
-				for (const MapObject* site : farmSites)
+		std::set<ObjectID> usedBuilders;
+		const Int availableBuilders = static_cast<Int>(plots.size() + builders.size());
+		RetailSkirmishBuildRules::dispatchTickBuilds(
+			requests,
+			availableBuilders,
+			[&](BuildRequest& request) -> Int {
+				if (!upgrades.empty())
+					buyUpgradesAbove(std::max(prioritizedArmyOrder().priority, request.priority));
+				if (prioritizedArmyOrder().priority > request.priority)
 				{
-					if (isSpacedFromFarms(*site->getLocation(), ownedFarmPositions, RetailSkirmishBuildRules::FARM_MIN_SPACING))
+					deferBuildingForUnit = TRUE;
+					return -1;
+				}
+				const ThingTemplate* type = request.type;
+				const Bool buildingFarm = isFarm(*type);
+				if (buildingFarm && m_retailFarmPriority == 0.0f)
+					return 0;
+				const Bool useFarmSites = !farmSites.empty() && buildingFarm;
+				Coord3D position = keep ? *keep->getPosition() : Coord3D{};
+				if (useFarmSites)
+				{
+					for (const MapObject* site : farmSites)
 					{
-						position = *site->getLocation();
-						break;
+						if (isSpacedFromFarms(*site->getLocation(), ownedFarmPositions, RetailSkirmishBuildRules::FARM_MIN_SPACING))
+						{
+							position = *site->getLocation();
+							break;
+						}
 					}
 				}
-			}
-			if (request.layout)
-				position = retailLayoutSite(*request.layout, baseOrigin, baseRotation);
-			if (keep)
-			{
-				const auto preference = [&](const BuildOffer& offer) {
-					return std::make_tuple(!offer.plot, tacticalDistanceSquared(*offer.builder->getPosition(), position), offer.builder->getID());
-				};
-				std::stable_sort(request.offers.begin(), request.offers.end(), [&](const BuildOffer& a, const BuildOffer& b) {
-					return preference(a) < preference(b);
-				});
-			}
-			const auto built = std::find_if(request.offers.begin(), request.offers.end(), [&](const BuildOffer& offer) {
+				if (request.layout)
+					position = retailLayoutSite(*request.layout, baseOrigin, baseRotation);
+				if (keep)
+				{
+					const auto preference = [&](const BuildOffer& offer) {
+						return std::make_tuple(!offer.plot, tacticalDistanceSquared(*offer.builder->getPosition(), position), offer.builder->getID());
+					};
+					std::stable_sort(request.offers.begin(), request.offers.end(), [&](const BuildOffer& a, const BuildOffer& b) {
+						return preference(a) < preference(b);
+					});
+				}
+				return 1;
+			},
+			[](BuildRequest& request) -> std::vector<BuildOffer>& {
+				return request.offers;
+			},
+			[&](BuildRequest& request, const BuildOffer& offer) -> Bool {
+				if (usedBuilders.contains(offer.builder->getID()))
+					return FALSE;
+				const ThingTemplate* type = request.type;
+				const Bool buildingFarm = isFarm(*type);
+				const auto cost = static_cast<UnsignedInt>(std::max(0, type->calcCostToBuild(m_player)));
+				const UnsignedInt cash = money->countMoney();
+				if (!RetailSkirmishBuildRules::canAffordBuildOffer(cash, m_retailSavings, cost, offer.usesSavings != FALSE))
+				{
+					if (request.priority >= RetailSkirmishBuildRules::MIDGAME_BUILDING_PRIORITY && !needsArmy)
+					{
+						const Bool canBuildIfFunded = offer.plot ? m_player->canBuild(type)
+							: TheBuildAssistant->canMakeUnit(offer.builder, type) == CANMAKE_NO_MONEY;
+						if (canBuildIfFunded)
+							spendingReserve = RetailSkirmishBuildRules::combineSpendingReserve(spendingReserve, cost);
+					}
+					return FALSE;
+				}
+				if (buildingFarm && !belowFarmFloor && (cash < cost || cash - cost < openingUnitReserve))
+					return FALSE;
+				const Bool useFarmSites = !farmSites.empty() && buildingFarm;
 				const auto construct = [&]() {
 					if (offer.plot)
 						return offer.plot->construct(type, m_player) != nullptr;
@@ -3807,29 +3838,29 @@ void AISkirmishPlayer::updateRetail()
 					return placeRetailBuilding(*offer.builder, *type, keep ? *keep->getPosition() : *offer.builder->getPosition(),
 						buildingFarm ? &ownedFarmPositions : nullptr) != FALSE;
 				};
-				return offer.usesSavings ? spendWithSavings(type->calcCostToBuild(m_player), construct) : construct();
+				const Bool constructed = offer.usesSavings ? spendWithSavings(type->calcCostToBuild(m_player), construct) : construct();
+				if (!constructed)
+					return FALSE;
+				usedBuilders.insert(offer.builder->getID());
+				if (buildingFarm)
+				{
+					++farms;
+					m_retailLastFarmFrame = frame;
+					m_retailFarmPriority = 0.0f;
+				}
+				else if (scavenged && type->isEquivalentTo(scavenged))
+					m_retailScavengedBuilding = (scavengedIndex + 1) % scavengedCount;
+				else
+					m_retailBuiltStructures.insert(type->getName());
+				if (trace)
+				{
+					std::fprintf(stderr, "AI_BUILD\t%u\t%d\t%s\t%s\t%d\t%d\t%d\n", frame, playerIndex,
+						offer.button->getName().str(), type->getName().str(),
+						HeroRoster::buttonUpgradesMet(offer.button, m_player, offer.builder), farms, farmLimit);
+					std::fflush(stderr);
+				}
+				return TRUE;
 			});
-			if (built == request.offers.end())
-				continue;
-			if (isFarm(*type))
-			{
-				++farms;
-				m_retailLastFarmFrame = frame;
-				m_retailFarmPriority = 0.0f;
-			}
-			else if (scavenged && type->isEquivalentTo(scavenged))
-				m_retailScavengedBuilding = (scavengedIndex + 1) % scavengedCount;
-			else
-				m_retailBuiltStructures.insert(type->getName());
-			if (trace)
-			{
-				std::fprintf(stderr, "AI_BUILD\t%u\t%d\t%s\t%s\t%d\t%d\t%d\n", frame, playerIndex,
-					built->button->getName().str(), type->getName().str(),
-					HeroRoster::buttonUpgradesMet(built->button, m_player, built->builder), farms, farmLimit);
-				std::fflush(stderr);
-			}
-			break;
-		}
 	}
 	}
 

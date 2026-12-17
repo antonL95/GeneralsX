@@ -1,4 +1,7 @@
 #include <gtest/gtest.h>
+#include <algorithm>
+#include <set>
+#include <vector>
 
 #include "GameLogic/RetailSkirmishBuildRules.h"
 
@@ -136,4 +139,82 @@ TEST(RetailSkirmishBuildRulesTest, TrainsAdditionalPortersInMidGameUpToFour)
 	EXPECT_FALSE(RetailSkirmishBuildRules::isCountedDozer(true, false, false, true));
 	EXPECT_TRUE(RetailSkirmishBuildRules::isCountedDozer(true, false, false, false));
 	EXPECT_FALSE(RetailSkirmishBuildRules::isCountedDozer(false, false, false, false));
+}
+
+TEST(RetailSkirmishBuildRulesTest, StartsOneBuildPerFreeBuilderInPriorityOrder)
+{
+	struct Offer
+	{
+		int builderId;
+		bool usesSavings;
+	};
+	struct Request
+	{
+		int id;
+		float priority;
+		unsigned int cost;
+		std::vector<Offer> offers;
+	};
+	const auto runTick = [](std::vector<Request> requests, int freePorters, unsigned int& cash, unsigned int& savings) {
+		std::stable_sort(requests.begin(), requests.end(), [](const Request& a, const Request& b) {
+			return a.priority > b.priority;
+		});
+		std::set<int> used;
+		std::vector<int> started;
+		RetailSkirmishBuildRules::dispatchTickBuilds(
+			requests,
+			freePorters,
+			[](Request&) { return 1; },
+			[](Request& r) -> std::vector<Offer>& { return r.offers; },
+			[&](const Request& r, const Offer& offer) {
+				if (used.contains(offer.builderId))
+					return false;
+				if (!RetailSkirmishBuildRules::canAffordBuildOffer(cash, savings, r.cost, offer.usesSavings))
+					return false;
+				if (r.cost <= cash)
+					cash -= r.cost;
+				else
+				{
+					savings -= (r.cost - cash);
+					cash = 0;
+				}
+				used.insert(offer.builderId);
+				started.push_back(r.id);
+				return true;
+			});
+		return started;
+	};
+
+	const std::vector<Request> twoPorterRequests = {
+		{2, 1400.0f, 350u, {{1, false}, {2, false}}},
+		{1, 2000.0f, 300u, {{1, false}, {2, false}}},
+	};
+	unsigned int cash = 4000u;
+	unsigned int savings = 0u;
+	EXPECT_EQ(runTick(twoPorterRequests, 2, cash, savings), (std::vector<int>{1, 2}));
+	EXPECT_EQ(cash, 3350u);
+
+	const std::vector<Request> onePorterRequests = {
+		{2, 1400.0f, 350u, {{1, false}}},
+		{1, 2000.0f, 300u, {{1, false}}},
+	};
+	cash = 4000u;
+	savings = 0u;
+	EXPECT_EQ(runTick(onePorterRequests, 1, cash, savings), (std::vector<int>{1}));
+	EXPECT_EQ(cash, 3700u);
+
+	cash = 400u;
+	savings = 0u;
+	EXPECT_EQ(runTick(twoPorterRequests, 2, cash, savings), (std::vector<int>{1}));
+	EXPECT_EQ(cash, 100u);
+
+	const std::vector<Request> savingsRequests = {
+		{2, 1400.0f, 350u, {{1, true}, {2, true}}},
+		{1, 2000.0f, 300u, {{1, false}, {2, false}}},
+	};
+	cash = 400u;
+	savings = 250u;
+	EXPECT_EQ(runTick(savingsRequests, 2, cash, savings), (std::vector<int>{1, 2}));
+	EXPECT_EQ(cash, 0u);
+	EXPECT_EQ(savings, 0u);
 }

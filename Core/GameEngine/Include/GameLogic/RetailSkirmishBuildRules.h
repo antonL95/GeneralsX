@@ -27,6 +27,37 @@ inline constexpr bool canSpendAfterReserve(unsigned int cash, unsigned int cost,
 	return needsArmy || (cash >= cost && cash - cost >= reserve);
 }
 
+inline constexpr bool canAffordBuildOffer(unsigned int cash, unsigned int savings, unsigned int cost, bool usesSavings)
+{
+	return cost <= cash || (usesSavings && cost - cash <= savings);
+}
+
+template <typename Requests, typename BeforeRequestFn, typename OffersOfFn, typename TryOfferFn>
+inline int dispatchTickBuilds(Requests& requests, int availableBuilders,
+	BeforeRequestFn&& beforeRequest, OffersOfFn&& offersOf, TryOfferFn&& tryOffer)
+{
+	int started = 0;
+	for (auto& request : requests)
+	{
+		if (started >= availableBuilders)
+			break;
+		const int gate = beforeRequest(request);
+		if (gate < 0)
+			break;
+		if (gate == 0)
+			continue;
+		for (auto& offer : offersOf(request))
+		{
+			if (tryOffer(request, offer))
+			{
+				++started;
+				break;
+			}
+		}
+	}
+	return started;
+}
+
 inline constexpr unsigned int combineSpendingReserve(unsigned int existingReserve, unsigned int neededCost)
 {
 	if (neededCost == 0)
