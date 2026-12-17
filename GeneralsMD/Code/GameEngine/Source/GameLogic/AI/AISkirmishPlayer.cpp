@@ -2305,18 +2305,23 @@ void AISkirmishPlayer::noteRetailUnitOwnershipChange(const Object& object, Playe
 	{
 		auto& registry = previous->m_retailUnitRegistry;
 		registry.erase(std::remove(registry.begin(), registry.end(), id), registry.end());
+		previous->m_retailUnitJoinedFrame.erase(id);
 	}
 
 	if (auto* next = dynamic_cast<AISkirmishPlayer*>(newOwner ? newOwner->getAIPlayer() : nullptr))
 	{
 		auto& registry = next->m_retailUnitRegistry;
 		if (std::find(registry.begin(), registry.end(), id) == registry.end())
+		{
 			registry.push_back(id);
+			next->m_retailUnitJoinedFrame.emplace(id, TheGameLogic ? TheGameLogic->getFrame() : 0);
+		}
 	}
 }
 
 void AISkirmishPlayer::syncRetailUnitRegistry()
 {
+	const UnsignedInt frame = TheGameLogic ? TheGameLogic->getFrame() : 0;
 	std::set<ObjectID> registered;
 	std::vector<ObjectID> kept;
 	for (ObjectID id : m_retailUnitRegistry)
@@ -2326,12 +2331,21 @@ void AISkirmishPlayer::syncRetailUnitRegistry()
 			registered.insert(id);
 		}
 	m_retailUnitRegistry = std::move(kept);
+	for (auto it = m_retailUnitJoinedFrame.begin(); it != m_retailUnitJoinedFrame.end(); )
+	{
+		if (!registered.count(it->first))
+			it = m_retailUnitJoinedFrame.erase(it);
+		else
+			++it;
+	}
 	std::vector<ObjectID> joined;
 	for (const Object* object = TheGameLogic->getFirstObject(); object; object = object->getNextObject())
 		if (object->getControllingPlayer() == m_player && !registered.count(object->getID()) &&
 			isRetailUnitRegistryKind(*object))
 			joined.push_back(object->getID());
 	std::sort(joined.begin(), joined.end());
+	for (ObjectID id : joined)
+		m_retailUnitJoinedFrame.emplace(id, frame);
 	m_retailUnitRegistry.insert(m_retailUnitRegistry.end(), joined.begin(), joined.end());
 }
 
@@ -2529,11 +2543,18 @@ Bool AISkirmishPlayer::updateRetailFlagCapture(const std::vector<Object*>& owned
 		if (const auto* ability = unit->findSpecialAbilityUpdate(SPECIAL_INFANTRY_CAPTURE_BUILDING);
 			ability && ability->isActive())
 			return TRUE;
+	const UnsignedInt minRecruitAge = RetailSkirmishBuildRules::FLAG_RECRUIT_MIN_AGE_SECONDS * LOGICFRAMES_PER_SECOND;
 	std::vector<Object*> recruits;
 	for (ObjectID id : m_retailUnitRegistry)
+	{
+		const auto joined = m_retailUnitJoinedFrame.find(id);
+		const UnsignedInt joinedFrame = joined != m_retailUnitJoinedFrame.end() ? joined->second : frame;
+		if (!RetailSkirmishBuildRules::isRecruitOldEnough(frame, joinedFrame, minRecruitAge))
+			continue;
 		if (Object* unit = TheGameLogic->findObjectByID(id); unit && !unit->isEffectivelyDead() &&
 			(unit->isKindOf(KINDOF_CAN_ATTACK) || unit->isKindOf(KINDOF_SUPPORT)) && isRetailTacticRecruit(*unit))
 			recruits.push_back(unit);
+	}
 	if (recruits.empty() || !closestFlagTo(*recruits.front()->getPosition(), recruits))
 		return FALSE;
 
@@ -3027,6 +3048,15 @@ void AISkirmishPlayer::updateRetail()
 			return object->getTemplate()->isEquivalentTo(type) || object->getHeroIdentityTemplate()->isEquivalentTo(type);
 		}));
 	};
+	const auto countQueued = [&](const ThingTemplate* type) {
+		Int queued = 0;
+		for (Object* object : owned)
+		{
+			if (const ProductionUpdateInterface* production = object->getProductionUpdateInterface())
+				queued += static_cast<Int>(production->countUnitTypeInQueue(type));
+		}
+		return queued;
+	};
 	Money* money = m_player->getMoney();
 	const Int savingsDifficulty = std::clamp<Int>(difficulty, DIFFICULTY_EASY, DIFFICULTY_HARD);
 	UnsignedInt savingsLimit = 5000 * savingsDifficulty;
@@ -3151,7 +3181,9 @@ void AISkirmishPlayer::updateRetail()
 			if (RetailSkirmishBuildRules::shouldEnforceUnitShareLimit(
 					unit->isKindOf(KINDOF_SHIP) != FALSE,
 					producer.isKindOf(KINDOF_LINKED_TO_FLAG) != FALSE) &&
-				!RetailSkirmishBuildRules::withinArmyShareLimit(countType(unit), armySize, weight))
+				!RetailSkirmishBuildRules::withinArmyShareLimit(
+					RetailSkirmishBuildRules::totalOwnedAndQueued(countType(unit), countQueued(unit)),
+					armySize, weight))
 				continue;
 			const Real score = weight / INT_TO_REAL(1 + countType(unit));
 			const Real priority = request ? baseUnitPriority : unitPriority(*unit);
@@ -5500,6 +5532,7 @@ void AISkirmishPlayer::newMap()
 	m_retailStrategicTarget = -1;
 	m_retailStrategicListed = FALSE;
 	m_retailUnitRegistry.clear();
+	m_retailUnitJoinedFrame.clear();
 	m_retailBattleSites.clear();
 	m_retailAreaHeal = {};
 	m_retailAreaHealHeld = FALSE;
@@ -6062,6 +6095,34 @@ void AISkirmishPlayer::xferRetailBlocks(Xfer* xfer, Bool present)
 				x->xferObjectID(&id);
 		}, [this] {
 			m_retailUnitRegistry.clear();
+		}},
+		{"skirmish-unit-joined-frame", [this, loading](Xfer* x) {
+			UnsignedInt count = static_cast<UnsignedInt>(m_retailUnitJoinedFrame.size());
+			x->xferUnsignedInt(&count);
+			if (loading)
+			{
+				m_retailUnitJoinedFrame.clear();
+				for (UnsignedInt i = 0; i < count; ++i)
+				{
+					ObjectID id = INVALID_ID;
+					UnsignedInt joined = 0;
+					x->xferObjectID(&id);
+					x->xferUnsignedInt(&joined);
+					if (id != INVALID_ID)
+						m_retailUnitJoinedFrame[id] = joined;
+				}
+			}
+			else
+			{
+				for (auto& [id, joined] : m_retailUnitJoinedFrame)
+				{
+					ObjectID key = id;
+					x->xferObjectID(&key);
+					x->xferUnsignedInt(&joined);
+				}
+			}
+		}, [this] {
+			m_retailUnitJoinedFrame.clear();
 		}},
 		{"skirmish-area-heal", [this](Xfer* x) {
 			x->xferBool(&m_retailAreaHealHeld);

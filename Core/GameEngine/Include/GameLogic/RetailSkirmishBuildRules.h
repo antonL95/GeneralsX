@@ -193,6 +193,18 @@ inline constexpr bool shouldEnforceUnitShareLimit(bool isShip, bool producerLink
 	return isShip || producerLinkedToFlag;
 }
 
+inline constexpr unsigned int FLAG_RECRUIT_MIN_AGE_SECONDS = 10u;
+
+inline constexpr bool isRecruitOldEnough(unsigned int frame, unsigned int joinedFrame, unsigned int minAgeFrames)
+{
+	return frame >= joinedFrame && (frame - joinedFrame) >= minAgeFrames;
+}
+
+inline constexpr int totalOwnedAndQueued(int ownedCount, int queuedCount)
+{
+	return ownedCount + queuedCount;
+}
+
 inline constexpr int farmPhaseCap(int phase, int minimumFarms, int farmLimit)
 {
 	const int baseCap = phase > 0 ? phase * 3 + 4 : minimumFarms;

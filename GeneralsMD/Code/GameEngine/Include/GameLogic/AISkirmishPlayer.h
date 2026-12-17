@@ -196,6 +196,7 @@ protected:
 	};
 	RetailThreatScan m_retailThreatScan;
 	std::vector<ObjectID> m_retailUnitRegistry;
+	std::map<ObjectID, UnsignedInt> m_retailUnitJoinedFrame;
 	void syncRetailUnitRegistry();
 	std::vector<RetailBattleSiteRecord> m_retailBattleSites;
 	void updateRetailBattleSites(UnsignedInt frame);

@@ -291,3 +291,23 @@ TEST(RetailSkirmishBuildRulesTest, EnforcesUnitShareLimitForShipsAndFlagLinkedPr
 	EXPECT_TRUE(RetailSkirmishBuildRules::shouldEnforceUnitShareLimit(true, true));
 	EXPECT_FALSE(RetailSkirmishBuildRules::shouldEnforceUnitShareLimit(false, false));
 }
+
+TEST(RetailSkirmishBuildRulesTest, FlagRecruitRequiresMinimumAgeSinceJoining)
+{
+	EXPECT_FALSE(RetailSkirmishBuildRules::isRecruitOldEnough(275, 275, 50));
+	EXPECT_FALSE(RetailSkirmishBuildRules::isRecruitOldEnough(324, 275, 50));
+	EXPECT_TRUE(RetailSkirmishBuildRules::isRecruitOldEnough(325, 275, 50));
+	EXPECT_FALSE(RetailSkirmishBuildRules::isRecruitOldEnough(300, 310, 50));
+}
+
+TEST(RetailSkirmishBuildRulesTest, ShareLimitCountsQueuedUnitsWithOwnedUnits)
+{
+	EXPECT_TRUE(RetailSkirmishBuildRules::withinArmyShareLimit(
+		RetailSkirmishBuildRules::totalOwnedAndQueued(0, 0), 15, 5.0f));
+	EXPECT_FALSE(RetailSkirmishBuildRules::withinArmyShareLimit(
+		RetailSkirmishBuildRules::totalOwnedAndQueued(0, 1), 15, 5.0f));
+	EXPECT_TRUE(RetailSkirmishBuildRules::withinArmyShareLimit(
+		RetailSkirmishBuildRules::totalOwnedAndQueued(1, 0), 21, 5.0f));
+	EXPECT_FALSE(RetailSkirmishBuildRules::withinArmyShareLimit(
+		RetailSkirmishBuildRules::totalOwnedAndQueued(1, 1), 21, 5.0f));
+}
