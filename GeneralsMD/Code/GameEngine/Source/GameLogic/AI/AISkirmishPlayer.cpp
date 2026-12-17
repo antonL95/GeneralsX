@@ -59,6 +59,7 @@
 #include "GameLogic/CastleTemplateStore.h"
 #include "GameLogic/RetailSkirmishSpending.h"
 #include "GameLogic/RetailSkirmishAttackRules.h"
+#include "GameLogic/RetailSkirmishBuildRules.h"
 #include "GameLogic/RetailProximityCluster.h"
 #include "GameLogic/HeroRoster.h"
 #include "GameLogic/SidesList.h"
@@ -3586,36 +3587,50 @@ void AISkirmishPlayer::updateRetail()
 					if (seekFarm && (belowFarmFloor || (cash >= cost && cash - cost >= openingUnitReserve)))
 						score = m_retailFarmPriority;
 				}
-				else if (countType(type) == 0)
+				else
 				{
-					if (replaceFortress && isRetailFortress(*type))
+					const Int existing = countType(type);
+					if (existing == 0 && replaceFortress && isRetailFortress(*type))
 					{
 						usesSavings = TRUE;
 						score = rules->fortressRebuildPriority;
 					}
-					else if (scavenged && type->isEquivalentTo(scavenged))
+					else if (existing == 0 && scavenged && type->isEquivalentTo(scavenged))
 					{
 						usesSavings = TRUE;
 						score = rules->defaultPriority;
 					}
 					else
 					{
-						const ThingTemplate* replacement = automaticReplacement(*type);
-						if (producesArmy(*type) || (replacement && countType(replacement) == 0 && producesArmy(*replacement)) ||
-							(plot && farms >= 2 && soldiers.size() >= 2 && type->isKindOf(KINDOF_FS_BASE_DEFENSE)))
-							score = rules->defaultPriority;
+						Int openingCount = 0;
 						if (useOpeningPriorities)
 						{
 							for (const auto& member : base->members)
 							{
-								if (member.phase == 1 && member.templateName == type->getName().str() &&
-									(!layout || member.priority > layout->priority))
-									layout = &member;
+								if (member.phase == 1 && member.templateName == type->getName().str())
+								{
+									++openingCount;
+									if (!layout || member.priority > layout->priority)
+										layout = &member;
+								}
 							}
-							if (layout)
-								score = static_cast<Real>(layout->priority);
 						}
-						if (m_retailBuiltStructures.contains(type->getName()))
+						const ThingTemplate* replacement = automaticReplacement(*type);
+						const Bool armyProducer = producesArmy(*type) ||
+							(replacement && countType(replacement) == 0 && producesArmy(*replacement));
+						const Int targetCount = RetailSkirmishBuildRules::desiredStructureCount(
+							phase, useOpeningPriorities != FALSE, openingCount, armyProducer != FALSE);
+						if (existing < targetCount)
+						{
+							score = layout ? static_cast<Real>(layout->priority) : rules->defaultPriority;
+						}
+						else if (existing == 0 && plot &&
+							RetailSkirmishBuildRules::shouldBuildFortressExpansion(phase, farms, static_cast<Int>(soldiers.size())) &&
+							type->isKindOf(KINDOF_FS_BASE_DEFENSE))
+						{
+							score = rules->defaultPriority;
+						}
+						if (score > 0.0f && existing == 0 && m_retailBuiltStructures.contains(type->getName()))
 						{
 							score *= rules->structureRebuildModifier;
 							usesSavings = TRUE;
@@ -3839,7 +3854,7 @@ void AISkirmishPlayer::updateRetail()
 		}
 		if (retailTuning.disableUnitBuilding || !m_player->getCanBuildUnits() || production->getProductionCount() != 0)
 			continue;
-		if (!needsArmy)
+		if (RetailSkirmishBuildRules::shouldRecruitHero(phase, needsArmy != FALSE))
 		{
 			PROFILER_SECTION_NAME("SkirmishAI::producerHeroes");
 			for (const auto& [hero, rosterPrice] : heroesNotAlive())
