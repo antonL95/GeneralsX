@@ -2517,7 +2517,10 @@ Bool Weapon::computeApproachTarget(const Object *source, const Object *target, c
 	if (target)
 	{
 		targetPos = target->getPosition();
-		ThePartitionManager->getVectorTo( target, source, ATTACK_RANGE_CALC_TYPE, dir );
+		ThePartitionManager->getVectorTo( source, target, ATTACK_RANGE_CALC_TYPE, dir );
+		dir.x = -dir.x;
+		dir.y = -dir.y;
+		dir.z = -dir.z;
 	}
 	else if (pos)
 	{
