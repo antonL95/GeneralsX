@@ -55,6 +55,11 @@ inline constexpr bool refusedOrderMovesToBuilding(bool issuingOrder, bool ownBui
 	return issuingOrder && ownBuilding && takesHordes;
 }
 
+inline constexpr bool shouldAdmitPendingMember(bool hordeHasReceivedOrder, bool isExitingProduction)
+{
+	return hordeHasReceivedOrder && !isExitingProduction;
+}
+
 template <class Ceil>
 float memberPayment(float bounty, float cashBack, float costFactor, Ceil ceil)
 {

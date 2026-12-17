@@ -184,6 +184,8 @@ public:
 	const ThingTemplate* getInitialPayloadTemplate(Int index) const;
 	void addProducedMember(Object* member);
 	Bool isPendingMember(ObjectID id) const;
+	Bool hasReceivedOrder() const { return m_ordersReceived; }
+	void admitPendingMember(ObjectID id);
 	void admitPendingMembers();
 	UnsignedInt getLastMemberDamageFrame() const { return m_lastMemberDamageFrame; }
 	void recordMemberDamage(UnsignedInt frame) { m_lastMemberDamageFrame = frame; }
@@ -227,6 +229,7 @@ private:
 	const HordeContainModuleData* m_formationOverride = nullptr;
 	Bool m_hadMembers = FALSE;
 	Bool m_initialPayloadPending = FALSE;
+	Bool m_ordersReceived = FALSE;
 	std::vector<ObjectID> m_pendingMembers;
 	Bool m_restoreHadMembers = FALSE;
 	Bool m_restoreBaseFormation = FALSE;

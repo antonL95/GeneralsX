@@ -8,6 +8,7 @@
 #include "GameLogic/AI.h"
 #include "GameLogic/AIPathfind.h"
 #include "GameLogic/GameLogic.h"
+#include "GameLogic/HordeEntryRules.h"
 #include "Common/LogicRate.h"
 #include "GameLogic/Locomotor.h"
 #include "GameLogic/Module/BodyModule.h"
@@ -916,7 +917,12 @@ UpdateSleepTime HordeAIUpdate::update()
 		if (!ai || member->isEffectivelyDead())
 			continue;
 		if (contain->isPendingMember(member->getID()))
-			continue;
+		{
+			if (!HordeEntryRules::shouldAdmitPendingMember(contain->hasReceivedOrder(),
+				ai->getCurrentStateID() == AI_FOLLOW_EXITPRODUCTION_PATH))
+				continue;
+			const_cast<HordeContain*>(contain)->admitPendingMember(member->getID());
+		}
 		if (comboEnabled)
 		{
 			const Real memberLimit = 3.0f * anchorRadius + member->getGeometryInfo().getBoundingCircleRadius();

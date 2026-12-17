@@ -1019,8 +1019,14 @@ Bool HordeContain::isPendingMember(ObjectID id) const
 	return std::find(m_pendingMembers.begin(), m_pendingMembers.end(), id) != m_pendingMembers.end();
 }
 
+void HordeContain::admitPendingMember(ObjectID id)
+{
+	m_pendingMembers.erase(std::remove(m_pendingMembers.begin(), m_pendingMembers.end(), id), m_pendingMembers.end());
+}
+
 void HordeContain::admitPendingMembers()
 {
+	m_ordersReceived = TRUE;
 	m_pendingMembers.clear();
 }
 
@@ -1217,6 +1223,8 @@ void HordeContain::xferRetailBlocks(Xfer* xfer, Bool present)
 	RetailSaveBlocks::transferSection<Xfer>(xfer, loading, present, {
 		{"initial-payload-pending", [this](Xfer* x) { x->xferBool(&m_initialPayloadPending); },
 			[this] { m_initialPayloadPending = FALSE; }},
+		{"orders-received", [this](Xfer* x) { x->xferBool(&m_ordersReceived); },
+			[this] { m_ordersReceived = FALSE; }},
 		{"pending-members", [this, loading](Xfer* x) {
 			UnsignedInt count = static_cast<UnsignedInt>(m_pendingMembers.size());
 			x->xferUnsignedInt(&count);

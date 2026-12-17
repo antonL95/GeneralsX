@@ -90,3 +90,11 @@ TEST(HordeEntryRulesTest, ARefusedClickOnAnOwnHordeBuildingBecomesAMove)
 	EXPECT_FALSE(HordeEntryRules::refusedOrderMovesToBuilding(true, false, true));
 	EXPECT_FALSE(HordeEntryRules::refusedOrderMovesToBuilding(true, true, false));
 }
+
+TEST(HordeEntryRulesTest, PendingMemberIsAdmittedAfterOrderOnceExitFinishes)
+{
+	EXPECT_FALSE(HordeEntryRules::shouldAdmitPendingMember(false, true));
+	EXPECT_FALSE(HordeEntryRules::shouldAdmitPendingMember(false, false));
+	EXPECT_FALSE(HordeEntryRules::shouldAdmitPendingMember(true, true));
+	EXPECT_TRUE(HordeEntryRules::shouldAdmitPendingMember(true, false));
+}
