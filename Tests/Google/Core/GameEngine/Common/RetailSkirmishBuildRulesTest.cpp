@@ -28,3 +28,13 @@ TEST(RetailSkirmishBuildRulesTest, LimitsRushMilitaryBuildingsToOpeningLayout)
 	EXPECT_EQ(RetailSkirmishBuildRules::desiredStructureCount(1, true, 0, true), 1);
 	EXPECT_EQ(RetailSkirmishBuildRules::desiredStructureCount(1, true, 0, false), 0);
 }
+
+TEST(RetailSkirmishBuildRulesTest, ScalesPostRushFarmCapFromMinimumFarms)
+{
+	EXPECT_EQ(RetailSkirmishBuildRules::farmPhaseCap(0, 9, 20), 9);
+	EXPECT_EQ(RetailSkirmishBuildRules::farmPhaseCap(1, 9, 20), 11);
+	EXPECT_EQ(RetailSkirmishBuildRules::farmPhaseCap(2, 9, 20), 13);
+	EXPECT_EQ(RetailSkirmishBuildRules::farmPhaseCap(1, 4, 20), 7);
+	EXPECT_EQ(RetailSkirmishBuildRules::farmPhaseCap(2, 4, 20), 10);
+	EXPECT_EQ(RetailSkirmishBuildRules::farmPhaseCap(1, 9, 6), 6);
+}

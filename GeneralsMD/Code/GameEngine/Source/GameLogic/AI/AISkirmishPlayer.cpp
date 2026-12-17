@@ -3485,7 +3485,7 @@ void AISkirmishPlayer::updateRetail()
 		const Bool belowFarmFloor = farms < rules->minimumFarms;
 		const Bool farmDue = phase == 0
 			? belowFarmFloor && (m_retailLastFarmFrame == 0 || sinceFarm > rules->rushFarmInterval)
-			: belowFarmFloor || (farms < phase * 3 + 4 && sinceFarm > 30.0f);
+			: belowFarmFloor || (farms < RetailSkirmishBuildRules::farmPhaseCap(phase, rules->minimumFarms, farmLimit) && sinceFarm > 30.0f);
 		const Bool seekFarm = !retailTuning.disableEconomyBuilding && farmDue &&
 			farms < farmLimit && commandPoints < maximumCommandPoints;
 		const RetailDifficulty defaultDifficulty;

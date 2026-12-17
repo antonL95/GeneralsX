@@ -18,4 +18,12 @@ inline constexpr int desiredStructureCount(int phase, bool hasOpeningLayout, int
 		return openingLayoutCount;
 	return producesArmy ? 1 : 0;
 }
+
+inline constexpr int farmPhaseCap(int phase, int minimumFarms, int farmLimit)
+{
+	const int baseCap = phase > 0 ? phase * 3 + 4 : minimumFarms;
+	const int scaledCap = phase > 0 ? minimumFarms + phase * 2 : minimumFarms;
+	const int uncapped = scaledCap > baseCap ? scaledCap : baseCap;
+	return uncapped < farmLimit ? uncapped : farmLimit;
+}
 }
