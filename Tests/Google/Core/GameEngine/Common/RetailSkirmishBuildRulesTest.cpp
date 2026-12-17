@@ -228,3 +228,16 @@ TEST(RetailSkirmishBuildRulesTest, HoldsProducerResearchUntilAfterRush)
 	EXPECT_EQ(RetailSkirmishBuildRules::availableResearchSlots(2, 0), 3);
 	EXPECT_EQ(RetailSkirmishBuildRules::availableResearchSlots(2, 2), 1);
 }
+
+TEST(RetailSkirmishBuildRulesTest, LimitsUnitTypeToConfiguredArmyShare)
+{
+	EXPECT_FALSE(RetailSkirmishBuildRules::withinArmyShareLimit(0, 10, 0.0f));
+	EXPECT_TRUE(RetailSkirmishBuildRules::withinArmyShareLimit(0, 0, 10.0f));
+	EXPECT_FALSE(RetailSkirmishBuildRules::withinArmyShareLimit(1, 0, 10.0f));
+	EXPECT_TRUE(RetailSkirmishBuildRules::withinArmyShareLimit(0, 10, 10.0f));
+	EXPECT_FALSE(RetailSkirmishBuildRules::withinArmyShareLimit(1, 10, 10.0f));
+	EXPECT_TRUE(RetailSkirmishBuildRules::withinArmyShareLimit(2, 15, 20.0f));
+	EXPECT_FALSE(RetailSkirmishBuildRules::withinArmyShareLimit(3, 15, 20.0f));
+	EXPECT_TRUE(RetailSkirmishBuildRules::withinArmyShareLimit(5, 20, 30.0f));
+	EXPECT_FALSE(RetailSkirmishBuildRules::withinArmyShareLimit(6, 20, 30.0f));
+}

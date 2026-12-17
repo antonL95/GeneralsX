@@ -131,6 +131,14 @@ inline constexpr bool shouldFallBackToCheaperUnit(bool needsArmy)
 	return needsArmy;
 }
 
+inline constexpr bool withinArmyShareLimit(int ownedOfType, int totalArmyUnits, float sharePercent)
+{
+	if (sharePercent <= 0.0f)
+		return false;
+	const int denominator = totalArmyUnits > 0 ? totalArmyUnits : 1;
+	return static_cast<float>(ownedOfType) * 100.0f < static_cast<float>(denominator) * sharePercent;
+}
+
 inline constexpr int farmPhaseCap(int phase, int minimumFarms, int farmLimit)
 {
 	const int baseCap = phase > 0 ? phase * 3 + 4 : minimumFarms;

@@ -3099,6 +3099,9 @@ void AISkirmishPlayer::updateRetail()
 			const Real weight = armyWeight(*unit, FALSE);
 			if (weight <= 0.0f)
 				continue;
+			if (unit->isKindOf(KINDOF_SHIP) &&
+				!RetailSkirmishBuildRules::withinArmyShareLimit(countType(unit), armySize, weight))
+				continue;
 			const Real score = weight / INT_TO_REAL(1 + countType(unit));
 			const Real priority = request ? baseUnitPriority : unitPriority(*unit);
 			if (priority < bestPriority || (priority == bestPriority && score <= bestWeight))
