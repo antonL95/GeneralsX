@@ -2480,12 +2480,15 @@ Bool AISkirmishPlayer::updateRetailFlagCapture(const std::vector<Object*>& owned
 			if (next)
 			{
 				const size_t count = orderCapture(squad, *next);
-				m_retailFlagTarget = next->getID();
-				m_retailFlagIdleSince = frame;
 				if (trace)
 					std::fprintf(stderr, "AI_FLAG_REORDER\t%u\t%d\t%u\t%zu\t%zu\n", frame, m_player->getPlayerIndex(),
 						static_cast<unsigned>(next->getID()), count, squad.size());
-				return TRUE;
+				if (RetailSkirmishBuildRules::shouldKeepFlagSquad(count))
+				{
+					m_retailFlagTarget = next->getID();
+					m_retailFlagIdleSince = frame;
+					return TRUE;
+				}
 			}
 		}
 		m_retailFlagSquad = {};
@@ -2518,6 +2521,13 @@ Bool AISkirmishPlayer::updateRetailFlagCapture(const std::vector<Object*>& owned
 		return FALSE;
 	}
 	const size_t count = orderCapture(squad, *flag);
+	if (!RetailSkirmishBuildRules::shouldKeepFlagSquad(count))
+	{
+		if (trace)
+			std::fprintf(stderr, "AI_FLAG_REFUSED\t%u\t%d\t%d\t%zu\n", frame, m_player->getPlayerIndex(), flag->getID(), squad.size());
+		m_retailFlagRetryFrame = frame + GameLogicRandomValue(20 * LOGICFRAMES_PER_SECOND, 90 * LOGICFRAMES_PER_SECOND);
+		return FALSE;
+	}
 	m_retailFlagSquad.capturer = squad.front()->getID();
 	for (size_t i = 1; i < squad.size(); ++i)
 		m_retailFlagSquad.escorts[i - 1] = squad[i]->getID();

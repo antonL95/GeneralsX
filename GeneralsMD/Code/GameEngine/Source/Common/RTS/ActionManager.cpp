@@ -38,6 +38,7 @@
 #include "Common/ActionManager.h"
 #include "Common/BuildAssistant.h"
 #include "Common/GlobalData.h"
+#include "GameLogic/RetailSkirmishBuildRules.h"
 #include "GameLogic/Module/WallHubBehavior.h"
 #include "GameLogic/Module/HordeWorkerAIUpdate.h"
 #include "GameLogic/Module/GrabPassengerSpecialPower.h"
@@ -1174,7 +1175,9 @@ Bool ActionManager::canDoSpecialPowerAtObject( const Object *obj, const Object *
 		const Bool retailAI = commandSource == CMD_FROM_AI;
 		if (isObjectShroudedForAction(obj, target, commandSource))
 			return FALSE;
-		if (retailAI)
+		const Bool capturesFlag = spTemplate->getSpecialPowerType() == SPECIAL_INFANTRY_CAPTURE_BUILDING &&
+			target->isKindOf(KINDOF_CAPTUREFLAG);
+		if (retailAI && RetailSkirmishBuildRules::aiSpecialPowerNeedsVisibleTarget(capturesFlag))
 		{
 			const auto shroud = target->getShroudedStatus(obj->getControllingPlayer()->getPlayerIndex());
 			if (shroud != OBJECTSHROUD_CLEAR && shroud != OBJECTSHROUD_PARTIAL_CLEAR)

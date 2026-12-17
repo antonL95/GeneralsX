@@ -173,6 +173,16 @@ bool armyMemberMatches(std::string_view button, std::string_view member, const N
 	return false;
 }
 
+inline constexpr bool aiSpecialPowerNeedsVisibleTarget(bool capturesFlag)
+{
+	return !capturesFlag;
+}
+
+inline constexpr bool shouldKeepFlagSquad(std::size_t orderedCount)
+{
+	return orderedCount > 0;
+}
+
 inline constexpr int farmPhaseCap(int phase, int minimumFarms, int farmLimit)
 {
 	const int baseCap = phase > 0 ? phase * 3 + 4 : minimumFarms;

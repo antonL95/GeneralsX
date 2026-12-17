@@ -260,3 +260,16 @@ TEST(RetailSkirmishBuildRulesTest, ArmyMemberIgnoresVariantButtonsSharingItsEqui
 	EXPECT_FALSE(RetailSkirmishBuildRules::armyMemberMatches("GoblinFighterHordeInn", "GoblinFighterHorde_AI", aiEquivalents));
 	EXPECT_FALSE(RetailSkirmishBuildRules::armyMemberMatches("GoblinArcherHorde_FromDefectedLair", "GoblinArcherHorde", plainEquivalents));
 }
+
+TEST(RetailSkirmishBuildRulesTest, AiCapturesFlagsIntoShroudButOtherPowersNeedVisibleTargets)
+{
+	EXPECT_FALSE(RetailSkirmishBuildRules::aiSpecialPowerNeedsVisibleTarget(true));
+	EXPECT_TRUE(RetailSkirmishBuildRules::aiSpecialPowerNeedsVisibleTarget(false));
+}
+
+TEST(RetailSkirmishBuildRulesTest, FlagSquadIsHeldOnlyWhenSomeoneGotTheOrder)
+{
+	EXPECT_FALSE(RetailSkirmishBuildRules::shouldKeepFlagSquad(0));
+	EXPECT_TRUE(RetailSkirmishBuildRules::shouldKeepFlagSquad(1));
+	EXPECT_TRUE(RetailSkirmishBuildRules::shouldKeepFlagSquad(3));
+}
