@@ -64,4 +64,18 @@ TEST(RetailSkirmishAttackRulesTest, CapsRushAttackWavesAndKeepsHomeDefenseReserv
 	EXPECT_EQ(rushAttackRecruitCap(12, 1, 0), 12);
 	EXPECT_EQ(rushAttackRecruitCap(12, 1, 6), 6);
 }
+
+TEST(RetailSkirmishAttackRulesTest, EnforcesAttackWaveCooldownByPhase)
+{
+	EXPECT_EQ(attackWaveCooldownFrames(0), 250u);
+	EXPECT_EQ(attackWaveCooldownFrames(1), 150u);
+	EXPECT_EQ(attackWaveCooldownFrames(2), 150u);
+
+	EXPECT_TRUE(canLaunchAttackWave(800, 0, 0));
+	EXPECT_FALSE(canLaunchAttackWave(1049, 800, 0));
+	EXPECT_TRUE(canLaunchAttackWave(1050, 800, 0));
+	EXPECT_FALSE(canLaunchAttackWave(1449, 1300, 1));
+	EXPECT_TRUE(canLaunchAttackWave(1450, 1300, 1));
+	EXPECT_FALSE(canLaunchAttackWave(700, 800, 0));
+}
 }

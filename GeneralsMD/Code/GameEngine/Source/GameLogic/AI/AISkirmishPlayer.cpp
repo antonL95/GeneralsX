@@ -4803,6 +4803,8 @@ void AISkirmishPlayer::updateRetail()
 			const Int limit = slotLimit(i);
 			const Int teams = teamCount(target);
 			if (!candidates || target.retiring || (!target.hasPendingRequest() && teams >= limit) ||
+				(kind == RETAIL_TARGET_ENEMY_STRUCTURE && !target.hasPendingRequest() &&
+					!RetailSkirmishAttackRules::canLaunchAttackWave(frame, m_retailLastAttackWaveFrame, phase)) ||
 				(teams == 0) != requireEmpty)
 				continue;
 			std::vector<const TacticalCandidate*> defenseChoices;
@@ -5192,6 +5194,8 @@ void AISkirmishPlayer::updateRetail()
 	}
 	if (committed > 0 && assigned.selectedFrame == 0)
 		assigned = {chosen->id(), chosen->defendedID(), objectiveOwner, frame, FALSE};
+	if (committed > 0 && chosenKind == RETAIL_TARGET_ENEMY_STRUCTURE && !chosen->defense)
+		m_retailLastAttackWaveFrame = frame;
 	if (trace && committed > 0 && chosen->defense)
 		std::fprintf(stderr, "AI_DEFENSE\t%u\t%d\t%d\t%d\t%zu\t%d\t%d\n", frame, playerIndex,
 			chosen->defendedID(), target->getID(), defenseSize, recruitAll, committed);
@@ -5332,6 +5336,7 @@ void AISkirmishPlayer::newMap()
 	m_retailFlagRetryFrame = 0;
 	m_retailFarmRaid = {};
 	m_retailRoamNextFrame = 0;
+	m_retailLastAttackWaveFrame = 0;
 	m_retailLumberMill = {};
 	m_retailLastFarmFrame = 0;
 	m_retailSavings = 0;

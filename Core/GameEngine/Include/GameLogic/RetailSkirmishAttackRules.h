@@ -4,10 +4,24 @@ namespace RetailSkirmishAttackRules
 {
 inline constexpr int RUSH_HOME_DEFENSE_RESERVE = 2;
 inline constexpr int RUSH_ATTACK_WAVE_CAP = 5;
+inline constexpr unsigned int RUSH_ATTACK_WAVE_COOLDOWN_FRAMES = 250u;
+inline constexpr unsigned int POST_RUSH_ATTACK_WAVE_COOLDOWN_FRAMES = 150u;
 
 inline unsigned int enemyStartMinFrame(unsigned int rushDurationFrames)
 {
 	return (rushDurationFrames * 3u) / 5u;
+}
+
+inline unsigned int attackWaveCooldownFrames(int phase)
+{
+	return phase == 0 ? RUSH_ATTACK_WAVE_COOLDOWN_FRAMES : POST_RUSH_ATTACK_WAVE_COOLDOWN_FRAMES;
+}
+
+inline bool canLaunchAttackWave(unsigned int frame, unsigned int lastWaveFrame, int phase)
+{
+	if (lastWaveFrame == 0u)
+		return true;
+	return frame >= lastWaveFrame && (frame - lastWaveFrame) >= attackWaveCooldownFrames(phase);
 }
 
 inline int rushAttackRecruitCap(int readyCount, int phase, int configuredMaximum)

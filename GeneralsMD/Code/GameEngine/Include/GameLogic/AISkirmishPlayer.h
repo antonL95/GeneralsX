@@ -243,6 +243,7 @@ protected:
 	Bool updateRetailFarmRaid(const std::vector<Object*>& soldiers, const Object* keep, Int phase,
 		UnsignedInt frame, Bool canStart, Bool trace);
 	UnsignedInt m_retailRoamNextFrame = 0;
+	UnsignedInt m_retailLastAttackWaveFrame = 0;
 	Bool updateRetailRoamingDefense(const std::vector<Object*>& soldiers, const std::vector<Object*>& resourceBuildings,
 		const Object& keep, UnsignedInt frame, Bool trace);
 	struct RetailLumberMill
