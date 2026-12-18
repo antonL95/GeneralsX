@@ -1640,7 +1640,13 @@ StateReturnType AIIdleState::update()
 				Object* enemy = ai->getNextMoodTarget(true, true, canPursue);
 				if (enemy && !SpecialAbilityUpdate::isApproachingRetreatPosition(obj))
 				{
-	 				ai->aiAttackObject(enemy, NO_MAX_SHOTS_LIMIT, CMD_FROM_AI);
+					AICommandParms attack(AICMD_ATTACK_OBJECT, CMD_FROM_AI);
+					attack.m_obj = enemy;
+					attack.m_intValue = NO_MAX_SHOTS_LIMIT;
+					attack.m_idleStructureAttack = canPursue && ai->getCurrentStateID() == AI_IDLE &&
+						obj->isKindOf(KINDOF_HERO) && obj->getControllingPlayer()->getPlayerType() == PLAYER_HUMAN &&
+						enemy->isStructure() && enemy->isKindOf(KINDOF_IMMOBILE);
+					ai->aiDoCommand(&attack);
 					// weird but true. return state_continue, because if we're here, we're actually an attack state
 					// since we just changed the state, it doesn't really matter what we return here.
 					return STATE_CONTINUE;

@@ -3050,6 +3050,7 @@ void AIUpdateInterface::aiDoCommand(const AICommandParms* parms)
 	EmotionTrackerUpdate::interruptScriptedFear(getObject());
 	if (parms->m_cmdSource != CMD_FROM_AI && !isFollowingRetailGroupRoute())
 		clearRetailGroupIdentity();
+	m_idleStructureTarget = INVALID_ID;
 	m_retailPlannerAttackTarget = INVALID_ID;
 	m_retailPlannerOrderActive = FALSE;
 	m_retailRingReturn = FALSE;
@@ -3137,6 +3138,8 @@ void AIUpdateInterface::aiDoCommand(const AICommandParms* parms)
 		case AICMD_ATTACK_OBJECT:
 			if (parms->m_retailPlannerOrder && parms->m_obj)
 				m_retailPlannerAttackTarget = parms->m_obj->getID();
+			else if (parms->m_idleStructureAttack && parms->m_obj)
+				m_idleStructureTarget = parms->m_obj->getID();
 			privateAttackObject(parms->m_obj, parms->m_intValue, parms->m_cmdSource);
 			break;
 		case AICMD_FORCE_ATTACK_OBJECT:
@@ -5680,6 +5683,7 @@ void AIUpdateInterface::crc( Xfer *x )
 
 void AIUpdateInterface::crcRetailAttackState(Xfer* xfer)
 {
+	xfer->xferObjectID(&m_idleStructureTarget);
 	xfer->xferSnapshot(m_stateMachine);
 }
 
@@ -5907,6 +5911,7 @@ void AIUpdateInterface::xfer( Xfer *xfer )
 		xfer->xferUnsignedInt(&m_fearUntil);
 		xfer->xferUnsignedInt(&m_crushWarningUntil);
 		xfer->xferCoord3D(&m_autoAttackOrigin);
+		xfer->xferObjectID(&m_idleStructureTarget);
 	}
 	if (version < 3)
 	{
@@ -6455,6 +6460,14 @@ Bool AIUpdateInterface::stanceAllowsChase(const Object* target) const
 	{
 		const Real authored = getAIUpdateModuleData()->m_stopChaseDistance;
 		const Real limit = authored > 0.0f ? authored : getObject()->getVisionRange();
+		const Object* source = getObject();
+		if (authored <= 0.0f && m_idleStructureTarget == target->getID() && getCurrentStateID() == AI_ATTACK_OBJECT &&
+			weapon && weapon->getTemplate()->isMeleeWeapon() && isDoingGroundMovement() &&
+			!source->getContainedBy() && !source->isAirborneTarget() &&
+			!source->testStatus(OBJECT_STATUS_IS_USING_ABILITY) && source->getLayer() == target->getLayer())
+		{
+			return ThePartitionManager->getGoalDistanceSquared(source, &m_autoAttackOrigin, target, FROM_BOUNDINGSPHERE_2D) <= sqr(limit);
+		}
 		const Coord3D& point = *target->getPosition();
 		const Real dx = point.x - m_autoAttackOrigin.x;
 		const Real dy = point.y - m_autoAttackOrigin.y;

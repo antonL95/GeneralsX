@@ -871,6 +871,7 @@ private:
 	UnsignedInt m_burningDeathUntil = 0;
 	UnsignedInt m_crushWarningUntil = 0;
 	Coord3D m_autoAttackOrigin{};
+	ObjectID m_idleStructureTarget = INVALID_ID;
 	ObjectID m_retailPlannerAttackTarget = INVALID_ID;
 	Bool m_retailPlannerOrderActive = FALSE;
 	UnsignedInt m_scriptIdleUntilFrame = 0;
