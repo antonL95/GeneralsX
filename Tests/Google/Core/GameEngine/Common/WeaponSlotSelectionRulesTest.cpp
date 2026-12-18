@@ -6,6 +6,17 @@ namespace
 {
 using namespace WeaponSlotSelectionRules;
 
+TEST(WeaponSlotSelectionRulesTest, PreservesExplicitBowSelectionPolicies)
+{
+	constexpr auto defaultSources = std::numeric_limits<std::uint32_t>::max();
+	constexpr unsigned int explicitOrders = 3;
+	constexpr unsigned int includingAI = 7;
+	EXPECT_TRUE(usesDefaultHordeBow(defaultSources, explicitOrders, explicitOrders));
+	EXPECT_FALSE(usesDefaultHordeBow(includingAI, explicitOrders, explicitOrders));
+	EXPECT_FALSE(usesDefaultHordeBow(defaultSources, includingAI, explicitOrders));
+	EXPECT_FALSE(usesDefaultHordeBow(defaultSources, defaultSources, explicitOrders));
+}
+
 TEST(WeaponSlotSelectionRulesTest, HordeRangefinderKeepsOrderedBowWhileReloading)
 {
 	SlotEvaluation bow;

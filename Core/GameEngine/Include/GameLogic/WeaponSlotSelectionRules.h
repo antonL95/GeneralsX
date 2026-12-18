@@ -230,6 +230,12 @@ inline int selectBestSlot(const std::vector<SlotEvaluation>& candidates, Criteri
 	return -1;
 }
 
+inline bool usesDefaultHordeBow(std::uint32_t primarySources, std::uint32_t specialSources,
+	std::uint32_t explicitSources)
+{
+	return primarySources == std::numeric_limits<std::uint32_t>::max() && specialSources == explicitSources;
+}
+
 inline int selectHordeAttackSlot(const std::vector<SlotEvaluation>& candidates, int orderedSlot, int fallback)
 {
 	for (const SlotEvaluation& candidate : candidates)

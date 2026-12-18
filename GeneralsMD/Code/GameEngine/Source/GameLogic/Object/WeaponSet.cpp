@@ -1290,11 +1290,14 @@ Bool WeaponSet::chooseBestWeaponForTarget(const Object* obj, const Object* victi
 			static_cast<WeaponSlotSelectionRules::Criteria>(criteria),
 			static_cast<int>(m_curWeapon),
 			sharedBusy != FALSE);
-		if (!sharedBusy && retailCandidates.size() > 1 && obj->isKindOf(KINDOF_ARCHER) && obj->getContainedBy())
+		if (!sharedBusy && selected == QUINARY_WEAPON && retailCandidates.size() > 1 &&
+			obj->isKindOf(KINDOF_ARCHER) && obj->getContainedBy() &&
+			WeaponSlotSelectionRules::usesDefaultHordeBow(getNthCommandSourceMask(PRIMARY_WEAPON),
+				getNthCommandSourceMask(QUINARY_WEAPON), (1u << CMD_FROM_PLAYER) | (1u << CMD_FROM_SCRIPT)))
 		{
 			const auto* horde = dynamic_cast<const HordeAIUpdate*>(obj->getContainedBy()->getAI());
-			if (const auto slot = horde ? horde->rangedAttackSlot(victim, cmdSource) : std::nullopt)
-				selected = WeaponSlotSelectionRules::selectHordeAttackSlot(retailCandidates, *slot, selected);
+			if (horde && horde->rangedAttackSlot(victim, cmdSource) == PRIMARY_WEAPON)
+				selected = WeaponSlotSelectionRules::selectHordeAttackSlot(retailCandidates, PRIMARY_WEAPON, selected);
 		}
 		if (selected >= PRIMARY_WEAPON && selected < WEAPONSLOT_COUNT)
 		{
