@@ -1,6 +1,7 @@
 #pragma once
 
 #include <string>
+#include <vector>
 
 namespace AbilityRules
 {
@@ -108,6 +109,17 @@ inline float healAmount(float maxHealth, float amount, bool asPercent)
 	if (amount <= 0.0f)
 		return 0.0f;
 	return asPercent ? maxHealth * amount : amount;
+}
+
+inline int multiSelectPowerSourceIndex(const std::vector<unsigned int>& ids, const std::vector<bool>& carriesPower)
+{
+	int best = -1;
+	for (size_t i = 0; i < ids.size() && i < carriesPower.size(); ++i)
+	{
+		if (carriesPower[i] && (best < 0 || ids[i] < ids[best]))
+			best = static_cast<int>(i);
+	}
+	return best;
 }
 
 inline bool autoAbilityActive(bool startsActive, int toggledState)

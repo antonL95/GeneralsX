@@ -117,3 +117,13 @@ TEST(AbilityRules, MountOptionsGateButtons)
 	EXPECT_TRUE(mountButtonAllowed(false, true, false));
 	EXPECT_FALSE(mountButtonAllowed(true, false, false));
 }
+
+TEST(AbilityRules, MultiSelectPowerSourceIsTheLowestIdThatCarriesIt)
+{
+	EXPECT_EQ(multiSelectPowerSourceIndex({1060, 1059}, {true, true}), 1);
+	EXPECT_EQ(multiSelectPowerSourceIndex({1059, 1060}, {true, true}), 0);
+	EXPECT_EQ(multiSelectPowerSourceIndex({1059, 1060}, {false, true}), 1);
+	EXPECT_EQ(multiSelectPowerSourceIndex({1059, 1060}, {false, false}), -1);
+	EXPECT_EQ(multiSelectPowerSourceIndex({}, {}), -1);
+	EXPECT_EQ(multiSelectPowerSourceIndex({54, 70, 69}, {false, true, true}), 2);
+}

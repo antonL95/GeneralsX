@@ -34,6 +34,7 @@
 #include "GameLogic/RetailTestCommands.h"
 #include "GameLogic/RetailSkirmishProbe.h"
 #include "Common/RandomValue.h"
+#include "Common/AbilityRules.h"
 #include "GameNetwork/GameInfo.h"
 #include "Common/CRCDebug.h"
 #include "Common/FramePacer.h"
@@ -1376,6 +1377,22 @@ static Bool executeRetailPower(
 	return TRUE;
 }
 
+static Object* pickRetailPowerSource(const VecObjectID& memberIDs, UnsignedInt specialPowerID)
+{
+	const SpecialPowerTemplate* power = TheSpecialPowerStore ? TheSpecialPowerStore->findSpecialPowerTemplateByID(specialPowerID) : nullptr;
+	std::vector<unsigned int> ids;
+	std::vector<bool> carriesPower;
+	for (const ObjectID id : memberIDs)
+	{
+		const Object* member = TheGameLogic->findObjectByID(id);
+		const SpecialPowerModuleInterface* module = member && power ? member->getSpecialPowerModule(power) : nullptr;
+		ids.push_back(static_cast<unsigned int>(id));
+		carriesPower.push_back(module != nullptr);
+	}
+	const int index = AbilityRules::multiSelectPowerSourceIndex(ids, carriesPower);
+	return index < 0 ? nullptr : TheGameLogic->findObjectByID(static_cast<ObjectID>(ids[index]));
+}
+
 static const CommandButton* findRetailTriggerButton(const Object* member, UnsignedInt specialPowerID)
 {
 	if (!member || !TheRetailCommandCatalog || !TheSpecialPowerStore)
@@ -1434,15 +1451,13 @@ bool GameLogic::onDoSpecialPower(MAYBE_UNUSED GameMessage *msg, AIGroupPtr &curr
 		if( currentlySelectedGroup )
 		{
 			{
-				const VecObjectID memberIDs = currentlySelectedGroup->getAllIDs();
-				const std::vector<ObjectID> casters(memberIDs.begin(), memberIDs.end());
+				Object* member = pickRetailPowerSource(currentlySelectedGroup->getAllIDs(), specialPowerID);
+				const std::vector<ObjectID> casters = member ? std::vector<ObjectID>{member->getID()} : std::vector<ObjectID>{};
 				const CommandButton* button = nullptr;
-				for (const ObjectID id : casters)
+				if (member)
 				{
-					Object* member = findObjectByID(id);
 					executeRetailPower(member, specialPowerID, RETAIL_POWER_NONE, nullptr, nullptr, INVALID_ANGLE, nullptr, options);
-					if (!button)
-						button = findRetailTriggerButton(member, specialPowerID);
+					button = findRetailTriggerButton(member, specialPowerID);
 				}
 				if (button && button->getCommandType() == GUI_COMMAND_SPECIAL_POWER)
 					runRetailButtonTriggers(casters, button, RETAIL_POWER_NONE, nullptr, nullptr);
@@ -1525,9 +1540,7 @@ bool GameLogic::onDoSpecialPowerAtLocation(MAYBE_UNUSED GameMessage *msg, AIGrou
 		if( currentlySelectedGroup )
 		{
 			{
-				const VecObjectID memberIDs = currentlySelectedGroup->getAllIDs();
-				for (const ObjectID id : memberIDs)
-					castRetail(findObjectByID(id));
+				castRetail(pickRetailPowerSource(currentlySelectedGroup->getAllIDs(), specialPowerID));
 				runTriggers();
 			}
 		}
@@ -1606,11 +1619,7 @@ bool GameLogic::onDoSpecialPowerAtObject(MAYBE_UNUSED GameMessage *msg, AIGroupP
 		if( currentlySelectedGroup )
 		{
 			{
-				const VecObjectID memberIDs = currentlySelectedGroup->getAllIDs();
-				for (const ObjectID id : memberIDs)
-				{
-					executeRetailPower(findObjectByID(id), specialPowerID, RETAIL_POWER_OBJECT, target, target->getPosition(), INVALID_ANGLE, nullptr, options);
-				}
+				executeRetailPower(pickRetailPowerSource(currentlySelectedGroup->getAllIDs(), specialPowerID), specialPowerID, RETAIL_POWER_OBJECT, target, target->getPosition(), INVALID_ANGLE, nullptr, options);
 			}
 		}
 	}
