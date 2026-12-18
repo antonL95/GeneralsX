@@ -2,6 +2,22 @@
 
 #include "GameLogic/MeleeApproachRules.h"
 
+TEST(MeleeApproachRulesTest, KeepsMomentumOnlyTowardTheVictim)
+{
+	EXPECT_TRUE(MeleeApproachRules::facesApproach(1.0f));
+	EXPECT_FALSE(MeleeApproachRules::facesApproach(0.0f));
+	EXPECT_FALSE(MeleeApproachRules::facesApproach(-1.0f));
+}
+
+TEST(MeleeApproachRulesTest, ContactTurnUsesTheWeaponToleranceWithAnAngularFloor)
+{
+	EXPECT_FALSE(MeleeApproachRules::needsContactTurn(0.034f, 0.0f));
+	EXPECT_TRUE(MeleeApproachRules::needsContactTurn(0.035f, 0.0f));
+	EXPECT_TRUE(MeleeApproachRules::needsContactTurn(-0.035f, 0.0f));
+	EXPECT_FALSE(MeleeApproachRules::needsContactTurn(-0.5f, 1.0f));
+	EXPECT_TRUE(MeleeApproachRules::needsContactTurn(1.0f, 1.0f));
+}
+
 TEST(MeleeApproachRulesTest, HandsOverOnlyStrictlyInsideTheThreshold)
 {
 	EXPECT_TRUE(MeleeApproachRules::shouldHandOver(58.0f * 58.0f, 68.0f));

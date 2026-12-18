@@ -3240,7 +3240,11 @@ StateReturnType AIAttackApproachTargetState::updateInternal()
 				const Real dy = from.y - targetPos.y;
 				if (MeleeApproachRules::shouldHandOver(dx * dx + dy * dy, threshold))
 				{
-					m_handOverToAttackPath = TRUE;
+					const Coord3D& facing = *source->getUnitDirectionVector2D();
+					if (MeleeApproachRules::facesApproach(-dx * facing.x - dy * facing.y))
+						m_handOverToAttackPath = TRUE;
+					else
+						ai->destroyPath();
 				}
 			}
 		}
@@ -5658,8 +5662,9 @@ StateReturnType AIAttackAimAtTargetState::onEnter()
 				sourceAI->isMovementComplete() != FALSE);
 			Bool facingArc = TRUE;
 			const Locomotor* arcLoco = sourceAI->getCurLocomotor();
-			if( weapon && weapon->isContactWeapon() && inFiringRange && arcLoco &&
-				WeaponNuggetRules::rotatesWithoutMoving( arcLoco->getTurnPivotOffset(), arcLoco->getMinTurnSpeed() ) )
+			const Bool rotatesInPlace = arcLoco &&
+				WeaponNuggetRules::rotatesWithoutMoving( arcLoco->getTurnPivotOffset(), arcLoco->getMinTurnSpeed() );
+			if( weapon && weapon->isContactWeapon() && inFiringRange && rotatesInPlace )
 			{
 				std::vector<WeaponNuggetRules::ArcSpec> arcs;
 				for( const WeaponNugget& nugget : weapon->getTemplate()->getNuggets() )
@@ -5677,14 +5682,23 @@ StateReturnType AIAttackAimAtTargetState::onEnter()
 			}
 			const Bool isMeleeWeapon = weapon && weapon->getTemplate()->isMeleeWeapon() != FALSE &&
 				!HordeContain::getAnchor(source) && !source->isKindOf(KINDOF_HORDE);
+			if (weapon && weapon->isContactWeapon() && inFiringRange && !preventing && !deferForCondition && facingArc)
+			{
+				Bool needsTurn = FALSE;
+				if (isMeleeWeapon && arcLoco && !rotatesInPlace)
+				{
+					const Real angle = victim ? ThePartitionManager->getRelativeAngle2D(source, victim) :
+						ThePartitionManager->getRelativeAngle2D(source, targetPos);
+					needsTurn = MeleeApproachRules::needsContactTurn(angle, weapon->getAimDelta());
+				}
+				if (BuildingReachRules::skipsContactAimOnEnter(isMeleeWeapon, rotatesInPlace, needsTurn))
+					return STATE_SUCCESS;
+			}
 			const WeaponStatus weaponStatus = weapon ? weapon->getStatus() : OUT_OF_AMMO;
 			const Bool betweenShotsOrReloading =
 				weaponStatus == BETWEEN_FIRING_SHOTS || weaponStatus == RELOADING_CLIP || weaponStatus == PRE_ATTACK;
 			m_aimReadyFrame = BuildingReachRules::meleeAimReadyFrame(
 				isMeleeWeapon, betweenShotsOrReloading, TheGameLogic->getFrame());
-			if( weapon && BuildingReachRules::skipsContactAimOnEnter(weapon->isContactWeapon() != FALSE, isMeleeWeapon) &&
-				inFiringRange && !preventing && !deferForCondition && facingArc )
-				return STATE_SUCCESS;
 		}
 	}
 	m_setLocomotor = false;
