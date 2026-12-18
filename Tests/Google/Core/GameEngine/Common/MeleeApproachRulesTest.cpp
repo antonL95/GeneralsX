@@ -2,6 +2,15 @@
 
 #include "GameLogic/MeleeApproachRules.h"
 
+TEST(MeleeApproachRulesTest, SharedStepRequiresAnAxialHeadingOrReversal)
+{
+	EXPECT_TRUE(MeleeApproachRules::canStepAlongAxis(0.0f, 3.1416f, 0.0f));
+	EXPECT_TRUE(MeleeApproachRules::canStepAlongAxis(-3.1416f, 0.0f, 0.0f));
+	EXPECT_FALSE(MeleeApproachRules::canStepAlongAxis(1.5708f, 1.5708f, 0.0f));
+	EXPECT_FALSE(MeleeApproachRules::canStepAlongAxis(0.035f, 3.1066f, 0.0f));
+	EXPECT_TRUE(MeleeApproachRules::canStepAlongAxis(0.04f, 3.1016f, 0.05f));
+}
+
 TEST(MeleeApproachRulesTest, StagingAddsTheStructureBoundBeforeApplyingTolerance)
 {
 	const auto farm = MeleeApproachRules::staging(48.0f, 20.0f, 63.64935f);

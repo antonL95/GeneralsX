@@ -32,6 +32,11 @@ inline bool needsContactTurn(float relativeAngle, float aimDelta)
 	return relativeAngle <= -tolerance || relativeAngle >= tolerance;
 }
 
+inline bool canStepAlongAxis(float facingError, float reversalError, float aimDelta)
+{
+	return !needsContactTurn(facingError, aimDelta) || !needsContactTurn(reversalError, aimDelta);
+}
+
 inline bool isDirectApproach(float facingError, float travelError, float aimDelta)
 {
 	return !needsContactTurn(facingError, aimDelta) && !needsContactTurn(travelError, aimDelta);

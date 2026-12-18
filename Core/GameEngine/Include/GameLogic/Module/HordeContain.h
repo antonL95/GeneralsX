@@ -166,6 +166,8 @@ public:
 	virtual Bool isHeadingAligned(Real heading) const { return TRUE; }
 	HordePoint getFormationCenter() const;
 	void reassignSlotsByPosition();
+	void followMemberAtCenter();
+	Bool stepTogether(const Object& target, Bool apply);
 	void updateAmoebaMelee(Object* target, const HordeContainModuleData::MeleeBehavior& melee);
 	void stopAmoebaMelee();
 	Bool chooseAmoebaStep(Object* member, const Object* target, const HordeContainModuleData::MeleeBehavior& melee,
