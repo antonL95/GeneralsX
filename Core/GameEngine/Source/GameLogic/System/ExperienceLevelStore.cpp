@@ -770,7 +770,7 @@ void ExperienceTracker::advanceRetailLevel(Real experience, Bool feedback, Bool 
 		CreateAHeroSystem::grantPowerUpgrades(m_parent, previousRank, getRank());
 		if (const HordeContain* horde = shareHordeRank ? HordeContain::get(m_parent) : nullptr)
 			for (Object* member : *horde->getContainedItemsList())
-				if (!member->isEffectivelyDead())
+				if (!member->isEffectivelyDead() && horde->isBannerCarrier(member))
 					member->getExperienceTracker()->setMinRetailRank(getRank());
 	}
 }

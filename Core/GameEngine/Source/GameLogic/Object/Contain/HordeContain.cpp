@@ -27,6 +27,7 @@
 #include "GameLogic/PartitionManager.h"
 #include "GameLogic/Pathfinder/Path.h"
 #include "GameLogic/RetailTestCommands.h"
+#include "GameLogic/ExperienceLevelStore.h"
 #include "GameLogic/ExperienceTracker.h"
 #include "Common/GameState.h"
 #include "Common/RetailSaveBlocks.h"
@@ -1093,7 +1094,8 @@ void HordeContain::onContaining(Object* rider, Bool wasSelected)
 			rider->setPosition(outer->getPosition());
 		}
 	}
-	if (isBannerCarrier(rider))
+	const Bool bannerCarrier = isBannerCarrier(rider);
+	if (bannerCarrier)
 	{
 		m_replenishmentBanner = rider->getTemplate()->getName();
 		m_bannerRespawnFrame = 0;
@@ -1109,7 +1111,7 @@ void HordeContain::onContaining(Object* rider, Bool wasSelected)
 	if (toggles.any())
 		rider->setWeaponSetFlags(toggles, TRUE);
 	updateRankWeaponConditions(rider);
-	if ((!TheGameState || !TheGameState->isInLoadGame()))
+	if (bannerCarrier && (!TheGameState || !TheGameState->isInLoadGame()))
 		rider->getExperienceTracker()->setMinRetailRank(getObject()->getExperienceTracker()->getRank());
 	const UpgradeMaskType hordeUpgrades = getObject()->getObjectCompletedUpgradeMask();
 	if (hordeUpgrades.any() && TheUpgradeCenter)
@@ -1118,7 +1120,8 @@ void HordeContain::onContaining(Object* rider, Bool wasSelected)
 		{
 			if (upgrade->getUpgradeType() == UPGRADE_TYPE_OBJECT &&
 				hordeUpgrades.testForAny(upgrade->getUpgradeMask()) &&
-				!rider->hasUpgrade(upgrade))
+				!rider->hasUpgrade(upgrade) &&
+				(bannerCarrier || !ExperienceLevelStore::rankForUpgrade(getObject(), upgrade->getUpgradeName())))
 				rider->giveUpgrade(upgrade);
 		}
 	}

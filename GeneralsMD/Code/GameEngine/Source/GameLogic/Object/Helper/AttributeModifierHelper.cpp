@@ -125,7 +125,14 @@ const Totals& AttributeModifierHelper::getTotals() const
 	const UnsignedInt hordeVersion = horde ? horde->m_version : 0;
 	if (!m_cacheValid || m_cachedVersion != m_version || m_cachedHordeID != hordeID || m_cachedHordeVersion != hordeVersion)
 	{
-		m_cachedTotals = TheAttributeModifierStore ? totalsOf({&m_stack, horde ? &horde->m_stack : nullptr}, DefLookup()) : Totals();
+		Owner excludedOwner = ANONYMOUS_OWNER;
+		if (horde && !HordeContain::get(horde->getObject())->isBannerCarrier(getObject()))
+		{
+			static const NameKeyType levelSource = NAMEKEY("ExperienceLevel");
+			excludedOwner = AttributeModifiers::ownerOf(hordeID, levelSource);
+		}
+		m_cachedTotals = TheAttributeModifierStore ?
+			totalsOf({&m_stack, horde ? &horde->m_stack : nullptr}, DefLookup(), excludedOwner) : Totals();
 		m_cachedVersion = m_version;
 		m_cachedHordeID = hordeID;
 		m_cachedHordeVersion = hordeVersion;

@@ -491,7 +491,7 @@ struct Totals
 };
 
 template <class Lookup>
-Totals totalsOf(const std::vector<const Stack*>& stacks, const Lookup& defOf)
+Totals totalsOf(const std::vector<const Stack*>& stacks, const Lookup& defOf, Owner excludedOwner = ANONYMOUS_OWNER)
 {
 	Totals totals;
 	std::vector<int> seen;
@@ -501,6 +501,9 @@ Totals totalsOf(const std::vector<const Stack*>& stacks, const Lookup& defOf)
 			continue;
 		for (const Active& active : stack->active())
 		{
+			if (excludedOwner != ANONYMOUS_OWNER && std::all_of(active.holds.begin(), active.holds.end(),
+				[excludedOwner](const Hold& hold) { return hold.owner == excludedOwner; }))
+				continue;
 			const ListDef& def = defOf(active.list);
 			if (stack->isWeatherSuppressed(def) || std::find(seen.begin(), seen.end(), active.list) != seen.end())
 				continue;

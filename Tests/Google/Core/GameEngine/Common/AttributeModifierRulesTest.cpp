@@ -276,6 +276,25 @@ TEST(AttributeModifierRules, HordeAndMemberStacksCountASharedListOnce)
 	EXPECT_FLOAT_EQ(totals.value[ARMOR], 0.2f);
 }
 
+TEST(AttributeModifierRules, MembersRetainTheirOwnLevelAndIndependentBonuses)
+{
+	Defs defs;
+	const int level = defs.add(LEVEL, {entry(DAMAGE_MULT, 1.07f)});
+	const int aura = defs.add(LEADERSHIP, {entry(SPEED, 1.2f)});
+	constexpr Owner anchorLevel = 7;
+	constexpr Owner memberLevel = 8;
+	Stack horde;
+	Stack member;
+	horde.apply(level, 0, 0, defs, nullptr, anchorLevel);
+	horde.apply(aura, 0, 0, defs, nullptr);
+	const Totals initial = totalsOf({&member, &horde}, defs, anchorLevel);
+	EXPECT_FLOAT_EQ(initial.value[DAMAGE_MULT], 1.0f);
+	EXPECT_FLOAT_EQ(initial.value[SPEED], 1.2f);
+	EXPECT_FLOAT_EQ(totalsOf({&horde}, defs).value[DAMAGE_MULT], 1.07f);
+	member.apply(level, 0, 0, defs, nullptr, memberLevel);
+	EXPECT_FLOAT_EQ(totalsOf({&member, &horde}, defs, anchorLevel).value[DAMAGE_MULT], 1.07f);
+}
+
 TEST(AttributeModifierRules, StanceToggleCyclesTheButtonList)
 {
 	const std::vector<int> cycle = {STANCE_HOLD_GROUND, STANCE_BATTLE, STANCE_AGGRESSIVE};
