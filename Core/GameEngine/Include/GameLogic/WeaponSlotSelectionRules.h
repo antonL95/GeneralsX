@@ -230,6 +230,16 @@ inline int selectBestSlot(const std::vector<SlotEvaluation>& candidates, Criteri
 	return -1;
 }
 
+inline int selectHordeAttackSlot(const std::vector<SlotEvaluation>& candidates, int orderedSlot, int fallback)
+{
+	for (const SlotEvaluation& candidate : candidates)
+	{
+		if (candidate.slot == orderedSlot && !candidate.disqualified)
+			return orderedSlot;
+	}
+	return fallback;
+}
+
 inline int selectBestSlotWithSharedReady(
 	const std::vector<SlotEvaluation>& candidates,
 	Criteria criteria,

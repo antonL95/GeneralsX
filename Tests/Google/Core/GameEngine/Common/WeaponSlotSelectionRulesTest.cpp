@@ -6,6 +6,21 @@ namespace
 {
 using namespace WeaponSlotSelectionRules;
 
+TEST(WeaponSlotSelectionRulesTest, HordeRangefinderKeepsOrderedBowWhileReloading)
+{
+	SlotEvaluation bow;
+	bow.slot = 0;
+	bow.ready = false;
+	SlotEvaluation special;
+	special.slot = 4;
+	special.ready = true;
+	EXPECT_EQ(selectHordeAttackSlot({special, bow}, 0, 4), 0);
+	EXPECT_EQ(selectHordeAttackSlot({special, bow}, 4, 0), 4);
+	bow.disqualified = true;
+	EXPECT_EQ(selectHordeAttackSlot({special, bow}, 0, 4), 4);
+	EXPECT_EQ(selectHordeAttackSlot({special}, 0, 4), 4);
+}
+
 TEST(WeaponSlotSelectionRulesTest, ResolvesWeaponSetDefaultCriteria)
 {
 	EXPECT_EQ(resolveCriteria(Criteria::UseWeaponSetDefault, Criteria::SelectAtRandom), Criteria::SelectAtRandom);

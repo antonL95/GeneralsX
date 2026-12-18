@@ -49,6 +49,7 @@
 #include "GameLogic/LogicRandomValue.h"
 #include "GameLogic/Object.h"
 #include "GameLogic/Module/AIUpdate.h"
+#include "GameLogic/Module/HordeAIUpdate.h"
 #include "GameLogic/Module/ContainModule.h"
 #include "GameLogic/Module/StealthUpdate.h"
 #include "GameLogic/Module/SpawnBehavior.h"
@@ -1284,11 +1285,17 @@ Bool WeaponSet::chooseBestWeaponForTarget(const Object* obj, const Object* victi
 	}
 
 	{
-		const Int selected = WeaponSlotSelectionRules::selectBestSlotWithSharedReady(
+		Int selected = WeaponSlotSelectionRules::selectBestSlotWithSharedReady(
 			retailCandidates,
 			static_cast<WeaponSlotSelectionRules::Criteria>(criteria),
 			static_cast<int>(m_curWeapon),
 			sharedBusy != FALSE);
+		if (!sharedBusy && retailCandidates.size() > 1 && obj->isKindOf(KINDOF_ARCHER) && obj->getContainedBy())
+		{
+			const auto* horde = dynamic_cast<const HordeAIUpdate*>(obj->getContainedBy()->getAI());
+			if (const auto slot = horde ? horde->rangedAttackSlot(victim, cmdSource) : std::nullopt)
+				selected = WeaponSlotSelectionRules::selectHordeAttackSlot(retailCandidates, *slot, selected);
+		}
 		if (selected >= PRIMARY_WEAPON && selected < WEAPONSLOT_COUNT)
 		{
 			m_curWeapon = static_cast<WeaponSlotType>(selected);

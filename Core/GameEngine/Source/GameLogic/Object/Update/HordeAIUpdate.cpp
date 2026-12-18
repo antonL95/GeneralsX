@@ -267,6 +267,24 @@ Object* HordeAIUpdate::getAttackTarget() const
 	return liveTarget(m_attackTarget);
 }
 
+std::optional<WeaponSlotType> HordeAIUpdate::rangedAttackSlot(const Object* victim, CommandSourceType source) const
+{
+	if (!isEngaging() || m_plannerOrder || source != m_attackSource || source == CMD_FROM_AI ||
+		(m_order != AICMD_ATTACK_OBJECT && m_order != AICMD_FORCE_ATTACK_OBJECT) ||
+		!victim || victim->getID() != m_attackTarget || victim->isKindOf(KINDOF_HORDE))
+		return std::nullopt;
+	const Object* horde = getObject();
+	const Weapon* weapon = horde->getCurrentWeapon();
+	if (!weapon || horde->isKindOf(KINDOF_CAVALRY) || weapon->getTemplate()->isMeleeWeapon())
+		return std::nullopt;
+	for (const WeaponNugget& nugget : weapon->getTemplate()->getNuggets())
+	{
+		if (nugget.m_type == WEAPON_NUGGET_HORDE_ATTACK && nugget.isEnabledFor(horde) && nugget.affects(horde, victim))
+			return nugget.m_lockWeaponSlot;
+	}
+	return std::nullopt;
+}
+
 void HordeAIUpdate::retaliate(Object* victim, Object* attacker)
 {
 	Object* anchor = HordeContain::get(victim) ? victim : HordeContain::getAnchor(victim);

@@ -34,6 +34,7 @@ public:
 	Bool hasGuardOrder() const;
 	ObjectID getGuardObject() const override { return m_order == AICMD_GUARD_OBJECT ? m_guardObject : INVALID_ID; }
 	Object* getAttackTarget() const;
+	std::optional<WeaponSlotType> rangedAttackSlot(const Object* victim, CommandSourceType source) const;
 	static void memberCollided(Object* member, Object* target);
 	Bool hasRecentContact() const;
 	Bool isOnPlannerAdvance() const { return m_plannerOrder && m_order == AICMD_ATTACKMOVE_TO_POSITION; }
