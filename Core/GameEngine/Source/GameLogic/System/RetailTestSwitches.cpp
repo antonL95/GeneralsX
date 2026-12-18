@@ -289,7 +289,8 @@ void RetailTestSwitches::setupGame(GameInfo& game)
 			GameSlot* slot = game.getSlot(key[4] - '0');
 			const std::string field = key.substr(6);
 			if (field == "state")
-				slot->m_state = setting == "closed" ? SLOT_CLOSED : setting == "player" ? SLOT_PLAYER : SLOT_RETAIL_BRUTAL_AI;
+				slot->m_state = setting == "closed" ? SLOT_CLOSED : setting == "player" ? SLOT_PLAYER :
+					setting == "easy" ? SLOT_EASY_AI : SLOT_RETAIL_BRUTAL_AI;
 			else if (field == "ip")
 				slot->m_IP = std::atoi(setting.c_str());
 			else if (field == "faction")
