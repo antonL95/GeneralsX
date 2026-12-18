@@ -2,6 +2,25 @@
 
 namespace MeleeApproachRules
 {
+struct Staging
+{
+	float distance;
+	float threshold;
+
+	bool required(float distanceSquared) const
+	{
+		return threshold > 0.0f && distanceSquared >= threshold * threshold;
+	}
+};
+
+inline Staging staging(float approach, float tolerance, float radius)
+{
+	if (approach <= 0.0f)
+		return {};
+	const float distance = radius + approach;
+	return {distance, distance + (tolerance > 0.0f ? tolerance : 0.0f)};
+}
+
 inline bool facesApproach(float forwardDistance)
 {
 	return forwardDistance > 0.0f;

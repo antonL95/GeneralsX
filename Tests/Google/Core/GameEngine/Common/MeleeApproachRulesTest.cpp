@@ -2,6 +2,30 @@
 
 #include "GameLogic/MeleeApproachRules.h"
 
+TEST(MeleeApproachRulesTest, StagingAddsTheStructureBoundBeforeApplyingTolerance)
+{
+	const auto farm = MeleeApproachRules::staging(48.0f, 20.0f, 63.64935f);
+	EXPECT_NEAR(farm.distance, 111.64935f, 0.0001f);
+	EXPECT_FALSE(farm.required(130.0f * 130.0f));
+	EXPECT_TRUE(farm.required(160.0f * 160.0f));
+	EXPECT_FALSE(farm.required(110.5f * 110.5f + 0.25f));
+	const auto well = MeleeApproachRules::staging(48.0f, 20.0f, 50.0f);
+	EXPECT_TRUE(well.required(118.0f * 118.0f));
+	EXPECT_FALSE(well.required(117.9f * 117.9f));
+}
+
+TEST(MeleeApproachRulesTest, CompletedStructureApproachCanHandOverBeyondTheUnitThreshold)
+{
+	const auto unit = MeleeApproachRules::staging(48.0f, 20.0f, 0.0f);
+	const auto market = MeleeApproachRules::staging(48.0f, 20.0f, 71.06511f);
+	const auto barrack = MeleeApproachRules::staging(48.0f, 20.0f, 98.99495f);
+	EXPECT_TRUE(unit.required(70.5f * 70.5f));
+	EXPECT_FALSE(market.required(110.5f * 110.5f + 0.25f));
+	EXPECT_FALSE(barrack.required(140.5f * 140.5f + 0.25f));
+	EXPECT_FALSE(MeleeApproachRules::staging(0.0f, 20.0f, 50.0f).required(40000.0f));
+	EXPECT_EQ(MeleeApproachRules::staging(48.0f, -1.0f, 0.0f).threshold, 48.0f);
+}
+
 TEST(MeleeApproachRulesTest, KeepsMomentumOnlyTowardTheVictim)
 {
 	EXPECT_TRUE(MeleeApproachRules::facesApproach(1.0f));

@@ -2713,11 +2713,30 @@ static Bool canPursue(Object *source, Weapon *weapon, Object *victim)
  * Result in m_goalPosition.
  * Return false if can't find a good spot.
  */
-static Real meleeApproachThreshold(const TAiData* tuning)
+static MeleeApproachRules::Staging meleeStaging(const TAiData* tuning, Real radius = 0.0f)
 {
-	if (!tuning || tuning->m_meleeApproachDistance <= 0.0f)
+	if (!tuning)
+		return {};
+	return MeleeApproachRules::staging(tuning->m_meleeApproachDistance, tuning->m_meleeApproachTolerance, radius);
+}
+
+static Real orderedStructureRadius(const Object* source, const Object* victim, const Weapon* weapon)
+{
+	if (!source->isKindOf(KINDOF_HERO) || !victim->isKindOf(KINDOF_STRUCTURE) ||
+		!victim->isKindOf(KINDOF_IMMOBILE) || source->getLayer() != LAYER_GROUND || victim->getLayer() != LAYER_GROUND ||
+		!weapon->isContactWeapon() || source->getContainedBy() || source->isKindOf(KINDOF_SIEGEENGINE) ||
+		victim->isKindOf(KINDOF_FS_BASE_DEFENSE) || victim->isKindOf(KINDOF_DEFENSIVE_WALL) ||
+		victim->isKindOf(KINDOF_WALL_SEGMENT) || victim->isKindOf(KINDOF_WALL_HUB) ||
+		victim->isKindOf(KINDOF_WALL_GATE) || victim->isKindOf(KINDOF_WALL_UPGRADE) ||
+		DynamicPortalBehaviour::find(victim))
 		return 0.0f;
-	return tuning->m_meleeApproachDistance + std::max(0.0f, tuning->m_meleeApproachTolerance);
+	const AIUpdateInterface* ai = source->getAI();
+	const Locomotor* loco = ai->getCurLocomotor();
+	if (!loco || loco->getAppearance() != LOCO_LEGS_TWO || ai->getCurLocomotorSetType() != LOCOMOTORSET_NORMAL)
+		return 0.0f;
+	const Bool named = ai->getLastCommandSource() == CMD_FROM_SCRIPT && ai->getCurrentStateID() == AI_FORCE_ATTACK_OBJECT;
+	const Bool player = ai->getLastCommandSource() == CMD_FROM_PLAYER && ai->getCurrentStateID() == AI_ATTACK_OBJECT;
+	return named || player ? victim->getGeometryInfo().getBoundingCircleRadius() : 0.0f;
 }
 
 static constexpr Real approachReachRadius = 150.0f;
@@ -2887,23 +2906,40 @@ Bool AIAttackApproachTargetState::computePath()
 		}
 		setAdjustsDestination(true);
 		const TAiData* tuning = TheAI->getAiData();
-		const Real threshold = meleeApproachThreshold(tuning);
 		if (weapon->getTemplate()->isMeleeWeapon() && ai->isDoingGroundMovement() &&
 			source->getLayer() == victim->getLayer() && !HordeContain::getAnchor(source) &&
-			!source->isKindOf(KINDOF_HORDE) &&
-			threshold > 0.0f)
+			!source->isKindOf(KINDOF_HORDE))
 		{
 			const Coord3D& from = *source->getPosition();
 			const Real dx = from.x - m_prevVictimPos.x;
 			const Real dy = from.y - m_prevVictimPos.y;
 			const Real distanceSquared = dx * dx + dy * dy;
-			const Real approach = tuning->m_meleeApproachDistance;
-			if (distanceSquared >= sqr(threshold))
+			const Real radius = orderedStructureRadius(source, victim, weapon);
+			const auto stage = meleeStaging(tuning, radius);
+			if (stage.required(distanceSquared))
 			{
-				const Real scale = approach / WWMath::SqrtfOrigin(distanceSquared);
+				const Real scale = stage.distance / WWMath::SqrtfOrigin(distanceSquared);
 				m_goalPosition = m_prevVictimPos;
 				m_goalPosition.x += dx * scale;
 				m_goalPosition.y += dy * scale;
+				if (radius > 0.0f)
+				{
+					ICoord2D cell;
+					Pathfinder* pathfinder = TheAI->pathfinder();
+					if (!pathfinder->worldToCell(&m_goalPosition, &cell) &&
+						pathfinder->isLinePassable(source, ai->getCurLocomotor()->getLegalSurfaces(), source->getLayer(),
+							from, m_goalPosition, FALSE, TRUE))
+					{
+						m_goalPosition.x = cell.x * PATHFIND_CELL_SIZE_F;
+						m_goalPosition.y = cell.y * PATHFIND_CELL_SIZE_F;
+					}
+					else
+					{
+						const Real fallback = tuning->m_meleeApproachDistance / WWMath::SqrtfOrigin(distanceSquared);
+						m_goalPosition.x = m_prevVictimPos.x + dx * fallback;
+						m_goalPosition.y = m_prevVictimPos.y + dy * fallback;
+					}
+				}
 				m_goalPosition.z = TheTerrainLogic->getLayerHeight(m_goalPosition.x, m_goalPosition.y, source->getLayer());
 				setAdjustsDestination(false);
 				ai->requestApproachPath(&m_goalPosition);
@@ -3241,7 +3277,7 @@ StateReturnType AIAttackApproachTargetState::updateInternal()
 			(m_goalPosition.x != m_prevVictimPos.x || m_goalPosition.y != m_prevVictimPos.y);
 		if (onMeleeStagingPath && !m_waitingForPath && !ai->isWaitingForPath())
 		{
-			const Real threshold = meleeApproachThreshold(TheAI->getAiData());
+			const Real threshold = meleeStaging(TheAI->getAiData()).threshold;
 			if (threshold > 0.0f)
 			{
 				const Coord3D& from = *source->getPosition();
@@ -3264,7 +3300,7 @@ StateReturnType AIAttackApproachTargetState::updateInternal()
 
 		if (code == STATE_SUCCESS && onMeleeStagingPath)
 		{
-			const Real threshold = meleeApproachThreshold(TheAI->getAiData());
+			const Real threshold = meleeStaging(TheAI->getAiData(), orderedStructureRadius(source, victim, weapon)).threshold;
 			const Coord3D& from = *source->getPosition();
 			const Coord3D& targetPos = *victim->getPosition();
 			const Real dx = from.x - targetPos.x;
