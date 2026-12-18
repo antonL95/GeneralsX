@@ -5652,7 +5652,9 @@ StateReturnType AIAttackAimAtTargetState::onEnter()
 				source->hasCurrentWeaponOnlyInCondition() != FALSE,
 				sourceAI->isMovementComplete() != FALSE);
 			Bool facingArc = TRUE;
-			if( weapon && weapon->isContactWeapon() && inFiringRange )
+			const Locomotor* arcLoco = sourceAI->getCurLocomotor();
+			if( weapon && weapon->isContactWeapon() && inFiringRange && arcLoco &&
+				WeaponNuggetRules::rotatesWithoutMoving( arcLoco->getTurnPivotOffset(), arcLoco->getMinTurnSpeed() ) )
 			{
 				std::vector<WeaponNuggetRules::ArcSpec> arcs;
 				for( const WeaponNugget& nugget : weapon->getTemplate()->getNuggets() )

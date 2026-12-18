@@ -120,6 +120,11 @@ inline bool facesWithinAllArcs(float facingX, float facingY, float dx, float dy,
 	return true;
 }
 
+inline bool rotatesWithoutMoving(float turnPivotOffset, float minTurnSpeed)
+{
+	return turnPivotOffset == 0.0f && minTurnSpeed >= 1.0e6f;
+}
+
 struct Scalar
 {
 	float scalar;
