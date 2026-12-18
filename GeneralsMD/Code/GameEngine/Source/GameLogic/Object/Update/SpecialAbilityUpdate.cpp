@@ -881,6 +881,26 @@ static Real approachDistanceSquaredToPosition(const Object* self, const Coord3D*
 }
 
 //-------------------------------------------------------------------------------------------------
+Bool SpecialAbilityUpdate::isApproachingRetreatPosition(const Object* obj)
+{
+	if (!obj->isKindOf(KINDOF_HERO) || !obj->getControllingPlayer() ||
+		obj->getControllingPlayer()->getPlayerType() != PLAYER_COMPUTER)
+		return FALSE;
+
+	for (BehaviorModule** module = obj->getBehaviorModules(); *module; ++module)
+	{
+		const auto* update = (*module)->getSpecialPowerUpdateInterface();
+		if (!update || !update->isSpecialAbility() || !update->isActive())
+			continue;
+		const auto* ability = dynamic_cast<const SpecialAbilityUpdate*>(*module);
+		if (ability && ability->hasAbilityTargetPos() && ability->getTemplate() &&
+			ability->getTemplate()->getName().compareNoCase("SpecialAbilityAutoHeroRetreat") == 0 &&
+			!ability->isWithinStartAbilityRange())
+			return TRUE;
+	}
+	return FALSE;
+}
+
 Bool SpecialAbilityUpdate::isWithinStartAbilityRange() const
 {
   const SpecialAbilityUpdateModuleData* data = getSpecialAbilityUpdateModuleData();

@@ -57,6 +57,7 @@
 #include "GameLogic/AITNGuard.h"
 #include "GameLogic/AIStateMachine.h"
 #include "GameLogic/Module/HordeAIUpdate.h"
+#include "GameLogic/Module/SpecialAbilityUpdate.h"
 #include "GameLogic/AIPathfind.h"
 #include "GameLogic/AttackRetaliationRules.h"
 #include "GameLogic/HordeEntryRules.h"
@@ -1630,7 +1631,7 @@ StateReturnType AIIdleState::update()
 		{
 			// mood targeting
 			UnsignedInt moodAdjust = ai->getMoodMatrixActionAdjustment(MM_Action_Idle);
-			if ((moodAdjust & MAA_Affect_Range_IgnoreAll) == 0)
+			if ((moodAdjust & MAA_Affect_Range_IgnoreAll) == 0 && !SpecialAbilityUpdate::isApproachingRetreatPosition(obj))
 			{
 				// If we're supposed to attack based on mood, etc, then we will do so.
 				const Bool canPursue = (ai->getMoodMatrixValue() & MM_UnitType_NonTurreted) &&

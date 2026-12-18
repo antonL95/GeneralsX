@@ -239,6 +239,7 @@ public:
 	const SpecialPowerAnimation& getGrabPassengerAnimation() const { return getSpecialAbilityUpdateModuleData()->m_grabPassengerAnimAndDuration; }
 	Real getGrabPassengerHealFraction() const { return getSpecialAbilityUpdateModuleData()->m_grabPassengerHealGainPercent; }
 	Bool hasAbilityTargetPos() const { return m_hasTargetPos || m_targetPos.x || m_targetPos.y || m_targetPos.z; }
+	static Bool isApproachingRetreatPosition(const Object* obj);
 	// virtual destructor prototype provided by memory pool declaration
 
 	// SpecialPowerUpdateInterface
