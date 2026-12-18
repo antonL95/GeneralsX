@@ -784,6 +784,17 @@ UpdateSleepTime GiantBirdAIUpdate::doLocomotor()
 	if (Locomotor* normal = getCurLocomotor())
 	{
 		normal->restorePreferredHeightFromTemplate();
+		const Weapon* weapon = bird->getCurrentWeapon();
+		const Object* victim = getCurrentVictim();
+		if (isAttacking() && weapon && !weapon->getTemplate()->canSwoop() &&
+			victim && !victim->isEffectivelyDead() && !victim->isAirborneTarget() && !isDoingGroundMovement())
+		{
+			const Coord3D contact = findContact(*victim);
+			if (!m_flightPointCount || !m_flightGoal.equals(contact))
+				buildFlightPath(contact, nullptr, FlightPathShape::Normal);
+			advanceFlightPath(*normal, getCurLocomotorSpeed());
+			return UPDATE_SLEEP_NONE;
+		}
 		if (updateTravelFlight(*normal))
 			return UPDATE_SLEEP_NONE;
 	}
