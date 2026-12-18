@@ -750,7 +750,11 @@ UpdateSleepTime HordeAIUpdate::update()
 	if (getCurrentStateID() == AI_FACE_POSITION && getLastCommandSource() == CMD_FROM_SCRIPT &&
 		m_order == NO_ORDER && !target && !isMoving() && getCurLocomotorSetType() == LOCOMOTORSET_NORMAL &&
 		(!horde->getPhysics() || horde->getPhysics()->getVelocityMagnitude() == 0.0f) && canFaceAsFormation(horde))
-		horde->setOrientation(facingBefore + ThePartitionManager->getRelativeAngle2D(horde, getGoalPosition()));
+	{
+		const Real turn = ThePartitionManager->getRelativeAngle2D(horde, getGoalPosition());
+		if (!MeleeApproachRules::needsContactTurn(PI - fabs(turn), horde->getCurrentWeapon()->getAimDelta()))
+			horde->setOrientation(facingBefore + turn);
+	}
 	Path* path = getPath();
 	const PathNode* end = path ? path->getLastNode() : nullptr;
 	const Locomotor* locomotor = getCurLocomotor();
