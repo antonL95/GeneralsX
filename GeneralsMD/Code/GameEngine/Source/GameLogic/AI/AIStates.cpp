@@ -1631,14 +1631,14 @@ StateReturnType AIIdleState::update()
 		{
 			// mood targeting
 			UnsignedInt moodAdjust = ai->getMoodMatrixActionAdjustment(MM_Action_Idle);
-			if ((moodAdjust & MAA_Affect_Range_IgnoreAll) == 0 && !SpecialAbilityUpdate::isApproachingRetreatPosition(obj))
+			if ((moodAdjust & MAA_Affect_Range_IgnoreAll) == 0)
 			{
 				// If we're supposed to attack based on mood, etc, then we will do so.
 				const Bool canPursue = (ai->getMoodMatrixValue() & MM_UnitType_NonTurreted) &&
 					obj->isMobile() && !obj->isStructure() && !obj->getContainedBy() &&
 					!obj->isKindOf(KINDOF_HORDE) && !HordeContain::getAnchor(obj);
 				Object* enemy = ai->getNextMoodTarget(true, true, canPursue);
-				if (enemy)
+				if (enemy && !SpecialAbilityUpdate::isApproachingRetreatPosition(obj))
 				{
 	 				ai->aiAttackObject(enemy, NO_MAX_SHOTS_LIMIT, CMD_FROM_AI);
 					// weird but true. return state_continue, because if we're here, we're actually an attack state
