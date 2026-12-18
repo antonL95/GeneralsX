@@ -165,6 +165,14 @@ TEST(HordeFormation, LeaderReferencesUseAuthoredRankAndIndex)
 	EXPECT_EQ(layout.leaderSlot(-1), -1);
 }
 
+TEST(HordeFormation, AmoebaReachIncludesBothRadiiAndOneCell)
+{
+	EXPECT_TRUE(HordeLayout::withinAmoebaReach(72.0f * 72.0f, 9.5f, 44.72136f, 8.0f, 10.0f));
+	EXPECT_FALSE(HordeLayout::withinAmoebaReach(72.5f * 72.5f, 9.5f, 44.72136f, 8.0f, 10.0f));
+	EXPECT_FALSE(HordeLayout::withinAmoebaReach(72.0f * 72.0f, 9.0f, 44.72136f, 8.0f, 10.0f));
+	EXPECT_TRUE(HordeLayout::withinAmoebaReach(35.0f * 35.0f, 9.0f, 8.0f, 8.0f, 10.0f));
+}
+
 TEST(HordeFormation, RangedHordeApproachesToItsOwnWeaponRange)
 {
 	EXPECT_FLOAT_EQ(HordeLayout::approachRange(262.5f, true, 367.5f, 8.0f), 262.5f);

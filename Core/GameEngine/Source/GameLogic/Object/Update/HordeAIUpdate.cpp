@@ -12,6 +12,7 @@
 #include "GameLogic/HordeEntryRules.h"
 #include "Common/LogicRate.h"
 #include "GameLogic/Locomotor.h"
+#include "GameLogic/MeleeApproachRules.h"
 #include "GameLogic/Module/BodyModule.h"
 #include "GameLogic/Module/HordeContain.h"
 #include "GameLogic/Module/PhysicsUpdate.h"
@@ -240,9 +241,9 @@ static Bool canCloseForAmoebaAttack(const Object& horde, const Object& member, c
 		distanceSquared(*horde.getPosition(), *victim.getPosition()) > outer * outer))
 		return FALSE;
 	const Weapon* weapon = member.getCurrentWeapon();
-	const Real closeRange = (weapon ? weapon->getAttackRange(&member) : 0.0f) +
-		member.getGeometryInfo().getBoundingCircleRadius() + structureAwareTargetRadius(member, &victim) + 10.0f;
-	return distanceSquared(*member.getPosition(), *victim.getPosition()) <= closeRange * closeRange;
+	return HordeLayout::withinAmoebaReach(distanceSquared(*member.getPosition(), *victim.getPosition()),
+		weapon ? weapon->getAttackRange(&member) : 0.0f, member.getGeometryInfo().getBoundingCircleRadius(),
+		structureAwareTargetRadius(member, &victim), PATHFIND_CELL_SIZE_F);
 }
 
 Bool HordeAIUpdate::hasRecentContactWith(const Object* other) const
@@ -851,6 +852,7 @@ UpdateSleepTime HordeAIUpdate::update()
 	{
 		Real approachRange = 0.0f;
 		Bool meleeMembers = FALSE;
+		Bool hasNonMeleeMember = FALSE;
 		Bool rankedAdvance = FALSE;
 		Bool rankReached = FALSE;
 		const Coord3D& destination = target ? *target->getPosition() : m_orderPosition;
@@ -861,6 +863,7 @@ UpdateSleepTime HordeAIUpdate::update()
 			{
 				approachRange = std::max(approachRange, weapon->getAttackRange(member));
 				meleeMembers |= weapon->getTemplate()->isMeleeWeapon();
+				hasNonMeleeMember |= !weapon->getTemplate()->isMeleeWeapon();
 				if (contain->rankStopsAdvance(member))
 				{
 					rankedAdvance = TRUE;
@@ -916,6 +919,20 @@ UpdateSleepTime HordeAIUpdate::update()
 		else
 		{
 			Bool engage = rankedAdvance ? rankReached : inRange;
+			if (!engage && !rankedAdvance && m_attackState == AttackState::None && target && !m_plannerOrder &&
+				(m_order == AICMD_ATTACK_OBJECT || m_order == AICMD_FORCE_ATTACK_OBJECT) &&
+				(m_attackSource == CMD_FROM_PLAYER || m_attackSource == CMD_FROM_SCRIPT) &&
+				meleeMembers && !hasNonMeleeMember && hordeWeapon && hordeWeapon->getTemplate()->isMeleeWeapon() &&
+				melee->name.compareNoCase("Amoeba") == 0 && !contain->isAodFormation() &&
+				horde->isKindOf(KINDOF_INFANTRY) && !horde->isKindOf(KINDOF_CAVALRY) && !horde->isKindOf(KINDOF_MONSTER) &&
+				!horde->getContainedBy() && horde->getLayer() == LAYER_GROUND && target->getLayer() == LAYER_GROUND &&
+				target->isKindOf(KINDOF_INFANTRY) && !target->isKindOf(KINDOF_STRUCTURE) && !target->isAirborneTarget() &&
+				!HordeContain::get(target) && !target->getContainedBy())
+			{
+				engage = canCloseForAmoebaAttack(*horde, *horde, *target, melee->outerRange) &&
+					!MeleeApproachRules::needsContactTurn(ThePartitionManager->getRelativeAngle2D(horde, target),
+						hordeWeapon->getAimDelta());
+			}
 			if (!engage && !rankedAdvance && m_order == AICMD_FORCE_ATTACK_OBJECT && target &&
 				meleeMembers && horde->isKindOf(KINDOF_CAVALRY) && !contain->isAodFormation() &&
 				target->isKindOf(KINDOF_INFANTRY) && !target->isKindOf(KINDOF_STRUCTURE) &&

@@ -93,6 +93,7 @@ public:
 	int leaderSlot(int slot) const;
 	static bool rankCanAttack(int rank, const std::vector<int>& released, const std::vector<int>& free);
 	static float approachRange(float hordeRange, bool rangedHorde, float memberRange, float contactDistance);
+	static bool withinAmoebaReach(float separationSquared, float weaponRange, float attackerRadius, float targetRadius, float cellSize);
 	static HordePoint pointBeyond(HordePoint target, HordePoint from, float distance, float separation);
 	static float distancePast(HordePoint position, HordePoint target, HordePoint from, float separation);
 	static HordePoint standOffPoint(HordePoint target, HordePoint from, float distance, float separation);
