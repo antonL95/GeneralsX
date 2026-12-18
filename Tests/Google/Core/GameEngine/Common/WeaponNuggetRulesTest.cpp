@@ -266,11 +266,12 @@ TEST(WeaponNuggetRulesTest, FacesWithinAllArcsIgnoresFullArcAndEmptyList)
 	EXPECT_TRUE(WeaponNuggetRules::facesWithinAllArcs(1.0f, 0.0f, -1.0f, 0.0f, { { -1.0f, true, false } }));
 }
 
-TEST(WeaponNuggetRulesTest, RotatesWithoutMovingNeedsNoPivotAndNoMinTurnSpeed)
+TEST(WeaponNuggetRulesTest, RotatesWithoutMovingNeedsNoPivotAndZeroMinTurnSpeed)
 {
 	const float unset = 99999999.0f;
-	EXPECT_TRUE(WeaponNuggetRules::rotatesWithoutMoving(0.0f, unset));
-	EXPECT_FALSE(WeaponNuggetRules::rotatesWithoutMoving(1.0f, unset));
+	EXPECT_TRUE(WeaponNuggetRules::rotatesWithoutMoving(0.0f, 0.0f));
+	EXPECT_FALSE(WeaponNuggetRules::rotatesWithoutMoving(0.0f, unset));
+	EXPECT_FALSE(WeaponNuggetRules::rotatesWithoutMoving(1.0f, 0.0f));
+	EXPECT_FALSE(WeaponNuggetRules::rotatesWithoutMoving(1.0f, 100.0f));
 	EXPECT_FALSE(WeaponNuggetRules::rotatesWithoutMoving(0.0f, 100.0f));
-	EXPECT_FALSE(WeaponNuggetRules::rotatesWithoutMoving(-1.0f, 100.0f));
 }
