@@ -6,6 +6,7 @@
 
 #include "Common/AbilityRules.h"
 #include "Common/AttributeModifierRules.h"
+#include "Common/EmotionFearRules.h"
 #include "Common/GameAudio.h"
 #include "Common/Player.h"
 #include "Common/PlayerTemplate.h"
@@ -857,7 +858,7 @@ UpdateSleepTime EmotionTrackerUpdate::update()
 
 	Object* anchor = HordeContain::getAnchor(self);
 	Object* subject = anchor ? anchor : self;
-	const Bool veteranImmune = !data->m_ignoreVeterancy && data->m_immuneRank > 0 && rankOf(subject) >= data->m_immuneRank;
+	const Bool veteranImmune = EmotionFearRules::veteranFearImmune(data->m_ignoreVeterancy, data->m_immuneRank, rankOf(subject));
 	Real enemyThreat = 0.0f;
 	Object* fearSource = nullptr;
 	Object* terrorSource = nullptr;
@@ -1094,9 +1095,12 @@ Bool EmotionTrackerUpdate::startEmotion(EmotionType type, const Object* source, 
 	{
 		const Int resistance = type == EMOTION_TERROR ? AttributeModifierRules::RESIST_TERROR : AttributeModifierRules::RESIST_FEAR;
 		if (AttributeModifiers::value(subject, resistance) >= 0.5f || subject->testStatus(OBJECT_STATUS_RAMPAGING) ||
-			(!data->m_ignoreVeterancy && data->m_immuneRank > 0 && rankOf(subject) >= data->m_immuneRank))
+			EmotionFearRules::veteranFearImmune(data->m_ignoreVeterancy, data->m_immuneRank, rankOf(subject)))
 			return FALSE;
 	}
+	else if (!EmotionFearRules::fearSignalAllowed(type == EMOTION_FEAR, forcedDuration != 0,
+		data->m_ignoreVeterancy, data->m_immuneRank, rankOf(subject)))
+		return FALSE;
 	for (Int index = 0; index < static_cast<Int>(data->m_emotions.size()); ++index)
 	{
 		const auto& entry = data->m_emotions[index];
@@ -1134,9 +1138,10 @@ Bool EmotionTrackerUpdate::startEmotion(EmotionType type, const Object* source, 
 		else if (!scriptedFear && (type == EMOTION_FEAR || type == EMOTION_TERROR || type == EMOTION_UNCONTROLLABLE_FEAR))
 		{
 			const Int resistance = type == EMOTION_TERROR ? AttributeModifierRules::RESIST_TERROR : AttributeModifierRules::RESIST_FEAR;
-			const Real scale = 1.0f - std::clamp(AttributeModifiers::value(subject, resistance), -1.0f, 1.0f);
+			const Real resistanceValue = AttributeModifiers::value(subject, resistance);
+			const Real scale = EmotionFearRules::fearDurationScale(resistanceValue);
 			const UnsignedInt movementDuration = aiLock && !weaponDuration ? aiLock : duration;
-			duration = static_cast<UnsignedInt>(duration * scale);
+			duration = EmotionFearRules::scaledFearDuration(duration, resistanceValue);
 			if (!duration)
 				continue;
 			if (ai && !anchor && source && (retreat || nugget->m_ai == EMOTION_AI_AVOID_SCARER))
@@ -1441,9 +1446,6 @@ UpdateSleepTime RadiateFearUpdate::update()
 	if ((!data->m_initiallyActive && !activated) || upgrades.testForAny(conflicting) || self->isDisabled())
 		return UPDATE_SLEEP(LOGICFRAMES_PER_SECOND);
 
-	const auto condition = data->m_generateTerror ? MODELCONDITION_EMOTION_TERROR :
-		(data->m_generateUncontrollableFear ? MODELCONDITION_EMOTION_UNCONTROLLABLY_AFRAID : MODELCONDITION_EMOTION_AFRAID);
-	const Int kind = data->m_generateTerror ? AttributeModifierRules::RESIST_TERROR : AttributeModifierRules::RESIST_FEAR;
 	const UnsignedInt interval = data->m_pulseInterval ? data->m_pulseInterval : LOGICFRAMES_PER_SECOND;
 	if (auto* lua = LuaScriptEngine::active();
 		lua && lua->dispatch(*self, "BeScary", {}, data->m_pulseRadius))
@@ -1461,20 +1463,19 @@ UpdateSleepTime RadiateFearUpdate::update()
 	}
 	std::sort(targets.begin(), targets.end(), [](const Object* a, const Object* b) { return a->getID() < b->getID(); });
 	targets.erase(std::unique(targets.begin(), targets.end()), targets.end());
+	const EmotionType emotion = data->m_generateTerror ? EMOTION_TERROR :
+		(data->m_generateUncontrollableFear ? EMOTION_UNCONTROLLABLE_FEAR : EMOTION_FEAR);
 	for (Object* victim : targets)
 	{
-		if (EmotionTrackerUpdate::signal(victim, data->m_generateTerror ? EMOTION_TERROR :
-			(data->m_generateUncontrollableFear ? EMOTION_UNCONTROLLABLE_FEAR : EMOTION_FEAR), self))
-			continue;
-		const Real resistance = std::clamp(AttributeModifiers::value(victim, kind), -1.0f, 1.0f);
-		const UnsignedInt duration = std::max(interval, UnsignedInt(LOGICFRAMES_PER_SECOND));
-		auto* ai = victim->getAI();
-		if (ai && ai->fleeFromFear(self, duration, condition, 1.0f - resistance) && RetailTestCommands::tracesCombat())
+		if (EmotionTrackerUpdate::signal(victim, emotion, self) && RetailTestCommands::tracesCombat())
 		{
+			const auto* ai = victim->getAI();
+			const UnsignedInt now = TheGameLogic->getFrame();
+			const UnsignedInt remaining = ai && ai->getRetailFearDeadline() > now ? ai->getRetailFearDeadline() - now : 0;
 			std::fprintf(stderr, "TEST fear frame=%u source=%u(%s) victim=%u(%s) duration=%u terror=%d\n",
-				TheGameLogic->getFrame(), unsigned(self->getID()), self->getTemplate()->getName().str(),
+				now, unsigned(self->getID()), self->getTemplate()->getName().str(),
 				unsigned(victim->getID()), victim->getTemplate()->getName().str(),
-				ai->getRetailFearDeadline() - TheGameLogic->getFrame(), data->m_generateTerror);
+				remaining, data->m_generateTerror);
 			std::fflush(stderr);
 		}
 	}
