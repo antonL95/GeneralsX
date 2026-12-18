@@ -128,9 +128,9 @@ inline bool usesSelfOriginSplash(bool damageDealtAtSelfPosition, bool hasSource)
 
 inline constexpr float kInfantryMeleeApproachRange = 11.5f;
 
-inline float approachAttackRange(float attackRange, bool isMeleeWeapon, bool isInfantry)
+inline float approachAttackRange(float attackRange, bool isMeleeWeapon, bool isInfantry, bool targetIsStructure)
 {
-	if (isMeleeWeapon && isInfantry && attackRange > kInfantryMeleeApproachRange)
+	if (isMeleeWeapon && isInfantry && targetIsStructure && attackRange > kInfantryMeleeApproachRange)
 		return kInfantryMeleeApproachRange;
 	return attackRange;
 }

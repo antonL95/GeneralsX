@@ -2631,7 +2631,8 @@ Bool Weapon::computeApproachTarget(const Object *source, const Object *target, c
 		Real attackRange = BuildingReachRules::approachAttackRange(
 			getAttackRange(source, targetPos),
 			m_template->isMeleeWeapon() != FALSE,
-			source && source->isKindOf(KINDOF_INFANTRY)) * ATTACK_RANGE_APPROACH_FUDGE;
+			source && source->isKindOf(KINDOF_INFANTRY),
+			target && target->isKindOf(KINDOF_STRUCTURE)) * ATTACK_RANGE_APPROACH_FUDGE;
 		approachTargetPos.x = attackRange * dir.x + targetPos->x;
 		approachTargetPos.y = attackRange * dir.y + targetPos->y;
 		approachTargetPos.z = attackRange * dir.z + targetPos->z;
@@ -2787,7 +2788,8 @@ Bool Weapon::isWithinApproachAttackRange(const Object *source, const Object *tar
 		return false;
 	const Real fullRange = getAttackRange(source);
 	const Real cappedRange = BuildingReachRules::approachAttackRange(
-		fullRange, m_template->isMeleeWeapon() != FALSE, source->isKindOf(KINDOF_INFANTRY));
+		fullRange, m_template->isMeleeWeapon() != FALSE, source->isKindOf(KINDOF_INFANTRY),
+		target->isKindOf(KINDOF_STRUCTURE));
 	if (cappedRange >= fullRange)
 		return isWithinAttackRange(source, target);
 	if (!isWithinAttackRange(source, target))

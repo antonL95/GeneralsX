@@ -90,11 +90,13 @@ TEST(BuildingReachRulesTest, MeleeWeaponsSkipStructureCollisionGateAndCenterAppr
 
 TEST(BuildingReachRulesTest, InfantryMeleeApproachRangeCapsAtStandardMeleeRange)
 {
-	EXPECT_FLOAT_EQ(BuildingReachRules::approachAttackRange(20.0f, true, true), 11.5f);
-	EXPECT_FLOAT_EQ(BuildingReachRules::approachAttackRange(25.0f, true, true), 11.5f);
-	EXPECT_FLOAT_EQ(BuildingReachRules::approachAttackRange(11.5f, true, true), 11.5f);
-	EXPECT_FLOAT_EQ(BuildingReachRules::approachAttackRange(10.0f, true, true), 10.0f);
-	EXPECT_FLOAT_EQ(BuildingReachRules::approachAttackRange(25.0f, true, false), 25.0f);
-	EXPECT_FLOAT_EQ(BuildingReachRules::approachAttackRange(30.0f, true, false), 30.0f);
-	EXPECT_FLOAT_EQ(BuildingReachRules::approachAttackRange(350.0f, false, true), 350.0f);
+	EXPECT_FLOAT_EQ(BuildingReachRules::approachAttackRange(20.0f, true, true, true), 11.5f);
+	EXPECT_FLOAT_EQ(BuildingReachRules::approachAttackRange(25.0f, true, true, true), 11.5f);
+	EXPECT_FLOAT_EQ(BuildingReachRules::approachAttackRange(11.5f, true, true, true), 11.5f);
+	EXPECT_FLOAT_EQ(BuildingReachRules::approachAttackRange(10.0f, true, true, true), 10.0f);
+	EXPECT_FLOAT_EQ(BuildingReachRules::approachAttackRange(25.0f, true, true, false), 25.0f);
+	EXPECT_FLOAT_EQ(BuildingReachRules::approachAttackRange(35.0f, true, true, false), 35.0f);
+	EXPECT_FLOAT_EQ(BuildingReachRules::approachAttackRange(25.0f, true, false, true), 25.0f);
+	EXPECT_FLOAT_EQ(BuildingReachRules::approachAttackRange(30.0f, true, false, true), 30.0f);
+	EXPECT_FLOAT_EQ(BuildingReachRules::approachAttackRange(350.0f, false, true, true), 350.0f);
 }
