@@ -18,6 +18,14 @@ TEST(MeleeApproachRulesTest, ContactTurnUsesTheWeaponToleranceWithAnAngularFloor
 	EXPECT_TRUE(MeleeApproachRules::needsContactTurn(1.0f, 1.0f));
 }
 
+TEST(MeleeApproachRulesTest, DirectApproachRequiresBothFacingAndTravelWithinContactTolerance)
+{
+	EXPECT_TRUE(MeleeApproachRules::isDirectApproach(0.0f, 0.0f, 0.0f));
+	EXPECT_FALSE(MeleeApproachRules::isDirectApproach(0.011f, -0.289f, 0.0f));
+	EXPECT_FALSE(MeleeApproachRules::isDirectApproach(-0.035f, 0.0f, 0.0f));
+	EXPECT_TRUE(MeleeApproachRules::isDirectApproach(0.04f, -0.04f, 0.05f));
+}
+
 TEST(MeleeApproachRulesTest, HandsOverOnlyStrictlyInsideTheThreshold)
 {
 	EXPECT_TRUE(MeleeApproachRules::shouldHandOver(58.0f * 58.0f, 68.0f));

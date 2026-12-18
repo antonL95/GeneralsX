@@ -733,6 +733,7 @@ public:
 #endif
 
 	Object* getGoalObject() { return getStateMachine()->getGoalObject(); }	///< return the id of the current state of the machine
+	const Object* getGoalObject() const { return getStateMachine()->getGoalObject(); }
 	const Coord3D* getGoalPosition() const { return getStateMachine()->getGoalPosition(); }	///< return the id of the current state of the machine
 
 	WhichTurretType friend_getTurretSync() const { return m_turretSyncFlag; }

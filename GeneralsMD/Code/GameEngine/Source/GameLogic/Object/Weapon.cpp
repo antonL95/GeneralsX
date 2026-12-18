@@ -66,6 +66,8 @@
 #include "GameLogic/RetailTestCommands.h"
 #include "GameLogic/AI.h"
 #include "GameLogic/AIPathfind.h"
+#include "GameLogic/Locomotor.h"
+#include "GameLogic/MeleeApproachRules.h"
 #include "GameLogic/Module/BehaviorModule.h"
 #include "GameLogic/Module/BodyModule.h"
 #include "GameLogic/Module/ContainModule.h"
@@ -2701,6 +2703,35 @@ static Bool meleeCannotReachWallLayer(const WeaponTemplate* weapon, const Object
 		!source->isKindOf(KINDOF_HORDE) && !source->testStatus(OBJECT_STATUS_HORDE_MEMBER);
 }
 
+static Bool hasDirectMonsterReach(const Object* source, const Object* target, const Weapon& weapon)
+{
+	if (!source->isKindOf(KINDOF_MONSTER) || !source->isKindOf(KINDOF_HERO) ||
+		source->getContainedBy() || source->isAirborneTarget() || source->getLayer() != LAYER_GROUND ||
+		target->getLayer() != LAYER_GROUND || !target->isMobile() || target->isAirborneTarget() ||
+		target->isKindOf(KINDOF_STRUCTURE) || target->isKindOf(KINDOF_HORDE) ||
+		target->getContainedBy() || target->testStatus(OBJECT_STATUS_HORDE_MEMBER))
+		return FALSE;
+	const AIUpdateInterface* ai = source->getAI();
+	if (!ai || ai->getCurLocomotorSetType() != LOCOMOTORSET_NORMAL ||
+		(ai->getCurrentStateID() != AI_ATTACK_OBJECT && ai->getCurrentStateID() != AI_FORCE_ATTACK_OBJECT) ||
+		ai->getGoalObject() != target)
+		return FALSE;
+	const Locomotor* loco = ai->getCurLocomotor();
+	if (!loco || loco->getAppearance() != LOCO_WHEELS_FOUR || loco->canMoveBackwards())
+		return FALSE;
+	Pathfinder* pathfinder = TheAI->pathfinder();
+	if (!source->getPhysics() || !pathfinder->isWithinCellReach(source, target, weapon.getAttackRange(source)))
+		return FALSE;
+	const Coord3D& velocity = *source->getPhysics()->getVelocity();
+	const Coord3D delta = *target->getPosition() - *source->getPosition();
+	const Real bearing = WWMath::Atan2Origin(delta.y, delta.x);
+	const Real travelError = velocity.x == 0.0f && velocity.y == 0.0f ? 0.0f :
+		stdAngleDiff(bearing, WWMath::Atan2Origin(velocity.y, velocity.x));
+	return MeleeApproachRules::isDirectApproach(stdAngleDiff(bearing, source->getOrientation()), travelError, weapon.getAimDelta()) &&
+		pathfinder->isLinePassable(source, loco->getLegalSurfaces(), source->getLayer(),
+			*source->getPosition(), *target->getPosition(), FALSE, TRUE);
+}
+
 Bool Weapon::isWithinAttackRange(const Object *source, const Object *target) const
 {
 	if (isContactWeapon() && source && target)
@@ -2755,6 +2786,10 @@ Bool Weapon::isWithinAttackRange(const Object *source, const Object *target) con
 		// too close. can't attack.
 		return false;
 	}
+
+	if (distSqr > attackRangeSqr && isContactWeapon() && m_template->isMeleeWeapon() &&
+		!m_template->hasHeightRangeBonus() && source->getCurrentWeapon() == this)
+		return hasDirectMonsterReach(source, target, *this);
 
 	if( distSqr <= attackRangeSqr )
 	{

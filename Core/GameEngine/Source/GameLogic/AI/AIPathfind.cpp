@@ -29,6 +29,7 @@
 
 #include "WWMath/wwmath.h"
 #include "GameLogic/AIPathfind.h"
+#include "GameLogic/CellReach.h"
 #include "GameLogic/PathfindReachRules.h"
 #include "GameLogic/Pathfinder/PathfindCycleGuard.h"
 #include "GameLogic/Pathfinder/PathfindConstants.h"
@@ -6687,6 +6688,21 @@ void Pathfinder::changeBridgeState( PathfindLayerEnum layer, Bool repaired)
 		if (repaired)
 			noteRetailRouteOpening();
 	}
+}
+
+Bool Pathfinder::isWithinCellReach(const Object* source, const Object* target, Real range)
+{
+	const auto footprint = [this](const Object* obj) {
+		Int radius;
+		Bool centered;
+		getRadiusAndCenter(obj, radius, centered);
+		const Real offset = centered ? 0.0f : 0.5f;
+		const Coord3D& pos = *obj->getPosition();
+		const Int x = REAL_TO_INT_FLOOR(offset + pos.x / PATHFIND_CELL_SIZE_F);
+		const Int y = REAL_TO_INT_FLOOR(offset + pos.y / PATHFIND_CELL_SIZE_F);
+		return CellReach::Footprint{x, y, radius, centered != FALSE};
+	};
+	return footprint(source).within(footprint(target), REAL_TO_INT_FLOOR(range / PATHFIND_CELL_SIZE_F));
 }
 
 void Pathfinder::getRadiusAndCenter(const Object *obj, Int &iRadius, Bool &center)

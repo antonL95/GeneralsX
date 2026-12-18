@@ -146,6 +146,7 @@ public:
 	Bool clientSafeQuickDoesPathExist(const LocomotorSet& locomotorSet, const Coord3D* from, const Coord3D* to, const Object* obj = nullptr);
 	Bool canReachZoneThroughPortals(const LocomotorSet& locomotorSet, const Object* obj, const Coord3D* from, const Coord3D* to);
 	Bool isNearTargetReachable(const Object* obj, const LocomotorSet& locomotorSet, const Coord3D& target, Real radius);
+	Bool isWithinCellReach(const Object* source, const Object* target, Real range);
 	Bool clientSafeQuickDoesPathExistForUI(const LocomotorSet& locomotorSet, const Coord3D* from, const Coord3D* to, const Object* obj = nullptr);
 	Bool quickDoesPathExistToObject( const Object *obj, const Coord3D *from, const Object *target );
 	Bool slowDoesPathExist( Object *obj, const Coord3D *from,
