@@ -103,6 +103,23 @@ inline bool withinArc(float facingX, float facingY, float dx, float dy, float co
 	return inverted ? !inside : inside;
 }
 
+struct ArcSpec
+{
+	float cosHalfArc;
+	bool fullArc;
+	bool inverted;
+};
+
+inline bool facesWithinAllArcs(float facingX, float facingY, float dx, float dy, const std::vector<ArcSpec>& arcs)
+{
+	for (const ArcSpec& arc : arcs)
+	{
+		if (!withinArc(facingX, facingY, dx, dy, arc.cosHalfArc, arc.fullArc, arc.inverted))
+			return false;
+	}
+	return true;
+}
+
 struct Scalar
 {
 	float scalar;

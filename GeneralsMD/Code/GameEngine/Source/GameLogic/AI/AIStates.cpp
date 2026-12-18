@@ -67,6 +67,8 @@
 #include "GameLogic/Squad.h"
 #include "GameLogic/TurretAI.h"
 #include "GameLogic/Weapon.h"
+#include "GameLogic/WeaponNuggetRules.h"
+#include "GameLogic/WeaponNugget.h"
 #include "GameLogic/WeaponSlotSelectionRules.h"
 
 #include "GameLogic/Module/AIUpdate.h"
@@ -5649,7 +5651,24 @@ StateReturnType AIAttackAimAtTargetState::onEnter()
 			const Bool deferForCondition = WeaponSlotSelectionRules::shouldDeferContactAimForCondition(
 				source->hasCurrentWeaponOnlyInCondition() != FALSE,
 				sourceAI->isMovementComplete() != FALSE);
-			if( weapon && weapon->isContactWeapon() && inFiringRange && !preventing && !deferForCondition )
+			Bool facingArc = TRUE;
+			if( weapon && weapon->isContactWeapon() && inFiringRange )
+			{
+				std::vector<WeaponNuggetRules::ArcSpec> arcs;
+				for( const WeaponNugget& nugget : weapon->getTemplate()->getNuggets() )
+				{
+					if( !WeaponNuggetRules::isFullArc( nugget.m_damageArc ) && !nugget.m_damageArcInverted )
+						arcs.push_back( { nugget.m_cosHalfDamageArc, false, false } );
+				}
+				if( !arcs.empty() )
+				{
+					const Coord3D* aimPos = victim ? victim->getPosition() : targetPos;
+					const Vector3 facing = source->getTransformMatrix()->Get_X_Vector();
+					facingArc = WeaponNuggetRules::facesWithinAllArcs( facing.X, facing.Y,
+						aimPos->x - source->getPosition()->x, aimPos->y - source->getPosition()->y, arcs );
+				}
+			}
+			if( weapon && weapon->isContactWeapon() && inFiringRange && !preventing && !deferForCondition && facingArc )
 				return STATE_SUCCESS;
 		}
 	}

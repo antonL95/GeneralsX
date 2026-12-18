@@ -247,3 +247,21 @@ TEST(WeaponNuggetRulesTest, LazyEvaluationAgreesWithTheDecisionTable)
 		ASSERT_EQ(lazy, WeaponNuggetRules::filterMatches(f)) << bits;
 	}
 }
+
+TEST(WeaponNuggetRulesTest, FacesWithinAllArcsRejectsVictimOutsideNarrowArc)
+{
+	const float cosHalf = std::cos(22.5f * 3.14159265f / 180.0f);
+	const std::vector<WeaponNuggetRules::ArcSpec> arcs{ { cosHalf, false, false } };
+	const float heading = 0.969f;
+	const float bearing = 2.906f;
+	EXPECT_FALSE(WeaponNuggetRules::facesWithinAllArcs(std::cos(heading), std::sin(heading),
+		std::cos(bearing), std::sin(bearing), arcs));
+	EXPECT_TRUE(WeaponNuggetRules::facesWithinAllArcs(std::cos(bearing), std::sin(bearing),
+		std::cos(bearing), std::sin(bearing), arcs));
+}
+
+TEST(WeaponNuggetRulesTest, FacesWithinAllArcsIgnoresFullArcAndEmptyList)
+{
+	EXPECT_TRUE(WeaponNuggetRules::facesWithinAllArcs(1.0f, 0.0f, -1.0f, 0.0f, {}));
+	EXPECT_TRUE(WeaponNuggetRules::facesWithinAllArcs(1.0f, 0.0f, -1.0f, 0.0f, { { -1.0f, true, false } }));
+}
