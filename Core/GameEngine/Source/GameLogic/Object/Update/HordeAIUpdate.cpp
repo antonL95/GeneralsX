@@ -234,6 +234,17 @@ Real structureAwareTargetRadius(const Object& observer, const Object* target)
 	return BuildingReachRules::directionalTargetRadius2D(from.x, from.y, to.x, to.y, parts, count, kReachMath);
 }
 
+static Bool canCloseForAmoebaAttack(const Object& horde, const Object& member, const Object& victim, Real outer)
+{
+	if (outer > 0.0f && (distanceSquared(*horde.getPosition(), *member.getPosition()) > outer * outer ||
+		distanceSquared(*horde.getPosition(), *victim.getPosition()) > outer * outer))
+		return FALSE;
+	const Weapon* weapon = member.getCurrentWeapon();
+	const Real closeRange = (weapon ? weapon->getAttackRange(&member) : 0.0f) +
+		member.getGeometryInfo().getBoundingCircleRadius() + structureAwareTargetRadius(member, &victim) + 10.0f;
+	return distanceSquared(*member.getPosition(), *victim.getPosition()) <= closeRange * closeRange;
+}
+
 Bool HordeAIUpdate::hasRecentContactWith(const Object* other) const
 {
 	const Object* contact = other && hasRecentContact() ? TheGameLogic->findObjectByID(m_contactTarget) : nullptr;
@@ -885,7 +896,21 @@ UpdateSleepTime HordeAIUpdate::update()
 				approach(destination, FALSE, AttackState::Approach);
 		}
 		else
-			approach(destination, rankedAdvance ? rankReached : inRange, AttackState::Approach);
+		{
+			Bool engage = rankedAdvance ? rankReached : inRange;
+			if (!engage && !rankedAdvance && m_order == AICMD_FORCE_ATTACK_OBJECT && target &&
+				meleeMembers && horde->isKindOf(KINDOF_CAVALRY) && !contain->isAodFormation() &&
+				target->isKindOf(KINDOF_INFANTRY) && !target->isKindOf(KINDOF_STRUCTURE) &&
+				!HordeContain::get(target) && !target->getContainedBy() && melee->name.compareNoCase("Amoeba") == 0)
+			{
+				engage = std::any_of(members.begin(), members.end(), [&](const Object* member) {
+					const Weapon* weapon = member->getCurrentWeapon();
+					return weapon && weapon->isContactWeapon() && !member->isEffectivelyDead() &&
+						contain->rankCanAttack(member) && canCloseForAmoebaAttack(*horde, *member, *target, melee->outerRange);
+				});
+			}
+			approach(destination, engage, AttackState::Approach);
+		}
 		if (target && m_attackTarget == INVALID_ID)
 			target = nullptr;
 	}
@@ -989,17 +1014,8 @@ UpdateSleepTime HordeAIUpdate::update()
 					{
 						const Weapon* weapon = member->getCurrentWeapon();
 						const Real outer = victim->isKindOf(KINDOF_STRUCTURE) ? melee->outerRangeBuildings : melee->outerRange;
-						const Bool memberOutside = outer > 0.0f &&
-							distanceSquared(*horde->getPosition(), *member->getPosition()) > outer * outer;
 						const Bool inContactReach = weapon && weapon->isWithinAttackRange(member, victim);
-						const Real closeRange = (weapon ? weapon->getAttackRange(member) : 0.0f) +
-							member->getGeometryInfo().getBoundingCircleRadius() +
-							structureAwareTargetRadius(*member, victim) + 10.0f;
-						const Bool victimOutside = outer > 0.0f &&
-							distanceSquared(*horde->getPosition(), *victim->getPosition()) > outer * outer;
-						const Bool closeEnough = !memberOutside && !victimOutside &&
-							distanceSquared(*member->getPosition(), *victim->getPosition()) <= closeRange * closeRange;
-						if (!inContactReach && (memberOutside || !closeEnough))
+						if (!inContactReach && !canCloseForAmoebaAttack(*horde, *member, *victim, outer))
 						{
 							Coord3D stepPos;
 							if (const_cast<HordeContain*>(contain)->chooseAmoebaStep(member, target, *melee, stepPos))
