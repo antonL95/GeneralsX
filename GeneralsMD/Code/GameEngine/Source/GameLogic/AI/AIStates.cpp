@@ -69,6 +69,7 @@
 #include "GameLogic/Weapon.h"
 #include "GameLogic/WeaponNuggetRules.h"
 #include "GameLogic/WeaponNugget.h"
+#include "GameLogic/MeleeApproachRules.h"
 #include "GameLogic/WeaponSlotSelectionRules.h"
 
 #include "GameLogic/Module/AIUpdate.h"
@@ -2794,7 +2795,8 @@ static void updateMeleeAttacking(Object* source, const Weapon* weapon, Bool inRa
 
 Bool AIAttackApproachTargetState::computePath()
 {
-	Bool forceRepath = false;
+	Bool forceRepath = m_handOverToAttackPath;
+	m_handOverToAttackPath = FALSE;
 
 	// if we're immobile we can't possibly approach the target
 	if( getMachineOwner()->isMobile() == false )
@@ -3235,9 +3237,9 @@ StateReturnType AIAttackApproachTargetState::updateInternal()
 				const Coord3D& targetPos = *victim->getPosition();
 				const Real dx = from.x - targetPos.x;
 				const Real dy = from.y - targetPos.y;
-				if (dx * dx + dy * dy < sqr(threshold))
+				if (MeleeApproachRules::shouldHandOver(dx * dx + dy * dy, threshold))
 				{
-					ai->destroyPath();
+					m_handOverToAttackPath = TRUE;
 				}
 			}
 		}
