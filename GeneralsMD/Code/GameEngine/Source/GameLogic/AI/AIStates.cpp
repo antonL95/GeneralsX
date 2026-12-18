@@ -1633,7 +1633,10 @@ StateReturnType AIIdleState::update()
 			if ((moodAdjust & MAA_Affect_Range_IgnoreAll) == 0)
 			{
 				// If we're supposed to attack based on mood, etc, then we will do so.
-				Object* enemy = ai->getNextMoodTarget( true, true );
+				const Bool canPursue = (ai->getMoodMatrixValue() & MM_UnitType_NonTurreted) &&
+					obj->isMobile() && !obj->isStructure() && !obj->getContainedBy() &&
+					!obj->isKindOf(KINDOF_HORDE) && !HordeContain::getAnchor(obj);
+				Object* enemy = ai->getNextMoodTarget(true, true, canPursue);
 				if (enemy)
 				{
 	 				ai->aiAttackObject(enemy, NO_MAX_SHOTS_LIMIT, CMD_FROM_AI);
