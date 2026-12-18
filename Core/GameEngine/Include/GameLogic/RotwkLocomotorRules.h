@@ -10,6 +10,17 @@ inline constexpr int DEFAULT_FORMATION_PRIORITY = 7;
 inline constexpr unsigned int DEFAULT_DURATION_FRAMES = 5;
 inline constexpr float NO_GOAL_DISTANCE = -1.0f;
 
+inline bool startsRearApproach(float speed, float angle)
+{
+	return speed == 0.0f && angle > FULL_TURN / 4.0f;
+}
+
+inline float rearApproachSpeed(float desiredSpeed, float angle)
+{
+	const float limit = FULL_TURN / 16.0f;
+	return angle >= limit ? 0.0f : desiredSpeed * (1.0f - angle / limit);
+}
+
 inline float goalStepSpeed(float goalSpeed, float distanceToGoal)
 {
 	return (goalSpeed > distanceToGoal && distanceToGoal >= 0.0f) ? distanceToGoal : goalSpeed;

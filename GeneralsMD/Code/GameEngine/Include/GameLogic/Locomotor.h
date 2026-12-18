@@ -530,6 +530,7 @@ protected:
 	Real getMaxSpeedOverride() const;
 
 	void moveTowardsPositionLegs(Object* obj, PhysicsBehavior *physics, const Coord3D& goalPos, Real onPathDistToGoal, Real desiredSpeed);
+	Bool moveFromRestToAttack(Object* obj, PhysicsBehavior* physics, Real desiredSpeed, ObjectID previousTarget);
 	void moveRetailGroundTowardsPosition(Object* obj, PhysicsBehavior* physics, const Coord3D& goalPos, Real onPathDistToGoal,
 		Real desiredSpeed, Bool travelTowardGoal);
 	void moveRetailBackwardsCapableWheels(Object* obj, PhysicsBehavior* physics, const Coord3D& goalPos, Real onPathDistToGoal, Real desiredSpeed);
@@ -637,6 +638,7 @@ private:
 	UnsignedInt m_donutTimer;				///< Frame time to keep units from doing the donut. jba.
 	Bool m_retailWasRunning = FALSE;
 	Real m_retailScalarSpeed = 0.0f;
+	ObjectID m_rearApproachTarget = INVALID_ID;
 	Bool m_retailShortTurnSegment = FALSE;
 	Bool m_retailScalingWall = FALSE;
 	PathfindLayerEnum m_retailWallScaleTarget = LAYER_INVALID;

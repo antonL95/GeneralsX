@@ -12,6 +12,25 @@ RotwkLocomotorRules::Resolved zeroFallback()
 }
 }
 
+TEST(RotwkLocomotorRulesTest, RearApproachStartsOnlyAtRestWithTargetBehind)
+{
+	using namespace RotwkLocomotorRules;
+	EXPECT_TRUE(startsRearApproach(0.0f, FULL_TURN / 2.0f));
+	EXPECT_FALSE(startsRearApproach(0.1f, FULL_TURN / 2.0f));
+	EXPECT_FALSE(startsRearApproach(0.0f, FULL_TURN / 4.0f));
+	EXPECT_FALSE(startsRearApproach(0.0f, 0.0f));
+}
+
+TEST(RotwkLocomotorRulesTest, RearApproachUsesHeadingBeforeTurnForAcceleration)
+{
+	using namespace RotwkLocomotorRules;
+	const float step = FULL_TURN / 8.0f;
+	for (int remaining = 4; remaining > 0; --remaining)
+		EXPECT_FLOAT_EQ(rearApproachSpeed(15.0f, remaining * step), 0.0f);
+	EXPECT_FLOAT_EQ(rearApproachSpeed(15.0f, step / 4.0f), 7.5f);
+	EXPECT_FLOAT_EQ(rearApproachSpeed(15.0f, 0.0f), 15.0f);
+}
+
 TEST(RotwkDurationTest, DurationsRoundUpToRetailLogicFrames)
 {
 	EXPECT_EQ(RotwkDuration::retailFrames(0), 0u);

@@ -969,6 +969,7 @@ Locomotor::Locomotor(const Locomotor& that)
 	m_angleOffset = that.m_angleOffset;
 	m_offsetIncrement = that.m_offsetIncrement;
 	m_retailScalarSpeed = that.m_retailScalarSpeed;
+	m_rearApproachTarget = that.m_rearApproachTarget;
 	m_retailScalingWall = that.m_retailScalingWall;
 }
 
@@ -993,6 +994,7 @@ Locomotor& Locomotor::operator=(const Locomotor& that)
 		m_preferredHeight = that.m_preferredHeight;
 		m_preferredHeightDamping = that.m_preferredHeightDamping;
 		m_retailScalarSpeed = that.m_retailScalarSpeed;
+		m_rearApproachTarget = that.m_rearApproachTarget;
 		m_retailScalingWall = that.m_retailScalingWall;
 	}
 	return *this;
@@ -1018,6 +1020,9 @@ void Locomotor::xferRetailBlocks(Xfer* xfer, Bool present)
 		{ "locomotor-scaling-wall",
 			[this](Xfer* x) { x->xferBool(&m_retailScalingWall); },
 			[this] { m_retailScalingWall = FALSE; } },
+		{ "rear-approach-target",
+			[this](Xfer* x) { x->xferObjectID(&m_rearApproachTarget); },
+			[this] { m_rearApproachTarget = INVALID_ID; } },
 	});
 }
 
@@ -1269,6 +1274,7 @@ Real Locomotor::getRetailTurnRadius(Real speed, Real maxSpeed) const
 
 void Locomotor::locoUpdate_moveTowardsAngle(Object* obj, Real goalAngle)
 {
+	m_rearApproachTarget = INVALID_ID;
 	setFlag(MAINTAIN_POS_IS_VALID, false);
 
 	if (obj == nullptr || m_template == nullptr)
@@ -1404,6 +1410,8 @@ void Locomotor::updateRetailGait(Object* object, Real distance, Bool braking, Re
 void Locomotor::locoUpdate_moveTowardsPosition(Object* obj, const Coord3D& goalPos,
 	Real onPathDistToGoal, Real desiredSpeed, Bool *blocked)
 {
+	const ObjectID previousTarget = m_rearApproachTarget;
+	m_rearApproachTarget = INVALID_ID;
 	const Real scalarBefore = m_retailScalarSpeed;
 	setFlag(MAINTAIN_POS_IS_VALID, false);
 
@@ -1580,6 +1588,12 @@ void Locomotor::locoUpdate_moveTowardsPosition(Object* obj, const Coord3D& goalP
 				const Bool mountedHero = retailHero && obj->getAI() &&
 					obj->getAI()->getCurLocomotorSetType() == LOCOMOTORSET_MOUNTED;
 				const Bool independentCavalry = retailIndependent && !retailHero && obj->isKindOf(KINDOF_CAVALRY);
+				if (retailHero && !treatAsAirborne && !m_template->m_canMoveBackward && obj->isKindOf(KINDOF_MONSTER) &&
+					moveFromRestToAttack(obj, physics, desiredSpeed, previousTarget))
+				{
+					usedRetailGroundSteering = TRUE;
+					break;
+				}
 				if (!m_template->m_canMoveBackward && (mountedHero || independentCavalry))
 				{
 					moveRetailGroundTowardsPosition(obj, physics, goalPos, onPathDistToGoal, desiredSpeed, independentCavalry);
@@ -2155,6 +2169,51 @@ Real Locomotor::rotwkLegsTurnSlowdown(const Object* obj, const Coord3D& goalPos,
 	const Real dy = goalPos.y - obj->getPosition()->y;
 	const Real orbitDistance = 2.0f * turnRadius;
 	return dx * dx + dy * dy < orbitDistance * orbitDistance ? angleCoeff : 0.0f;
+}
+
+Bool Locomotor::moveFromRestToAttack(Object* obj, PhysicsBehavior* physics, Real desiredSpeed, ObjectID previousTarget)
+{
+	const AIUpdateInterface* ai = obj->getAI();
+	if (!ai || ai->getCurLocomotorSetType() != LOCOMOTORSET_NORMAL ||
+		(ai->getCurrentStateID() != AI_ATTACK_OBJECT && ai->getCurrentStateID() != AI_FORCE_ATTACK_OBJECT))
+		return FALSE;
+	const Object* victim = ai->getCurrentVictim();
+	if (!victim || victim->isEffectivelyDead() || victim->isAirborneTarget() || victim->getLayer() != obj->getLayer())
+		return FALSE;
+	const Coord3D& origin = *obj->getPosition();
+	const Coord3D& target = *victim->getPosition();
+	Coord3D direction = target - origin;
+	direction.z = 0.0f;
+	const Real distance = WWMath::SqrtfOrigin(sqr(direction.x) + sqr(direction.y));
+	if (distance <= 0.0f)
+		return FALSE;
+	const Real facing = obj->getOrientation();
+	const Real error = stdAngleDiff(WWMath::Atan2Origin(direction.y, direction.x), facing);
+	const Real angle = WWMath::Fabs(error);
+	const Bool starting = previousTarget != victim->getID();
+	if (starting && !RotwkLocomotorRules::startsRearApproach(physics->getVelocityMagnitude(), angle))
+		return FALSE;
+	if (!TheAI->pathfinder()->isLinePassable(obj, getLegalSurfaces(), obj->getLayer(), origin, target, false, true))
+		return FALSE;
+
+	m_rearApproachTarget = victim->getID();
+	setFlag(IS_BRAKING, false);
+	const Real rate = getMaxTurnRate(obj->getBodyModule()->getDamageState());
+	const Real delta = std::clamp(error, -rate, rate);
+	updateRetailTurnConditions(obj, error);
+	obj->setOrientation(normalizeAngle(facing + delta));
+	physics->setTurning(delta > 0.0f ? TURN_POSITIVE : delta < 0.0f ? TURN_NEGATIVE : TURN_NONE);
+	if (starting)
+		m_retailScalarSpeed = 0.0f;
+	const Real before = m_retailScalarSpeed;
+	advanceRetailScalarSpeed(obj, RotwkLocomotorRules::rearApproachSpeed(desiredSpeed, angle));
+	const Real floorSpeed = std::min(desiredSpeed, LogicRate::RETAIL_TRAVEL_FLOOR_PER_STEP);
+	const Real step = std::min(distance, std::max(floorSpeed, m_retailScalarSpeed));
+	direction.scale(physics->getMass() * step / distance);
+	physics->scrubVelocity2D(0.0f);
+	physics->applyMotiveForce(&direction);
+	updateRetailGait(obj, distance, m_retailScalarSpeed < before, before);
+	return TRUE;
 }
 
 void Locomotor::moveRetailGroundTowardsPosition(Object* obj, PhysicsBehavior* physics, const Coord3D& goalPos,
@@ -3431,6 +3490,7 @@ void Locomotor::steerVelocity(Object* obj, PhysicsBehavior *physics, const Coord
 */
 Bool Locomotor::locoUpdate_maintainCurrentPosition(Object* obj)
 {
+	m_rearApproachTarget = INVALID_ID;
 	const Real scalarBefore = m_retailScalarSpeed;
 	if (!getFlag(MAINTAIN_POS_IS_VALID))
 	{
