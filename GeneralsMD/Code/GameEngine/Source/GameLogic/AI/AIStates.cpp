@@ -2830,6 +2830,7 @@ static Bool canChargeToContact(Object* source, Object* victim, const Weapon* wea
 	if (!weapon || !weapon->isContactWeapon() || !weapon->getTemplate()->isMeleeWeapon() ||
 		!source->isKindOf(KINDOF_HERO) || !source->isKindOf(KINDOF_INFANTRY) || source->getContainedBy() ||
 		source->isKindOf(KINDOF_HORDE) || HordeContain::getAnchor(source) || HordeContain::getAnchor(victim) ||
+		source->getGeometryInfo().getBoundingCircleRadius() != victim->getGeometryInfo().getBoundingCircleRadius() ||
 		source->testStatus(OBJECT_STATUS_LEASHED_RETURNING) || !ai->isDoingGroundMovement() ||
 		source->getLayer() != LAYER_GROUND || source->testStatus(OBJECT_STATUS_IS_USING_ABILITY) ||
 		!victim->isKindOf(KINDOF_INFANTRY) || victim->isKindOf(KINDOF_STRUCTURE) || victim->isKindOf(KINDOF_HORDE) ||
@@ -2939,9 +2940,9 @@ Bool AIAttackApproachTargetState::computePath()
 			const auto stage = meleeStaging(tuning, radius);
 			Locomotor* loco = ai->getCurLocomotor();
 			const Bool charging = loco && loco->isChargeApproach();
-			const Real approachSquared = charging
-				? ThePartitionManager->getDistanceSquared(source, victim, FROM_BOUNDINGSPHERE_2D) : distanceSquared;
-			const Bool staged = stage.required(approachSquared);
+			const Bool staged = charging
+				? meleeStaging(tuning, victim->getGeometryInfo().getBoundingCircleRadius()).required(distanceSquared)
+				: stage.required(distanceSquared);
 			if (charging || staged)
 			{
 				const Real leg = staged ? stage.distance : weapon->getAttackRange(source);
@@ -3358,8 +3359,7 @@ StateReturnType AIAttackApproachTargetState::updateInternal()
 				{
 					if (charging)
 					{
-						source->getPhysics()->scrubVelocity2D(0.0f);
-						loco->setChargeApproach(TRUE);
+						loco->beginChargeContactLeg();
 						const Real length = WWMath::SqrtfOrigin(sqr(m_goalPosition.x - from.x) + sqr(m_goalPosition.y - from.y));
 						Coord3D pending = from;
 						pending.x += length * Cos(source->getOrientation());

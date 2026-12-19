@@ -52,9 +52,10 @@ inline float chargeContactDistance(float range, float cellSize)
 	return range + cellSize * 0.25f;
 }
 
-inline bool shouldBrakeCharge(float distance, float speed, float attainableSpeed, float stopDistance)
+inline bool shouldBrakeCharge(float distance, float speed, float baseBraking)
 {
-	return distance - (speed + attainableSpeed) * 0.5f < stopDistance;
+	constexpr float measuredChargeBrakeMargin = 2.4f;
+	return baseBraking > 0.0f && distance - speed < speed * speed / (2.0f * baseBraking) + measuredChargeBrakeMargin;
 }
 
 inline float chargeStepSpeed(float speed, float desired, float braking, bool slowing, bool coast)

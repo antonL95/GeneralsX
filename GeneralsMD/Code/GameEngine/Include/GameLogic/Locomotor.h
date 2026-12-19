@@ -460,6 +460,7 @@ public:
 	Bool canChargeOnFoot(BodyDamageType condition) const;
 	Bool isChargeApproach() const { return getFlag(CHARGE_APPROACH); }
 	void setChargeApproach(Bool active);
+	void beginChargeContactLeg();
 	void clearRetailGait(Object* object);
 	Real getBurningDeathRadius() const { return m_template->m_rotwk.burningDeathRadius; }
 	Bool isBurningDeathCavalry() const { return m_template->m_rotwk.burningDeathIsCavalry; }
@@ -612,7 +613,8 @@ private:
 		IS_CLOSE_ENOUGH_DIST_3D,
 		OFFSET_INCREASING,
 		CHARGE_APPROACH,
-		CHARGE_COAST
+		CHARGE_COAST,
+		CHARGE_CARRY
 	};
 
 	Bool getFlag(LocoFlag f) const { return (m_flags & (1 << f)) != 0; }

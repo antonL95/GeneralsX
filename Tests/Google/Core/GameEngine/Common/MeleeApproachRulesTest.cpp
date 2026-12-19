@@ -72,22 +72,22 @@ TEST(MeleeApproachRulesTest, NoThresholdNeverHandsOver)
 	EXPECT_FALSE(MeleeApproachRules::shouldHandOver(1.0f, -5.0f));
 }
 
-TEST(MeleeApproachRulesTest, FootChargeTestsSurfaceSeparationForStagingAndCentreDistanceForContact)
+TEST(MeleeApproachRulesTest, FootChargeIncludesOneRadiusInTheStagingThreshold)
 {
-	const auto stage = MeleeApproachRules::staging(48.0f, 20.0f, 0.0f);
+	const auto stage = MeleeApproachRules::staging(48.0f, 20.0f, 8.0f);
 	EXPECT_FLOAT_EQ(25.0f, MeleeApproachRules::chargeContactDistance(22.5f, 10.0f));
-	EXPECT_FALSE(stage.required(67.0f * 67.0f));
-	EXPECT_TRUE(stage.required(68.0f * 68.0f));
-	EXPECT_FLOAT_EQ(48.0f, stage.distance);
+	EXPECT_FALSE(stage.required(75.0f * 75.0f));
+	EXPECT_TRUE(stage.required(76.0f * 76.0f));
 }
 
-TEST(MeleeApproachRulesTest, FootChargeProjectsAccelerationAndBrakesBeforeOvershooting)
+TEST(MeleeApproachRulesTest, FootChargeBrakesBeforeOvershootingWithBaseStoppingDistance)
 {
 	using MeleeApproachRules::shouldBrakeCharge;
-	EXPECT_TRUE(shouldBrakeCharge(21.504f, 26.0f / 3, 13, 11.83f));
-	EXPECT_FALSE(shouldBrakeCharge(24.503f, 26.0f / 3, 13, 11.83f));
-	EXPECT_TRUE(shouldBrakeCharge(11.503f, 13, 13, 26.6175f));
-	EXPECT_FALSE(shouldBrakeCharge(15, 13.0f / 3, 13.0f / 3, 2.96f));
+	EXPECT_TRUE(shouldBrakeCharge(22.2534f, 26.0f / 3, 10.0f / 3));
+	EXPECT_FALSE(shouldBrakeCharge(22.4033f, 26.0f / 3, 10.0f / 3));
+	EXPECT_TRUE(shouldBrakeCharge(11.503f, 13, 10.0f / 3));
+	EXPECT_FALSE(shouldBrakeCharge(15, 13.0f / 3, 10.0f / 3));
+	EXPECT_FALSE(shouldBrakeCharge(1, 13, 0));
 }
 
 TEST(MeleeApproachRulesTest, FootChargeCoastsAfterBrakingUntilTheNextLeg)

@@ -1093,6 +1093,7 @@ void Locomotor::setChargeApproach(Bool active)
 	{
 		setFlag(IS_BRAKING, FALSE);
 		setFlag(CHARGE_COAST, FALSE);
+		setFlag(CHARGE_CARRY, FALSE);
 		if (active)
 		{
 			setNoSlowDownAsApproachingDest(FALSE);
@@ -1100,6 +1101,12 @@ void Locomotor::setChargeApproach(Bool active)
 		}
 	}
 	setFlag(CHARGE_APPROACH, active);
+}
+
+void Locomotor::beginChargeContactLeg()
+{
+	setFlag(CHARGE_COAST, FALSE);
+	setFlag(CHARGE_CARRY, TRUE);
 }
 
 Bool Locomotor::hasRetailChargeSpeed(BodyDamageType condition, const Object* object) const
@@ -2293,13 +2300,18 @@ void Locomotor::moveRetailGroundTowardsPosition(Object* obj, PhysicsBehavior* ph
 	const Real braking = charging ? std::min(m_maxBraking, m_template->m_braking * charge) : getBraking();
 	if (charging)
 	{
-		const Bool coast = getFlag(CHARGE_COAST);
-		const Real attainable = std::min(desiredSpeed, coast ? speed : speed + acceleration);
-		const Bool slow = MeleeApproachRules::shouldBrakeCharge(distance, speed, attainable,
-			calcSlowDownDist(speed, getMinSpeed(), getBraking()));
-		desiredSpeed = MeleeApproachRules::chargeStepSpeed(speed, desiredSpeed, braking, slow, coast);
-		if (slow)
-			setFlag(CHARGE_COAST, TRUE);
+		if (getFlag(CHARGE_CARRY))
+		{
+			desiredSpeed = std::min(desiredSpeed, m_retailScalarSpeed);
+			setFlag(CHARGE_CARRY, FALSE);
+		}
+		else
+		{
+			const Bool slow = MeleeApproachRules::shouldBrakeCharge(distance, speed, getBraking());
+			desiredSpeed = MeleeApproachRules::chargeStepSpeed(speed, desiredSpeed, braking, slow, getFlag(CHARGE_COAST));
+			if (slow)
+				setFlag(CHARGE_COAST, TRUE);
+		}
 	}
 	else if (!getFlag(NO_SLOW_DOWN_AS_APPROACHING_DEST) &&
 		onPathDistToGoal < calcSlowDownDist(speed, getMinSpeed(), braking))
