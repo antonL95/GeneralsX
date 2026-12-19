@@ -43,6 +43,14 @@ struct ObjectRow
 	bool hasMemberState = false;
 	int memberAiState = -1;
 	const char* memberSubState = nullptr;
+	bool hasGoal = false;
+	float goalX = 0.0f;
+	float goalY = 0.0f;
+	float goalZ = 0.0f;
+	bool hasRequestedDestination = false;
+	float requestedDestinationX = 0.0f;
+	float requestedDestinationY = 0.0f;
+	float requestedDestinationZ = 0.0f;
 };
 
 inline std::string formatObjectRow(const ObjectRow& row)
@@ -103,13 +111,26 @@ inline std::string formatObjectRow(const ObjectRow& row)
 	else
 		std::snprintf(memberStateBuf, sizeof(memberStateBuf), "-");
 
-	char line[1024];
+	char goalBuf[96];
+	if (row.hasGoal)
+		std::snprintf(goalBuf, sizeof(goalBuf), "%.4f,%.4f,%.4f", row.goalX, row.goalY, row.goalZ);
+	else
+		std::snprintf(goalBuf, sizeof(goalBuf), "-");
+
+	char requestedDestinationBuf[96];
+	if (row.hasRequestedDestination)
+		std::snprintf(requestedDestinationBuf, sizeof(requestedDestinationBuf), "%.4f,%.4f,%.4f",
+			row.requestedDestinationX, row.requestedDestinationY, row.requestedDestinationZ);
+	else
+		std::snprintf(requestedDestinationBuf, sizeof(requestedDestinationBuf), "-");
+
+	char line[1280];
 	const int n = std::snprintf(
 		line,
 		sizeof(line),
 		"%s%u\t%u\t%s\towner=%d\tpos=%.4f,%.4f,%.4f\theading=%.4f\thealth=%.4f\tmaxhealth=%.4f\taistate=%d"
 		"\tgoalobj=%u\tloctype=%s\tlocgoal=%s\tmove_speed=%s\tweapon_slot=%s\tweapon=%s\tcontained_by=%s\thorde=%s"
-		"\tstealth=%s\tmember_state=%s\n",
+		"\tstealth=%s\tmember_state=%s\tgoal=%s\treqdest=%s\n",
 		row.prefix ? row.prefix : "",
 		row.frame,
 		row.id,
@@ -131,7 +152,9 @@ inline std::string formatObjectRow(const ObjectRow& row)
 		containedByBuf,
 		hordeBuf,
 		stealthBuf,
-		memberStateBuf);
+		memberStateBuf,
+		goalBuf,
+		requestedDestinationBuf);
 	if (n <= 0)
 		return {};
 	const std::size_t len = static_cast<std::size_t>(n) < sizeof(line) ? static_cast<std::size_t>(n) : sizeof(line) - 1;

@@ -111,6 +111,16 @@ RetailProbeWorld::ObjectRow buildRow(Object* obj, UnsignedInt frame, const char*
 	{
 		const Object* goalObj = ai->getGoalObject();
 		row.goalObj = goalObj ? static_cast<unsigned int>(goalObj->getID()) : 0u;
+		const Coord3D* goal = ai->getGoalPosition();
+		row.hasGoal = true;
+		row.goalX = goal->x;
+		row.goalY = goal->y;
+		row.goalZ = goal->z;
+		const Coord3D* requested = ai->friend_getRequestedDestination();
+		row.hasRequestedDestination = true;
+		row.requestedDestinationX = requested->x;
+		row.requestedDestinationY = requested->y;
+		row.requestedDestinationZ = requested->z;
 		row.hasLocType = true;
 		row.locType = static_cast<int>(ai->getLocomotorGoalTypeInt());
 		if (ai->hasLocomotorGoalPosition())

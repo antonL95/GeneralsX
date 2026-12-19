@@ -728,8 +728,8 @@ public:
 	void setWaitingForFormationWaypoint(Bool waiting) { m_waitingForFormationWaypoint = waiting; }
 	void clearRetailGroupIdentity();
 	void endRetailGroupRoute(Bool arrived);
-#ifdef DEBUG_LOGGING
 	inline const Coord3D *friend_getRequestedDestination() const { return &m_requestedDestination; }
+#ifdef DEBUG_LOGGING
 	inline const Coord3D *friend_getRequestedDestination2() const { return &m_requestedDestination2; }
 #endif
 
