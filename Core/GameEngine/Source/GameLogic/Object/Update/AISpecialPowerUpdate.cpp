@@ -1587,6 +1587,8 @@ UpdateSleepTime AISpecialPowerUpdate::update()
 	const ObjectShroudStatus bestShroud = scan.bestShroud;
 	if (best && AISkirmishPlayer::rollRetailSpecialPowerActivation(*player))
 	{
+		if (objectTarget && policy == "AI_SPELLBOOK_ASSIST_BATTLE_BUFF" && !source->isKindOf(KINDOF_SPELL_BOOK))
+			return checkAgain;
 		if (objectTarget || positionTarget)
 			tracePowerTarget(*source, *power, *best, bestShroud);
 		if (objectTarget)
