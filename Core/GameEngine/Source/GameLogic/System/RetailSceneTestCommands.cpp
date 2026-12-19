@@ -132,6 +132,8 @@ void sceneEnd(const RetailTestCommands::Context& ctx)
 		return;
 	}
 
+	RetailTestCommands::runSceneEndWatches(ctx.frame);
+
 	++s_sceneIndex;
 	s_sceneAnnounced = false;
 	s_sceneSwitchPending = true;

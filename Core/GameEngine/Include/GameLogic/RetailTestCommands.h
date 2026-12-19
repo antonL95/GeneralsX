@@ -62,6 +62,7 @@ void resetFeatureCases();
 
 bool configurePackage18Match(GameInfo& game);
 void runFrame(unsigned int frame);
+void runSceneEndWatches(unsigned int frame);
 void runStallWatch(unsigned int frame);
 void runMeasuredTimesWatch(unsigned int frame);
 void resetMeasuredTimesWatch();

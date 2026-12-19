@@ -3704,6 +3704,25 @@ bool isCheckpointAction(std::string_view action)
 		action == "snapshot-path-queue" || action == "lifetime-particles-save";
 }
 
+namespace
+{
+void runFrameWatches(unsigned int frame)
+{
+	runStallWatch(frame);
+	runMeasuredTimesWatch(frame);
+	runMeasuredDamageWatch(frame);
+	runMeasuredMovementWatch(frame);
+	runProbeWorldWatch(frame);
+}
+}
+
+void runSceneEndWatches(unsigned int frame)
+{
+	if (!s_tracked.empty())
+		logTracked(frame);
+	runFrameWatches(frame);
+}
+
 void runFrame(unsigned int frame)
 {
 	if (!s_loaded)
@@ -3743,11 +3762,7 @@ void runFrame(unsigned int frame)
 	}
 	if (s_commandGeneration == generation && !s_tracked.empty())
 		logTracked(frame);
-	runStallWatch(frame);
-	runMeasuredTimesWatch(frame);
-	runMeasuredDamageWatch(frame);
-	runMeasuredMovementWatch(frame);
-	runProbeWorldWatch(frame);
+	runFrameWatches(frame);
 }
 
 namespace
