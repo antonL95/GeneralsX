@@ -12,6 +12,21 @@ RotwkLocomotorRules::Resolved zeroFallback()
 }
 }
 
+TEST(RotwkLocomotorRulesTest, RearOpeningRequiresGradualAccelerationAndBraking)
+{
+	using namespace RotwkLocomotorRules;
+	Authored motion{};
+	motion.accelerationFrames = 5;
+	motion.brakingFrames = 3;
+	EXPECT_TRUE(hasGradualRearApproach(motion));
+	motion.accelerationFrames = 1;
+	EXPECT_FALSE(hasGradualRearApproach(motion));
+	motion.brakingFrames = 1;
+	EXPECT_FALSE(hasGradualRearApproach(motion));
+	motion.accelerationFrames = 5;
+	EXPECT_FALSE(hasGradualRearApproach(motion));
+}
+
 TEST(RotwkLocomotorRulesTest, RearApproachStartsOnlyAtRestWithTargetBehind)
 {
 	using namespace RotwkLocomotorRules;

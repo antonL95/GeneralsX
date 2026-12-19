@@ -48,6 +48,8 @@
 #include "GameLogic/PolygonTrigger.h"
 #include "GameLogic/Locomotor.h"
 #include "GameLogic/MeleeApproachRules.h"
+#include "GameLogic/Weapon.h"
+#include "GameLogic/Pathfinder/PathNode.h"
 #include "GameLogic/Object.h"
 #include "GameLogic/Module/AttributeModifierHelper.h"
 #include "GameLogic/AI.h"
@@ -1306,6 +1308,7 @@ Real Locomotor::getRetailTurnRadius(Real speed, Real maxSpeed) const
 void Locomotor::locoUpdate_moveTowardsAngle(Object* obj, Real goalAngle)
 {
 	m_rearApproachTarget = INVALID_ID;
+	setFlag(FINISH_REAR_STEP, FALSE);
 	setFlag(MAINTAIN_POS_IS_VALID, false);
 
 	if (obj == nullptr || m_template == nullptr)
@@ -1603,8 +1606,13 @@ void Locomotor::locoUpdate_moveTowardsPosition(Object* obj, const Coord3D& goalP
 				[[fallthrough]];
 			case LOCO_FOUR_LEGS_HUGE:
 			case LOCO_HUGE_TWO_LEGS:
+				if (appearance == LOCO_HUGE_TWO_LEGS && !treatAsAirborne &&
+					RotwkLocomotorRules::hasGradualRearApproach(m_template->m_rotwk) &&
+					moveFromRestToAttack(obj, physics, desiredSpeed, previousTarget))
+					usedRetailGroundSteering = TRUE;
+				else
 					moveTowardsPositionLegs(obj, physics, goalPos, onPathDistToGoal, desiredSpeed);
-					break;
+				break;
 			case LOCO_CLIMBER:
 					moveTowardsPositionClimb(obj, physics, goalPos, onPathDistToGoal, desiredSpeed);
 					break;
@@ -2186,9 +2194,10 @@ Real Locomotor::calcMinTurnRadius(BodyDamageType condition, Real* timeToTravelTh
 }
 
 
+static constexpr Real HUGE_LEGS_MAX_SLOWDOWN = 0.9f;
+
 Real Locomotor::rotwkLegsTurnSlowdown(const Object* obj, const Coord3D& goalPos, Real angleCoeff, Real maxSpeed) const
 {
-	const Real HUGE_LEGS_MAX_SLOWDOWN = 0.9f;
 	if (m_template->m_appearance == LOCO_FOUR_LEGS_HUGE || m_template->m_appearance == LOCO_HUGE_TWO_LEGS)
 		return angleCoeff < HUGE_LEGS_MAX_SLOWDOWN ? angleCoeff : HUGE_LEGS_MAX_SLOWDOWN;
 
@@ -2202,9 +2211,110 @@ Real Locomotor::rotwkLegsTurnSlowdown(const Object* obj, const Coord3D& goalPos,
 	return dx * dx + dy * dy < orbitDistance * orbitDistance ? angleCoeff : 0.0f;
 }
 
+void Locomotor::endRearMonsterApproach()
+{
+	if (getAppearance() == LOCO_HUGE_TWO_LEGS)
+	{
+		m_rearApproachTarget = INVALID_ID;
+		setFlag(FINISH_REAR_STEP, FALSE);
+	}
+}
+
+static Bool canApproachInfantryFromRear(const Object* source, const Object* victim)
+{
+	const AIUpdateInterface* ai = source->getAI();
+	if (!ai || !victim || ai->getLastCommandSource() != CMD_FROM_SCRIPT ||
+		ai->getCurrentStateID() != AI_FORCE_ATTACK_OBJECT || ai->getCurLocomotorSetType() != LOCOMOTORSET_NORMAL ||
+		ai->getCurrentVictim() != victim || source->getLayer() != LAYER_GROUND || source->isAirborneTarget() ||
+		!source->isKindOf(KINDOF_MONSTER) || source->getContainedBy() ||
+		(source->getContain() && source->getContain()->getContainCount()) ||
+		victim->isDestroyed() || victim->isEffectivelyDead() || victim->getLayer() != LAYER_GROUND || victim->isAirborneTarget() ||
+		!victim->isKindOf(KINDOF_INFANTRY) || victim->isKindOf(KINDOF_HERO) || victim->isKindOf(KINDOF_HORDE) ||
+		victim->testStatus(OBJECT_STATUS_HORDE_MEMBER) || victim->getContainedBy() ||
+		!victim->getPhysics() || victim->getPhysics()->getVelocityMagnitude() > 0.0f)
+		return FALSE;
+	const Weapon* weapon = source->getCurrentWeapon();
+	if (!weapon || !weapon->isContactWeapon() || !weapon->getTemplate()->isMeleeWeapon())
+		return FALSE;
+	const Real range = weapon->getAttackRange(source);
+	if (range <= 0.0f || range > PATHFIND_CELL_SIZE_F)
+		return FALSE;
+	Pathfinder* path = TheAI->pathfinder();
+	const auto from = path->getCellFootprint(source);
+	const auto to = path->getCellFootprint(victim);
+	const ObjectID ignored = ai->getIgnoredObstacleID();
+	return from.radius == 1 && from.centered && to.radius == 1 && !to.centered &&
+		(ignored == INVALID_ID || ignored == victim->getID());
+}
+
+Bool Locomotor::hasRearMonsterReach(const Object* source, const Object* victim) const
+{
+	if (getAppearance() != LOCO_HUGE_TWO_LEGS || getFlag(FINISH_REAR_STEP) || m_rearApproachTarget == INVALID_ID ||
+		!victim || m_rearApproachTarget != victim->getID() || !canApproachInfantryFromRear(source, victim))
+		return FALSE;
+	Pathfinder* path = TheAI->pathfinder();
+	return path->getCellFootprint(source).within(path->getCellFootprint(victim), 1) &&
+		!MeleeApproachRules::needsContactTurn(ThePartitionManager->getRelativeAngle2D(source, victim),
+			source->getCurrentWeapon()->getAimDelta()) &&
+		path->isLinePassable(source, getLegalSurfaces(), source->getLayer(), *source->getPosition(),
+			*victim->getPosition(), TRUE, TRUE, nullptr, victim);
+}
+
+static const Coord3D* rearContactNode(Object* source, const Object* victim, const Coord3D& projected,
+	Real remainingSpeed, const Locomotor& loco)
+{
+	AIUpdateInterface* ai = source->getAI();
+	Path* path = ai->getPath();
+	if (!path || ai->isBlockedAndStuck() || remainingSpeed <= 0.0f)
+		return nullptr;
+	Pathfinder* finder = TheAI->pathfinder();
+	auto step = finder->getCellFootprint(source);
+	const auto target = finder->getCellFootprint(victim);
+	const Coord3D& origin = *source->getPosition();
+	const Coord3D forward = *victim->getPosition() - origin;
+	for (PathNode* node = path->getFirstNode(); node; node = node->getNext())
+	{
+		const Coord3D& pos = *node->getPosition();
+		const Coord3D delta = pos - origin;
+		if (delta.x * forward.x + delta.y * forward.y <= 0.0f)
+			continue;
+		step.x = REAL_TO_INT_FLOOR(pos.x / PATHFIND_CELL_SIZE_F);
+		step.y = REAL_TO_INT_FLOOR(pos.y / PATHFIND_CELL_SIZE_F);
+		if (!step.within(target, 0))
+			continue;
+		if (step.x != REAL_TO_INT_FLOOR(projected.x / PATHFIND_CELL_SIZE_F) ||
+			step.y != REAL_TO_INT_FLOOR(projected.y / PATHFIND_CELL_SIZE_F) ||
+			sqr(pos.x - projected.x) + sqr(pos.y - projected.y) > sqr(remainingSpeed))
+			return nullptr;
+		const Bool clear = finder->isLinePassable(source, loco.getLegalSurfaces(), source->getLayer(),
+			projected, pos, TRUE, TRUE, nullptr, victim);
+		return clear ? &pos : nullptr;
+	}
+	return nullptr;
+}
+
+Bool Locomotor::finishRearMonsterStep(Object* source, const Object* victim)
+{
+	if (!getFlag(FINISH_REAR_STEP))
+		return FALSE;
+	if (victim && victim->getID() == m_rearApproachTarget && canApproachInfantryFromRear(source, victim))
+	{
+		const Coord3D* node = rearContactNode(source, victim, *source->getPosition(), m_retailScalarSpeed - getBraking(), *this);
+		if (node)
+		{
+			source->getAI()->setLocomotorGoalPositionExplicit(*node);
+			return TRUE;
+		}
+	}
+	endRearMonsterApproach();
+	return FALSE;
+}
+
 Bool Locomotor::moveFromRestToAttack(Object* obj, PhysicsBehavior* physics, Real desiredSpeed, ObjectID previousTarget)
 {
-	const AIUpdateInterface* ai = obj->getAI();
+	const Bool finishing = getFlag(FINISH_REAR_STEP);
+	setFlag(FINISH_REAR_STEP, FALSE);
+	AIUpdateInterface* ai = obj->getAI();
 	if (!ai || ai->getCurLocomotorSetType() != LOCOMOTORSET_NORMAL ||
 		(ai->getCurrentStateID() != AI_ATTACK_OBJECT && ai->getCurrentStateID() != AI_FORCE_ATTACK_OBJECT))
 		return FALSE;
@@ -2214,6 +2324,15 @@ Bool Locomotor::moveFromRestToAttack(Object* obj, PhysicsBehavior* physics, Real
 	const Coord3D& origin = *obj->getPosition();
 	const Coord3D& target = *victim->getPosition();
 	Coord3D direction = target - origin;
+	if (finishing)
+	{
+		if (previousTarget != victim->getID() || !canApproachInfantryFromRear(obj, victim))
+			return FALSE;
+		const Coord3D* node = rearContactNode(obj, victim, origin, m_retailScalarSpeed - getBraking(), *this);
+		if (!node)
+			return FALSE;
+		direction = *node - origin;
+	}
 	direction.z = 0.0f;
 	const Real distance = WWMath::SqrtfOrigin(sqr(direction.x) + sqr(direction.y));
 	if (distance <= 0.0f)
@@ -2224,10 +2343,30 @@ Bool Locomotor::moveFromRestToAttack(Object* obj, PhysicsBehavior* physics, Real
 	const Bool starting = previousTarget != victim->getID();
 	if (starting && !RotwkLocomotorRules::startsRearApproach(physics->getVelocityMagnitude(), angle))
 		return FALSE;
-	if (!TheAI->pathfinder()->isLinePassable(obj, getLegalSurfaces(), obj->getLayer(), origin, target, false, true))
+	const Bool huge = getAppearance() == LOCO_HUGE_TWO_LEGS;
+	if (huge)
+	{
+		if (!canApproachInfantryFromRear(obj, victim) || ai->isBlockedAndStuck() ||
+			(starting && MeleeApproachRules::needsContactTurn(PI - angle, obj->getCurrentWeapon()->getAimDelta())))
+			return FALSE;
+		const Real contact = obj->getGeometryInfo().getBoundingCircleRadius() +
+			victim->getGeometryInfo().getBoundingCircleRadius() + obj->getCurrentWeapon()->getAttackRange(obj);
+		if (!TheAI->pathfinder()->isLinePassable(obj, getLegalSurfaces(), obj->getLayer(), origin, target,
+			TRUE, TRUE, nullptr, victim))
+			return FALSE;
+		if (!finishing && distance <= contact + m_retailScalarSpeed)
+		{
+			Coord3D stride = direction;
+			stride.scale(m_retailScalarSpeed / distance);
+			if (starting || !rearContactNode(obj, victim, origin + stride, m_retailScalarSpeed - getBraking(), *this))
+				return FALSE;
+			setFlag(FINISH_REAR_STEP, TRUE);
+		}
+	}
+	else if (!TheAI->pathfinder()->isLinePassable(obj, getLegalSurfaces(), obj->getLayer(), origin, target, false, true))
 		return FALSE;
 
-	m_rearApproachTarget = victim->getID();
+	m_rearApproachTarget = finishing ? INVALID_ID : victim->getID();
 	setFlag(IS_BRAKING, false);
 	const Real rate = getMaxTurnRate(obj->getBodyModule()->getDamageState());
 	const Real delta = std::clamp(error, -rate, rate);
@@ -2237,8 +2376,19 @@ Bool Locomotor::moveFromRestToAttack(Object* obj, PhysicsBehavior* physics, Real
 	if (starting)
 		m_retailScalarSpeed = 0.0f;
 	const Real before = m_retailScalarSpeed;
-	advanceRetailScalarSpeed(obj, RotwkLocomotorRules::rearApproachSpeed(desiredSpeed, angle));
-	const Real floorSpeed = std::min(desiredSpeed, LogicRate::RETAIL_TRAVEL_FLOOR_PER_STEP);
+	if (huge)
+	{
+		if (finishing)
+			m_retailScalarSpeed -= getBraking();
+		else if (angle > rate)
+			m_retailScalarSpeed = 0.0f;
+		else if (!getFlag(FINISH_REAR_STEP))
+			advanceRetailScalarSpeed(obj, desiredSpeed);
+	}
+	else
+		advanceRetailScalarSpeed(obj, RotwkLocomotorRules::rearApproachSpeed(desiredSpeed, angle));
+	const Real floorSpeed = huge ? desiredSpeed * (1.0f - HUGE_LEGS_MAX_SLOWDOWN) :
+		std::min(desiredSpeed, LogicRate::RETAIL_TRAVEL_FLOOR_PER_STEP);
 	const Real step = std::min(distance, std::max(floorSpeed, m_retailScalarSpeed));
 	direction.scale(physics->getMass() * step / distance);
 	physics->scrubVelocity2D(0.0f);
@@ -3541,7 +3691,8 @@ void Locomotor::steerVelocity(Object* obj, PhysicsBehavior *physics, const Coord
 */
 Bool Locomotor::locoUpdate_maintainCurrentPosition(Object* obj)
 {
-	m_rearApproachTarget = INVALID_ID;
+	if (getAppearance() != LOCO_HUGE_TWO_LEGS)
+		m_rearApproachTarget = INVALID_ID;
 	const Real scalarBefore = m_retailScalarSpeed;
 	if (!getFlag(MAINTAIN_POS_IS_VALID))
 	{

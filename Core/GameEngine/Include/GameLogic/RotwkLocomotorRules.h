@@ -85,6 +85,11 @@ struct Resolved
 	float turnRateDamaged;
 };
 
+inline bool hasGradualRearApproach(const Authored& authored)
+{
+	return authored.accelerationFrames > 1 && authored.brakingFrames > 1;
+}
+
 inline float rateToReach(float speed, unsigned int frames)
 {
 	return frames > 0 ? speed / static_cast<float>(frames) : speed;

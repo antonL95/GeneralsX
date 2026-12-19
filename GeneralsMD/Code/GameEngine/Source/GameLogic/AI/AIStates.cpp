@@ -3319,6 +3319,8 @@ StateReturnType AIAttackApproachTargetState::updateInternal()
 			charging = FALSE;
 			m_handOverToAttackPath = TRUE;
 		}
+		if (loco && loco->finishRearMonsterStep(source, victim))
+			return STATE_CONTINUE;
 		const Bool atContact = !charging || sqr(source->getPosition()->x - m_prevVictimPos.x) +
 			sqr(source->getPosition()->y - m_prevVictimPos.y) <=
 			sqr(MeleeApproachRules::chargeContactDistance(weapon->getAttackRange(source), PATHFIND_CELL_SIZE_F));
@@ -5824,8 +5826,10 @@ StateReturnType AIAttackAimAtTargetState::onEnter()
 			}
 			const Bool isMeleeWeapon = weapon && weapon->getTemplate()->isMeleeWeapon() != FALSE &&
 				!HordeContain::getAnchor(source) && !source->isKindOf(KINDOF_HORDE);
-			Bool skipInitialHold = FALSE;
-			if (weapon && weapon->isContactWeapon() && inFiringRange && !preventing && !deferForCondition && facingArc)
+			const Bool canAim = weapon && weapon->isContactWeapon() && inFiringRange && !preventing && facingArc;
+			Bool skipInitialHold = canAim && isMeleeWeapon && weapon->getStatus() == READY_TO_FIRE &&
+				curLoco && curLoco->hasRearMonsterReach(source, victim);
+			if (canAim && !deferForCondition)
 			{
 				Bool needsTurn = FALSE;
 				if (isMeleeWeapon && arcLoco && !rotatesInPlace)
@@ -6195,6 +6199,8 @@ void AIAttackFireWeaponState::onExit( StateExitType status )
 {
 	// contained by AIAttackState, so no separate timer
 	Object *obj = getMachineOwner();
+	if (AIUpdateInterface* ai = obj->getAI(); ai && ai->getCurLocomotor())
+		ai->getCurLocomotor()->endRearMonsterApproach();
 	obj->clearStatus( MAKE_OBJECT_STATUS_MASK2( OBJECT_STATUS_IS_FIRING_WEAPON, OBJECT_STATUS_IGNORING_STEALTH ) );
 
 	// this can occur if we start a preattack (eg, bayonet)
@@ -6698,6 +6704,8 @@ void AIAttackState::onExit( StateExitType status )
 	m_attackMachine = nullptr;
 
 	Object *obj = getMachineOwner();
+	if (AIUpdateInterface* ai = obj->getAI(); ai && ai->getCurLocomotor())
+		ai->getCurLocomotor()->endRearMonsterApproach();
 	obj->clearStatus(MAKE_OBJECT_STATUS_MASK5(OBJECT_STATUS_IS_FIRING_WEAPON,
 		OBJECT_STATUS_IS_AIMING_WEAPON, OBJECT_STATUS_IS_ATTACKING, OBJECT_STATUS_IGNORING_STEALTH,
 		OBJECT_STATUS_RUNNING_DOWN_FROM_BEHIND));

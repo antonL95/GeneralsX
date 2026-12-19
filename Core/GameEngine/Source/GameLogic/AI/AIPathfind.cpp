@@ -119,6 +119,7 @@ struct TCheckMovementInfo
 	LocomotorSurfaceTypeMask acceptableSurfaces;
 	const std::set<ObjectID>* departingGroup = nullptr;
 	const ICoord2D* previousCell = nullptr;
+	const Object* soleContact = nullptr;
 	// Output
 	Int								allyFixedCount;
 	Bool							enemyFixed;
@@ -1753,6 +1754,12 @@ Bool Pathfinder::checkForMovement(const Object *obj, TCheckMovementInfo &info)
 				}
 			}
 			if (!check || !unit) {
+				continue;
+			}
+			if (info.soleContact)
+			{
+				if (unit != info.soleContact)
+					return FALSE;
 				continue;
 			}
 			if (isSameHorde(obj, unit)) {
@@ -6479,6 +6486,7 @@ struct LinePassableStruct
 	Bool blocked;
 	Bool allowPinched;
 	const std::set<ObjectID>* departingGroup;
+	const Object* soleContact = nullptr;
 	ICoord2D previousCell = {};
 };
 
@@ -6498,6 +6506,7 @@ struct LinePassableStruct
 	info.considerTransient = d->blocked;
 	info.acceptableSurfaces = d->acceptableSurfaces;
 	info.departingGroup = d->departingGroup;
+	info.soleContact = d->soleContact;
 	const ICoord2D previousCell = d->previousCell;
 	if (from)
 		info.previousCell = &previousCell;
@@ -6562,7 +6571,7 @@ struct GroundPathPassableStruct
 Bool Pathfinder::isLinePassable( const Object *obj, LocomotorSurfaceTypeMask acceptableSurfaces,
 																PathfindLayerEnum layer, const Coord3D& startWorld,
 																const Coord3D& endWorld, Bool blocked,
-																Bool allowPinched, const std::set<ObjectID>* departingGroup)
+																Bool allowPinched, const std::set<ObjectID>* departingGroup, const Object* soleContact)
 {
 	LinePassableStruct info;
 	//CRCDEBUG_LOG(("Pathfinder::isLinePassable(): %d %d %d ", m_ignoreObstacleID, m_isMapReady, m_isTunneling));
@@ -6574,6 +6583,7 @@ Bool Pathfinder::isLinePassable( const Object *obj, LocomotorSurfaceTypeMask acc
 	info.blocked = blocked;
 	info.allowPinched = allowPinched;
 	info.departingGroup = departingGroup;
+	info.soleContact = soleContact;
 
 	Int ret = iterateCellsAlongLine(startWorld, endWorld, layer, linePassableCallback, (void*)&info);
 	return ret == 0;
@@ -6690,19 +6700,21 @@ void Pathfinder::changeBridgeState( PathfindLayerEnum layer, Bool repaired)
 	}
 }
 
+CellReach::Footprint Pathfinder::getCellFootprint(const Object* obj)
+{
+	Int radius;
+	Bool centered;
+	getRadiusAndCenter(obj, radius, centered);
+	const Real offset = centered ? 0.0f : 0.5f;
+	const Coord3D& pos = *obj->getPosition();
+	const Int x = REAL_TO_INT_FLOOR(offset + pos.x / PATHFIND_CELL_SIZE_F);
+	const Int y = REAL_TO_INT_FLOOR(offset + pos.y / PATHFIND_CELL_SIZE_F);
+	return {x, y, radius, centered != FALSE};
+}
+
 Bool Pathfinder::isWithinCellReach(const Object* source, const Object* target, Real range)
 {
-	const auto footprint = [this](const Object* obj) {
-		Int radius;
-		Bool centered;
-		getRadiusAndCenter(obj, radius, centered);
-		const Real offset = centered ? 0.0f : 0.5f;
-		const Coord3D& pos = *obj->getPosition();
-		const Int x = REAL_TO_INT_FLOOR(offset + pos.x / PATHFIND_CELL_SIZE_F);
-		const Int y = REAL_TO_INT_FLOOR(offset + pos.y / PATHFIND_CELL_SIZE_F);
-		return CellReach::Footprint{x, y, radius, centered != FALSE};
-	};
-	return footprint(source).within(footprint(target), REAL_TO_INT_FLOOR(range / PATHFIND_CELL_SIZE_F));
+	return getCellFootprint(source).within(getCellFootprint(target), REAL_TO_INT_FLOOR(range / PATHFIND_CELL_SIZE_F));
 }
 
 void Pathfinder::getRadiusAndCenter(const Object *obj, Int &iRadius, Bool &center)

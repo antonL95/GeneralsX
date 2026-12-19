@@ -18,6 +18,19 @@ TEST(CellReachTest, ThreeCellAttackerAgainstTwoCellTarget)
 	EXPECT_FALSE(original.within(after, 2));
 }
 
+TEST(CellReachTest, RearOpeningAndContactNodeUseDifferentReach)
+{
+	const Footprint victim{210, 190, 1, false};
+	const Footprint direct{213, 190, 1, true};
+	const Footprint continuing{214, 190, 1, true};
+	const Footprint contact{212, 190, 1, true};
+	EXPECT_TRUE(direct.within(victim, 1));
+	EXPECT_FALSE(continuing.within(victim, 1));
+	EXPECT_TRUE(continuing.within({211, 190, 1, false}, 1));
+	EXPECT_FALSE(direct.within(victim, 0));
+	EXPECT_TRUE(contact.within(victim, 0));
+}
+
 TEST(CellReachTest, BothAxesMustClearOnEitherSide)
 {
 	const Footprint target{150, 310, 1, false};

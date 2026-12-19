@@ -461,6 +461,9 @@ public:
 	Bool isChargeApproach() const { return getFlag(CHARGE_APPROACH); }
 	void setChargeApproach(Bool active);
 	void beginChargeContactLeg();
+	Bool hasRearMonsterReach(const Object* source, const Object* victim) const;
+	Bool finishRearMonsterStep(Object* source, const Object* victim);
+	void endRearMonsterApproach();
 	void clearRetailGait(Object* object);
 	Real getBurningDeathRadius() const { return m_template->m_rotwk.burningDeathRadius; }
 	Bool isBurningDeathCavalry() const { return m_template->m_rotwk.burningDeathIsCavalry; }
@@ -614,7 +617,8 @@ private:
 		OFFSET_INCREASING,
 		CHARGE_APPROACH,
 		CHARGE_COAST,
-		CHARGE_CARRY
+		CHARGE_CARRY,
+		FINISH_REAR_STEP
 	};
 
 	Bool getFlag(LocoFlag f) const { return (m_flags & (1 << f)) != 0; }

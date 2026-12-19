@@ -34,6 +34,7 @@
 #include "Common/Snapshot.h"
 //#include "GameLogic/Locomotor.h"	// no, do not include this, unless you like long recompiles
 #include "GameLogic/LocomotorSet.h"
+#include "GameLogic/CellReach.h"
 
 #include "Pathfinder/Path.h"
 #include "Pathfinder/PathfindCell.h"
@@ -146,6 +147,7 @@ public:
 	Bool clientSafeQuickDoesPathExist(const LocomotorSet& locomotorSet, const Coord3D* from, const Coord3D* to, const Object* obj = nullptr);
 	Bool canReachZoneThroughPortals(const LocomotorSet& locomotorSet, const Object* obj, const Coord3D* from, const Coord3D* to);
 	Bool isNearTargetReachable(const Object* obj, const LocomotorSet& locomotorSet, const Coord3D& target, Real radius);
+	CellReach::Footprint getCellFootprint(const Object* obj);
 	Bool isWithinCellReach(const Object* source, const Object* target, Real range);
 	Bool clientSafeQuickDoesPathExistForUI(const LocomotorSet& locomotorSet, const Coord3D* from, const Coord3D* to, const Object* obj = nullptr);
 	Bool quickDoesPathExistToObject( const Object *obj, const Coord3D *from, const Object *target );
@@ -232,7 +234,8 @@ public:
 
 	Bool isLinePassable( const Object *obj, LocomotorSurfaceTypeMask acceptableSurfaces,
 		PathfindLayerEnum layer, const Coord3D& startWorld, const Coord3D& endWorld,
-		Bool blocked, Bool allowPinched, const std::set<ObjectID>* departingGroup = nullptr );
+		Bool blocked, Bool allowPinched, const std::set<ObjectID>* departingGroup = nullptr,
+		const Object* soleContact = nullptr );
 
 	Bool isMovementSegmentPassable( const Object *obj, LocomotorSurfaceTypeMask acceptableSurfaces,
 		PathfindLayerEnum layer, const Coord3D& startWorld, const Coord3D& endWorld, Bool terrainOnly );

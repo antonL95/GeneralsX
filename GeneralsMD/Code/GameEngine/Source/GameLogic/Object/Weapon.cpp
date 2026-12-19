@@ -2705,6 +2705,12 @@ static Bool meleeCannotReachWallLayer(const WeaponTemplate* weapon, const Object
 
 static Bool hasDirectMonsterReach(const Object* source, const Object* target, const Weapon& weapon)
 {
+	if (source->isKindOf(KINDOF_MONSTER) && source->getAI())
+	{
+		const Locomotor* current = source->getAI()->getCurLocomotor();
+		if (current && current->hasRearMonsterReach(source, target))
+			return TRUE;
+	}
 	if (!source->isKindOf(KINDOF_MONSTER) || !source->isKindOf(KINDOF_HERO) ||
 		source->getContainedBy() || source->isAirborneTarget() || source->getLayer() != LAYER_GROUND ||
 		target->getLayer() != LAYER_GROUND || !target->isMobile() || target->isAirborneTarget() ||
