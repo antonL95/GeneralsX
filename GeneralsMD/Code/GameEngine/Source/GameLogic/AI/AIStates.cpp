@@ -62,6 +62,7 @@
 #include "GameLogic/AttackRetaliationRules.h"
 #include "GameLogic/HordeEntryRules.h"
 #include "GameLogic/Locomotor.h"
+#include "GameLogic/RotwkLocomotorRules.h"
 #include "GameLogic/PartitionManager.h"
 #include "GameLogic/PolygonTrigger.h"
 #include "GameLogic/ScriptEngine.h"
@@ -1524,6 +1525,16 @@ StateReturnType AIIdleState::onEnter()
 	return STATE_CONTINUE;
 }
 
+static Bool keepsInitialIdlePosition(Object *obj, AIUpdateInterface *ai, const Locomotor *loco)
+{
+	return loco && obj->getPhysics() && RotwkLocomotorRules::keepsInitialPosition(
+		obj->isKindOf(KINDOF_HERO) && obj->isKindOf(KINDOF_MONSTER) && !obj->getContainedBy() &&
+			!obj->isKindOf(KINDOF_HORDE) && !obj->testStatus(OBJECT_STATUS_HORDE_MEMBER),
+		loco->getAppearance() == LOCO_WHEELS_FOUR && ai->getCurLocomotorSetType() == LOCOMOTORSET_NORMAL &&
+			obj->getLayer() == LAYER_GROUND && !obj->isAirborneTarget(),
+		loco->canMoveBackwards(), loco->getTurnPivotOffset(), loco->getMinSpeed(), obj->getPhysics()->getVelocityMagnitude());
+}
+
 //----------------------------------------------------------------------------------------------
 void AIIdleState::doInitIdleState()
 {
@@ -1564,7 +1575,8 @@ void AIIdleState::doInitIdleState()
 			if (!ultraAccurate && TheAI->pathfinder()->goalPosition(obj, &goalPos))
 			{
 				if (TheGameLogic->getFrame()<=1) {
-					obj->setPosition(&goalPos);
+					if (!keepsInitialIdlePosition(obj, ai, loco))
+						obj->setPosition(&goalPos);
 				} else {
 #ifdef STOP_AND_SLIDE
 					ai->setFinalPosition(&goalPos);

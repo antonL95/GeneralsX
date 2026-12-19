@@ -12,6 +12,18 @@ RotwkLocomotorRules::Resolved zeroFallback()
 }
 }
 
+TEST(RotwkLocomotorRulesTest, InitialPlacementRequiresStationaryPivotingGroundHero)
+{
+	using RotwkLocomotorRules::keepsInitialPosition;
+	EXPECT_TRUE(keepsInitialPosition(true, true, false, 1, 0, 0));
+	EXPECT_FALSE(keepsInitialPosition(false, true, false, 1, 0, 0));
+	EXPECT_FALSE(keepsInitialPosition(true, false, false, 1, 0, 0));
+	EXPECT_FALSE(keepsInitialPosition(true, true, true, 1, 0, 0));
+	EXPECT_FALSE(keepsInitialPosition(true, true, false, 0, 0, 0));
+	EXPECT_FALSE(keepsInitialPosition(true, true, false, 1, 1, 0));
+	EXPECT_FALSE(keepsInitialPosition(true, true, false, 1, 0, 0.01f));
+}
+
 TEST(RotwkLocomotorRulesTest, OnlyStationaryScriptedPositionFacesUseTheCenter)
 {
 	using RotwkLocomotorRules::facesFromCenter;
