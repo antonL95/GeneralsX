@@ -1225,7 +1225,7 @@ UpdateSleepTime AISpecialPowerUpdate::update()
 		return checkAgain;
 	}
 	const SpecialPowerTemplate* power = button->getSpecialPowerTemplate();
-	if (!power || TheRetailCommandCatalog->findPowerButton(source, power) != button)
+	if (!power || RetailTestSwitches::disableAISpecialPowers() || TheRetailCommandCatalog->findPowerButton(source, power) != button)
 		return checkAgain;
 	const auto* module = source->getSpecialPowerModule(power);
 	const UnsignedInt castOptions = button->isRetailPassive() ? button->getOptions() | COMMAND_OPTION_INTERNAL_AUTO : button->getOptions();

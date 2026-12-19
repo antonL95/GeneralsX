@@ -37,6 +37,7 @@ public:
 	static void removeSpellBook();
 	static UnsignedInt featureMaxBuildFrames();
 	static Bool verifyPowerScan();
+	static Bool disableAISpecialPowers();
 	static void resetForScene(const char* setup, UnsignedInt maxBuildFrames);
 	static void restoreSceneBaseGame(GameInfo& game);
 };

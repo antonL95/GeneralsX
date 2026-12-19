@@ -621,3 +621,9 @@ Bool RetailTestSwitches::verifyPowerScan()
 	static const TestSwitch setting("GENERALSX_TEST_POWER_SCAN_VERIFY");
 	return setting.get() && std::string_view(setting.get()) == "1";
 }
+
+Bool RetailTestSwitches::disableAISpecialPowers()
+{
+	static const TestSwitch setting("GENERALSX_TEST_NO_AI_SPECIAL_POWERS");
+	return setting.get() && std::string_view(setting.get()) == "1";
+}
