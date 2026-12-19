@@ -71,3 +71,33 @@ TEST(MeleeApproachRulesTest, NoThresholdNeverHandsOver)
 	EXPECT_FALSE(MeleeApproachRules::shouldHandOver(0.0f, 0.0f));
 	EXPECT_FALSE(MeleeApproachRules::shouldHandOver(1.0f, -5.0f));
 }
+
+TEST(MeleeApproachRulesTest, FootChargeTestsSurfaceSeparationForStagingAndCentreDistanceForContact)
+{
+	const auto stage = MeleeApproachRules::staging(48.0f, 20.0f, 0.0f);
+	EXPECT_FLOAT_EQ(25.0f, MeleeApproachRules::chargeContactDistance(22.5f, 10.0f));
+	EXPECT_FALSE(stage.required(67.0f * 67.0f));
+	EXPECT_TRUE(stage.required(68.0f * 68.0f));
+	EXPECT_FLOAT_EQ(48.0f, stage.distance);
+}
+
+TEST(MeleeApproachRulesTest, FootChargeProjectsAccelerationAndBrakesBeforeOvershooting)
+{
+	using MeleeApproachRules::shouldBrakeCharge;
+	EXPECT_TRUE(shouldBrakeCharge(21.504f, 26.0f / 3, 13, 11.83f));
+	EXPECT_FALSE(shouldBrakeCharge(24.503f, 26.0f / 3, 13, 11.83f));
+	EXPECT_TRUE(shouldBrakeCharge(11.503f, 13, 13, 26.6175f));
+	EXPECT_FALSE(shouldBrakeCharge(15, 13.0f / 3, 13.0f / 3, 2.96f));
+}
+
+TEST(MeleeApproachRulesTest, FootChargeCoastsAfterBrakingUntilTheNextLeg)
+{
+	const float rate = 13.0f / 3.0f;
+	using MeleeApproachRules::chargeStepSpeed;
+	EXPECT_FLOAT_EQ(2 * rate, chargeStepSpeed(13, 13, rate, true, false));
+	EXPECT_FLOAT_EQ(rate, chargeStepSpeed(2 * rate, 13, rate, true, true));
+	EXPECT_FLOAT_EQ(rate, chargeStepSpeed(rate, 13, rate, false, true));
+	EXPECT_FLOAT_EQ(rate, chargeStepSpeed(rate, 13, rate, true, true));
+	EXPECT_FLOAT_EQ(13, chargeStepSpeed(rate, 13, rate, false, false));
+	EXPECT_FLOAT_EQ(2, chargeStepSpeed(rate, 2, rate, true, true));
+}

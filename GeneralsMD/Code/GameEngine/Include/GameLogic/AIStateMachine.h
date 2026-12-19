@@ -215,6 +215,16 @@ enum StateType CPP_11(: Int)
 		FIRE_WEAPON,													///< fire the machine owner's current weapon
 	};
 	AttackStateMachine( Object *owner, AIAttackState* att, AsciiString name, Bool follow, Bool attackingObject, Bool forceAttacking );
+	void finishCharge(ObjectID victim) { m_chargeVictim = victim; }
+	Bool consumeCharge(ObjectID victim)
+	{
+		const Bool matched = victim != INVALID_ID && m_chargeVictim == victim;
+		m_chargeVictim = INVALID_ID;
+		return matched;
+	}
+
+private:
+	ObjectID m_chargeVictim = INVALID_ID;
 
 protected:
 	// snapshot interface

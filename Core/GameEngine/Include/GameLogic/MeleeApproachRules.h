@@ -46,4 +46,23 @@ inline bool shouldHandOver(float distanceSquared, float threshold)
 {
 	return threshold > 0.0f && distanceSquared < threshold * threshold;
 }
+
+inline float chargeContactDistance(float range, float cellSize)
+{
+	return range + cellSize * 0.25f;
+}
+
+inline bool shouldBrakeCharge(float distance, float speed, float attainableSpeed, float stopDistance)
+{
+	return distance - (speed + attainableSpeed) * 0.5f < stopDistance;
+}
+
+inline float chargeStepSpeed(float speed, float desired, float braking, bool slowing, bool coast)
+{
+	if (!slowing && !coast)
+		return desired;
+	const float reduced = slowing ? speed - braking : speed;
+	const float limit = reduced > braking ? reduced : braking;
+	return desired < limit ? desired : limit;
+}
 }

@@ -457,6 +457,9 @@ public:
 	Real getWanderWidthFactor() const {return m_template->m_wanderWidthFactor;}
 	Real getWanderAboutPointRadius() const {return m_template->m_wanderAboutPointRadius;}
 	Bool hasRetailChargeSpeed(BodyDamageType condition, const Object* object) const;
+	Bool canChargeOnFoot(BodyDamageType condition) const;
+	Bool isChargeApproach() const { return getFlag(CHARGE_APPROACH); }
+	void setChargeApproach(Bool active);
 	void clearRetailGait(Object* object);
 	Real getBurningDeathRadius() const { return m_template->m_rotwk.burningDeathRadius; }
 	Bool isBurningDeathCavalry() const { return m_template->m_rotwk.burningDeathIsCavalry; }
@@ -607,7 +610,9 @@ private:
 		DOING_THREE_POINT_TURN,	// If we are doing a 3 pt turn.
 		CLIMBING,								// If we are in the process of climbing.
 		IS_CLOSE_ENOUGH_DIST_3D,
-		OFFSET_INCREASING
+		OFFSET_INCREASING,
+		CHARGE_APPROACH,
+		CHARGE_COAST
 	};
 
 	Bool getFlag(LocoFlag f) const { return (m_flags & (1 << f)) != 0; }

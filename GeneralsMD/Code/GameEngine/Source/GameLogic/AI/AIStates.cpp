@@ -2823,6 +2823,27 @@ static void updateMeleeAttacking(Object* source, const Weapon* weapon, Bool inRa
 		source->clearStatus(MAKE_OBJECT_STATUS_MASK(OBJECT_STATUS_IS_MELEE_ATTACKING));
 }
 
+static Bool canChargeToContact(Object* source, Object* victim, const Weapon* weapon)
+{
+	AIUpdateInterface* ai = source->getAI();
+	const Locomotor* loco = ai->getCurLocomotor();
+	if (!weapon || !weapon->isContactWeapon() || !weapon->getTemplate()->isMeleeWeapon() ||
+		!source->isKindOf(KINDOF_HERO) || !source->isKindOf(KINDOF_INFANTRY) || source->getContainedBy() ||
+		source->isKindOf(KINDOF_HORDE) || HordeContain::getAnchor(source) || HordeContain::getAnchor(victim) ||
+		source->testStatus(OBJECT_STATUS_LEASHED_RETURNING) || !ai->isDoingGroundMovement() ||
+		source->getLayer() != LAYER_GROUND || source->testStatus(OBJECT_STATUS_IS_USING_ABILITY) ||
+		!victim->isKindOf(KINDOF_INFANTRY) || victim->isKindOf(KINDOF_STRUCTURE) || victim->isKindOf(KINDOF_HORDE) ||
+		victim->getContainedBy() || victim->getLayer() != LAYER_GROUND || victim->isAirborneTarget() ||
+		!loco || ai->getCurLocomotorSetType() != LOCOMOTORSET_NORMAL ||
+		!loco->canChargeOnFoot(source->getBodyModule()->getDamageState()) ||
+		!source->getPhysics() || (victim->getPhysics() && victim->getPhysics()->getVelocityMagnitude() > 0.0f))
+		return FALSE;
+	const Bool named = ai->getLastCommandSource() == CMD_FROM_SCRIPT && ai->getCurrentStateID() == AI_FORCE_ATTACK_OBJECT;
+	const Bool player = ai->getLastCommandSource() == CMD_FROM_PLAYER && ai->getCurrentStateID() == AI_ATTACK_OBJECT;
+	return (named || player) && TheAI->pathfinder()->isLinePassable(source, loco->getLegalSurfaces(),
+		source->getLayer(), *source->getPosition(), *victim->getPosition(), FALSE, TRUE);
+}
+
 Bool AIAttackApproachTargetState::computePath()
 {
 	Bool forceRepath = m_handOverToAttackPath;
@@ -2916,9 +2937,17 @@ Bool AIAttackApproachTargetState::computePath()
 			const Real distanceSquared = dx * dx + dy * dy;
 			const Real radius = orderedStructureRadius(source, victim, weapon);
 			const auto stage = meleeStaging(tuning, radius);
-			if (stage.required(distanceSquared))
+			Locomotor* loco = ai->getCurLocomotor();
+			const Bool charging = loco && loco->isChargeApproach();
+			const Real approachSquared = charging
+				? ThePartitionManager->getDistanceSquared(source, victim, FROM_BOUNDINGSPHERE_2D) : distanceSquared;
+			const Bool staged = stage.required(approachSquared);
+			if (charging || staged)
 			{
-				const Real scale = stage.distance / WWMath::SqrtfOrigin(distanceSquared);
+				const Real leg = staged ? stage.distance : weapon->getAttackRange(source);
+				if (distanceSquared <= 0.0f)
+					return FALSE;
+				const Real scale = leg / WWMath::SqrtfOrigin(distanceSquared);
 				m_goalPosition = m_prevVictimPos;
 				m_goalPosition.x += dx * scale;
 				m_goalPosition.y += dy * scale;
@@ -3165,6 +3194,9 @@ StateReturnType AIAttackApproachTargetState::onEnter()
 
 	// find a good spot to shoot from
 	//CRCDEBUG_LOG(("AIAttackApproachTargetState::onEnter() - calling computePath() for object %d", getMachineOwner()->getID()));
+	if (victim && canChargeToContact(source, victim, source->getCurrentWeapon()) &&
+		source->getPhysics()->getVelocityMagnitude() == 0.0f)
+		ai->getCurLocomotor()->setChargeApproach(TRUE);
 	if (computePath() == false)
 		return STATE_FAILURE;
 
@@ -3245,13 +3277,27 @@ StateReturnType AIAttackApproachTargetState::updateInternal()
 				return STATE_FAILURE;
 		}
 		ai->setCurrentVictim(victim);
-		// Attacking an object.
-		if (weapon && weapon->isContactWeapon() && weapon->isWithinApproachAttackRange(source, victim))
+		Locomotor* loco = ai->getCurLocomotor();
+		Bool charging = loco && loco->isChargeApproach();
+		if (charging && (!canChargeToContact(source, victim, weapon) ||
+			victim->getPosition()->x != m_prevVictimPos.x || victim->getPosition()->y != m_prevVictimPos.y))
 		{
+			loco->setChargeApproach(FALSE);
+			charging = FALSE;
+			m_handOverToAttackPath = TRUE;
+		}
+		const Bool atContact = !charging || sqr(source->getPosition()->x - m_prevVictimPos.x) +
+			sqr(source->getPosition()->y - m_prevVictimPos.y) <=
+			sqr(MeleeApproachRules::chargeContactDistance(weapon->getAttackRange(source), PATHFIND_CELL_SIZE_F));
+		// Attacking an object.
+		if (atContact && weapon && weapon->isContactWeapon() && weapon->isWithinApproachAttackRange(source, victim))
+		{
+			if (charging)
+				static_cast<AttackStateMachine*>(getMachine())->finishCharge(victim->getID());
 			updateMeleeAttacking(source, weapon, TRUE);
 			return STATE_SUCCESS;
 		}
-		if (m_stopIfInRange && weapon && weapon->isWithinApproachAttackRange(source, victim))
+		if (atContact && m_stopIfInRange && weapon && weapon->isWithinApproachAttackRange(source, victim))
 		{
 			Bool viewBlocked = false;
 			if (victim && ai->isDoingGroundMovement() && !victim->isSignificantlyAboveTerrain())
@@ -3275,7 +3321,7 @@ StateReturnType AIAttackApproachTargetState::updateInternal()
 		const Bool onMeleeStagingPath = weapon && weapon->getTemplate()->isMeleeWeapon() &&
 			!ai->isAttackPath() &&
 			(m_goalPosition.x != m_prevVictimPos.x || m_goalPosition.y != m_prevVictimPos.y);
-		if (onMeleeStagingPath && !m_waitingForPath && !ai->isWaitingForPath())
+		if (onMeleeStagingPath && !charging && !m_waitingForPath && !ai->isWaitingForPath())
 		{
 			const Real threshold = meleeStaging(TheAI->getAiData()).threshold;
 			if (threshold > 0.0f)
@@ -3309,7 +3355,19 @@ StateReturnType AIAttackApproachTargetState::updateInternal()
 			{
 				ai->destroyPath();
 				if (computePath())
+				{
+					if (charging)
+					{
+						source->getPhysics()->scrubVelocity2D(0.0f);
+						loco->setChargeApproach(TRUE);
+						const Real length = WWMath::SqrtfOrigin(sqr(m_goalPosition.x - from.x) + sqr(m_goalPosition.y - from.y));
+						Coord3D pending = from;
+						pending.x += length * Cos(source->getOrientation());
+						pending.y += length * Sin(source->getOrientation());
+						ai->setLocomotorGoalPositionExplicit(pending);
+					}
 					return STATE_CONTINUE;
+				}
 			}
 		}
 
@@ -3392,6 +3450,10 @@ StateReturnType AIAttackApproachTargetState::update()
 //----------------------------------------------------------------------------------------------------------
 void AIAttackApproachTargetState::onExit( StateExitType status )
 {
+	Locomotor* loco = getMachineOwner()->getAI()->getCurLocomotor();
+	const Bool charging = loco && loco->isChargeApproach();
+	if (charging)
+		loco->setChargeApproach(FALSE);
 	// contained by AIAttackState, so no separate timer
 	AIInternalMoveToState::onExit( status );
 
@@ -3410,7 +3472,7 @@ void AIAttackApproachTargetState::onExit( StateExitType status )
 			if (ai && ai->getCurLocomotor())
 				ai->getCurLocomotor()->setUsePreciseZPos(false);
 		}
-		if (ai->isDoingGroundMovement()) {
+		if (!charging && ai->isDoingGroundMovement()) {
 			Real dx = m_goalPosition.x-obj->getPosition()->x;
 			Real dy = m_goalPosition.y-obj->getPosition()->y;
 			if (dx*dx+dy*dy<PATHFIND_CELL_SIZE_F*PATHFIND_CELL_SIZE_F*0.125)
@@ -5626,6 +5688,7 @@ StateReturnType AIAttackAimAtTargetState::onEnter()
 	AIUpdateInterface* victimAI = victim ? victim->getAI() : nullptr;
 
 	Locomotor* curLoco = sourceAI->getCurLocomotor();
+	const Bool fromCharge = static_cast<AttackStateMachine*>(getMachine())->consumeCharge(victim ? victim->getID() : INVALID_ID);
 	m_canTurnInPlace = curLoco ? curLoco->getMinSpeed() == 0.0f : false;
 	m_aimReadyFrame = 0;
 
@@ -5728,6 +5791,7 @@ StateReturnType AIAttackAimAtTargetState::onEnter()
 			}
 			const Bool isMeleeWeapon = weapon && weapon->getTemplate()->isMeleeWeapon() != FALSE &&
 				!HordeContain::getAnchor(source) && !source->isKindOf(KINDOF_HORDE);
+			Bool skipInitialHold = FALSE;
 			if (weapon && weapon->isContactWeapon() && inFiringRange && !preventing && !deferForCondition && facingArc)
 			{
 				Bool needsTurn = FALSE;
@@ -5739,12 +5803,16 @@ StateReturnType AIAttackAimAtTargetState::onEnter()
 				}
 				if (BuildingReachRules::skipsContactAimOnEnter(isMeleeWeapon, rotatesInPlace, needsTurn))
 					return STATE_SUCCESS;
+				if (fromCharge && victim && isMeleeWeapon && weapon->getStatus() == READY_TO_FIRE &&
+					!MeleeApproachRules::needsContactTurn(ThePartitionManager->getRelativeAngle2D(source, victim), weapon->getAimDelta()))
+					skipInitialHold = TRUE;
 			}
 			const WeaponStatus weaponStatus = weapon ? weapon->getStatus() : OUT_OF_AMMO;
 			const Bool betweenShotsOrReloading =
 				weaponStatus == BETWEEN_FIRING_SHOTS || weaponStatus == RELOADING_CLIP || weaponStatus == PRE_ATTACK;
-			m_aimReadyFrame = BuildingReachRules::meleeAimReadyFrame(
-				isMeleeWeapon, betweenShotsOrReloading, TheGameLogic->getFrame());
+			if (!skipInitialHold)
+				m_aimReadyFrame = BuildingReachRules::meleeAimReadyFrame(
+					isMeleeWeapon, betweenShotsOrReloading, TheGameLogic->getFrame());
 		}
 	}
 	m_setLocomotor = false;

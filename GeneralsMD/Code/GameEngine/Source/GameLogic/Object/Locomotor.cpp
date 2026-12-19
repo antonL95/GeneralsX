@@ -47,6 +47,7 @@
 #include "GameLogic/PartitionManager.h"
 #include "GameLogic/PolygonTrigger.h"
 #include "GameLogic/Locomotor.h"
+#include "GameLogic/MeleeApproachRules.h"
 #include "GameLogic/Object.h"
 #include "GameLogic/Module/AttributeModifierHelper.h"
 #include "GameLogic/AI.h"
@@ -1078,6 +1079,29 @@ void Locomotor::startMove(const Object* obj)
 }
 
 //-------------------------------------------------------------------------------------------------
+Bool Locomotor::canChargeOnFoot(BodyDamageType condition) const
+{
+	const auto& rules = m_template->m_rotwk;
+	return getAppearance() == LOCO_LEGS_TWO && rules.chargeAvailable && rules.chargeSpeedFraction > 1.0f &&
+		rules.accelerationFrames > 0 && rules.brakingFrames > 0 &&
+		IS_CONDITION_BETTER(condition, TheGlobalData->m_movementPenaltyDamageState);
+}
+
+void Locomotor::setChargeApproach(Bool active)
+{
+	if (active || isChargeApproach())
+	{
+		setFlag(IS_BRAKING, FALSE);
+		setFlag(CHARGE_COAST, FALSE);
+		if (active)
+		{
+			setNoSlowDownAsApproachingDest(FALSE);
+			m_retailScalarSpeed = 0.0f;
+		}
+	}
+	setFlag(CHARGE_APPROACH, active);
+}
+
 Bool Locomotor::hasRetailChargeSpeed(BodyDamageType condition, const Object* object) const
 {
 	if (!object || m_template->m_rotwk.chargeSpeedFraction <= 0.0f ||
@@ -2230,7 +2254,9 @@ void Locomotor::moveRetailGroundTowardsPosition(Object* obj, PhysicsBehavior* ph
 	const Coord3D& velocity = *physics->getVelocity();
 	const Real speed = WWMath::SqrtfOrigin(sqr(velocity.x) + sqr(velocity.y));
 	const BodyDamageType damage = obj->getBodyModule()->getDamageState();
-	const Real acceleration = getMaxAcceleration(damage);
+	const Bool charging = isChargeApproach() && hasRetailChargeSpeed(damage, obj);
+	const Real charge = m_template->m_rotwk.chargeSpeedFraction;
+	const Real acceleration = charging ? std::min(m_maxAccel, m_template->m_acceleration * charge) : getMaxAcceleration(damage);
 	const Bool mounted = m_template->m_appearance == LOCO_WHEELS_FOUR;
 	const Real retailTravelFloor = LogicRate::RETAIL_TRAVEL_FLOOR_PER_STEP;
 	const Real minimumTravelSpeed = mounted ? std::min(desiredSpeed, retailTravelFloor) : 0.0f;
@@ -2264,14 +2290,27 @@ void Locomotor::moveRetailGroundTowardsPosition(Object* obj, PhysicsBehavior* ph
 	else
 		updateRetailTurnConditions(obj, 0.0f);
 
-	const Real braking = getBraking();
-	if (!getFlag(NO_SLOW_DOWN_AS_APPROACHING_DEST) &&
+	const Real braking = charging ? std::min(m_maxBraking, m_template->m_braking * charge) : getBraking();
+	if (charging)
+	{
+		const Bool coast = getFlag(CHARGE_COAST);
+		const Real attainable = std::min(desiredSpeed, coast ? speed : speed + acceleration);
+		const Bool slow = MeleeApproachRules::shouldBrakeCharge(distance, speed, attainable,
+			calcSlowDownDist(speed, getMinSpeed(), getBraking()));
+		desiredSpeed = MeleeApproachRules::chargeStepSpeed(speed, desiredSpeed, braking, slow, coast);
+		if (slow)
+			setFlag(CHARGE_COAST, TRUE);
+	}
+	else if (!getFlag(NO_SLOW_DOWN_AS_APPROACHING_DEST) &&
 		onPathDistToGoal < calcSlowDownDist(speed, getMinSpeed(), braking))
 		desiredSpeed = getMinSpeed();
 
 	const Real steeredSpeed = speed + std::clamp(desiredSpeed - speed, -braking, acceleration);
 	const Real scalarBefore = m_retailScalarSpeed;
-	advanceRetailScalarSpeed(obj, desiredSpeed);
+	if (charging)
+		m_retailScalarSpeed = steeredSpeed;
+	else
+		advanceRetailScalarSpeed(obj, desiredSpeed);
 	const Real nextSpeed = std::min(distance, std::max(minimumTravelSpeed, steeredSpeed));
 	physics->scrubVelocity2D(0.0f);
 	Coord3D direction{Cos(goalHeading), Sin(goalHeading), 0.0f};
