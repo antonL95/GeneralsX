@@ -3450,16 +3450,16 @@ StateReturnType AIAttackApproachTargetState::update()
 //----------------------------------------------------------------------------------------------------------
 void AIAttackApproachTargetState::onExit( StateExitType status )
 {
-	Locomotor* loco = getMachineOwner()->getAI()->getCurLocomotor();
-	const Bool charging = loco && loco->isChargeApproach();
-	if (charging)
-		loco->setChargeApproach(FALSE);
 	// contained by AIAttackState, so no separate timer
 	AIInternalMoveToState::onExit( status );
 
 	AIUpdateInterface *ai = getMachineOwner()->getAI();
 	Object *obj = getMachineOwner();
 	if (ai) {
+		Locomotor* loco = ai->getCurLocomotor();
+		const Bool charging = loco && loco->isChargeApproach();
+		if (charging)
+			loco->setChargeApproach(FALSE);
 		ai->ignoreObstacle(nullptr);
 
 		// Per JohnA, this state should not be calling ai->destroyPath, because we can have spastic users
