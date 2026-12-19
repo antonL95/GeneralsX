@@ -5858,6 +5858,25 @@ StateReturnType AIAttackAimAtTargetState::onEnter()
 	return STATE_CONTINUE;
 }
 
+static Bool needsContactArcTurn(Object* source, Object* victim, Weapon* weapon)
+{
+	AIUpdateInterface* ai = source->getAI();
+	const Locomotor* loco = ai->getCurLocomotor();
+	if (!weapon || !weapon->isContactWeapon() || !weapon->getTemplate()->isMeleeWeapon() ||
+		!weapon->getTemplate()->getDamageDealtAtSelfPosition() ||
+		ai->getLastCommandSource() != CMD_FROM_SCRIPT || ai->getCurrentStateID() != AI_FORCE_ATTACK_OBJECT ||
+		!loco || loco->getAppearance() != LOCO_LEGS_TWO || ai->getCurLocomotorSetType() != LOCOMOTORSET_NORMAL ||
+		!WeaponNuggetRules::rotatesWithoutMoving(loco->getTurnPivotOffset(), loco->getMinTurnSpeed()) ||
+		!source->isKindOf(KINDOF_HERO) || source->isKindOf(KINDOF_HORDE) || HordeContain::getAnchor(source) ||
+		source->getContainedBy() || source->getLayer() != LAYER_GROUND || victim->getLayer() != LAYER_GROUND ||
+		victim->isAirborneTarget() || victim->isKindOf(KINDOF_STRUCTURE) || victim->isKindOf(KINDOF_HORDE) ||
+		victim->getContainedBy() || !weapon->isWithinAttackRange(source, victim))
+		return FALSE;
+	const Vector3 facing = source->getTransformMatrix()->Get_X_Vector();
+	const Coord3D delta = *victim->getPosition() - *source->getPosition();
+	return WeaponNuggetRules::missesEveryForwardArc(facing.X, facing.Y, delta.x, delta.y, weapon->getTemplate()->getNuggets());
+}
+
 //----------------------------------------------------------------------------------------------------------
 /**
  * Orient the machine's owner to face towards the given target
@@ -5924,9 +5943,11 @@ StateReturnType AIAttackAimAtTargetState::update()
 		}
 
 		//DEBUG_LOG(("AIM: desired %f, actual %f, delta %f, aimDelta %f, goalpos %f %f",rad2deg(obj->getOrientation() + relAngle),rad2deg(obj->getOrientation()),rad2deg(relAngle),rad2deg(aimDelta),victim->getPosition()->x,victim->getPosition()->y));
+		const Bool missesArcs = m_canTurnInPlace && m_isAttackingObject && tur == TURRET_INVALID &&
+			fabs(relAngle) <= aimDelta && needsContactArcTurn(source, victim, weapon);
 		if (m_canTurnInPlace)
 		{
-			if (fabs(relAngle) > aimDelta)
+			if (fabs(relAngle) > aimDelta || missesArcs)
 			{
 				Real desiredAngle = source->getOrientation() + relAngle;
 				sourceAI->setLocomotorGoalOrientation(desiredAngle);
@@ -5940,7 +5961,7 @@ StateReturnType AIAttackAimAtTargetState::update()
 
 		if (fabs(relAngle) < aimDelta /*&& !m_preAttackFrames*/ )
 		{
-			if (m_aimReadyFrame != 0 && TheGameLogic->getFrame() < m_aimReadyFrame)
+			if (missesArcs || (m_aimReadyFrame != 0 && TheGameLogic->getFrame() < m_aimReadyFrame))
 			{
 				return STATE_CONTINUE;
 			}

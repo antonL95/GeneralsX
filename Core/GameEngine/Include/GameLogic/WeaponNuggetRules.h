@@ -120,6 +120,22 @@ inline bool facesWithinAllArcs(float facingX, float facingY, float dx, float dy,
 	return true;
 }
 
+template<class Nuggets>
+inline bool missesEveryForwardArc(float facingX, float facingY, float dx, float dy, const Nuggets& nuggets)
+{
+	bool hasDamage = false;
+	for (const auto& nugget : nuggets)
+	{
+		if (!nugget.dealsDamage())
+			continue;
+		if (nugget.m_radius <= 0.0f || isFullArc(nugget.m_damageArc) || nugget.m_damageArcInverted ||
+			withinArc(facingX, facingY, dx, dy, nugget.m_cosHalfDamageArc, false, false))
+			return false;
+		hasDamage = true;
+	}
+	return hasDamage;
+}
+
 inline bool rotatesWithoutMoving(float turnPivotOffset, float minTurnSpeed)
 {
 	return turnPivotOffset == 0.0f && minTurnSpeed <= 0.0f;

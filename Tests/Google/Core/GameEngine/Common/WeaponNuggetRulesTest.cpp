@@ -266,6 +266,40 @@ TEST(WeaponNuggetRulesTest, FacesWithinAllArcsIgnoresFullArcAndEmptyList)
 	EXPECT_TRUE(WeaponNuggetRules::facesWithinAllArcs(1.0f, 0.0f, -1.0f, 0.0f, { { -1.0f, true, false } }));
 }
 
+TEST(WeaponNuggetRulesTest, ContactTurnRequiresEveryDamageArcToMiss)
+{
+	struct Nugget
+	{
+		float m_damageArc;
+		float m_cosHalfDamageArc;
+		float m_radius;
+		bool m_damageArcInverted = false;
+		bool damage = true;
+		bool dealsDamage() const { return damage; }
+	};
+	std::vector<Nugget> arcs;
+	const auto misses = [&](float x, float y) {
+		return WeaponNuggetRules::missesEveryForwardArc(1.0f, 0.0f, x, y, arcs);
+	};
+	EXPECT_FALSE(misses(-1, 0));
+	arcs.push_back({360, -1, 0, false, false});
+	EXPECT_FALSE(misses(-1, 0));
+	arcs.push_back({30, 0.9659258f, 5});
+	arcs.push_back({60, 0.8660254f, 50});
+	EXPECT_TRUE(misses(0.809f, 0.588f));
+	EXPECT_FALSE(misses(0.94f, 0.342f));
+	EXPECT_FALSE(misses(1, 0));
+	EXPECT_FALSE(misses(0, 0));
+	arcs.back() = {180, 0, 50};
+	EXPECT_FALSE(misses(0, 1));
+	arcs.back().m_damageArcInverted = true;
+	EXPECT_FALSE(misses(-1, 0));
+	arcs.back() = {360, -1, 50};
+	EXPECT_FALSE(misses(-1, 0));
+	arcs.back() = {60, 0.8660254f, 0};
+	EXPECT_FALSE(misses(-1, 0));
+}
+
 TEST(WeaponNuggetRulesTest, RotatesWithoutMovingNeedsNoPivotAndZeroMinTurnSpeed)
 {
 	const float unset = 99999999.0f;
