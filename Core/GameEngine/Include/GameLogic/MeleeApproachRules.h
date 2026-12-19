@@ -37,6 +37,17 @@ inline bool canStepAlongAxis(float facingError, float reversalError, float aimDe
 	return !needsContactTurn(facingError, aimDelta) || !needsContactTurn(reversalError, aimDelta);
 }
 
+inline bool canTurnDuringSwing(float error, float rate, bool withinArcs, int preAttackFrames)
+{
+	return withinArcs && preAttackFrames > 1 && rate > 0.0f && error >= -rate && error <= rate;
+}
+
+inline bool canOpenMonsterStage(unsigned int acceleration, unsigned int braking, float speed,
+	float facingError, float reversalError, float aimDelta)
+{
+	return acceleration == 1 && braking == 1 && speed == 0.0f && canStepAlongAxis(facingError, reversalError, aimDelta);
+}
+
 inline bool isDirectApproach(float facingError, float travelError, float aimDelta)
 {
 	return !needsContactTurn(facingError, aimDelta) && !needsContactTurn(travelError, aimDelta);

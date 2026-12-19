@@ -48,6 +48,7 @@
 #include "GameLogic/PolygonTrigger.h"
 #include "GameLogic/Locomotor.h"
 #include "GameLogic/MeleeApproachRules.h"
+#include "GameLogic/WeaponNuggetRules.h"
 #include "GameLogic/Weapon.h"
 #include "GameLogic/Pathfinder/PathNode.h"
 #include "GameLogic/Object.h"
@@ -1030,6 +1031,10 @@ void Locomotor::xferRetailBlocks(Xfer* xfer, Bool present)
 
 void Locomotor::crc( Xfer *xfer )
 {
+	UnsignedInt stage = m_flags & ((1u << MONSTER_STAGE) | (1u << MONSTER_REQUEST) |
+		(1u << MONSTER_CONTACT) | (1u << MONSTER_ARRIVED) | (1u << MONSTER_SWING));
+	if (stage)
+		xfer->xferUnsignedInt(&stage);
 	Bool coasting = getFlag(FOOT_MOVE_COAST);
 	if (coasting)
 		xfer->xferBool(&coasting);
@@ -1628,6 +1633,9 @@ void Locomotor::locoUpdate_moveTowardsPosition(Object* obj, const Coord3D& goalP
 			case LOCO_FOUR_LEGS_HUGE:
 			case LOCO_HUGE_TWO_LEGS:
 				if (appearance == LOCO_HUGE_TWO_LEGS && !treatAsAirborne &&
+					moveStagedMonster(obj, physics, desiredSpeed, previousTarget))
+					usedRetailGroundSteering = TRUE;
+				else if (appearance == LOCO_HUGE_TWO_LEGS && !treatAsAirborne &&
 					RotwkLocomotorRules::hasGradualRearApproach(m_template->m_rotwk) &&
 					moveFromRestToAttack(obj, physics, desiredSpeed, previousTarget))
 					usedRetailGroundSteering = TRUE;
@@ -2236,6 +2244,11 @@ void Locomotor::endRearMonsterApproach()
 {
 	if (getAppearance() == LOCO_HUGE_TWO_LEGS)
 	{
+		setFlag(MONSTER_STAGE, FALSE);
+		setFlag(MONSTER_REQUEST, FALSE);
+		setFlag(MONSTER_CONTACT, FALSE);
+		setFlag(MONSTER_ARRIVED, FALSE);
+		setFlag(MONSTER_SWING, FALSE);
 		m_rearApproachTarget = INVALID_ID;
 		setFlag(FINISH_REAR_STEP, FALSE);
 	}
@@ -2268,9 +2281,163 @@ static Bool canApproachInfantryFromRear(const Object* source, const Object* vict
 		(ignored == INVALID_ID || ignored == victim->getID());
 }
 
+static Bool clearMonsterApproach(Object* source, Object* victim, const Locomotor& loco)
+{
+	return canApproachInfantryFromRear(source, victim) && !source->isEffectivelyDead() &&
+		source->getFormationID() == NO_FORMATION_ID && !HordeContain::getAnchor(source) &&
+		!source->isKindOf(KINDOF_HORDE) && !HordeContain::getAnchor(victim) && source->getPhysics() &&
+		!source->getPhysics()->getIsStunned() && !source->getAI()->isBlockedAndStuck() &&
+		TheAI->pathfinder()->isLinePassable(source, loco.getLegalSurfaces(), source->getLayer(),
+			*source->getPosition(), *victim->getPosition(), TRUE, TRUE, nullptr, victim);
+}
+
+void Locomotor::beginMonsterStage(Object* source, Object* victim)
+{
+	if (getAppearance() != LOCO_HUGE_TWO_LEGS || !clearMonsterApproach(source, victim, *this))
+		return;
+	const Real angle = WWMath::Fabs(ThePartitionManager->getRelativeAngle2D(source, victim));
+	if (!MeleeApproachRules::canOpenMonsterStage(m_template->m_rotwk.accelerationFrames, m_template->m_rotwk.brakingFrames,
+		source->getPhysics()->getVelocityMagnitude(), angle, PI - angle, source->getCurrentWeapon()->getAimDelta()))
+		return;
+	m_rearApproachTarget = victim->getID();
+	setFlag(MONSTER_STAGE, TRUE);
+}
+
+Bool Locomotor::moveStagedMonster(Object* source, PhysicsBehavior* physics, Real speed, ObjectID previous)
+{
+	const Bool opening = getFlag(MONSTER_STAGE);
+	const Bool carry = requestsMonsterContact();
+	if (!opening && !carry && !getFlag(MONSTER_CONTACT))
+		return FALSE;
+	AIUpdateInterface* ai = source->getAI();
+	Object* victim = ai ? ai->getCurrentVictim() : nullptr;
+	endRearMonsterApproach();
+	if (!victim || victim->getID() != previous || !clearMonsterApproach(source, victim, *this) ||
+		!ai->getPath() || speed <= 0.0f)
+		return FALSE;
+	const Coord3D& origin = *source->getPosition();
+	Pathfinder* finder = TheAI->pathfinder();
+	Coord3D goal = *victim->getPosition();
+	if (opening)
+	{
+		if (ai->isAttackPath() || ai->isWaitingForPath())
+			return FALSE;
+		Coord3D first = goal - origin;
+		const Real length = WWMath::SqrtfOrigin(sqr(first.x) + sqr(first.y));
+		if (length <= speed)
+			return FALSE;
+		first.scale(speed / length);
+		Coord3D carryStep = *source->getUnitDirectionVector2D();
+		carryStep.scale(speed);
+		const Coord3D next = origin + first;
+		if (!finder->isLinePassable(source, getLegalSurfaces(), source->getLayer(), next, next + carryStep,
+			TRUE, TRUE, nullptr, victim))
+			return FALSE;
+	}
+	else if (carry)
+	{
+		if (!ai->isAttackPath())
+			return FALSE;
+		Coord3D stride = *source->getUnitDirectionVector2D();
+		stride.scale(speed);
+		goal = origin + stride;
+	}
+	else
+	{
+		if (!ai->isAttackPath() || ai->isWaitingForPath())
+			return FALSE;
+		auto step = finder->getCellFootprint(source);
+		const auto target = finder->getCellFootprint(victim);
+		const Coord3D forward = goal - origin;
+		PathNode* node = ai->getPath()->getFirstNode();
+		for (; node; node = node->getNext())
+		{
+			goal = *node->getPosition();
+			const Coord3D delta = goal - origin;
+			step.x = REAL_TO_INT_FLOOR(goal.x / PATHFIND_CELL_SIZE_F);
+			step.y = REAL_TO_INT_FLOOR(goal.y / PATHFIND_CELL_SIZE_F);
+			if (delta.x * forward.x + delta.y * forward.y > 0 && step.within(target, 0))
+				break;
+		}
+		if (!node)
+			return FALSE;
+	}
+	if (!finder->isLinePassable(source, getLegalSurfaces(), source->getLayer(), origin, goal, TRUE, TRUE, nullptr, victim))
+		return FALSE;
+	Coord3D direction = goal - origin;
+	direction.z = 0.0f;
+	const Real distance = WWMath::SqrtfOrigin(sqr(direction.x) + sqr(direction.y));
+	if (distance <= 0.0f)
+		return FALSE;
+	if (!opening && !carry)
+	{
+		const Real heading = WWMath::Atan2Origin(direction.y, direction.x);
+		const Real error = stdAngleDiff(heading, source->getOrientation());
+		const Real rate = getMaxTurnRate(source->getBodyModule()->getDamageState());
+		source->setOrientation(normalizeAngle(source->getOrientation() + std::clamp(error, -rate, rate)));
+		speed *= 1.0f - rotwkLegsTurnSlowdown(source, goal, WWMath::Fabs(error) / (PI / 4.0f), speed);
+	}
+	m_rearApproachTarget = previous;
+	setFlag(MONSTER_REQUEST, opening);
+	setFlag(MONSTER_CONTACT, carry || (!opening && distance - speed > getCloseEnoughDist()));
+	setFlag(MONSTER_ARRIVED, !opening && !carry && !getFlag(MONSTER_CONTACT));
+	m_retailScalarSpeed = speed;
+	direction.scale(physics->getMass() * std::min(distance, speed) / distance);
+	physics->scrubVelocity2D(0.0f);
+	physics->applyMotiveForce(&direction);
+	return TRUE;
+}
+
+Bool Locomotor::beginMonsterSwing(Object* source, Object* victim, Real error)
+{
+	if (!getFlag(MONSTER_ARRIVED))
+		return FALSE;
+	setFlag(MONSTER_ARRIVED, FALSE);
+	if (!victim || victim->getID() != m_rearApproachTarget || !clearMonsterApproach(source, victim, *this))
+		return FALSE;
+	Weapon* weapon = source->getCurrentWeapon();
+	if (weapon->getStatus() != READY_TO_FIRE || !weapon->isWithinAttackRange(source, victim) ||
+		!weapon->canFireInCurrentMovement(source))
+		return FALSE;
+	const Coord3D& facing = *source->getUnitDirectionVector2D();
+	const Coord3D delta = *victim->getPosition() - *source->getPosition();
+	const auto& nuggets = weapon->getTemplate()->getNuggets();
+	const Bool withinArcs = std::all_of(nuggets.begin(), nuggets.end(), [&](const WeaponNugget& nugget) {
+		return !nugget.dealsDamage() || WeaponNuggetRules::withinArc(facing.x, facing.y, delta.x, delta.y,
+			nugget.m_cosHalfDamageArc, WeaponNuggetRules::isFullArc(nugget.m_damageArc), nugget.m_damageArcInverted);
+	});
+	if (!MeleeApproachRules::canTurnDuringSwing(error, getMaxTurnRate(source->getBodyModule()->getDamageState()),
+		withinArcs, weapon->getPreAttackDelay(source, victim, 0)))
+		return FALSE;
+	if (AIUpdateInterface* ai = victim->getAI())
+	{
+		ai->addTargeter(source->getID(), true);
+		if (ai->isTemporarilyPreventingAimSuccess())
+			return FALSE;
+	}
+	setFlag(MONSTER_SWING, TRUE);
+	return TRUE;
+}
+
+Bool Locomotor::faceMonsterSwingTarget(Object* source, Object* victim)
+{
+	if (!getFlag(MONSTER_SWING))
+		return TRUE;
+	setFlag(MONSTER_SWING, FALSE);
+	if (!victim || victim->getID() != m_rearApproachTarget || !clearMonsterApproach(source, victim, *this) ||
+		!source->getCurrentWeapon()->isWithinAttackRange(source, victim))
+		return FALSE;
+	const Real error = ThePartitionManager->getRelativeAngle2D(source, victim);
+	if (WWMath::Fabs(error) > getMaxTurnRate(source->getBodyModule()->getDamageState()))
+		return FALSE;
+	source->getAI()->setLocomotorGoalOrientation(source->getOrientation() + error);
+	return TRUE;
+}
+
 Bool Locomotor::hasRearMonsterReach(const Object* source, const Object* victim) const
 {
-	if (getAppearance() != LOCO_HUGE_TWO_LEGS || getFlag(FINISH_REAR_STEP) || m_rearApproachTarget == INVALID_ID ||
+	if (getAppearance() != LOCO_HUGE_TWO_LEGS || getFlag(FINISH_REAR_STEP) || getFlag(MONSTER_CONTACT) ||
+		requestsMonsterContact() || getFlag(MONSTER_STAGE) || m_rearApproachTarget == INVALID_ID ||
 		!victim || m_rearApproachTarget != victim->getID() || !canApproachInfantryFromRear(source, victim))
 		return FALSE;
 	Pathfinder* path = TheAI->pathfinder();
@@ -2314,8 +2481,22 @@ static const Coord3D* rearContactNode(Object* source, const Object* victim, cons
 	return nullptr;
 }
 
-Bool Locomotor::finishRearMonsterStep(Object* source, const Object* victim)
+Bool Locomotor::finishRearMonsterStep(Object* source, Object* victim)
 {
+	if ((requestsMonsterContact() || hasStagedMonsterArrival()) &&
+		(!victim || victim->getID() != m_rearApproachTarget || !clearMonsterApproach(source, victim, *this)))
+		endRearMonsterApproach();
+	if (getFlag(MONSTER_CONTACT))
+	{
+		AIUpdateInterface* ai = source->getAI();
+		if (victim && victim->getID() == m_rearApproachTarget && clearMonsterApproach(source, victim, *this) &&
+			ai->isAttackPath() && !ai->isWaitingForPath() && ai->getPath() && !ai->isBlockedAndStuck())
+		{
+			ai->setLocomotorGoalPositionExplicit(*victim->getPosition());
+			return TRUE;
+		}
+		endRearMonsterApproach();
+	}
 	if (!getFlag(FINISH_REAR_STEP))
 		return FALSE;
 	if (victim && victim->getID() == m_rearApproachTarget && canApproachInfantryFromRear(source, victim))

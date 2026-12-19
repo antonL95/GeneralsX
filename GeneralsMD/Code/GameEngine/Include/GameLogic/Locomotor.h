@@ -463,8 +463,14 @@ public:
 	void beginChargeContactLeg();
 	void clearFootMoveCoast() { setFlag(FOOT_MOVE_COAST, FALSE); }
 	Bool hasRearMonsterReach(const Object* source, const Object* victim) const;
-	Bool finishRearMonsterStep(Object* source, const Object* victim);
+	Bool finishRearMonsterStep(Object* source, Object* victim);
 	void endRearMonsterApproach();
+	void beginMonsterStage(Object* source, Object* victim);
+	Bool requestsMonsterContact() const { return getFlag(MONSTER_REQUEST); }
+	Bool beginMonsterSwing(Object* source, Object* victim, Real error);
+	Bool faceMonsterSwingTarget(Object* source, Object* victim);
+	Bool isStagedMonsterMoving() const { return getFlag(MONSTER_STAGE) || requestsMonsterContact() || getFlag(MONSTER_CONTACT); }
+	Bool hasStagedMonsterArrival() const { return getFlag(MONSTER_ARRIVED); }
 	void clearRetailGait(Object* object);
 	Real getBurningDeathRadius() const { return m_template->m_rotwk.burningDeathRadius; }
 	Bool isBurningDeathCavalry() const { return m_template->m_rotwk.burningDeathIsCavalry; }
@@ -621,12 +627,18 @@ private:
 		CHARGE_COAST,
 		CHARGE_CARRY,
 		FINISH_REAR_STEP,
-		FOOT_MOVE_COAST
+		FOOT_MOVE_COAST,
+		MONSTER_STAGE,
+		MONSTER_REQUEST,
+		MONSTER_CONTACT,
+		MONSTER_ARRIVED,
+		MONSTER_SWING
 	};
 
 	Bool getFlag(LocoFlag f) const { return (m_flags & (1 << f)) != 0; }
 	void setFlag(LocoFlag f, Bool b) { if (b) m_flags |= (1<<f); else m_flags &= ~(1<<f); }
 
+	Bool moveStagedMonster(Object* source, PhysicsBehavior* physics, Real speed, ObjectID previous);
 	void updateRetailGait(Object* object, Real distance, Bool braking, Real scalarBefore);
 	void advanceRetailScalarSpeed(Object* object, Real goalSpeed);
 

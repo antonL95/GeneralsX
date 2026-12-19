@@ -3007,7 +3007,7 @@ Bool AIAttackApproachTargetState::computePath()
 			const Bool staged = charging
 				? meleeStaging(tuning, victim->getGeometryInfo().getBoundingCircleRadius()).required(distanceSquared)
 				: stage.required(distanceSquared);
-			if (charging || staged)
+			if (charging || (staged && (!loco || !loco->requestsMonsterContact())))
 			{
 				const Real leg = staged ? stage.distance : weapon->getAttackRange(source);
 				if (distanceSquared <= 0.0f)
@@ -3351,6 +3351,9 @@ StateReturnType AIAttackApproachTargetState::updateInternal()
 			charging = FALSE;
 			m_handOverToAttackPath = TRUE;
 		}
+		if (loco && (loco->isStagedMonsterMoving() || loco->hasStagedMonsterArrival()) &&
+			(victim->getPosition()->x != m_prevVictimPos.x || victim->getPosition()->y != m_prevVictimPos.y))
+			loco->endRearMonsterApproach();
 		if (loco && loco->finishRearMonsterStep(source, victim))
 			return STATE_CONTINUE;
 		const Bool atContact = !charging || sqr(source->getPosition()->x - m_prevVictimPos.x) +
@@ -3388,7 +3391,17 @@ StateReturnType AIAttackApproachTargetState::updateInternal()
 		const Bool onMeleeStagingPath = weapon && weapon->getTemplate()->isMeleeWeapon() &&
 			!ai->isAttackPath() &&
 			(m_goalPosition.x != m_prevVictimPos.x || m_goalPosition.y != m_prevVictimPos.y);
-		if (onMeleeStagingPath && !charging && !m_waitingForPath && !ai->isWaitingForPath())
+		const Bool stageReady = onMeleeStagingPath && !charging && !m_waitingForPath && !ai->isWaitingForPath();
+		if (onMeleeStagingPath && !charging && loco && loco->getAppearance() == LOCO_HUGE_TWO_LEGS &&
+			!loco->isStagedMonsterMoving())
+		{
+			const Coord3D offset = *source->getPosition() - *victim->getPosition();
+			if (meleeStaging(TheAI->getAiData()).required(sqr(offset.x) + sqr(offset.y)))
+				loco->beginMonsterStage(source, victim);
+		}
+		if (stageReady && loco && loco->requestsMonsterContact())
+			m_handOverToAttackPath = TRUE;
+		else if (stageReady)
 		{
 			const Real threshold = meleeStaging(TheAI->getAiData()).threshold;
 			if (threshold > 0.0f)
@@ -5977,6 +5990,10 @@ StateReturnType AIAttackAimAtTargetState::update()
 		//DEBUG_LOG(("AIM: desired %f, actual %f, delta %f, aimDelta %f, goalpos %f %f",rad2deg(obj->getOrientation() + relAngle),rad2deg(obj->getOrientation()),rad2deg(relAngle),rad2deg(aimDelta),victim->getPosition()->x,victim->getPosition()->y));
 		const Bool missesArcs = m_canTurnInPlace && m_isAttackingObject && tur == TURRET_INVALID &&
 			fabs(relAngle) <= aimDelta && needsContactArcTurn(source, victim, weapon);
+		Locomotor* loco = sourceAI->getCurLocomotor();
+		if (loco && loco->hasStagedMonsterArrival() && m_canTurnInPlace && m_isAttackingObject &&
+			tur == TURRET_INVALID && loco->beginMonsterSwing(source, victim, relAngle))
+			return STATE_SUCCESS;
 		if (m_canTurnInPlace)
 		{
 			if (fabs(relAngle) > aimDelta || missesArcs)
@@ -6139,6 +6156,8 @@ StateReturnType AIAttackFireWeaponState::update()
 	WeaponStatus status = weapon->getStatus();
 	if (status == PRE_ATTACK)
 	{
+		if (Locomotor* loco = obj->getAI()->getCurLocomotor(); loco && !loco->faceMonsterSwingTarget(obj, victim))
+			return STATE_FAILURE;
 		return STATE_CONTINUE;
 	}
 	else if (status != READY_TO_FIRE)

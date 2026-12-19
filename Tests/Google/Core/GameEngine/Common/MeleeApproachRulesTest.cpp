@@ -2,6 +2,29 @@
 
 #include "GameLogic/MeleeApproachRules.h"
 
+TEST(MeleeApproachRulesTest, StagedMonsterMustStartAtRestWithOneStepRates)
+{
+	using MeleeApproachRules::canOpenMonsterStage;
+	EXPECT_TRUE(canOpenMonsterStage(1, 1, 0, 0, 3, 0.26f));
+	EXPECT_TRUE(canOpenMonsterStage(1, 1, 0, 3, 0, 0.26f));
+	EXPECT_FALSE(canOpenMonsterStage(0, 1, 0, 0, 3, 0.26f));
+	EXPECT_FALSE(canOpenMonsterStage(1, 2, 0, 0, 3, 0.26f));
+	EXPECT_FALSE(canOpenMonsterStage(1, 1, 1, 0, 3, 0.26f));
+	EXPECT_FALSE(canOpenMonsterStage(1, 1, 0, 1, 2, 0.26f));
+}
+
+TEST(MeleeApproachRulesTest, FirstSwingNeedsAnAllowedArcAndOneTurnBeforeImpact)
+{
+	using MeleeApproachRules::canTurnDuringSwing;
+	EXPECT_TRUE(canTurnDuringSwing(0.297f, 1.25f, true, 3));
+	EXPECT_TRUE(canTurnDuringSwing(-1.25f, 1.25f, true, 3));
+	EXPECT_FALSE(canTurnDuringSwing(0.249f, 1.25f, false, 3));
+	EXPECT_FALSE(canTurnDuringSwing(-1.26f, 1.25f, true, 3));
+	EXPECT_FALSE(canTurnDuringSwing(1.26f, 1.25f, true, 3));
+	EXPECT_FALSE(canTurnDuringSwing(0, 0, true, 3));
+	EXPECT_FALSE(canTurnDuringSwing(0, 1.25f, true, 1));
+}
+
 TEST(MeleeApproachRulesTest, ContactLineOnlyExcludesTheVictimDuringTheCheck)
 {
 	struct Agent
