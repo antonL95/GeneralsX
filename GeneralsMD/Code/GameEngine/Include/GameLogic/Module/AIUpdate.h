@@ -465,7 +465,7 @@ public:
 
 	// Pathfinding ---------------------------------------------------------------------------------------
 private:
-	Bool computePath( PathfindServicesInterface *pathfinder, Coord3D *destination );	///< computes path to destination, returns false if no path
+	Bool computePath( PathfindServicesInterface *pathfinder, Coord3D *destination, const Coord3D* contactTravel = nullptr );	///< computes path to destination, returns false if no path
 	Bool computeAttackPath(PathfindServicesInterface *pathfinder,  const Object *victim, const Coord3D* victimPos );	///< computes path to attack the current target, returns false if no path
 
 public:
@@ -477,6 +477,7 @@ public:
 
 	Bool isWaitingForPath() const {return m_waitingForPath;}
 	Bool isAttackPath() const {return m_isAttackPath;} ///< True if we have a path to an attack location.
+	Bool canContinueContactTravel(const Object* victim);
 	UnsignedInt getApproachWaitUntil() const { return m_approachWaitUntil; }
 	void setApproachWaitUntil(UnsignedInt frame) { m_approachWaitUntil = frame; }
 	const Coord3D& getApproachStart() const { return m_approachStart; }

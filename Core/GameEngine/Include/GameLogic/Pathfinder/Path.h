@@ -51,7 +51,7 @@ public:
 	void appendNode( const Coord3D *pos, PathfindLayerEnum layer );				///< Create a new node at the end of the path
 	void setBlockedByAlly(Bool blocked) {m_blockedByAlly = blocked;}
 	Bool getBlockedByAlly() {return m_blockedByAlly;}
-	void optimize( const Object *obj, LocomotorSurfaceTypeMask acceptableSurfaces, Bool blocked );			///< Optimize the path to discard redundant nodes
+	void optimize( const Object *obj, LocomotorSurfaceTypeMask acceptableSurfaces, Bool blocked, const Coord3D* contactTravel = nullptr );			///< Optimize the path to discard redundant nodes
 
 	void optimizeGroundPath( Bool crusher, Int diameter );			///< Optimize the ground path to discard redundant nodes
 

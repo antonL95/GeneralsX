@@ -2823,6 +2823,38 @@ static void updateMeleeAttacking(Object* source, const Weapon* weapon, Bool inRa
 		source->clearStatus(MAKE_OBJECT_STATUS_MASK(OBJECT_STATUS_IS_MELEE_ATTACKING));
 }
 
+Bool AIUpdateInterface::canContinueContactTravel(const Object* victim)
+{
+	Object* source = getObject();
+	const Locomotor* loco = getCurLocomotor();
+	const Weapon* weapon = source->getCurrentWeapon();
+	if (!victim || victim->isEffectivelyDead() || !getPath() || isBlockedAndStuck() ||
+		getLastCommandSource() != CMD_FROM_SCRIPT || getCurrentStateID() != AI_FORCE_ATTACK_OBJECT ||
+		!weapon || !weapon->isContactWeapon() || !weapon->getTemplate()->isMeleeWeapon() ||
+		!loco || loco->getAppearance() != LOCO_LEGS_TWO || loco->isChargeApproach() ||
+		getCurLocomotorSetType() != LOCOMOTORSET_NORMAL || !isDoingGroundMovement() ||
+		!source->isKindOf(KINDOF_HERO) || source->isKindOf(KINDOF_HORDE) || HordeContain::getAnchor(source) ||
+		source->getContainedBy() || !source->getPhysics() || source->testStatus(OBJECT_STATUS_IS_USING_ABILITY) ||
+		source->getLayer() != LAYER_GROUND || victim->getLayer() != LAYER_GROUND ||
+		!victim->isKindOf(KINDOF_INFANTRY) || victim->isKindOf(KINDOF_HORDE) || victim->getContainedBy() ||
+		victim->isAirborneTarget() || victim->isKindOf(KINDOF_STRUCTURE))
+		return FALSE;
+	const Coord3D delta = *victim->getPosition() - *source->getPosition();
+	const Coord3D& facing = *source->getUnitDirectionVector2D();
+	if (MeleeApproachRules::facesApproach(delta.x * facing.x + delta.y * facing.y) ||
+		!MeleeApproachRules::shouldHandOver(sqr(delta.x) + sqr(delta.y), meleeStaging(TheAI->getAiData()).threshold))
+		return FALSE;
+	const Coord3D& velocity = *source->getPhysics()->getVelocity();
+	const Real forward = velocity.x * delta.x + velocity.y * delta.y;
+	if (forward <= 0.0f || !MeleeApproachRules::followsContact(forward,
+		WWMath::Atan2Origin(velocity.x * delta.y - velocity.y * delta.x, forward), true))
+		return FALSE;
+	return MeleeApproachRules::clearContactLine(*this, victim->getID(), ObjectID(INVALID_ID), [&] {
+		return TheAI->pathfinder()->isLinePassable(source, loco->getLegalSurfaces(), source->getLayer(),
+			*source->getPosition(), *victim->getPosition(), TRUE, TRUE);
+	});
+}
+
 static Bool canChargeToContact(Object* source, Object* victim, const Weapon* weapon)
 {
 	AIUpdateInterface* ai = source->getAI();
@@ -3334,7 +3366,8 @@ StateReturnType AIAttackApproachTargetState::updateInternal()
 				if (MeleeApproachRules::shouldHandOver(dx * dx + dy * dy, threshold))
 				{
 					const Coord3D& facing = *source->getUnitDirectionVector2D();
-					if (MeleeApproachRules::facesApproach(-dx * facing.x - dy * facing.y))
+					if (MeleeApproachRules::facesApproach(-dx * facing.x - dy * facing.y) ||
+						ai->canContinueContactTravel(victim))
 						m_handOverToAttackPath = TRUE;
 					else
 						ai->destroyPath();

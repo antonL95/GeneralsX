@@ -25,6 +25,7 @@
 #include "GameLogic/Module/AIUpdate.h"
 #include "GameLogic/Module/HordeContain.h"
 #include "GameLogic/Module/PhysicsUpdate.h"
+#include "GameLogic/MeleeApproachRules.h"
 #include "GameLogic/Pathfinder/PathfindCell.h"
 #include "GameLogic/Pathfinder/Path.h"
 #include "GameLogic/Pathfinder/PathNode.h"
@@ -338,7 +339,7 @@ void Path::updateLastNode( const Coord3D *pos )
 /**
  * Optimize the path by checking line of sight
  */
-void Path::optimize( const Object *obj, LocomotorSurfaceTypeMask acceptableSurfaces, Bool blocked )
+void Path::optimize( const Object *obj, LocomotorSurfaceTypeMask acceptableSurfaces, Bool blocked, const Coord3D* contactTravel )
 {
 	PathNode *node, *anchor;
 
@@ -484,7 +485,15 @@ void Path::optimize( const Object *obj, LocomotorSurfaceTypeMask acceptableSurfa
 			const Real heading = obj->getOrientation();
 			const Real turn = WWMath::Atan2Origin(dy, dx) - heading;
 			const Real angle = WWMath::Atan2Origin(WWMath::Sin(turn), WWMath::Cos(turn));
-			if (radius > 0.0f && length > 0.0f && fabs(angle) >= PI / 16.0f && fabs(angle) <= maxTurn &&
+			Bool continuingContact = FALSE;
+			if (contactTravel)
+			{
+				const Real forward = contactTravel->x * dx + contactTravel->y * dy;
+				continuingContact = forward > 0.0f && MeleeApproachRules::followsContact(forward,
+					WWMath::Atan2Origin(contactTravel->x * dy - contactTravel->y * dx, forward),
+					!blocked && next == m_pathTail && m_path->getLayer() == next->getLayer());
+			}
+			if (!continuingContact && radius > 0.0f && length > 0.0f && fabs(angle) >= PI / 16.0f && fabs(angle) <= maxTurn &&
 				m_path->getLayer() == next->getLayer())
 			{
 				if (radius > length * 0.5f)

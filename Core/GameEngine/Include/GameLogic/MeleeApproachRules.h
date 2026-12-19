@@ -47,6 +47,23 @@ inline bool shouldHandOver(float distanceSquared, float threshold)
 	return threshold > 0.0f && distanceSquared < threshold * threshold;
 }
 
+inline bool followsContact(float forward, float error, bool direct)
+{
+	return direct && forward > 0.0f && !needsContactTurn(error, 0.0f);
+}
+
+template<class Agent, class Id, class LineCheck>
+bool clearContactLine(Agent& agent, Id victim, Id invalid, LineCheck check)
+{
+	const Id previous = agent.getIgnoredObstacleID();
+	if (previous != invalid && previous != victim)
+		return false;
+	agent.ignoreObstacleID(victim);
+	const bool clear = check();
+	agent.ignoreObstacleID(previous);
+	return clear;
+}
+
 inline float chargeContactDistance(float range, float cellSize)
 {
 	return range + cellSize * 0.25f;

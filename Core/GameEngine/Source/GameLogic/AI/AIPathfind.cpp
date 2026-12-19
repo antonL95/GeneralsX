@@ -3188,7 +3188,7 @@ Int Pathfinder::examineNeighboringCells(PathfindCell *parentCell, PathfindCell *
  * Uses A* algorithm.
  */
 Path *Pathfinder::findPath( Object *obj, const LocomotorSet& locomotorSet, const Coord3D *from,
-													 const Coord3D *rawTo)
+													 const Coord3D *rawTo, const Coord3D* contactTravel)
 {
 	if (FeatureFence::enabled() && obj)
 		FeatureFence::note(FeatureFence::FenceEvent::Path, obj->getID(), INVALID_ID, rawTo);
@@ -3212,7 +3212,7 @@ Path *Pathfinder::findPath( Object *obj, const LocomotorSet& locomotorSet, const
 			m_zoneManager.setAllPassable();
 	}
 
-	Path *pat = internalFindPath(obj, locomotorSet, from, rawTo);
+	Path *pat = internalFindPath(obj, locomotorSet, from, rawTo, contactTravel);
 	if (pat!=nullptr) {
 		return pat;
 	}
@@ -3224,7 +3224,7 @@ Path *Pathfinder::findPath( Object *obj, const LocomotorSet& locomotorSet, const
  * Uses A* algorithm.
  */
 Path *Pathfinder::internalFindPath( Object *obj, const LocomotorSet& locomotorSet, const Coord3D *from,
-													 const Coord3D *rawTo)
+													 const Coord3D *rawTo, const Coord3D* contactTravel)
 {
 	RetailLogicBenchmark::Scope benchmarkScope(RetailLogicBenchmark::Subsystem::Pathfinding);
 	//CRCDEBUG_LOG(("Pathfinder::findPath()"));
@@ -3408,7 +3408,7 @@ Path *Pathfinder::internalFindPath( Object *obj, const LocomotorSet& locomotorSe
 
 			m_isTunneling = false;
 			// construct and return path
-			Path* path = buildActualPath(obj, surfaces, from, goalCell, centerInCell, false);
+			Path* path = buildActualPath(obj, surfaces, from, goalCell, centerInCell, false, contactTravel);
 			{
 				cleanOpenAndClosedLists();
 				parentCell->releaseInfo();
@@ -5848,7 +5848,7 @@ void Pathfinder::adjustCoordToCell(Int cellX, Int cellY, Bool centerInCell, Coor
  * Work backwards from goal cell to construct final path.
  */
 Path *Pathfinder::buildActualPath( const Object *obj, LocomotorSurfaceTypeMask acceptableSurfaces, const Coord3D *fromPos,
-																	PathfindCell *goalCell, Bool center, Bool blocked )
+																	PathfindCell *goalCell, Bool center, Bool blocked, const Coord3D* contactTravel)
 {
 	DEBUG_ASSERTCRASH( goalCell, ("Pathfinder::buildActualPath: goalCell == nullptr") );
 
@@ -5861,7 +5861,7 @@ Path *Pathfinder::buildActualPath( const Object *obj, LocomotorSurfaceTypeMask a
 	prependCells(path, fromPos, goalCell, center);
 
 	// cleanup the path by checking line of sight
-	path->optimize(obj, acceptableSurfaces, blocked);
+	path->optimize(obj, acceptableSurfaces, blocked, contactTravel);
 
 #if defined(RTS_DEBUG)
 	if (TheGlobalData->m_debugAI==AI_DEBUG_PATHS)

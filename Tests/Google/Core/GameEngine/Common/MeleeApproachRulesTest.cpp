@@ -2,6 +2,43 @@
 
 #include "GameLogic/MeleeApproachRules.h"
 
+TEST(MeleeApproachRulesTest, ContactLineOnlyExcludesTheVictimDuringTheCheck)
+{
+	struct Agent
+	{
+		int ignored;
+		int getIgnoredObstacleID() const { return ignored; }
+		void ignoreObstacleID(int id) { ignored = id; }
+	};
+	for (int previous : {0, 53, 54})
+	{
+		for (int occupant : {53, 54})
+		{
+			Agent agent{previous};
+			bool checked = false;
+			const bool clear = MeleeApproachRules::clearContactLine(agent, 53, 0, [&] {
+				checked = true;
+				EXPECT_EQ(agent.ignored, 53);
+				return agent.ignored == occupant;
+			});
+			EXPECT_EQ(checked, previous != 54);
+			EXPECT_EQ(clear, previous != 54 && occupant == 53);
+			EXPECT_EQ(agent.ignored, previous);
+		}
+	}
+}
+
+TEST(MeleeApproachRulesTest, ContactTravelRequiresForwardMotionAndADirectSegment)
+{
+	EXPECT_TRUE(MeleeApproachRules::followsContact(593.8591f, -0.0232f, true));
+	EXPECT_TRUE(MeleeApproachRules::followsContact(1.0f, 0.0349f, true));
+	EXPECT_FALSE(MeleeApproachRules::followsContact(1.0f, 0.035f, true));
+	EXPECT_FALSE(MeleeApproachRules::followsContact(1.0f, -0.035f, true));
+	EXPECT_FALSE(MeleeApproachRules::followsContact(0.0f, 0.0f, true));
+	EXPECT_FALSE(MeleeApproachRules::followsContact(-1.0f, 0.0f, true));
+	EXPECT_FALSE(MeleeApproachRules::followsContact(1.0f, 0.0f, false));
+}
+
 TEST(MeleeApproachRulesTest, SharedStepRequiresAnAxialHeadingOrReversal)
 {
 	EXPECT_TRUE(MeleeApproachRules::canStepAlongAxis(0.0f, 3.1416f, 0.0f));

@@ -1938,7 +1938,7 @@ Bool AIUpdateInterface::computeQuickPath( const Coord3D *destination )
 /**
  * Invoke the pathfinder to compute a path to the desired location.
  */
-Bool AIUpdateInterface::computePath( PathfindServicesInterface *pathServices, Coord3D *destination )
+Bool AIUpdateInterface::computePath( PathfindServicesInterface *pathServices, Coord3D *destination, const Coord3D* contactTravel )
 {
 
 	if (!m_isBlockedAndStuck)	{
@@ -1997,7 +1997,7 @@ Bool AIUpdateInterface::computePath( PathfindServicesInterface *pathServices, Co
 				getPath(), m_isBlockedAndStuck);
 		}	else {
 			theNewPath = pathServices->findPath( getObject(), m_locomotorSet, getObject()->getPosition(),
-				destination);
+				destination, contactTravel);
 		}
 	}
 	if (theNewPath==nullptr && m_path==nullptr) {
@@ -2143,12 +2143,13 @@ Bool AIUpdateInterface::computeAttackPath( PathfindServicesInterface *pathServic
 		// Weapon is basically a contact weapon, like a car bomb.  The approach target logic
 		// has been modified to let it approach the object, so just approach the target position.	jba.
 		Coord3D tmp = *victimPos;
+		const Coord3D* contactTravel = canContinueContactTravel(victim) ? source->getPhysics()->getVelocity() : nullptr;
 		destroyPath();
 		if (this->getCurLocomotor())
 		{
 			getCurLocomotor()->setNoSlowDownAsApproachingDest(TRUE);
 		}
-		Bool ok = computePath(pathServices, &tmp);
+		Bool ok = computePath(pathServices, &tmp, contactTravel);
 		if (m_path==nullptr) return false;
 		Real dx, dy;
 		dx = victimPos->x - m_path->getLastNode()->getPosition()->x;
