@@ -3923,6 +3923,16 @@ Bool AIUpdateInterface::isFollowingRetailGroupRoute() const
 	return m_retailGroupRouteLeader != INVALID_ID && (state == AI_FOLLOW_PATH || state == AI_FOLLOW_FORMATION_PATH);
 }
 
+Bool AIUpdateInterface::isPlainGroundMove() const
+{
+	if (getAIStateType() != AI_MOVE_TO || getGoalObject() || getLastCommandSource() == CMD_FROM_AI ||
+		getObject()->getContainedBy() || !isDoingGroundMovement())
+		return FALSE;
+	const auto* horde = dynamic_cast<const HordeAIUpdate*>(this);
+	return !horde || horde->isMovingToPlainDestination();
+}
+
+
 Bool AIUpdateInterface::isMovingWithRetailGroup() const
 {
 	return isFollowingRetailGroupRoute() ||

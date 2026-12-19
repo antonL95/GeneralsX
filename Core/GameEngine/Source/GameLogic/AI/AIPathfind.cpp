@@ -2150,7 +2150,8 @@ Bool Pathfinder::adjustDestination(Object *obj, const LocomotorSet& locomotorSet
 		// even when no adjustment is necessary because there are no obstructions. For single units this adjustment
 		// can be skipped in order to provide more accurate movement, which is especially noticeable for chinooks.
 		const Bool singleUnit = obj && obj->getGroup() && obj->getGroup()->getCount() == 1;
-		const Bool useExactDestination = isHuman && singleUnit;
+		const Bool plainMove = search == DestinationSearch::NearestInFirstRing && obj->getAI() && obj->getAI()->isPlainGroundMove();
+		const Bool useExactDestination = isHuman && singleUnit && !plainMove;
 		if (!useExactDestination) {
 			*dest = adjustDest;
 		}

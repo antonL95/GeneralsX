@@ -723,6 +723,7 @@ public:
 	void friend_setCurrentGoalPathIndex( Int index ) { m_nextGoalPathIndex = index; }
 	Bool isFollowingRetailGroupRoute() const;
 	Bool isMovingWithRetailGroup() const;
+	Bool isPlainGroundMove() const;
 	Bool canAdvanceFormationWaypoint() const;
 	Bool isWaitingForFormationWaypoint() const;
 	void setWaitingForFormationWaypoint(Bool waiting) { m_waitingForFormationWaypoint = waiting; }

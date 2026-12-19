@@ -514,16 +514,6 @@ void AIGroup::computeIndividualDestination( Coord3D *dest, const Coord3D *groupD
 	dest->x = groupDest->x + v.x;
 	dest->y = groupDest->y + v.y;
 	dest->z = TheTerrainLogic->getLayerHeight( dest->x, dest->y, layer );
-	AIUpdateInterface *ai = obj->getAIUpdateInterface();
-	if (ai && ai->isDoingGroundMovement()) {
-		if (isFormation) {
-			TheAI->pathfinder()->adjustDestination(obj, ai->getLocomotorSet(), dest, nullptr);
-		}	else {
-			TheAI->pathfinder()->adjustDestination(obj, ai->getLocomotorSet(), dest, groupDest);
-		}
-		TheAI->pathfinder()->updateGoal(obj, dest, LAYER_GROUND);
-	}
-
 }
 
 static const Int PATH_DIAMETER_IN_CELLS = 6;
@@ -2171,6 +2161,11 @@ void AIGroup::groupMoveToPosition( const Coord3D *p_posIn, Bool addWaypoint, Com
 		const Locomotor* locomotor = ai->getCurLocomotor();
 		const Bool noFormation = retailMove && ai->isDoingGroundMovement() && locomotor && !locomotor->participatesInGroupFormation();
 		computeIndividualDestination(&dest, &goalPos, theUnit, noFormation ? theUnit->getPosition() : &center, isFormation);
+		if ((!retailMove || cmdSource == CMD_FROM_AI) && ai->isDoingGroundMovement())
+		{
+			TheAI->pathfinder()->adjustDestination(theUnit, ai->getLocomotorSet(), &dest, isFormation ? nullptr : &goalPos);
+			TheAI->pathfinder()->updateGoal(theUnit, &dest, LAYER_GROUND);
+		}
 
 		if( cmdSource == CMD_FROM_PLAYER && theUnit->getStatusBits().test( OBJECT_STATUS_CAN_STEALTH ) && ai->canAutoAcquire() )
 		{
