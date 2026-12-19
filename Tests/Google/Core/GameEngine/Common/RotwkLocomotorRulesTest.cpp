@@ -12,6 +12,23 @@ RotwkLocomotorRules::Resolved zeroFallback()
 }
 }
 
+TEST(RotwkLocomotorRulesTest, FootChargeProjectsTheChargedBrakingRate)
+{
+	using RotwkLocomotorRules::shouldBrakeFootMove;
+	const float rate = 13.0f / 3.0f;
+	EXPECT_TRUE(shouldBrakeFootMove(22.2534f, 2 * rate, rate, 2));
+	EXPECT_FALSE(shouldBrakeFootMove(22.3235f, 2 * rate, rate, 2));
+	EXPECT_FALSE(shouldBrakeFootMove(22.4033f, 2 * rate, rate, 2));
+	EXPECT_TRUE(shouldBrakeFootMove(40.202f, 13, rate, 3));
+	EXPECT_FALSE(shouldBrakeFootMove(40.5016f, 13, rate, 3));
+	EXPECT_FALSE(shouldBrakeFootMove(40.902f, 13, rate, 3));
+	EXPECT_TRUE(shouldBrakeFootMove(11.503f, 13, rate, 3));
+	EXPECT_FALSE(shouldBrakeFootMove(15, rate, rate, 1));
+	EXPECT_FALSE(shouldBrakeFootMove(41, 20, 20, 1));
+	EXPECT_TRUE(shouldBrakeFootMove(28.89f, 10, 4, 3));
+	EXPECT_FALSE(shouldBrakeFootMove(28.91f, 10, 4, 3));
+}
+
 TEST(RotwkLocomotorRulesTest, FootMoveProjectsOneStepBeforeTestingTheDiscreteStop)
 {
 	using RotwkLocomotorRules::shouldBrakeFootMove;

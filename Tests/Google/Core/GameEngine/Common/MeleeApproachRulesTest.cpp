@@ -140,16 +140,6 @@ TEST(MeleeApproachRulesTest, FootChargeIncludesOneRadiusInTheStagingThreshold)
 	EXPECT_TRUE(stage.required(76.0f * 76.0f));
 }
 
-TEST(MeleeApproachRulesTest, FootChargeBrakesBeforeOvershootingWithBaseStoppingDistance)
-{
-	using MeleeApproachRules::shouldBrakeCharge;
-	EXPECT_TRUE(shouldBrakeCharge(22.2534f, 26.0f / 3, 10.0f / 3));
-	EXPECT_FALSE(shouldBrakeCharge(22.4033f, 26.0f / 3, 10.0f / 3));
-	EXPECT_TRUE(shouldBrakeCharge(11.503f, 13, 10.0f / 3));
-	EXPECT_FALSE(shouldBrakeCharge(15, 13.0f / 3, 10.0f / 3));
-	EXPECT_FALSE(shouldBrakeCharge(1, 13, 0));
-}
-
 TEST(MeleeApproachRulesTest, FootChargeCoastsAfterBrakingUntilTheNextLeg)
 {
 	const float rate = 13.0f / 3.0f;

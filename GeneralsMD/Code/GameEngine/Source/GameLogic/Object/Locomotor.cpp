@@ -2680,7 +2680,8 @@ void Locomotor::moveRetailGroundTowardsPosition(Object* obj, PhysicsBehavior* ph
 		}
 		else
 		{
-			const Bool slow = MeleeApproachRules::shouldBrakeCharge(distance, speed, getBraking());
+			const Bool slow = braking > 0.0f &&
+				RotwkLocomotorRules::shouldBrakeFootMove(distance, speed, braking, WWMath::Ceil(speed / braking));
 			desiredSpeed = MeleeApproachRules::chargeStepSpeed(speed, desiredSpeed, braking, slow, getFlag(CHARGE_COAST));
 			if (slow)
 				setFlag(CHARGE_COAST, TRUE);
