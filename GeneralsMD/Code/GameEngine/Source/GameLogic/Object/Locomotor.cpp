@@ -1487,6 +1487,17 @@ void Locomotor::updateRetailGait(Object* object, Real distance, Bool braking, Re
 		object->clearModelConditionState(MODELCONDITION_DECELERATE);
 }
 
+static Bool usesRetailFootSteering(Object* obj)
+{
+	if (obj->getContainedBy())
+		return FALSE;
+	if (obj->isKindOf(KINDOF_HERO))
+		return TRUE;
+	AIUpdateInterface* ai = obj->getAI();
+	return ai && ai->getCurrentStateID() == AI_MOVE_TO && !ai->getGoalObject() &&
+		obj->getFormationID() == NO_FORMATION_ID && !obj->isKindOf(KINDOF_HORDE) && !HordeContain::getAnchor(obj);
+}
+
 void Locomotor::locoUpdate_moveTowardsPosition(Object* obj, const Coord3D& goalPos,
 	Real onPathDistToGoal, Real desiredSpeed, Bool *blocked)
 {
@@ -1649,10 +1660,11 @@ void Locomotor::locoUpdate_moveTowardsPosition(Object* obj, const Coord3D& goalP
 			getLegalSurfaces() == LOCOMOTORSURFACE_AIR && StrafeAreaUpdate::controlsAttackFlight(*obj)))
 	{
 		LocomotorAppearance appearance = authoredAppearance;
+		const Bool retailFoot = usesRetailFootSteering(obj);
 		switch (appearance)
 		{
 			case LOCO_LEGS_TWO:
-				if (retailHero && m_template->m_wanderWidthFactor == 0.0f)
+				if (retailFoot && m_template->m_wanderWidthFactor == 0.0f)
 				{
 					moveRetailGroundTowardsPosition(obj, physics, goalPos, onPathDistToGoal, desiredSpeed, FALSE);
 					usedRetailGroundSteering = TRUE;
@@ -2633,7 +2645,7 @@ Bool Locomotor::moveFromRestToAttack(Object* obj, PhysicsBehavior* physics, Real
 
 static Bool isFinalFootMove(Object* obj, const Locomotor& loco, const Coord3D& goalPos)
 {
-	if (!obj->isKindOf(KINDOF_HERO) || obj->getContainedBy())
+	if (obj->getContainedBy())
 		return FALSE;
 	AIUpdateInterface* ai = obj->getAI();
 	const LocomotorSetType set = ai ? ai->getCurLocomotorSetType() : LOCOMOTORSET_WANDER;
