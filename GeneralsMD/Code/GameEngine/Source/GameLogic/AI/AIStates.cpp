@@ -34,11 +34,13 @@
 #include "Common/CRCDebug.h"
 #include "Common/GameAudio.h"
 #include "Common/GlobalData.h"
+#include "Common/MapObject.h"
 #include "Common/Money.h"
 #include "Common/PerfTimer.h"
 #include "Common/Player.h"
 #include "Common/PlayerList.h"
 #include "Common/RandomValue.h"
+#include "Common/WellKnownKeys.h"
 #include "Common/RetailSaveBlocks.h"
 #include "GameClient/RetailClientAudio.h"
 #include "Common/Team.h"
@@ -1525,6 +1527,23 @@ StateReturnType AIIdleState::onEnter()
 	return STATE_CONTINUE;
 }
 
+static Bool hasNamedMapPlacement(const Object *obj)
+{
+	if (obj->getName().isEmpty())
+		return false;
+
+	for (MapObject *entry = MapObject::getFirstMapObject(); entry; entry = entry->getNext())
+	{
+		if (entry->isWaypoint() || entry->getThingTemplate() != obj->getTemplate())
+			continue;
+		Bool hasName;
+		const AsciiString name = entry->getProperties()->getAsciiString(TheKey_objectName, &hasName);
+		if (hasName && name == obj->getName())
+			return true;
+	}
+	return false;
+}
+
 static Bool keepsInitialIdlePosition(Object *obj, AIUpdateInterface *ai, const Locomotor *loco)
 {
 	return loco && obj->getPhysics() && RotwkLocomotorRules::keepsInitialPosition(
@@ -1532,7 +1551,8 @@ static Bool keepsInitialIdlePosition(Object *obj, AIUpdateInterface *ai, const L
 			!obj->isKindOf(KINDOF_HORDE) && !obj->testStatus(OBJECT_STATUS_HORDE_MEMBER),
 		loco->getAppearance() == LOCO_WHEELS_FOUR && ai->getCurLocomotorSetType() == LOCOMOTORSET_NORMAL &&
 			obj->getLayer() == LAYER_GROUND && !obj->isAirborneTarget(),
-		loco->canMoveBackwards(), loco->getTurnPivotOffset(), loco->getMinSpeed(), obj->getPhysics()->getVelocityMagnitude());
+		loco->canMoveBackwards(), loco->getTurnPivotOffset(), loco->getMinSpeed(), obj->getPhysics()->getVelocityMagnitude()) &&
+		hasNamedMapPlacement(obj);
 }
 
 //----------------------------------------------------------------------------------------------
