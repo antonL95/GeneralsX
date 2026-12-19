@@ -2312,6 +2312,9 @@ void AIUpdateInterface::dropMemberRoute()
  */
 void AIUpdateInterface::destroyPath()
 {
+	if (m_curLocomotor)
+		m_curLocomotor->clearFootMoveCoast();
+
 	// destroy previous path
 	deleteInstance(m_path);
 	m_path = nullptr;
@@ -2340,6 +2343,8 @@ void AIUpdateInterface::friend_startingMove()
  */
 void AIUpdateInterface::friend_endingMove()
 {
+	if (m_curLocomotor)
+		m_curLocomotor->clearFootMoveCoast();
 	m_movementComplete = TRUE;
 	m_isMoving = FALSE;
 }

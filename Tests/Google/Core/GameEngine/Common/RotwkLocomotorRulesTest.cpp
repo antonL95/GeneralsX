@@ -12,6 +12,17 @@ RotwkLocomotorRules::Resolved zeroFallback()
 }
 }
 
+TEST(RotwkLocomotorRulesTest, FootMoveProjectsOneStepBeforeTestingTheDiscreteStop)
+{
+	using RotwkLocomotorRules::shouldBrakeFootMove;
+	const float rate = 10.0f / 3.0f;
+	EXPECT_TRUE(shouldBrakeFootMove(30.75f, 10, rate, 3));
+	EXPECT_FALSE(shouldBrakeFootMove(31.0f, 10, rate, 3));
+	EXPECT_TRUE(shouldBrakeFootMove(17.085f, 2 * rate, rate, 2));
+	EXPECT_FALSE(shouldBrakeFootMove(17.335f, 2 * rate, rate, 2));
+	EXPECT_FALSE(shouldBrakeFootMove(20.0f, 0, rate, 0));
+}
+
 TEST(RotwkLocomotorRulesTest, InitialPlacementRequiresStationaryPivotingGroundHero)
 {
 	using RotwkLocomotorRules::keepsInitialPosition;

@@ -461,6 +461,7 @@ public:
 	Bool isChargeApproach() const { return getFlag(CHARGE_APPROACH); }
 	void setChargeApproach(Bool active);
 	void beginChargeContactLeg();
+	void clearFootMoveCoast() { setFlag(FOOT_MOVE_COAST, FALSE); }
 	Bool hasRearMonsterReach(const Object* source, const Object* victim) const;
 	Bool finishRearMonsterStep(Object* source, const Object* victim);
 	void endRearMonsterApproach();
@@ -619,7 +620,8 @@ private:
 		CHARGE_APPROACH,
 		CHARGE_COAST,
 		CHARGE_CARRY,
-		FINISH_REAR_STEP
+		FINISH_REAR_STEP,
+		FOOT_MOVE_COAST
 	};
 
 	Bool getFlag(LocoFlag f) const { return (m_flags & (1 << f)) != 0; }
