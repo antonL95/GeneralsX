@@ -563,6 +563,7 @@ protected:
 	void maintainCurrentPositionWings(Object* obj, PhysicsBehavior *physics);
 
 	PhysicsTurningType rotateTowardsPosition(Object* obj, const Coord3D& goalPos, Real *relAngle=nullptr);
+	PhysicsTurningType rotateAroundCenter(Object* obj, const Coord3D& goalPos, Real maxTurnRate, Real* relAngle);
 	void updateRetailTurnConditions(Object* obj, Real requestedTurn) const;
 
 	/*

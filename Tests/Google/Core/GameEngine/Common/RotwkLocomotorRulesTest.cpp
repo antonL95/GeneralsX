@@ -12,6 +12,17 @@ RotwkLocomotorRules::Resolved zeroFallback()
 }
 }
 
+TEST(RotwkLocomotorRulesTest, OnlyStationaryScriptedPositionFacesUseTheCenter)
+{
+	using RotwkLocomotorRules::facesFromCenter;
+	EXPECT_TRUE(facesFromCenter(true, true, true, false, 0.0f));
+	EXPECT_FALSE(facesFromCenter(false, true, true, false, 0.0f));
+	EXPECT_FALSE(facesFromCenter(true, false, true, false, 0.0f));
+	EXPECT_FALSE(facesFromCenter(true, true, false, false, 0.0f));
+	EXPECT_FALSE(facesFromCenter(true, true, true, true, 0.0f));
+	EXPECT_FALSE(facesFromCenter(true, true, true, false, 0.1f));
+}
+
 TEST(RotwkLocomotorRulesTest, RearOpeningRequiresGradualAccelerationAndBraking)
 {
 	using namespace RotwkLocomotorRules;

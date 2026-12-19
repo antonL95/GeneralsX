@@ -10,6 +10,12 @@ inline constexpr int DEFAULT_FORMATION_PRIORITY = 7;
 inline constexpr unsigned int DEFAULT_DURATION_FRAMES = 5;
 inline constexpr float NO_GOAL_DISTANCE = -1.0f;
 
+inline bool facesFromCenter(bool scriptedPosition, bool independentHeroMonster, bool normalGroundWheels,
+	bool canMoveBackward, float speed)
+{
+	return scriptedPosition && independentHeroMonster && normalGroundWheels && !canMoveBackward && speed == 0.0f;
+}
+
 inline bool startsRearApproach(float speed, float angle)
 {
 	return speed == 0.0f && angle > FULL_TURN / 4.0f;

@@ -1351,10 +1351,26 @@ void Locomotor::locoUpdate_moveTowardsAngle(Object* obj, Real goalAngle)
 	else
 	{
 		DEBUG_ASSERTCRASH(m_template->m_appearance != LOCO_THRUST, ("THRUST should always have minspeeds!"));
-		Coord3D desiredPos = *obj->getPosition();
-		desiredPos.x += Cos(goalAngle) * 1000.0f;
-		desiredPos.y += Sin(goalAngle) * 1000.0f;
-		physics->setTurning(rotateTowardsPosition(obj, desiredPos));
+		const AIUpdateInterface* ai = obj->getAI();
+		if (getTurnPivotOffset() != 0.0f && ai && ai->getCurrentStateID() == AI_FACE_POSITION &&
+			ai->getGoalPosition() && RotwkLocomotorRules::facesFromCenter(
+				ai->getLastCommandSource() == CMD_FROM_SCRIPT,
+				obj->isKindOf(KINDOF_HERO) && obj->isKindOf(KINDOF_MONSTER) && !obj->getContainedBy() &&
+					!obj->isKindOf(KINDOF_HORDE) && !obj->testStatus(OBJECT_STATUS_HORDE_MEMBER),
+				getAppearance() == LOCO_WHEELS_FOUR && ai->getCurLocomotorSetType() == LOCOMOTORSET_NORMAL &&
+					obj->getLayer() == LAYER_GROUND && !obj->isAirborneTarget(),
+				canMoveBackwards(), physics->getVelocityMagnitude()))
+		{
+			const Real rate = getMaxTurnRate(obj->getBodyModule()->getDamageState());
+			physics->setTurning(rotateAroundCenter(obj, *ai->getGoalPosition(), rate, nullptr));
+		}
+		else
+		{
+			Coord3D desiredPos = *obj->getPosition();
+			desiredPos.x += Cos(goalAngle) * 1000.0f;
+			desiredPos.y += Sin(goalAngle) * 1000.0f;
+			physics->setTurning(rotateTowardsPosition(obj, desiredPos));
+		}
 		handleBehaviorZ(obj, physics, *obj->getPosition());
 	}
 
@@ -3180,23 +3196,20 @@ PhysicsTurningType Locomotor::rotateObjAroundLocoPivot(Object* obj, const Coord3
 		obj->setTransformMatrix(&mtx);
 	}
 	else
-	{
-		Real desiredAngle = WWMath::Atan2Origin(goalPos.y - obj->getPosition()->y, goalPos.x - obj->getPosition()->x);
-		Real amount = stdAngleDiff(desiredAngle, angle);
-		updateRetailTurnConditions(obj, amount);
-		if (relAngle) *relAngle = amount;
-		if (amount>maxTurnRate) {
-			amount = maxTurnRate;
-			turn = TURN_POSITIVE;
-		} else if (amount < -maxTurnRate) {
-			amount = -maxTurnRate;
-			turn = TURN_NEGATIVE;
-		} else {
-			turn = TURN_NONE;
-		}
-		obj->setOrientation( normalizeAngle(angle + amount) );
-	}
+		return rotateAroundCenter(obj, goalPos, maxTurnRate, relAngle);
 	return turn;
+}
+
+PhysicsTurningType Locomotor::rotateAroundCenter(Object* obj, const Coord3D& goalPos, Real maxTurnRate, Real* relAngle)
+{
+	const Real angle = obj->getOrientation();
+	const Real desired = WWMath::Atan2Origin(goalPos.y - obj->getPosition()->y, goalPos.x - obj->getPosition()->x);
+	const Real amount = stdAngleDiff(desired, angle);
+	updateRetailTurnConditions(obj, amount);
+	if (relAngle)
+		*relAngle = amount;
+	obj->setOrientation(normalizeAngle(angle + std::clamp(amount, -maxTurnRate, maxTurnRate)));
+	return amount > maxTurnRate ? TURN_POSITIVE : amount < -maxTurnRate ? TURN_NEGATIVE : TURN_NONE;
 }
 
 Bool Locomotor::getSeaLevelHeight(Real x, Real y, Real& height) const
