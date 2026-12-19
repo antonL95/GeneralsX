@@ -2420,6 +2420,8 @@ Bool Locomotor::moveFromRestToAttack(Object* obj, PhysicsBehavior* physics, Real
 
 static Bool isFinalScriptedFootMove(Object* obj, const Locomotor& loco, const Coord3D& goalPos)
 {
+	if (!obj->isKindOf(KINDOF_HERO) || obj->getContainedBy())
+		return FALSE;
 	AIUpdateInterface* ai = obj->getAI();
 	if (!ai || ai->getLastCommandSource() != CMD_FROM_SCRIPT || ai->getCurrentStateID() != AI_MOVE_TO ||
 		ai->getGoalObject() || !ai->getPath() || ai->isWaitingForPath() || ai->isBlockedAndStuck() ||
