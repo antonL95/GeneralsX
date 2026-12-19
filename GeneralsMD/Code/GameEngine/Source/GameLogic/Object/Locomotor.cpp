@@ -2599,14 +2599,15 @@ Bool Locomotor::moveFromRestToAttack(Object* obj, PhysicsBehavior* physics, Real
 	return TRUE;
 }
 
-static Bool isFinalScriptedFootMove(Object* obj, const Locomotor& loco, const Coord3D& goalPos)
+static Bool isFinalFootMove(Object* obj, const Locomotor& loco, const Coord3D& goalPos)
 {
 	if (!obj->isKindOf(KINDOF_HERO) || obj->getContainedBy())
 		return FALSE;
 	AIUpdateInterface* ai = obj->getAI();
-	if (!ai || ai->getLastCommandSource() != CMD_FROM_SCRIPT || ai->getCurrentStateID() != AI_MOVE_TO ||
+	const LocomotorSetType set = ai ? ai->getCurLocomotorSetType() : LOCOMOTORSET_WANDER;
+	if (!ai || ai->getCurrentStateID() != AI_MOVE_TO ||
 		ai->getGoalObject() || !ai->getPath() || ai->isWaitingForPath() || ai->isBlockedAndStuck() ||
-		ai->getCurLocomotorSetType() != LOCOMOTORSET_NORMAL || !ai->isDoingGroundMovement() ||
+		(set != LOCOMOTORSET_NORMAL && set != LOCOMOTORSET_NORMAL_UPGRADED) || !ai->isDoingGroundMovement() ||
 		obj->getLayer() != LAYER_GROUND || obj->getFormationID() != NO_FORMATION_ID ||
 		obj->isKindOf(KINDOF_HORDE) || HordeContain::getAnchor(obj))
 		return FALSE;
@@ -2668,7 +2669,7 @@ void Locomotor::moveRetailGroundTowardsPosition(Object* obj, PhysicsBehavior* ph
 
 	const Real braking = charging ? std::min(m_maxBraking, m_template->m_braking * charge) : getBraking();
 	const Bool footMove = !isChargeApproach() && !getFlag(NO_SLOW_DOWN_AS_APPROACHING_DEST) &&
-		getMinSpeed() == 0.0f && braking > 0.0f && canChargeOnFoot(damage) && isFinalScriptedFootMove(obj, *this, goalPos);
+		getMinSpeed() == 0.0f && braking > 0.0f && getAppearance() == LOCO_LEGS_TWO && isFinalFootMove(obj, *this, goalPos);
 	if (!footMove)
 		clearFootMoveCoast();
 	if (charging)
