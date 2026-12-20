@@ -785,18 +785,29 @@ UpdateSleepTime GiantBirdAIUpdate::doLocomotor()
 
 	if (m_swooping)
 	{
+		const Weapon* fired = nullptr;
 		for (Int slot = PRIMARY_WEAPON; slot < WEAPONSLOT_COUNT; ++slot)
 		{
 			const Weapon* weapon = bird->getWeaponInWeaponSlot(static_cast<WeaponSlotType>(slot));
 			if (weapon && weapon->getTemplate()->canSwoop() && weapon->getLastShotFrame() == TheGameLogic->getFrame())
 			{
-				Object* victim = m_swoopVictim != INVALID_ID ? TheGameLogic->findObjectByID(m_swoopVictim) : getCurrentVictim();
-				const Bool lift = useLowSwoopExit(*bird, *weapon, victim);
-				tryGrabDebrisPortion(victim);
-				setSwooping(FALSE);
-				startFollowThrough(lift);
+				fired = weapon;
 				break;
 			}
+		}
+		const Weapon* weapon = fired ? fired : bird->getCurrentWeapon();
+		Object* victim = m_swoopVictim != INVALID_ID ? TheGameLogic->findObjectByID(m_swoopVictim) : getCurrentVictim();
+		const Bool reachedContact = m_flightSampleCount && m_flightDistance >= m_flightSamples[m_flightSampleCount - 1].distance &&
+			isAttacking() && weapon && weapon->getTemplate()->canSwoop() &&
+			(victim ? victim == getCurrentVictim() && !victim->isEffectivelyDead() :
+				m_swoopVictim == INVALID_ID && getCurrentVictimPos());
+		if (RotwkLocomotorRules::shouldStartSwoopFollowThrough(fired != nullptr, reachedContact))
+		{
+			const Bool lift = useLowSwoopExit(*bird, *weapon, victim);
+			if (fired)
+				tryGrabDebrisPortion(victim);
+			setSwooping(FALSE);
+			startFollowThrough(lift);
 		}
 	}
 	if (m_followingThrough && updateFollowThrough(*getCurLocomotor()))
