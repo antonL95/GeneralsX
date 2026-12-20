@@ -482,19 +482,23 @@ void PhysicsBehavior::applyFrictionalForces()
 
 		if (m_vel.x || m_vel.y)
 		{
+			const AIUpdateInterface* ai = getObject()->getAI();
+			const Locomotor* locomotor = ai ? ai->getCurLocomotor() : nullptr;
+			const Bool motiveHorde = isMotive() && locomotor && locomotor->getAppearance() == LOCO_HORDE;
 			const Coord3D *dir = getObject()->getUnitDirectionVector2D();
 			Real mass = getMass();
 
-			Real lateralDot = m_vel.x * (-dir->y) + m_vel.y * dir->x;
-			Real lateralVel_x = lateralDot * -dir->y;
-			Real lateralVel_y = lateralDot * dir->x;
+			Coord3D accel{0.0f, 0.0f, 0.0f};
+			if (!motiveHorde)
+			{
+				Real lateralDot = m_vel.x * (-dir->y) + m_vel.y * dir->x;
+				Real lateralVel_x = lateralDot * -dir->y;
+				Real lateralVel_y = lateralDot * dir->x;
 
-			Real lf = mass * getLateralFriction();
-
-			Coord3D accel;
-			accel.x = -(lf * lateralVel_x);
-			accel.y = -(lf * lateralVel_y);
-			accel.z = 0.0f;
+				Real lf = mass * getLateralFriction();
+				accel.x = -(lf * lateralVel_x);
+				accel.y = -(lf * lateralVel_y);
+			}
 
 			if (!isMotive())
 			{
@@ -505,7 +509,8 @@ void PhysicsBehavior::applyFrictionalForces()
 				accel.x += -(ff * forwardVel_x);
 				accel.y += -(ff * forwardVel_y);
 			}
-			applyForce(&accel);
+			if (accel.x != 0.0f || accel.y != 0.0f)
+				applyForce(&accel);
 		}
 	}
 	else
