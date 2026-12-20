@@ -2655,7 +2655,7 @@ void Locomotor::moveRetailGroundTowardsPosition(Object* obj, PhysicsBehavior* ph
 		Real turnRate = getMaxTurnRate(damage);
 		if (radius > 0.0f && speed > 0.0f && !startingMountedTurn)
 			turnRate = std::min(turnRate, speed / radius);
-		physics->setTurning(rotateObjAroundLocoPivot(obj, goalPos, turnRate));
+		physics->setTurning(rotateAroundCenter(obj, goalPos, turnRate, nullptr));
 
 		if (mounted)
 		{
@@ -3431,7 +3431,7 @@ PhysicsTurningType Locomotor::rotateAroundCenter(Object* obj, const Coord3D& goa
 	updateRetailTurnConditions(obj, amount);
 	if (relAngle)
 		*relAngle = amount;
-	obj->setOrientation(normalizeAngle(angle + std::clamp(amount, -maxTurnRate, maxTurnRate)));
+	obj->setOrientation(normalizeAngle(angle + RotwkLocomotorRules::centerTurnDelta(amount, maxTurnRate)));
 	return amount > maxTurnRate ? TURN_POSITIVE : amount < -maxTurnRate ? TURN_NEGATIVE : TURN_NONE;
 }
 

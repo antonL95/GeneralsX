@@ -261,3 +261,68 @@ TEST(RotwkLocomotorRulesTest, SwoopApproachCapComesFromTheSupersonicSetWhenThere
 	EXPECT_NEAR(scale * swoopApproachMaxSpeed(false, 0.0f, 160.0f * perFrame), 28.8f, 1e-4f);
 	EXPECT_NEAR(scale * swoopApproachMaxSpeed(true, 1.5f * 150.0f * perFrame, 160.0f * perFrame), 40.5f, 1e-4f);
 }
+
+TEST(RotwkLocomotorRulesTest, CenterTurnReachesGoalCloserThanPivotWithoutOrbiting)
+{
+	const float pivotDistance = 16.0f;
+	const float closeEnough = 2.0f;
+	const float turnRate = RotwkLocomotorRules::FULL_TURN / 8.0f;
+	const float stepSpeed = 3.6f;
+
+	auto wrapAngle = [](float angle) {
+		const float pi = RotwkLocomotorRules::FULL_TURN * 0.5f;
+		while (angle > pi)
+			angle -= RotwkLocomotorRules::FULL_TURN;
+		while (angle < -pi)
+			angle += RotwkLocomotorRules::FULL_TURN;
+		return angle;
+	};
+
+	const float straightGoalX = 10.0f;
+	ASSERT_LT(straightGoalX, pivotDistance);
+	float x = 0.0f;
+	float y = 0.0f;
+	float heading = 0.0f;
+	int ticks = 0;
+	for (; ticks < 20; ++ticks)
+	{
+		const float dx = straightGoalX - x;
+		const float dy = -y;
+		const float dist = std::hypot(dx, dy);
+		if (dist < closeEnough)
+			break;
+		const float desired = std::atan2(dy, dx);
+		const float delta = RotwkLocomotorRules::centerTurnDelta(wrapAngle(desired - heading), turnRate);
+		heading = wrapAngle(heading + delta);
+		EXPECT_FLOAT_EQ(heading, 0.0f);
+		const float advance = RotwkLocomotorRules::goalStepSpeed(stepSpeed, dist);
+		x += advance * std::cos(heading);
+		y += advance * std::sin(heading);
+	}
+	EXPECT_LT(std::hypot(straightGoalX - x, -y), closeEnough);
+	EXPECT_LE(ticks, 4);
+
+	const float angledGoalX = 7.0f;
+	const float angledGoalY = 5.0f;
+	ASSERT_LT(std::hypot(angledGoalX, angledGoalY), pivotDistance);
+	x = 0.0f;
+	y = 0.0f;
+	heading = 0.0f;
+	ticks = 0;
+	for (; ticks < 20; ++ticks)
+	{
+		const float dx = angledGoalX - x;
+		const float dy = angledGoalY - y;
+		const float dist = std::hypot(dx, dy);
+		if (dist < closeEnough)
+			break;
+		const float desired = std::atan2(dy, dx);
+		const float delta = RotwkLocomotorRules::centerTurnDelta(wrapAngle(desired - heading), turnRate);
+		heading = wrapAngle(heading + delta);
+		const float advance = RotwkLocomotorRules::goalStepSpeed(stepSpeed, dist);
+		x += advance * std::cos(heading);
+		y += advance * std::sin(heading);
+	}
+	EXPECT_LT(std::hypot(angledGoalX - x, angledGoalY - y), closeEnough);
+	EXPECT_LE(ticks, 5);
+}

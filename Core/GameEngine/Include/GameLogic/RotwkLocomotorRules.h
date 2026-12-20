@@ -22,6 +22,15 @@ inline float swoopApproachMaxSpeed(bool supersonicAvailable, float supersonicMax
 	return supersonicAvailable ? supersonicMax : activeMax;
 }
 
+inline float centerTurnDelta(float angleDiff, float maxTurnRate)
+{
+	if (angleDiff > maxTurnRate)
+		return maxTurnRate;
+	if (angleDiff < -maxTurnRate)
+		return -maxTurnRate;
+	return angleDiff;
+}
+
 inline bool keepsInitialPosition(bool independentHeroMonster, bool normalGroundWheels, bool canMoveBackward,
 	float pivotOffset, float minSpeed, float speed)
 {
