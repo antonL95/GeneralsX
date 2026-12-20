@@ -75,7 +75,8 @@ private:
 	void sampleFlightPath();
 	Coord3D flightPosition(Real distance) const;
 	Real flightClearance(const Coord3D& point, Coord3D* offset = nullptr) const;
-	void advanceFlightPath(Locomotor& locomotor, Real desiredSpeed);
+	void advanceFlightPath(Locomotor& locomotor, Real desiredSpeed, const LocomotorTemplate* speedSource = nullptr);
+	const LocomotorTemplate* findSwoopSpeedSource() const;
 	Coord3D findContact(const Object& victim) const;
 	void startFollowThrough(Bool lift);
 	Bool updateFollowThrough(Locomotor& locomotor);

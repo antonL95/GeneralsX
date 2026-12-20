@@ -1119,14 +1119,15 @@ void Locomotor::beginChargeContactLeg()
 	setFlag(CHARGE_CARRY, TRUE);
 }
 
-Bool Locomotor::hasRetailChargeSpeed(BodyDamageType condition, const Object* object) const
+Bool Locomotor::hasRetailChargeSpeed(BodyDamageType condition, const Object* object, const LocomotorTemplate* source) const
 {
-	if (!object || m_template->m_rotwk.chargeSpeedFraction <= 0.0f ||
-		(!m_template->m_rotwk.chargeIgnoresCondition &&
+	const LocomotorTemplate& tmpl = source ? *source : *getTemplate();
+	if (!object || tmpl.m_rotwk.chargeSpeedFraction <= 0.0f ||
+		(!tmpl.m_rotwk.chargeIgnoresCondition &&
 			!IS_CONDITION_BETTER(condition, TheGlobalData->m_movementPenaltyDamageState)))
 		return FALSE;
 
-	if (m_template->m_rotwk.chargeAvailable)
+	if (tmpl.m_rotwk.chargeAvailable)
 	{
 		if (object->testStatus(OBJECT_STATUS_IS_ATTACKING) || object->testStatus(OBJECT_STATUS_LEASHED_RETURNING))
 			return TRUE;
@@ -1153,25 +1154,30 @@ Bool Locomotor::hasRetailChargeSpeed(BodyDamageType condition, const Object* obj
 
 Real Locomotor::getMaxSpeedForCondition(BodyDamageType condition, const Object* obj) const
 {
+	return getMaxSpeedForConditionFrom(*getTemplate(), condition, obj);
+}
+
+Real Locomotor::getMaxSpeedForConditionFrom(const LocomotorTemplate& source, BodyDamageType condition, const Object* obj) const
+{
 	Real speed;
 
 	if (IS_CONDITION_BETTER(condition, TheGlobalData->m_movementPenaltyDamageState) ||
-		(m_template->m_rotwk.chargeIgnoresCondition))
-		speed = m_template->getActualMaxSpeed();
+		(source.m_rotwk.chargeIgnoresCondition))
+		speed = source.getActualMaxSpeed();
 	else
-		speed = m_template->getActualMaxSpeedDamaged();
+		speed = source.getActualMaxSpeedDamaged();
 
-	if (hasRetailChargeSpeed(condition, obj))
-		speed *= m_template->m_rotwk.chargeSpeedFraction;
+	if (hasRetailChargeSpeed(condition, obj, &source))
+		speed *= source.m_rotwk.chargeSpeedFraction;
 
 	if (obj && obj->getAttributeModifierHelper())
 		speed *= AttributeModifiers::speedFactor(obj);
 
-	if (m_template->m_rotwk.crewPowered && obj)
+	if (source.m_rotwk.crewPowered && obj)
 		if (const auto* siege = SiegeEngineContain::find(obj))
 			speed *= siege->crewSpeedScale();
 
-	const Real riverModifier = m_template->m_rotwk.riverModifier;
+	const Real riverModifier = source.m_rotwk.riverModifier;
 	if (obj && riverModifier != 1.0f)
 	{
 		const Coord3D& pos = *obj->getPosition();

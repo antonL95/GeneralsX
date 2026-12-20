@@ -250,3 +250,14 @@ TEST(RotwkLocomotorRulesTest, SettlingRiderThreeUnitsFromSlotLandsInOneStepWitho
 	EXPECT_LE(goalSpeed, maxAccel);
 	EXPECT_FLOAT_EQ(distToSlot - goalSpeed, 0.0f);
 }
+
+TEST(RotwkLocomotorRulesTest, SwoopApproachCapComesFromTheSupersonicSetWhenThereIsOne)
+{
+	using RotwkLocomotorRules::swoopApproachMaxSpeed;
+	const float perFrame = 1.0f / 5.0f;
+	const float scale = 0.9f;
+	EXPECT_NEAR(scale * swoopApproachMaxSpeed(true, 150.0f * perFrame, 160.0f * perFrame), 27.0f, 1e-4f);
+	EXPECT_NEAR(scale * swoopApproachMaxSpeed(true, 165.0f * perFrame, 185.0f * perFrame), 29.7f, 1e-4f);
+	EXPECT_NEAR(scale * swoopApproachMaxSpeed(false, 0.0f, 160.0f * perFrame), 28.8f, 1e-4f);
+	EXPECT_NEAR(scale * swoopApproachMaxSpeed(true, 1.5f * 150.0f * perFrame, 160.0f * perFrame), 40.5f, 1e-4f);
+}

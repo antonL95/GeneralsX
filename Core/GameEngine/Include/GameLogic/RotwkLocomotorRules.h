@@ -17,6 +17,11 @@ inline bool shouldBrakeFootMove(float remaining, float speed, float braking, flo
 	return remaining - speed < stoppingDistance * SLOW_DOWN_FACTOR;
 }
 
+inline float swoopApproachMaxSpeed(bool supersonicAvailable, float supersonicMax, float activeMax)
+{
+	return supersonicAvailable ? supersonicMax : activeMax;
+}
+
 inline bool keepsInitialPosition(bool independentHeroMonster, bool normalGroundWheels, bool canMoveBackward,
 	float pivotOffset, float minSpeed, float speed)
 {

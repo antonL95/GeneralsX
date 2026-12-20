@@ -369,6 +369,7 @@ public:
 	Bool locoUpdate_maintainCurrentPosition(Object* obj);
 
 	Real getMaxSpeedForCondition(BodyDamageType condition, const Object* obj = nullptr) const;
+	Real getMaxSpeedForConditionFrom(const LocomotorTemplate& source, BodyDamageType condition, const Object* obj) const;
 	Real getBackingUpSpeed() const;
 	Bool participatesInGroupFormation() const { return m_template->m_rotwk.formationPriority != RotwkLocomotorRules::NO_FORMATION_PRIORITY; }
 	Int getFormationPriority() const { return m_template->m_rotwk.formationPriority; }
@@ -456,7 +457,7 @@ public:
 
 	Real getWanderWidthFactor() const {return m_template->m_wanderWidthFactor;}
 	Real getWanderAboutPointRadius() const {return m_template->m_wanderAboutPointRadius;}
-	Bool hasRetailChargeSpeed(BodyDamageType condition, const Object* object) const;
+	Bool hasRetailChargeSpeed(BodyDamageType condition, const Object* object, const LocomotorTemplate* source = nullptr) const;
 	Bool canChargeOnFoot(BodyDamageType condition) const;
 	Bool isChargeApproach() const { return getFlag(CHARGE_APPROACH); }
 	void setChargeApproach(Bool active);

@@ -21,6 +21,7 @@
 #include "GameLogic/Module/PhysicsUpdate.h"
 #include "GameLogic/Module/RetailSlowDeath.h"
 #include "GameLogic/Object.h"
+#include "GameLogic/RotwkLocomotorRules.h"
 #include "GameLogic/PartitionManager.h"
 #include "GameLogic/Pathfinder/Path.h"
 #include "GameLogic/Pathfinder/PathNode.h"
@@ -466,12 +467,14 @@ void GiantBirdAIUpdate::buildFlightPath(const Coord3D& goal, const Coord3D* next
 	}
 }
 
-void GiantBirdAIUpdate::advanceFlightPath(Locomotor& locomotor, Real desiredSpeed)
+void GiantBirdAIUpdate::advanceFlightPath(Locomotor& locomotor, Real desiredSpeed, const LocomotorTemplate* speedSource)
 {
 	Object& bird = *getObject();
 	PhysicsBehavior& physics = *bird.getPhysics();
 	const BodyDamageType damage = bird.getBodyModule()->getDamageState();
-	const Real maxSpeed = locomotor.getMaxSpeedForCondition(damage, &bird) * FLIGHT_PATH_MAX_SPEED_SCALE;
+	const Real activeMax = locomotor.getMaxSpeedForCondition(damage, &bird);
+	const Real sourceMax = speedSource ? locomotor.getMaxSpeedForConditionFrom(*speedSource, damage, &bird) : activeMax;
+	const Real maxSpeed = RotwkLocomotorRules::swoopApproachMaxSpeed(speedSource != nullptr, sourceMax, activeMax) * FLIGHT_PATH_MAX_SPEED_SCALE;
 	const Real end = m_flightSamples[m_flightSampleCount - 1].distance;
 	const Real radius = bird.getGeometryInfo().getBoundingCircleRadius();
 	const Real lookAhead = radius * 0.5f * std::max(1.0f, locomotor.getLookAheadMult());
@@ -665,6 +668,22 @@ Bool GiantBirdAIUpdate::updateFollowThrough(Locomotor& locomotor)
 	return FALSE;
 }
 
+const LocomotorTemplate* GiantBirdAIUpdate::findSwoopSpeedSource() const
+{
+	if (!getGiantBirdAIUpdateModuleData()->m_attackLocomotorType.isEmpty() || getCurLocomotorSetType() != LOCOMOTORSET_PANIC)
+		return nullptr;
+	if (const LocomotorTemplateVector* set = getGiantBirdAIUpdateModuleData()->findLocomotorTemplateVector(LOCOMOTORSET_SUPERSONIC))
+	{
+		for (const LocomotorTemplate* candidate : *set)
+		{
+			if (candidate && candidate->getAppearance() == LOCO_GIANT_BIRD)
+				return candidate;
+		}
+	}
+	const LocomotorTemplate* candidate = getObject()->getTemplate()->findRotWKLocomotor(LOCOMOTORSET_SUPERSONIC);
+	return candidate && candidate->getAppearance() == LOCO_GIANT_BIRD ? candidate : nullptr;
+}
+
 Bool GiantBirdAIUpdate::updateSwoop()
 {
 	Object& bird = *getObject();
@@ -708,7 +727,7 @@ Bool GiantBirdAIUpdate::updateSwoop()
 		buildFlightPath(contact, nullptr, shape);
 	}
 	setSwooping(TRUE);
-	advanceFlightPath(*locomotor, getCurLocomotorSpeed());
+	advanceFlightPath(*locomotor, getCurLocomotorSpeed(), findSwoopSpeedSource());
 	return TRUE;
 }
 
