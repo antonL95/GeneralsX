@@ -32,6 +32,20 @@ inline float swoopApproachRawSpeed(float raw, float cap)
 	return raw <= 0.0f ? SWOOP_APPROACH_START_FRACTION * cap : raw + SWOOP_APPROACH_CLOSING * (cap - raw);
 }
 
+inline constexpr unsigned SWOOP_APPROACH_TICKS = 3;
+
+inline unsigned swoopTicksToContact(float remaining, float raw, float cap)
+{
+	for (unsigned tick = 1; tick <= SWOOP_APPROACH_TICKS; ++tick)
+	{
+		raw = swoopApproachRawSpeed(raw, cap);
+		remaining -= raw;
+		if (remaining <= 0.0f)
+			return tick;
+	}
+	return SWOOP_APPROACH_TICKS + 1;
+}
+
 inline float swoopApproachStep(float raw, float cap, float minSpeed, bool sharpTurn)
 {
 	const float loss = sharpTurn ? SWOOP_TURN_LOSS : 0.0f;

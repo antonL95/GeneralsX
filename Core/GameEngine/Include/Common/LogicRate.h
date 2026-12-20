@@ -10,7 +10,6 @@ inline constexpr float SECONDS_PER_FRAME_REAL = 1.0f / FRAMES_PER_SECOND_REAL;
 inline constexpr float FRAMES_PER_MSEC_REAL = FRAMES_PER_SECOND_REAL / static_cast<float>(MSECS_PER_SECOND);
 inline constexpr float MSEC_PER_FRAME_REAL = static_cast<float>(MSECS_PER_SECOND) / FRAMES_PER_SECOND_REAL;
 inline constexpr unsigned HORDE_REFRESH_STEPS = 2u;
-inline constexpr float SWOOP_STRIKE_REMAINING_STEPS = 2.0f;
 
 inline constexpr bool matchesBuild(int rate)
 {

@@ -211,8 +211,3 @@ TEST(LogicRateTest, LargeRectangleRestOffsetOfAPlayerOrderHandlesAStartOnTheGoal
 	EXPECT_FLOAT_EQ(close.x, 20.0f);
 	EXPECT_FLOAT_EQ(close.y, 0.0f);
 }
-
-TEST(LogicRateTest, SwoopStrikeWindowIsTwoSteps)
-{
-	EXPECT_FLOAT_EQ(LogicRate::SWOOP_STRIKE_REMAINING_STEPS, 2.0f);
-}

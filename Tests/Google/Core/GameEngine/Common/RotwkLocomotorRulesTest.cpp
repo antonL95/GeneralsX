@@ -251,6 +251,15 @@ TEST(RotwkLocomotorRulesTest, SettlingRiderThreeUnitsFromSlotLandsInOneStepWitho
 	EXPECT_FLOAT_EQ(distToSlot - goalSpeed, 0.0f);
 }
 
+TEST(RotwkLocomotorRulesTest, SwoopContactIncludesAccelerationThroughTheLastThreeTicks)
+{
+	using RotwkLocomotorRules::swoopTicksToContact;
+	EXPECT_EQ(swoopTicksToContact(77.2f, 25.55f, 27.0f), 3u);
+	EXPECT_GT(swoopTicksToContact(78.2f, 25.55f, 27.0f), 3u);
+	EXPECT_EQ(swoopTicksToContact(25.84f, 25.55f, 27.0f), 1u);
+	EXPECT_EQ(swoopTicksToContact(25.85f, 25.55f, 27.0f), 2u);
+}
+
 TEST(RotwkLocomotorRulesTest, SwoopApproachCapComesFromTheSupersonicSetWhenThereIsOne)
 {
 	using RotwkLocomotorRules::swoopApproachMaxSpeed;

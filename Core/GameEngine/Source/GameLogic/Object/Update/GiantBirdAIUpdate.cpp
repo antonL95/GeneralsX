@@ -124,6 +124,24 @@ Bool GiantBirdAIUpdate::endsApproachInRange(const Object& bird)
 	return locomotor && locomotor->getAppearance() == LOCO_GIANT_BIRD;
 }
 
+static Real flightPathSpeedCap(const Object& bird, const Locomotor& locomotor, const LocomotorTemplate* speedSource, BodyDamageType damage)
+{
+	const Real activeMax = locomotor.getMaxSpeedForCondition(damage, &bird);
+	const Real sourceMax = speedSource ? locomotor.getMaxSpeedForConditionFrom(*speedSource, damage, &bird) : activeMax;
+	return RotwkLocomotorRules::swoopApproachMaxSpeed(speedSource != nullptr, sourceMax, activeMax) * FLIGHT_PATH_MAX_SPEED_SCALE;
+}
+
+UnsignedInt GiantBirdAIUpdate::swoopTicksToContact() const
+{
+	const Locomotor* locomotor = getCurLocomotor();
+	if (!locomotor || m_flightSampleCount == 0)
+		return RotwkLocomotorRules::SWOOP_APPROACH_TICKS + 1;
+	const Object& bird = *getObject();
+	const Real cap = flightPathSpeedCap(bird, *locomotor, findSwoopSpeedSource(), bird.getBodyModule()->getDamageState());
+	const Real remaining = m_flightSamples[m_flightSampleCount - 1].distance - m_flightDistance;
+	return RotwkLocomotorRules::swoopTicksToContact(remaining, m_flightRawSpeed, cap);
+}
+
 Bool GiantBirdAIUpdate::isWithinSwoopRange(const Object* bird, const Object* victim)
 {
 	if (!bird || !victim)
@@ -132,8 +150,7 @@ Bool GiantBirdAIUpdate::isWithinSwoopRange(const Object* bird, const Object* vic
 	if (!ai || !ai->m_swooping || ai->m_strikeFired || ai->m_followingThrough ||
 		ai->m_swoopVictim != victim->getID() || ai->m_flightSampleCount == 0)
 		return FALSE;
-	const Real remaining = ai->m_flightSamples[ai->m_flightSampleCount - 1].distance - ai->m_flightDistance;
-	return remaining <= 3.0f * ai->m_flightSpeed;
+	return ai->swoopTicksToContact() <= RotwkLocomotorRules::SWOOP_APPROACH_TICKS;
 }
 
 Bool GiantBirdAIUpdate::canStrike(const Object& bird, const Coord3D& target)
@@ -150,13 +167,12 @@ Bool GiantBirdAIUpdate::canStrike(const Object& bird, const Coord3D& target)
 	if (!ai->m_swooping || ai->m_strikeFired || ai->m_followingThrough || ai->m_flightSampleCount == 0)
 		return FALSE;
 	const Real step = ai->m_flightSpeed;
-	const Real remaining = ai->m_flightSamples[ai->m_flightSampleCount - 1].distance - ai->m_flightDistance;
 	const Object* victim = ai->getCurrentVictim();
 	if (victim && victim->getID() != ai->m_swoopVictim)
 		return FALSE;
 	const Coord3D contact = victim ? ai->findContact(*victim) :
 		Coord3D{target.x, target.y, target.z + locomotor->getPreferredAttackHeight()};
-	return remaining <= step * LogicRate::SWOOP_STRIKE_REMAINING_STEPS && (contact - *bird.getPosition()).lengthSqr() <= sqr(std::max(8.5f, 3.0f * step));
+	return ai->swoopTicksToContact() == 1 && (contact - *bird.getPosition()).lengthSqr() <= sqr(std::max(8.5f, 3.0f * step));
 }
 
 void GiantBirdAIUpdate::trackGrabbedPassenger(Object& bird, const Object& passenger)
@@ -488,9 +504,7 @@ void GiantBirdAIUpdate::advanceFlightPath(Locomotor& locomotor, Real desiredSpee
 	Object& bird = *getObject();
 	PhysicsBehavior& physics = *bird.getPhysics();
 	const BodyDamageType damage = bird.getBodyModule()->getDamageState();
-	const Real activeMax = locomotor.getMaxSpeedForCondition(damage, &bird);
-	const Real sourceMax = speedSource ? locomotor.getMaxSpeedForConditionFrom(*speedSource, damage, &bird) : activeMax;
-	const Real maxSpeed = RotwkLocomotorRules::swoopApproachMaxSpeed(speedSource != nullptr, sourceMax, activeMax) * FLIGHT_PATH_MAX_SPEED_SCALE;
+	const Real maxSpeed = flightPathSpeedCap(bird, locomotor, speedSource, damage);
 	const Real end = m_flightSamples[m_flightSampleCount - 1].distance;
 	const Real radius = bird.getGeometryInfo().getBoundingCircleRadius();
 	const Real lookAhead = radius * 0.5f * std::max(1.0f, locomotor.getLookAheadMult());
