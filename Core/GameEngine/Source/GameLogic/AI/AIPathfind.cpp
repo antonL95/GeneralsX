@@ -1561,8 +1561,7 @@ struct Pathfinder::DestinationClaims
 		auto* ai = obj->getAI();
 		if (!ai || obj->getContainedBy() || obj->isEffectivelyDead() || obj->isKindOf(KINDOF_AIRCRAFT))
 			return FALSE;
-		const auto source = ai->getLastCommandSource();
-		return (source == CMD_FROM_SCRIPT || source == CMD_FROM_PLAYER) && ai->isPlainGroundMove() &&
+		return ai->getLastCommandSource() == CMD_FROM_SCRIPT && ai->isPlainGroundMove() &&
 			!ai->isFollowingRetailGroupRoute() && obj->getLayer() == LAYER_GROUND;
 	}
 
