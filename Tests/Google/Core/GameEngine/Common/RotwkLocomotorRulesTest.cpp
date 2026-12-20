@@ -225,9 +225,8 @@ TEST(RotwkLocomotorRulesTest, SettlingRiderThreeUnitsFromSlotLandsInOneStepWitho
 	const float maxSpeed = 20.0f;
 	const float maxAccel = 5.0f;
 	const float braking = 2.5f;
-	EXPECT_FALSE(RotwkLocomotorRules::shouldRotateTowardsFormationSlot(true, distToSlot, maxAccel));
-	EXPECT_TRUE(RotwkLocomotorRules::shouldRotateTowardsFormationSlot(true, maxAccel + 1.0f, maxAccel));
-	EXPECT_TRUE(RotwkLocomotorRules::shouldRotateTowardsFormationSlot(false, distToSlot, maxAccel));
+	EXPECT_FALSE(RotwkLocomotorRules::shouldRotateTowardsFormationSlot(distToSlot, maxAccel));
+	EXPECT_TRUE(RotwkLocomotorRules::shouldRotateTowardsFormationSlot(maxAccel + 1.0f, maxAccel));
 
 	float goalSpeed = maxSpeed;
 	const float arrivalSpeed = std::sqrt(2.0f * braking * distToSlot);

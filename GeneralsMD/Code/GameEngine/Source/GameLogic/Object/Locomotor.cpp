@@ -3907,7 +3907,7 @@ void Locomotor::locoUpdate_moveTowardsFormationSlot(Object* obj, const Coord3D& 
 				updateRetailTurnConditions(obj, 0.0f);
 		}
 		else if (RotwkLocomotorRules::shouldRotateTowardsFormationSlot(
-			settling, distToGoal, getMaxAcceleration(obj->getBodyModule()->getDamageState())))
+			distToGoal, getMaxAcceleration(obj->getBodyModule()->getDamageState())))
 		{
 			const Real desiredAngle = WWMath::Atan2Origin(dir.y, dir.x);
 			const Real relAngle = stdAngleDiff(desiredAngle, obj->getOrientation());
