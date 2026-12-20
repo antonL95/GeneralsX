@@ -296,7 +296,6 @@ TEST(RotwkLocomotorRulesTest, SwoopApproachCapComesFromTheSupersonicSetWhenThere
 TEST(RotwkLocomotorRulesTest, SwoopApproachBuildsUpFromSixTenthsOfTheCapByAFifthOfTheGap)
 {
 	using RotwkLocomotorRules::swoopApproachRawSpeed;
-	using RotwkLocomotorRules::swoopApproachStep;
 	const float expected[] = {16.2f, 18.36f, 20.088f, 21.4704f, 22.57632f, 23.461056f, 24.1688448f, 24.735076f,
 		25.188061f, 25.550449f, 25.840359f, 26.072287f};
 	float raw = 0.0f;
@@ -304,25 +303,34 @@ TEST(RotwkLocomotorRulesTest, SwoopApproachBuildsUpFromSixTenthsOfTheCapByAFifth
 	{
 		raw = swoopApproachRawSpeed(raw, 27.0f);
 		EXPECT_NEAR(raw, value, 1e-4f);
-		EXPECT_NEAR(swoopApproachStep(raw, 27.0f, 0.0f, false), value, 1e-4f);
 	}
 	raw = swoopApproachRawSpeed(0.0f, 29.7f);
 	EXPECT_NEAR(raw, 17.82f, 1e-4f);
 	EXPECT_NEAR(swoopApproachRawSpeed(raw, 29.7f), 20.196f, 1e-4f);
 }
 
-TEST(RotwkLocomotorRulesTest, SwoopApproachTurnCoversFourTenthsAndKeepsTheStoredSpeed)
+TEST(RotwkLocomotorRulesTest, SwoopFromRestUsesTheCompleteLawWithFirstTickTurnLoss)
 {
+	using RotwkLocomotorRules::swoopAcceleratedStep;
 	using RotwkLocomotorRules::swoopApproachRawSpeed;
-	using RotwkLocomotorRules::swoopApproachStep;
-	float raw = swoopApproachRawSpeed(0.0f, 27.0f);
-	EXPECT_NEAR(swoopApproachStep(raw, 27.0f, 0.0f, true), 6.48f, 1e-4f);
-	raw = swoopApproachRawSpeed(raw, 27.0f);
-	EXPECT_NEAR(swoopApproachStep(raw, 27.0f, 0.0f, true), 7.344f, 1e-4f);
-	EXPECT_NEAR(raw, 18.36f, 1e-4f);
-	EXPECT_NEAR(swoopApproachStep(raw, 27.0f, 0.0f, false), 18.36f, 1e-4f);
-	EXPECT_NEAR(swoopApproachStep(24.0f, 27.0f, 20.0f, true), 20.0f, 1e-4f);
-	EXPECT_NEAR(swoopApproachStep(40.0f, 27.0f, 0.0f, false), 27.0f, 1e-4f);
+	float raw = 0.0f;
+	float step = 0.0f;
+	const float hovering[] = {3.24f, 11.16288f, 17.5186f, 21.4704f};
+	for (unsigned i = 0; i < 4; ++i)
+	{
+		raw = swoopApproachRawSpeed(raw, 27.0f);
+		step = swoopAcceleratedStep(raw, step, 27.0f, 0.0f, i == 0);
+		EXPECT_NEAR(step, hovering[i], 0.01f);
+	}
+	raw = 0.0f;
+	step = 0.0f;
+	const float closeTurn[] = {3.14f, 4.31f, 5.02f, 5.56f, 6.00f, 6.37f, 17.01f, 24.74f};
+	for (unsigned i = 0; i < 8; ++i)
+	{
+		raw = swoopApproachRawSpeed(raw, 27.0f);
+		step = swoopAcceleratedStep(raw, step, 27.0f, 0.03f, i < 6);
+		EXPECT_NEAR(step, closeTurn[i], 0.02f);
+	}
 }
 
 TEST(RotwkLocomotorRulesTest, CenterTurnReachesGoalCloserThanPivotWithoutOrbiting)

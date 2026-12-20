@@ -132,10 +132,8 @@ static Real flightPathSpeedCap(const Object& bird, const Locomotor& locomotor, c
 	return RotwkLocomotorRules::swoopApproachMaxSpeed(speedSource != nullptr, sourceMax, activeMax) * RotwkLocomotorRules::FLIGHT_PATH_MAX_SPEED_SCALE;
 }
 
-Real GiantBirdAIUpdate::previousSwoopStep(Real cap) const
+Real GiantBirdAIUpdate::previousSwoopStep() const
 {
-	if (!m_swoopFromClimb)
-		return cap;
 	return m_flightRawSpeed == 0.0f ? 0.0f : m_flightSpeed;
 }
 
@@ -147,7 +145,7 @@ UnsignedInt GiantBirdAIUpdate::swoopTicksToContact() const
 	const Object& bird = *getObject();
 	const Real cap = flightPathSpeedCap(bird, *locomotor, findSwoopSpeedSource(), bird.getBodyModule()->getDamageState());
 	const Real remaining = m_flightSamples[m_flightSampleCount - 1].distance - m_flightDistance;
-	return RotwkLocomotorRules::swoopTicksToContact(remaining, m_flightRawSpeed, cap, previousSwoopStep(cap));
+	return RotwkLocomotorRules::swoopTicksToContact(remaining, m_flightRawSpeed, cap, previousSwoopStep());
 }
 
 Bool GiantBirdAIUpdate::isWithinSwoopRange(const Object* bird, const Object* victim)
@@ -548,12 +546,11 @@ void GiantBirdAIUpdate::advanceFlightPath(Locomotor& locomotor, Real desiredSpee
 		m_flightSlope = slope;
 		if (swoopApproach)
 		{
-			const Real previousStep = previousSwoopStep(maxSpeed);
+			const Real previousStep = previousSwoopStep();
 			const Bool firstStep = m_flightRawSpeed == 0.0f;
+			const Bool sharp = firstStep ? !m_swoopFromClimb : sharpTurn;
 			m_flightRawSpeed = RotwkLocomotorRules::swoopApproachRawSpeed(m_flightRawSpeed, maxSpeed);
-			m_flightSpeed = m_swoopFromClimb
-				? RotwkLocomotorRules::swoopAcceleratedStep(m_flightRawSpeed, previousStep, maxSpeed, pathSlope, sharpTurn && !firstStep)
-				: RotwkLocomotorRules::swoopApproachStep(m_flightRawSpeed, maxSpeed, locomotor.getMinSpeed(), sharpTurn);
+			m_flightSpeed = RotwkLocomotorRules::swoopAcceleratedStep(m_flightRawSpeed, previousStep, maxSpeed, pathSlope, sharp);
 		}
 		else if (m_followingThrough)
 		{

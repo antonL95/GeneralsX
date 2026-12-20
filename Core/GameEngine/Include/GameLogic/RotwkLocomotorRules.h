@@ -59,14 +59,6 @@ inline unsigned swoopTicksToContact(float remaining, float raw, float cap, float
 	return SWOOP_APPROACH_TICKS + 1;
 }
 
-inline float swoopApproachStep(float raw, float cap, float minSpeed, bool sharpTurn)
-{
-	const float loss = sharpTurn ? SWOOP_TURN_LOSS : 0.0f;
-	const float step = raw * (1.0f - SWOOP_LOSS_RATE * loss);
-	const float lower = minSpeed < cap ? minSpeed : cap;
-	return step < lower ? lower : (step > cap ? cap : step);
-}
-
 inline float centerTurnDelta(float angleDiff, float maxTurnRate)
 {
 	if (angleDiff > maxTurnRate)
