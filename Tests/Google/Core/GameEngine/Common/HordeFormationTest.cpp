@@ -1,3 +1,4 @@
+#include <cmath>
 #include <sstream>
 #include <string>
 #include <vector>
@@ -216,7 +217,7 @@ TEST(HordeFormation, NearestSlotsKeepMembersInPlaceAfterAnAboutFace)
 	layout.addRank(rank("RankNumber:3 UnitType:Banner Position:X:10 Y:0"));
 	const std::vector<int> current = { 0, 1, 2, 3, 4 };
 	const std::vector<HordePoint> mirrored = { { 30.0f, 20.0f }, { 30.0f, 0.0f }, { 50.0f, 20.0f }, { 50.0f, 0.0f }, { 10.0f, 0.0f } };
-	const std::vector<int> slots = layout.nearestSlots(current, mirrored);
+	const std::vector<int> slots = layout.nearestSlots(current, mirrored, std::sqrt);
 	ASSERT_EQ(slots.size(), 5u);
 	EXPECT_EQ(slots[0], 3);
 	EXPECT_EQ(slots[1], 2);
@@ -232,7 +233,7 @@ TEST(HordeFormation, NearestSlotsKeepUnitTypesAndSkipMembersWithoutSlots)
 	layout.addRank(rank("RankNumber:2 UnitType:Banner Position:X:0 Y:40"));
 	const std::vector<int> current = { 0, 2, -1 };
 	const std::vector<HordePoint> positions = { { 0.0f, 40.0f }, { 0.0f, 0.0f }, { 0.0f, 20.0f } };
-	const std::vector<int> slots = layout.nearestSlots(current, positions);
+	const std::vector<int> slots = layout.nearestSlots(current, positions, std::sqrt);
 	ASSERT_EQ(slots.size(), 3u);
 	EXPECT_EQ(slots[0], 1);
 	EXPECT_EQ(slots[1], 2);
@@ -247,7 +248,7 @@ TEST(HordeFormation, NearestSlotsAvoidCrossingWhenTheBlockShifts)
 	layout.addRank(rank("RankNumber:3 UnitType:Soldier Position:X:10 Y:0"));
 	const std::vector<int> current = { 0, 1, 2 };
 	const std::vector<HordePoint> behind = { { -38.0f, 0.0f }, { -18.0f, 0.0f }, { 2.0f, 0.0f } };
-	const std::vector<int> slots = layout.nearestSlots(current, behind);
+	const std::vector<int> slots = layout.nearestSlots(current, behind, std::sqrt);
 	ASSERT_EQ(slots.size(), 3u);
 	EXPECT_EQ(slots[0], 2);
 	EXPECT_EQ(slots[1], 1);
@@ -260,7 +261,7 @@ TEST(HordeFormation, NearestSlotsKeepCasualtyReservations)
 	layout.addRank(rank("RankNumber:1 UnitType:Soldier Position:X:0 Y:0 Position:X:10 Y:0 Position:X:20 Y:0"));
 	const std::vector<int> current = {0, 1};
 	const std::vector<HordePoint> positions = {{20.0f, 0.0f}, {0.0f, 0.0f}};
-	EXPECT_EQ(layout.nearestSlots(current, positions, {false, false, true}), (std::vector<int>{1, 0}));
+	EXPECT_EQ(layout.nearestSlots(current, positions, std::sqrt, {false, false, true}), (std::vector<int>{1, 0}));
 }
 
 TEST(HordeFormation, MemberFollowSpeedCruisesAtHordeSpeedAndCatchesUpWhenLagging)
@@ -286,4 +287,21 @@ TEST(HordeFormation, ShouldHoldCavalryTurnUntilRidersAlign)
 	EXPECT_TRUE(HordeLayout::shouldHoldCavalryTurn(false, true, false));
 	EXPECT_FALSE(HordeLayout::shouldHoldCavalryTurn(false, true, true));
 	EXPECT_FALSE(HordeLayout::shouldHoldCavalryTurn(false, false, false));
+}
+
+TEST(HordeFormation, NearestSlotsReverseFlankFilesWithinOneRank)
+{
+	HordeLayout layout;
+	layout.addRank(rank("RankNumber:1 UnitType:Soldier Position:X:20 Y:0 Position:X:20 Y:-20 Position:X:0 Y:-20"));
+	layout.addRank(rank("RankNumber:2 UnitType:Soldier Position:X:0 Y:0 Position:X:20 Y:20 Position:X:0 Y:20"));
+	const std::vector<HordePoint> mirrored = {{0, 0}, {0, 20}, {20, 20}, {20, 0}, {0, -20}, {20, -20}};
+	EXPECT_EQ(layout.nearestSlots({0, 1, 2, 3, 4, 5}, mirrored, std::sqrt), (std::vector<int>{3, 5, 4, 0, 2, 1}));
+}
+
+TEST(HordeFormation, NearestSlotsSwapFilesToShortenAnIrregularReform)
+{
+	HordeLayout layout;
+	layout.addRank(rank("RankNumber:1 UnitType:Soldier Position:X:0 Y:0 Position:X:40 Y:10"));
+	const std::vector<HordePoint> positions = {{39, 0}, {1, 10}};
+	EXPECT_EQ(layout.nearestSlots({0, 1}, positions, std::sqrt), (std::vector<int>{1, 0}));
 }

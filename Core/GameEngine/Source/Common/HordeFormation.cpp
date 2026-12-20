@@ -373,20 +373,13 @@ bool HordeLayout::rankCanAttack(int rank, const std::vector<int>& released, cons
 }
 
 std::vector<int> HordeLayout::nearestSlots(const std::vector<int>& currentSlots, const std::vector<HordePoint>& positions,
-	const std::vector<bool>& reserved) const
+	float (*squareRoot)(float), const std::vector<bool>& reserved) const
 {
 	std::vector<int> result(currentSlots.size(), -1);
-	struct Rank
-	{
-		double x = 0.0;
-		int number = 0;
-		std::vector<std::size_t> slots;
-	};
 	struct Group
 	{
 		std::vector<std::size_t> members;
-		std::map<int, Rank> ranks;
-		std::size_t capacity = 0;
+		std::vector<int> slots;
 	};
 	const auto typeKey = [](std::string type) {
 		for (char& letter : type)
@@ -411,72 +404,64 @@ std::vector<int> HordeLayout::nearestSlots(const std::vector<int>& currentSlots,
 		const HordeSlot& point = m_slots[slot];
 		if (!std::isfinite(point.position.x) || !std::isfinite(point.position.y))
 			continue;
-		Group& group = groups[typeKey(point.unitType)];
-		Rank& rank = group.ranks[point.rank];
-		rank.number = point.rank;
-		rank.x += point.position.x;
-		rank.slots.push_back(slot);
-		++group.capacity;
+		groups[typeKey(point.unitType)].slots.push_back(static_cast<int>(slot));
 	}
+	const auto distance = [&](std::size_t member, int slot) {
+		const float dx = positions[member].x - m_slots[slot].position.x;
+		const float dy = positions[member].y - m_slots[slot].position.y;
+		return squareRoot(dx * dx + dy * dy);
+	};
 	for (auto& entry : groups)
 	{
-		Group& group = entry.second;
-		auto& members = group.members;
-		if (members.empty() || members.size() > group.capacity)
+		auto& members = entry.second.members;
+		auto& slots = entry.second.slots;
+		if (members.empty() || members.size() > slots.size())
 			continue;
+		std::sort(slots.begin(), slots.end(), [&](int a, int b) {
+			const auto& left = m_slots[a].position;
+			const auto& right = m_slots[b].position;
+			return std::tie(left.y, left.x, a) < std::tie(right.y, right.x, b);
+		});
 		std::sort(members.begin(), members.end(), [&](std::size_t a, std::size_t b) {
-			return std::tie(positions[a].x, positions[a].y, currentSlots[a], a) <
-				std::tie(positions[b].x, positions[b].y, currentSlots[b], b);
+			return std::tie(positions[a].y, positions[a].x, a) < std::tie(positions[b].y, positions[b].x, b);
 		});
-		std::vector<Rank*> ranks;
-		for (auto& item : group.ranks)
+		std::size_t first = 0;
+		while (first < members.size())
 		{
-			Rank& rank = item.second;
-			rank.x /= rank.slots.size();
-			ranks.push_back(&rank);
+			std::size_t last = first + 1;
+			while (last < members.size() && m_slots[slots[last]].position.y == m_slots[slots[first]].position.y)
+				++last;
+			std::sort(members.begin() + first, members.begin() + last, [&](std::size_t a, std::size_t b) {
+				return std::tie(positions[a].x, positions[a].y, a) < std::tie(positions[b].x, positions[b].y, b);
+			});
+			for (std::size_t i = first; i < last; ++i)
+				result[members[i]] = slots[i];
+			first = last;
 		}
-		std::sort(ranks.begin(), ranks.end(), [](const Rank* a, const Rank* b) {
-			return std::tie(a->x, a->number) < std::tie(b->x, b->number);
-		});
-		auto first = members.begin();
-		std::size_t laterCapacity = group.capacity;
-		for (std::size_t row = 0; row < ranks.size() && first != members.end(); ++row)
+		std::sort(members.begin(), members.end());
+		constexpr float margin = 0.001f;
+		bool improved;
+		do
 		{
-			auto& slots = ranks[row]->slots;
-			laterCapacity -= slots.size();
-			const std::size_t left = members.end() - first;
-			const std::size_t minimum = left > laterCapacity ? left - laterCapacity : 0;
-			const std::size_t maximum = std::min(left, slots.size());
-			auto last = first + maximum;
-			if (row + 1 < ranks.size() && minimum < maximum)
+			improved = false;
+			for (std::size_t i = 0; i < members.size(); ++i)
 			{
-				const float boundary = static_cast<float>(0.5 * (ranks[row]->x + ranks[row + 1]->x));
-				last = std::upper_bound(first + minimum, last, boundary, [&](float x, std::size_t member) {
-					return x < positions[member].x;
-				});
+				const auto a = members[i];
+				for (std::size_t j = i + 1; j < slots.size(); ++j)
+				{
+					const bool occupied = j < members.size();
+					const auto b = occupied ? members[j] : a;
+					int& other = occupied ? result[b] : slots[j];
+					const float before = distance(a, result[a]) + (occupied ? distance(b, other) : 0.0f);
+					const float after = distance(a, other) + (occupied ? distance(b, result[a]) : 0.0f);
+					if (after < before - margin)
+					{
+						std::swap(result[a], other);
+						improved = true;
+					}
+				}
 			}
-			std::sort(first, last, [&](std::size_t a, std::size_t b) {
-				return std::tie(positions[a].y, positions[a].x, currentSlots[a], a) <
-					std::tie(positions[b].y, positions[b].x, currentSlots[b], b);
-			});
-			std::sort(slots.begin(), slots.end(), [&](std::size_t a, std::size_t b) {
-				return std::tie(m_slots[a].position.y, m_slots[a].position.x, a) <
-					std::tie(m_slots[b].position.y, m_slots[b].position.x, b);
-			});
-			auto slot = slots.begin();
-			for (; first != last; ++first)
-			{
-				const auto latest = slots.end() - (last - first);
-				const float y = positions[*first].y;
-				auto closest = std::lower_bound(slot, latest, y, [&](std::size_t index, float value) {
-					return m_slots[index].position.y < value;
-				});
-				if (closest != slot && y - m_slots[*(closest - 1)].position.y <= m_slots[*closest].position.y - y)
-					--closest;
-				result[*first] = static_cast<int>(*closest);
-				slot = closest + 1;
-			}
-		}
+		} while (improved);
 	}
 	return result;
 }
