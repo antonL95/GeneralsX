@@ -5943,6 +5943,9 @@ StateReturnType AIAttackAimAtTargetState::update()
 	{
 		if (!victim || victim->isEffectivelyDead())
 			return STATE_FAILURE;	// can't aim at dead things
+		const Weapon* weapon = source->getCurrentWeapon();
+		if (weapon && weapon->getTemplate()->canSwoop() && GiantBirdAIUpdate::isWithinSwoopRange(source, victim))
+			return STATE_SUCCESS;
 	}
 
 	WhichTurretType tur = sourceAI->getWhichTurretForCurWeapon();
