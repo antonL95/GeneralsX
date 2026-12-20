@@ -124,6 +124,18 @@ Bool GiantBirdAIUpdate::endsApproachInRange(const Object& bird)
 	return locomotor && locomotor->getAppearance() == LOCO_GIANT_BIRD;
 }
 
+Bool GiantBirdAIUpdate::isWithinSwoopRange(const Object* bird, const Object* victim)
+{
+	if (!bird || !victim)
+		return FALSE;
+	const auto* ai = static_cast<const GiantBirdAIUpdate*>(bird->findUpdateModule(NAMEKEY("GiantBirdAIUpdate")));
+	if (!ai || !ai->m_swooping || ai->m_strikeFired || ai->m_followingThrough ||
+		ai->m_swoopVictim != victim->getID() || ai->m_flightSampleCount == 0)
+		return FALSE;
+	const Real remaining = ai->m_flightSamples[ai->m_flightSampleCount - 1].distance - ai->m_flightDistance;
+	return remaining <= 3.0f * ai->m_flightSpeed;
+}
+
 Bool GiantBirdAIUpdate::canStrike(const Object& bird, const Coord3D& target)
 {
 	const auto* ai = static_cast<const GiantBirdAIUpdate*>(bird.findUpdateModule(NAMEKEY("GiantBirdAIUpdate")));
@@ -754,11 +766,8 @@ Bool GiantBirdAIUpdate::updateSwoop(Real carriedStep)
 		setSwooping(TRUE);
 	}
 	const Real pathEnd = m_flightSamples[m_flightSampleCount - 1].distance;
-	const Bool atEndBefore = m_flightDistance >= pathEnd;
 	advanceFlightPath(*locomotor, getCurLocomotorSpeed(), findSwoopSpeedSource(), TRUE, carriedStep);
-	const Bool shotPending = !m_strikeFired && !atEndBefore && weapon &&
-		weapon->getPossibleNextShotFrame() <= TheGameLogic->getFrame();
-	if (m_flightDistance >= pathEnd && !shotPending)
+	if (m_flightDistance >= pathEnd)
 	{
 		const Bool lift = m_strikeFired ? m_strikeLift : useLowSwoopExit(bird, *weapon, victim);
 		setSwooping(FALSE);
@@ -847,6 +856,11 @@ UpdateSleepTime GiantBirdAIUpdate::doLocomotor()
 		return UPDATE_SLEEP_NONE;
 	if (updateSwoop(carriedStep))
 		return UPDATE_SLEEP_NONE;
+	if (carriedStep > 0.0f && !isMoving() && (!isAttacking() || !getCurrentVictim() || getCurrentVictim()->isEffectivelyDead()))
+	{
+		physics->setFlightPathVelocity(Coord3D{});
+		return UPDATE_SLEEP_NONE;
+	}
 	chooseLocomotorSet(LOCOMOTORSET_NORMAL);
 	if (Locomotor* normal = getCurLocomotor())
 	{

@@ -85,6 +85,7 @@
 #include "GameLogic/Module/ActiveBody.h"
 
 #include "GameLogic/Module/AIUpdate.h"
+#include "GameLogic/Module/GiantBirdAIUpdate.h"
 #include "GameLogic/Module/ProjectileStreamUpdate.h"
 #include "GameLogic/Module/PhysicsUpdate.h"
 #include "GameLogic/Module/SpawnBehavior.h"
@@ -1087,7 +1088,8 @@ UnsignedInt WeaponTemplate::fireWeaponTemplate
 	if( !ignoreRanges && !isLeechRangeWeapon() )
 	{
 		Real attackRangeSqr = sqr(getAttackRange(bonus, sourcePos->z - victimPos->z, sourceObj));
-		if (distSqr > attackRangeSqr && !isWithinRunningDownRange(*this, sourceObj, victimObj))
+		if (distSqr > attackRangeSqr && !isWithinRunningDownRange(*this, sourceObj, victimObj) &&
+			!(canSwoop() && GiantBirdAIUpdate::isWithinSwoopRange(sourceObj, victimObj)))
 		{
 			//DEBUG_ASSERTCRASH(distSqr < 5*5 || distSqr < attackRangeSqr*1.2f, ("*** victim is out of range (%f vs %f) of this weapon -- why did we attempt to fire?",WWMath::SqrtfOrigin(distSqr),WWMath::SqrtfOrigin(attackRangeSqr)));
 
@@ -2753,7 +2755,8 @@ Bool Weapon::isWithinAttackRange(const Object *source, const Object *target) con
 		}
 	}
 
-	if (isWithinRunningDownRange(*m_template, source, target))
+	if (isWithinRunningDownRange(*m_template, source, target) ||
+		(m_template->canSwoop() && GiantBirdAIUpdate::isWithinSwoopRange(source, target)))
 		return TRUE;
 
 	Real distSqr;

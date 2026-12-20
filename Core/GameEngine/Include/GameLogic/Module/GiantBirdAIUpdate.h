@@ -33,6 +33,7 @@ public:
 	void aiDoCommand(const AICommandParms* parms) override;
 	static Bool canStrike(const Object& bird, const Coord3D& target);
 	static Bool endsApproachInRange(const Object& bird);
+	static Bool isWithinSwoopRange(const Object* bird, const Object* victim);
 	static void trackGrabbedPassenger(Object& bird, const Object& passenger);
 	Real getFlightPathSpeed() const { return m_flightSpeed; }
 	Real getFlightPathSlope() const { return m_flightSlope; }
