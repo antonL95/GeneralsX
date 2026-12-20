@@ -219,4 +219,9 @@ inline float modifierNuggetScanRadius(float radius, bool atObject)
 		return radius > 0.0f ? radius : 0.0f;
 	return radius > MODIFIER_NUGGET_MIN_SCAN_RADIUS ? radius : MODIFIER_NUGGET_MIN_SCAN_RADIUS;
 }
+
+inline bool shouldOrderNuggetSlaves(bool hasVictim, bool hasPosition, bool targetAtSource)
+{
+	return hasVictim || (hasPosition && !targetAtSource);
+}
 }

@@ -309,3 +309,12 @@ TEST(WeaponNuggetRulesTest, RotatesWithoutMovingNeedsNoPivotAndZeroMinTurnSpeed)
 	EXPECT_FALSE(WeaponNuggetRules::rotatesWithoutMoving(1.0f, 100.0f));
 	EXPECT_FALSE(WeaponNuggetRules::rotatesWithoutMoving(0.0f, 100.0f));
 }
+
+TEST(WeaponNuggetRulesTest, TargetlessSelfPositionPulseDoesNotOrderSlavesToAttack)
+{
+	EXPECT_FALSE(WeaponNuggetRules::shouldOrderNuggetSlaves(false, true, true));
+	EXPECT_FALSE(WeaponNuggetRules::shouldOrderNuggetSlaves(false, false, false));
+	EXPECT_TRUE(WeaponNuggetRules::shouldOrderNuggetSlaves(true, true, true));
+	EXPECT_TRUE(WeaponNuggetRules::shouldOrderNuggetSlaves(true, false, false));
+	EXPECT_TRUE(WeaponNuggetRules::shouldOrderNuggetSlaves(false, true, false));
+}

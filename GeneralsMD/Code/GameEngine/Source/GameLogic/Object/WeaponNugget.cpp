@@ -692,6 +692,10 @@ Real WeaponTemplate::estimateNuggetDamage(const Object* sourceObj, const Object*
 
 void WeaponTemplate::orderNuggetSlaves(const Object* source, Object* victim, const Coord3D* position) const
 {
+	const Bool targetAtSource = position && source &&
+		position->x == source->getPosition()->x && position->y == source->getPosition()->y;
+	if (!WeaponNuggetRules::shouldOrderNuggetSlaves(victim != nullptr, position != nullptr, targetAtSource))
+		return;
 	if (std::none_of(m_nuggets.begin(), m_nuggets.end(), [&](const WeaponNugget& nugget)
 		{
 			return nugget.m_type == WEAPON_NUGGET_SLAVE_ATTACK && nugget.isEnabledFor(source) && nugget.affects(source, victim);
