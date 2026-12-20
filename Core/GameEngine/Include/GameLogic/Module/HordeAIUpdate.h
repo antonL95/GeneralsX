@@ -1,5 +1,6 @@
 #pragma once
 
+#include "Common/HordeEngagement.h"
 #include "Common/LogicRate.h"
 #include "GameLogic/Module/AIUpdate.h"
 #include <optional>
@@ -93,6 +94,7 @@ private:
 	Int m_maxShots = 0;
 	Bool m_forceAttack = FALSE;
 	AttackState m_attackState = AttackState::None;
+	HordeEngagement m_engagement;
 	Coord3D m_chargeOrigin = {0.0f, 0.0f, 0.0f};
 	AICommandType m_order = NO_ORDER;
 	Coord3D m_orderPosition{};

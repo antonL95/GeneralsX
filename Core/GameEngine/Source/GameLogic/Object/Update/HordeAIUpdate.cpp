@@ -861,6 +861,11 @@ UpdateSleepTime HordeAIUpdate::update()
 	}
 	const Bool attackGround = m_order == AICMD_ATTACK_POSITION;
 	const Bool wasEngaging = isEngaging();
+	const Bool autonomousMelee = autonomous && !hold && target && hasMeleeWeapon(horde);
+	if (!autonomousMelee || !wasEngaging)
+		m_engagement = {};
+	const Bool keepEngaged = autonomousMelee && wasEngaging &&
+		m_engagement.remainsStationary(target->getID(), target->getPosition()->x, target->getPosition()->y);
 	const auto& members = *contain->getContainedItemsList();
 	if (target && hold)
 	{
@@ -868,7 +873,7 @@ UpdateSleepTime HordeAIUpdate::update()
 		if (isMoving())
 			privateIdle(m_attackSource);
 	}
-	else if ((target || attackGround) && (!isEngaging() || autonomous) && (refresh || isIdle()))
+	else if ((target || attackGround) && (!wasEngaging || (autonomous && !keepEngaged)) && (refresh || isIdle()))
 	{
 		Real approachRange = 0.0f;
 		Bool meleeMembers = FALSE;
@@ -947,6 +952,8 @@ UpdateSleepTime HordeAIUpdate::update()
 				});
 			}
 			approach(destination, engage, AttackState::Approach);
+			if (engage && !wasEngaging && autonomousMelee && meleeMembers)
+				m_engagement = {target->getID(), destination.x, destination.y};
 		}
 		if (target && m_attackTarget == INVALID_ID)
 			target = nullptr;
@@ -1178,6 +1185,9 @@ void HordeAIUpdate::crc(Xfer* xfer)
 	xfer->xferInt(&m_maxShots);
 	xfer->xferBool(&m_forceAttack);
 	xfer->xferUser(&m_attackState, sizeof(m_attackState));
+	xfer->xferInt(&m_engagement.target);
+	xfer->xferReal(&m_engagement.x);
+	xfer->xferReal(&m_engagement.y);
 	xferOrder(xfer);
 	Real legacyRetaliationStartDistanceSquared = 0.0f;
 	xfer->xferReal(&legacyRetaliationStartDistanceSquared);
@@ -1203,7 +1213,7 @@ void HordeAIUpdate::crc(Xfer* xfer)
 
 void HordeAIUpdate::xfer(Xfer* xfer)
 {
-	const XferVersion currentVersion = 10;
+	const XferVersion currentVersion = 11;
 	XferVersion version = currentVersion;
 	xfer->xferVersion(&version, currentVersion);
 	AIUpdateInterface::xfer(xfer);
@@ -1212,6 +1222,9 @@ void HordeAIUpdate::xfer(Xfer* xfer)
 	xfer->xferInt(&m_maxShots);
 	xfer->xferBool(&m_forceAttack);
 	xfer->xferUser(&m_attackState, sizeof(m_attackState));
+	xfer->xferInt(&m_engagement.target);
+	xfer->xferReal(&m_engagement.x);
+	xfer->xferReal(&m_engagement.y);
 	xfer->xferCoord3D(&m_chargeOrigin);
 	if (version >= 2)
 		xferOrder(xfer);

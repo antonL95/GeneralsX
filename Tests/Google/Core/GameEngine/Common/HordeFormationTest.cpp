@@ -5,6 +5,7 @@
 #include <gtest/gtest.h>
 
 #include "Common/HordeFormation.h"
+#include "Common/HordeEngagement.h"
 
 namespace
 {
@@ -304,4 +305,14 @@ TEST(HordeFormation, NearestSlotsSwapFilesToShortenAnIrregularReform)
 	layout.addRank(rank("RankNumber:1 UnitType:Soldier Position:X:0 Y:0 Position:X:40 Y:10"));
 	const std::vector<HordePoint> positions = {{39, 0}, {1, 10}};
 	EXPECT_EQ(layout.nearestSlots({0, 1}, positions, std::sqrt), (std::vector<int>{1, 0}));
+}
+
+TEST(HordeFormation, AutonomousEngagementEndsOnTargetChangeOrMovement)
+{
+	HordeEngagement engagement{7, 10.0f, 20.0f};
+	EXPECT_TRUE(engagement.remainsStationary(7, 10.0f, 20.0f));
+	EXPECT_FALSE(engagement.remainsStationary(7, 11.0f, 20.0f));
+	EXPECT_FALSE(engagement.remainsStationary(7, 10.0f, 20.0f));
+	engagement = {7, 10.0f, 20.0f};
+	EXPECT_FALSE(engagement.remainsStationary(8, 10.0f, 20.0f));
 }
