@@ -149,6 +149,7 @@ public:
 	Bool isNearTargetReachable(const Object* obj, const LocomotorSet& locomotorSet, const Coord3D& target, Real radius);
 	CellReach::Footprint getCellFootprint(const Object* obj);
 	Bool isWithinCellReach(const Object* source, const Object* target, Real range);
+	Bool isWithinStructureCellReach(const Object* source, const Object* target, Real rawAttackRange);
 	Bool clientSafeQuickDoesPathExistForUI(const LocomotorSet& locomotorSet, const Coord3D* from, const Coord3D* to, const Object* obj = nullptr);
 	Bool quickDoesPathExistToObject( const Object *obj, const Coord3D *from, const Object *target );
 	Bool slowDoesPathExist( Object *obj, const Coord3D *from,

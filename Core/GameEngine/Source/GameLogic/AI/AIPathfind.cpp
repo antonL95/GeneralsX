@@ -6876,6 +6876,48 @@ Bool Pathfinder::isWithinCellReach(const Object* source, const Object* target, R
 	return getCellFootprint(source).within(getCellFootprint(target), REAL_TO_INT_FLOOR(range / PATHFIND_CELL_SIZE_F));
 }
 
+Bool Pathfinder::isWithinStructureCellReach(const Object* source, const Object* target, Real rawAttackRange)
+{
+	if (!source || !target)
+		return FALSE;
+	const CellReach::Footprint attacker = getCellFootprint(source);
+	const Int reach = CellReach::meleeCellReach(rawAttackRange, PATHFIND_CELL_SIZE_F, &WWMath::Ceil);
+	BuildingReachRules::PartSpec parts[16];
+	const UnsignedInt count = GeometryUpgrade::collectStructureReachParts(*target, parts, 16u);
+	if (count == 0u)
+	{
+		const Coord3D* pos = target->getPosition();
+		if (!pos)
+			return FALSE;
+		const Real radius = target->getGeometryInfo().getBoundingCircleRadius();
+		const Int minX = static_cast<Int>(WWMath::Floor((pos->x - radius) / PATHFIND_CELL_SIZE_F));
+		const Int maxX = static_cast<Int>(WWMath::Floor((pos->x + radius) / PATHFIND_CELL_SIZE_F));
+		const Int minY = static_cast<Int>(WWMath::Floor((pos->y - radius) / PATHFIND_CELL_SIZE_F));
+		const Int maxY = static_cast<Int>(WWMath::Floor((pos->y + radius) / PATHFIND_CELL_SIZE_F));
+		return attacker.withinCellBounds(minX, maxX, minY, maxY, reach);
+	}
+	for (UnsignedInt i = 0u; i < count; ++i)
+	{
+		const BuildingReachRules::PartSpec& part = parts[i];
+		Real halfX = part.majorRadius;
+		Real halfY = part.majorRadius;
+		if (part.kind == BuildingReachRules::ShapeKind::Box)
+		{
+			halfX = BuildingReachRules::absFloat(part.majorRadius * part.cosAngle) +
+				BuildingReachRules::absFloat(part.minorRadius * part.sinAngle);
+			halfY = BuildingReachRules::absFloat(part.majorRadius * part.sinAngle) +
+				BuildingReachRules::absFloat(part.minorRadius * part.cosAngle);
+		}
+		const Int minX = static_cast<Int>(WWMath::Floor((part.centerX - halfX) / PATHFIND_CELL_SIZE_F));
+		const Int maxX = static_cast<Int>(WWMath::Floor((part.centerX + halfX) / PATHFIND_CELL_SIZE_F));
+		const Int minY = static_cast<Int>(WWMath::Floor((part.centerY - halfY) / PATHFIND_CELL_SIZE_F));
+		const Int maxY = static_cast<Int>(WWMath::Floor((part.centerY + halfY) / PATHFIND_CELL_SIZE_F));
+		if (attacker.withinCellBounds(minX, maxX, minY, maxY, reach))
+			return TRUE;
+	}
+	return FALSE;
+}
+
 void Pathfinder::getRadiusAndCenter(const Object *obj, Int &iRadius, Bool &center)
 {
 	enum {MAX_RADIUS = 2};

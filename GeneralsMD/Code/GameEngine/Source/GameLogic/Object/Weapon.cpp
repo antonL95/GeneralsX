@@ -2643,7 +2643,8 @@ Bool Weapon::computeApproachTarget(const Object *source, const Object *target, c
 			getAttackRange(source, targetPos),
 			m_template->isMeleeWeapon() != FALSE,
 			source && source->isKindOf(KINDOF_INFANTRY),
-			target && target->isKindOf(KINDOF_STRUCTURE)) * ATTACK_RANGE_APPROACH_FUDGE;
+			target && target->isKindOf(KINDOF_STRUCTURE),
+			source && HordeContain::isHordeMember(source)) * ATTACK_RANGE_APPROACH_FUDGE;
 		approachTargetPos.x = attackRange * dir.x + targetPos->x;
 		approachTargetPos.y = attackRange * dir.y + targetPos->y;
 		approachTargetPos.z = attackRange * dir.z + targetPos->z;
@@ -2805,7 +2806,13 @@ Bool Weapon::isWithinAttackRange(const Object *source, const Object *target) con
 
 	if (distSqr > attackRangeSqr && isContactWeapon() && m_template->isMeleeWeapon() &&
 		!m_template->hasHeightRangeBonus() && source->getCurrentWeapon() == this)
+	{
+		if (target->isKindOf(KINDOF_STRUCTURE) && HordeContain::isHordeMember(source) &&
+			TheAI && TheAI->pathfinder() &&
+			TheAI->pathfinder()->isWithinStructureCellReach(source, target, m_template->getUnmodifiedAttackRange()))
+			return true;
 		return hasDirectMonsterReach(source, target, *this);
+	}
 
 	if( distSqr <= attackRangeSqr )
 	{
@@ -2840,7 +2847,7 @@ Bool Weapon::isWithinApproachAttackRange(const Object *source, const Object *tar
 	const Real fullRange = getAttackRange(source);
 	const Real cappedRange = BuildingReachRules::approachAttackRange(
 		fullRange, m_template->isMeleeWeapon() != FALSE, source->isKindOf(KINDOF_INFANTRY),
-		target->isKindOf(KINDOF_STRUCTURE));
+		target->isKindOf(KINDOF_STRUCTURE), HordeContain::isHordeMember(source));
 	if (cappedRange >= fullRange)
 		return isWithinAttackRange(source, target);
 	if (!isWithinAttackRange(source, target))

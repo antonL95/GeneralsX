@@ -1,8 +1,35 @@
+#include <cmath>
 #include <gtest/gtest.h>
 
 #include "GameLogic/CellReach.h"
 
 using CellReach::Footprint;
+
+namespace
+{
+float testCeil(float v) { return std::ceil(v); }
+}
+
+TEST(CellReachTest, MeleeCellReachUsesCeilingMinusOne)
+{
+	EXPECT_EQ(CellReach::meleeCellReach(0.0f, 10.0f, &testCeil), 0);
+	EXPECT_EQ(CellReach::meleeCellReach(9.0f, 10.0f, &testCeil), 0);
+	EXPECT_EQ(CellReach::meleeCellReach(10.0f, 10.0f, &testCeil), 0);
+	EXPECT_EQ(CellReach::meleeCellReach(11.5f, 10.0f, &testCeil), 1);
+	EXPECT_EQ(CellReach::meleeCellReach(20.0f, 10.0f, &testCeil), 1);
+	EXPECT_EQ(CellReach::meleeCellReach(25.0f, 10.0f, &testCeil), 2);
+	EXPECT_EQ(CellReach::meleeCellReach(35.0f, 10.0f, &testCeil), 3);
+	EXPECT_EQ(CellReach::meleeCellReach(36.0f, 10.0f, &testCeil), 3);
+}
+
+TEST(CellReachTest, StructureCellBoundsMatchSymmetricTowerReach)
+{
+	const int reach = CellReach::meleeCellReach(11.5f, 10.0f, &testCeil);
+	EXPECT_TRUE((Footprint{17, 110, 1, false}).withinCellBounds(19, 25, 107, 113, reach));
+	EXPECT_FALSE((Footprint{16, 110, 1, false}).withinCellBounds(19, 25, 107, 113, reach));
+	EXPECT_TRUE((Footprint{28, 110, 1, false}).withinCellBounds(19, 25, 107, 113, reach));
+	EXPECT_FALSE((Footprint{29, 110, 1, false}).withinCellBounds(19, 25, 107, 113, reach));
+}
 
 TEST(CellReachTest, ThreeCellAttackerAgainstTwoCellTarget)
 {
