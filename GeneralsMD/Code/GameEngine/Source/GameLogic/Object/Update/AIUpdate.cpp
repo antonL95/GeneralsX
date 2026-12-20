@@ -451,8 +451,10 @@ void AIUpdateInterface::doPathfind( PathfindServicesInterface *pathfinder )
 	}
 	computePath(pathfinder, &m_requestedDestination);
 	if (m_isFinalGoal && isDoingGroundMovement() && getPath()) {
-		TheAI->pathfinder()->updateGoal(getObject(), getPath()->getLastNode()->getPosition(),
-			getPath()->getLastNode()->getLayer());
+		Coord3D claim = *getPath()->getLastNode()->getPosition();
+		if (const auto* hordeAI = dynamic_cast<const HordeAIUpdate*>(this))
+			hordeAI->claimCellOfRestEnd(claim);
+		TheAI->pathfinder()->updateGoal(getObject(), &claim, getPath()->getLastNode()->getLayer());
 	}
 	if (m_queueForPathFrame > TheGameLogic->getFrame()) {
 		m_waitingForPath = TRUE;

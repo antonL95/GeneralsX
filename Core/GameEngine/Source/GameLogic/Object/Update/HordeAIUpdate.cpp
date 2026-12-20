@@ -442,11 +442,21 @@ Bool HordeAIUpdate::shiftRestEnd(Coord3D& pathEnd)
 	const LogicRate::RestOffset rest = LogicRate::largeRectangleRestOffset(m_restSource, m_restStart.x, m_restStart.y, pathEnd.x, pathEnd.y);
 	if (rest.x == 0.0f && rest.y == 0.0f)
 		return FALSE;
+	m_restClaim = pathEnd;
 	pathEnd.x += rest.x;
 	pathEnd.y += rest.y;
 	m_restEnd = pathEnd;
 	m_restEndSet = TRUE;
 	return TRUE;
+}
+
+void HordeAIUpdate::claimCellOfRestEnd(Coord3D& goal) const
+{
+	if (m_restEndSet && goal.x == m_restEnd.x && goal.y == m_restEnd.y)
+	{
+		goal.x = m_restClaim.x;
+		goal.y = m_restClaim.y;
+	}
 }
 
 Bool HordeAIUpdate::hasStoppedAtPlainDestination()
@@ -1330,6 +1340,7 @@ void HordeAIUpdate::xferRestOrder(Xfer* xfer)
 	xfer->xferCoord3D(&m_restStart);
 	xfer->xferBool(&m_restEndSet);
 	xfer->xferCoord3D(&m_restEnd);
+	xfer->xferCoord3D(&m_restClaim);
 }
 
 void HordeAIUpdate::xferRetailBlocks(Xfer* xfer, Bool present)

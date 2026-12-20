@@ -32,6 +32,7 @@ public:
 	Bool isEnteringAtPoint() const;
 	Bool hasStoppedAtPlainDestination();
 	Bool shiftRestEnd(Coord3D& pathEnd);
+	void claimCellOfRestEnd(Coord3D& goal) const;
 	Bool hasActiveAttack() const { return m_order == AICMD_ATTACK_POSITION || getAttackTarget() != nullptr; }
 	Bool hasGuardOrder() const;
 	ObjectID getGuardObject() const override { return m_order == AICMD_GUARD_OBJECT ? m_guardObject : INVALID_ID; }
@@ -112,4 +113,5 @@ private:
 	Coord3D m_restStart{};
 	Bool m_restEndSet = FALSE;
 	Coord3D m_restEnd{};
+	Coord3D m_restClaim{};
 };
