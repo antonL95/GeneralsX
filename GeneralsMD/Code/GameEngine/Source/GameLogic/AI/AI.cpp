@@ -823,11 +823,13 @@ Object *AI::findClosestEnemy( const Object *me, Real range, UnsignedInt qualifie
 			info = TheScriptEngine->getDefaultAttackInfo();
 		for (Object* enemy = iter->first(); enemy; enemy = iter->next())
 		{
-			if (enemy->isKindOf(KINDOF_STRUCTURE) || info->getPriority(enemy->getTemplate()) == 0)
+			if (info->getPriority(enemy->getTemplate()) == 0)
 				continue;
 			if (useCombatChain && AISkirmishPlayer::getRetailCombatChainModifier(*me->getTemplate(), *enemy->getTemplate()) == -1.0f)
 				continue;
-			search.consider(enemy, ThePartitionManager->getDistanceSquared(me, enemy, FROM_CENTER_2D));
+			const Bool building = enemy->isKindOf(KINDOF_STRUCTURE);
+			const auto distanceType = building ? FROM_BOUNDINGSPHERE_2D : FROM_CENTER_2D;
+			search.consider(enemy, ThePartitionManager->getDistanceSquared(me, enemy, distanceType), building);
 		}
 		return search.target;
 	}

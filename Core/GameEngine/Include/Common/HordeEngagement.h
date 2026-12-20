@@ -42,17 +42,23 @@ struct HordeAttackRanks
 template<typename Unit>
 struct HordeAttackMoveSearch
 {
-	explicit HordeAttackMoveSearch(float radius) : limitSquared(radius * radius) {}
+	explicit HordeAttackMoveSearch(float radius) : radiusSquared(radius * radius) {}
 
-	void consider(Unit* candidate, float distanceSquared)
+	void consider(Unit* candidate, float distanceSquared, bool building = false)
 	{
-		if (distanceSquared < limitSquared || (!target && distanceSquared == limitSquared))
-		{
-			target = candidate;
-			limitSquared = distanceSquared;
-		}
+		if (distanceSquared > radiusSquared || (target && !targetIsBuilding && building))
+			return;
+		if (target && targetIsBuilding == building && distanceSquared >= bestDistanceSquared)
+			return;
+		target = candidate;
+		targetIsBuilding = building;
+		bestDistanceSquared = distanceSquared;
 	}
 
 	Unit* target = nullptr;
-	float limitSquared;
+
+private:
+	float radiusSquared;
+	float bestDistanceSquared = 0.0f;
+	bool targetIsBuilding = false;
 };

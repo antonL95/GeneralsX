@@ -355,6 +355,36 @@ TEST(HordeFormation, BowAttackMoveKeepsRouteWithoutTargetInReach)
 	EXPECT_EQ(search.target, nullptr);
 }
 
+TEST(HordeFormation, BowAttackMovePrefersUnitOverCloserTowerInEitherOrder)
+{
+	int tower = 1, unit = 2;
+	HordeAttackMoveSearch<int> search(300.0f);
+	search.consider(&tower, 100.0f * 100.0f, true);
+	search.consider(&unit, 280.0f * 280.0f);
+	EXPECT_EQ(search.target, &unit);
+	search.consider(&tower, 100.0f * 100.0f, true);
+	EXPECT_EQ(search.target, &unit);
+}
+
+TEST(HordeFormation, BowAttackMoveChoosesNearestTowerEdgeWithoutUnitInReach)
+{
+	int tower = 1, nearerTower = 2, unit = 3;
+	HordeAttackMoveSearch<int> search(300.0f);
+	search.consider(&unit, 301.0f * 301.0f);
+	search.consider(&tower, 300.0f * 300.0f, true);
+	EXPECT_EQ(search.target, &tower);
+	search.consider(&nearerTower, 260.0f * 260.0f, true);
+	EXPECT_EQ(search.target, &nearerTower);
+}
+
+TEST(HordeFormation, BowAttackMoveKeepsRouteWhenTowerEdgeIsOutOfReach)
+{
+	int tower = 1;
+	HordeAttackMoveSearch<int> search(300.0f);
+	search.consider(&tower, 301.0f * 301.0f, true);
+	EXPECT_EQ(search.target, nullptr);
+}
+
 TEST(HordeFormation, MeleeAndMixedRanksKeepNormalAttackMoveSearch)
 {
 	HordeAttackRanks ranks;
