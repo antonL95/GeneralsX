@@ -96,13 +96,6 @@ inline PolylineStep advancePolylineSegment(float startX, float startY, float end
 	return {endX, endY, remaining - segmentLength, false};
 }
 
-inline bool keepsInitialPosition(bool independentHeroMonster, bool normalGroundWheels, bool canMoveBackward,
-	float pivotOffset, float minSpeed, float speed)
-{
-	return independentHeroMonster && normalGroundWheels && !canMoveBackward && pivotOffset != 0.0f &&
-		minSpeed == 0.0f && speed == 0.0f;
-}
-
 inline bool facesFromCenter(bool scriptedPosition, bool independentHeroMonster, bool normalGroundWheels,
 	bool canMoveBackward, float speed)
 {

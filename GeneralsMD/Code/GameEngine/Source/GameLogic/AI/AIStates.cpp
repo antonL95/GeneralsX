@@ -1527,34 +1527,6 @@ StateReturnType AIIdleState::onEnter()
 	return STATE_CONTINUE;
 }
 
-static Bool hasNamedMapPlacement(const Object *obj)
-{
-	if (obj->getName().isEmpty())
-		return false;
-
-	for (MapObject *entry = MapObject::getFirstMapObject(); entry; entry = entry->getNext())
-	{
-		if (entry->isWaypoint() || entry->getThingTemplate() != obj->getTemplate())
-			continue;
-		Bool hasName;
-		const AsciiString name = entry->getProperties()->getAsciiString(TheKey_objectName, &hasName);
-		if (hasName && name == obj->getName())
-			return true;
-	}
-	return false;
-}
-
-static Bool keepsInitialIdlePosition(Object *obj, AIUpdateInterface *ai, const Locomotor *loco)
-{
-	return loco && obj->getPhysics() && RotwkLocomotorRules::keepsInitialPosition(
-		obj->isKindOf(KINDOF_HERO) && obj->isKindOf(KINDOF_MONSTER) && !obj->getContainedBy() &&
-			!obj->isKindOf(KINDOF_HORDE) && !obj->testStatus(OBJECT_STATUS_HORDE_MEMBER),
-		loco->getAppearance() == LOCO_WHEELS_FOUR && ai->getCurLocomotorSetType() == LOCOMOTORSET_NORMAL &&
-			obj->getLayer() == LAYER_GROUND && !obj->isAirborneTarget(),
-		loco->canMoveBackwards(), loco->getTurnPivotOffset(), loco->getMinSpeed(), obj->getPhysics()->getVelocityMagnitude()) &&
-		hasNamedMapPlacement(obj);
-}
-
 //----------------------------------------------------------------------------------------------
 void AIIdleState::doInitIdleState()
 {
@@ -1567,43 +1539,13 @@ void AIIdleState::doInitIdleState()
 
 	Object *obj = getMachineOwner();
 	AIUpdateInterface *ai = obj->getAI();
-	const Locomotor* loco = ai->getCurLocomotor();
-	Bool ultraAccurate = (loco != nullptr && loco->isUltraAccurate());
 #define NO_STOP_AND_SLIDE
 	if (ai->isIdle() && ai->isDoingGroundMovement())
 	{
-		/*
-
-			You may be asking yourself, "If I'm in an idle state, how can I be doing ground movement?"
-
-			answer from jba:
-
-			If a unit is moving, and you hit stop, it forces it into the idle state.
-			Depending where it is, it may be between pathfind grids.
-			This is a bad thing.
-			So it "cheat moves", to the nearest grid.
-			Also, for locos the "close enough" distance is 1 or so.
-			So it moves the rest of the way to it's goal location by cheating.
-
-		*/
-		// Update the goal.
 		Coord3D goalPos = *obj->getPosition();
-		// but only if we have a valid position.
 		if (goalPos.x || goalPos.y || goalPos.z)
 		{
 			TheAI->pathfinder()->updateGoal(obj, &goalPos, obj->getLayer());
-			if (!ultraAccurate && TheAI->pathfinder()->goalPosition(obj, &goalPos))
-			{
-				if (TheGameLogic->getFrame()<=1) {
-					if (!keepsInitialIdlePosition(obj, ai, loco))
-						obj->setPosition(&goalPos);
-				} else {
-#ifdef STOP_AND_SLIDE
-					ai->setFinalPosition(&goalPos);
-#endif
-				}
-				TheAI->pathfinder()->updateGoal(obj, &goalPos, obj->getLayer());
-			}
 		}
 	}
 
