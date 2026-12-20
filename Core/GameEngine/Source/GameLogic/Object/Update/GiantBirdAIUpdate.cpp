@@ -87,7 +87,9 @@ GiantBirdAIUpdate::~GiantBirdAIUpdate() = default;
 
 void GiantBirdAIUpdate::aiDoCommand(const AICommandParms* parms)
 {
-	if (parms->m_cmdSource != CMD_FROM_AI)
+	const Bool attack = parms->m_cmd == AICMD_ATTACK_OBJECT || parms->m_cmd == AICMD_FORCE_ATTACK_OBJECT ||
+		parms->m_cmd == AICMD_ATTACK_POSITION || parms->m_cmd == AICMD_ATTACK_TEAM;
+	if (parms->m_cmdSource != CMD_FROM_AI && !(m_followingThrough && attack))
 	{
 		m_followingThrough = FALSE;
 		m_swoopVictim = INVALID_ID;
