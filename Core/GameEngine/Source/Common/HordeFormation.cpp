@@ -327,6 +327,11 @@ float HordeLayout::approachRange(float hordeRange, bool rangedHorde, float membe
 	return rangedHorde ? hordeRange : std::max(memberRange, contactDistance);
 }
 
+float HordeLayout::meleeReleaseRange(float hordeRadius, float targetRadius, float rangefinderRange, float cellSize)
+{
+	return hordeRadius + targetRadius + std::max(0.0f, rangefinderRange - 2.5f) + cellSize;
+}
+
 bool HordeLayout::withinAmoebaReach(float separationSquared, float weaponRange, float attackerRadius, float targetRadius, float cellSize)
 {
 	const float reach = weaponRange + attackerRadius + targetRadius + cellSize;

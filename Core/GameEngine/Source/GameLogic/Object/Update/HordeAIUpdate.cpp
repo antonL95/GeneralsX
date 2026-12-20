@@ -967,8 +967,13 @@ UpdateSleepTime HordeAIUpdate::update()
 		const Weapon* hordeWeapon = horde->getCurrentWeapon();
 		const Bool rangedHorde = hordeWeapon && !meleeMembers &&
 			hordeWeapon->getAttackRange(horde) > contactDistance;
-		const Real range = HordeLayout::approachRange(rangedHorde ? hordeWeapon->getAttackRange(horde) : 0.0f,
-			rangedHorde, approachRange, contactDistance) + targetRadius;
+		const Real meleeRange = hordeWeapon && hordeWeapon->getTemplate()->isMeleeWeapon()
+			? hordeWeapon->getAttackRange(horde) : approachRange;
+		const Real range = (!rangedHorde && meleeMembers && target)
+			? HordeLayout::meleeReleaseRange(
+				horde->getGeometryInfo().getBoundingCircleRadius(), targetRadius, meleeRange, PATHFIND_CELL_SIZE_F)
+			: HordeLayout::approachRange(rangedHorde ? hordeWeapon->getAttackRange(horde) : 0.0f,
+				rangedHorde, approachRange, contactDistance) + targetRadius;
 		const Bool inRange = distanceSquared(*horde->getPosition(), destination) <= range * range;
 		if (rangedHorde)
 		{
