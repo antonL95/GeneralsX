@@ -27,6 +27,24 @@ inline float swoopApproachMaxSpeed(bool supersonicAvailable, float supersonicMax
 	return supersonicAvailable ? supersonicMax : activeMax;
 }
 
+inline constexpr float SWOOP_APPROACH_START_FRACTION = 0.6f;
+inline constexpr float SWOOP_APPROACH_CLOSING = 0.2f;
+inline constexpr float SWOOP_TURN_LOSS = 1.5f;
+inline constexpr float SWOOP_LOSS_RATE = 0.4f;
+
+inline float swoopApproachRawSpeed(float raw, float cap)
+{
+	return raw <= 0.0f ? SWOOP_APPROACH_START_FRACTION * cap : raw + SWOOP_APPROACH_CLOSING * (cap - raw);
+}
+
+inline float swoopApproachStep(float raw, float cap, float minSpeed, bool sharpTurn)
+{
+	const float loss = sharpTurn ? SWOOP_TURN_LOSS : 0.0f;
+	const float step = raw * (1.0f - SWOOP_LOSS_RATE * loss);
+	const float lower = minSpeed < cap ? minSpeed : cap;
+	return step < lower ? lower : (step > cap ? cap : step);
+}
+
 inline float centerTurnDelta(float angleDiff, float maxTurnRate)
 {
 	if (angleDiff > maxTurnRate)

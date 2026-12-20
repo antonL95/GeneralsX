@@ -271,6 +271,7 @@ void GiantBirdAIUpdate::clearFlightPath()
 	m_flightGoal = {};
 	m_flightDistance = 0.0f;
 	m_flightSpeed = 0.0f;
+	m_flightRawSpeed = 0.0f;
 	m_flightSlope = 0.0f;
 	m_flightTurn = 0.0f;
 	m_nextSpeedFrame = 0;
@@ -467,7 +468,7 @@ void GiantBirdAIUpdate::buildFlightPath(const Coord3D& goal, const Coord3D* next
 	}
 }
 
-void GiantBirdAIUpdate::advanceFlightPath(Locomotor& locomotor, Real desiredSpeed, const LocomotorTemplate* speedSource)
+void GiantBirdAIUpdate::advanceFlightPath(Locomotor& locomotor, Real desiredSpeed, const LocomotorTemplate* speedSource, Bool swoopApproach)
 {
 	Object& bird = *getObject();
 	PhysicsBehavior& physics = *bird.getPhysics();
@@ -495,15 +496,24 @@ void GiantBirdAIUpdate::advanceFlightPath(Locomotor& locomotor, Real desiredSpee
 		Real slope = (back.z + front.z) * sampleWeight;
 		const Real turnLimit = turnRate;
 		m_flightTurn = std::clamp(turn, -turnLimit, turnLimit) * 0.2f + m_flightTurn * 0.8f;
+		const Bool sharpTurn = WWMath::Fabs(turn) > turnLimit * 3.0f;
 		if (end - m_flightDistance < m_flightSpeed * 4.0f && slope < 0.0f)
 			slope = -slope;
-		else if (WWMath::Fabs(turn) > turnLimit * 3.0f)
+		else if (sharpTurn)
 			slope += 1.5f;
 		m_flightSlope = slope;
-		m_flightSpeed += std::clamp(desiredSpeed - m_flightSpeed,
-			-locomotor.getBraking(),
-			locomotor.getMaxAcceleration(damage));
-		m_flightSpeed = std::clamp(m_flightSpeed * (1.0f - 0.4f * slope), std::min(locomotor.getMinSpeed(), maxSpeed), maxSpeed);
+		if (swoopApproach)
+		{
+			m_flightRawSpeed = RotwkLocomotorRules::swoopApproachRawSpeed(m_flightRawSpeed, maxSpeed);
+			m_flightSpeed = RotwkLocomotorRules::swoopApproachStep(m_flightRawSpeed, maxSpeed, locomotor.getMinSpeed(), sharpTurn);
+		}
+		else
+		{
+			m_flightSpeed += std::clamp(desiredSpeed - m_flightSpeed,
+				-locomotor.getBraking(),
+				locomotor.getMaxAcceleration(damage));
+			m_flightSpeed = std::clamp(m_flightSpeed * (1.0f - 0.4f * slope), std::min(locomotor.getMinSpeed(), maxSpeed), maxSpeed);
+		}
 		m_nextSpeedFrame = now + 1;
 	}
 	const Coord3D previousPosition = *bird.getPosition();
@@ -726,8 +736,10 @@ Bool GiantBirdAIUpdate::updateSwoop()
 			shape = useLowSwoopExit(bird, *weapon, victim) ? FlightPathShape::LowExit : FlightPathShape::Normal;
 		buildFlightPath(contact, nullptr, shape);
 	}
+	if (!m_swooping)
+		m_flightRawSpeed = 0.0f;
 	setSwooping(TRUE);
-	advanceFlightPath(*locomotor, getCurLocomotorSpeed(), findSwoopSpeedSource());
+	advanceFlightPath(*locomotor, getCurLocomotorSpeed(), findSwoopSpeedSource(), TRUE);
 	return TRUE;
 }
 
@@ -852,6 +864,7 @@ void GiantBirdAIUpdate::xferFlightState(Xfer* xfer)
 	xfer->xferCoord3D(&m_followThroughGoal);
 	xfer->xferBool(&m_followingThrough);
 	xfer->xferBool(&m_swooping);
+	xfer->xferReal(&m_flightRawSpeed);
 }
 
 void GiantBirdAIUpdate::xferRetailBlocks(Xfer* xfer, Bool present)
