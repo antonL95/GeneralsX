@@ -2959,21 +2959,21 @@ void Locomotor::moveTowardsPositionLegs(Object* obj, PhysicsBehavior *physics, c
 	{
 		if (slowDownTestDistance(onPathDistToGoal, actualSpeed) < slowDownDist)
 		{
-			setFlag(IS_BRAKING, true);
+			setFlag(FOOT_MOVE_COAST, true);
 			goalSpeed = getMinSpeed();
 		}
 		else if (onPathDistToGoal > PATHFIND_CELL_SIZE_F && onPathDistToGoal > 2.0f * slowDownDist)
 		{
-			setFlag(IS_BRAKING, false);
+			setFlag(FOOT_MOVE_COAST, false);
 		}
-		else if (getFlag(IS_BRAKING))
+		else if (getFlag(FOOT_MOVE_COAST))
 		{
 			goalSpeed = std::min(goalSpeed, actualSpeed);
 		}
 	}
 	else
 	{
-		setFlag(IS_BRAKING, false);
+		setFlag(FOOT_MOVE_COAST, false);
 	}
 	goalSpeed = clampStepToGoal(goalSpeed, onPathDistToGoal);
 
@@ -3103,21 +3103,21 @@ void Locomotor::moveTowardsPositionClimb(Object* obj, PhysicsBehavior *physics, 
 	{
 		if (slowDownTestDistance(onPathDistToGoal, actualSpeed) < slowDownDist)
 		{
-			setFlag(IS_BRAKING, true);
+			setFlag(FOOT_MOVE_COAST, true);
 			goalSpeed = getMinSpeed();
 		}
 		else if (onPathDistToGoal > PATHFIND_CELL_SIZE_F && onPathDistToGoal > 2.0f * slowDownDist)
 		{
-			setFlag(IS_BRAKING, false);
+			setFlag(FOOT_MOVE_COAST, false);
 		}
-		else if (getFlag(IS_BRAKING))
+		else if (getFlag(FOOT_MOVE_COAST))
 		{
 			goalSpeed = std::min(goalSpeed, actualSpeed);
 		}
 	}
 	else
 	{
-		setFlag(IS_BRAKING, false);
+		setFlag(FOOT_MOVE_COAST, false);
 	}
 	goalSpeed = clampStepToGoal(goalSpeed, onPathDistToGoal);
 
