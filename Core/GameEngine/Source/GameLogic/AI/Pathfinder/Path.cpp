@@ -29,6 +29,7 @@
 #include "GameLogic/Pathfinder/PathfindCell.h"
 #include "GameLogic/Pathfinder/Path.h"
 #include "GameLogic/Pathfinder/PathNode.h"
+#include "GameLogic/RotwkLocomotorRules.h"
 #include "GameLogic/TerrainLogic.h"
 #include "WWMath/wwmath.h"
 #include <vector>
@@ -470,8 +471,8 @@ void Path::optimize( const Object *obj, LocomotorSurfaceTypeMask acceptableSurfa
 			Region3D pathExtent;
 			TheTerrainLogic->getMaximumPathfindExtent(&pathExtent);
 			PathNode* firstTarget = m_path->getNextOptimized();
-			const Real speed = locomotor->getRetailScalarSpeed();
-			const Bool fast = speed > ai->getCurLocomotorSpeed() * 0.25f;
+			const Bool fast = RotwkLocomotorRules::usesFastTurnRadius(
+				locomotor->getRetailScalarSpeed(), obj->getPhysics()->getVelocityMagnitude(), ai->getCurLocomotorSpeed());
 			Real radius = fast ? locomotor->getFastTurnRadius() : locomotor->getSlowTurnRadius();
 			Real maxTurn = locomotor->getMaxTurnWithoutReform();
 			if (fast && locomotor->getTurnThresholdHighSpeed() < maxTurn)

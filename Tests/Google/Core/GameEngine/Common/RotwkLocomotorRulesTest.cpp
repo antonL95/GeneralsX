@@ -326,3 +326,15 @@ TEST(RotwkLocomotorRulesTest, CenterTurnReachesGoalCloserThanPivotWithoutOrbitin
 	EXPECT_LT(std::hypot(angledGoalX - x, angledGoalY - y), closeEnough);
 	EXPECT_LE(ticks, 5);
 }
+
+TEST(RotwkLocomotorRulesTest, UnitAtRestUsesSlowTurnRadiusEvenWhenStoredSpeedIsStale)
+{
+	using RotwkLocomotorRules::usesFastTurnRadius;
+	const float maxSpeed = 23.0f;
+	EXPECT_FALSE(usesFastTurnRadius(9.95f, 0.0f, maxSpeed));
+	EXPECT_FALSE(usesFastTurnRadius(23.0f, 0.1f, maxSpeed));
+	EXPECT_FALSE(usesFastTurnRadius(0.0f, 17.25f, maxSpeed));
+	EXPECT_FALSE(usesFastTurnRadius(5.75f, 5.75f, maxSpeed));
+	EXPECT_TRUE(usesFastTurnRadius(11.5f, 11.5f, maxSpeed));
+	EXPECT_TRUE(usesFastTurnRadius(17.25f, 17.25f, maxSpeed));
+}

@@ -31,6 +31,12 @@ inline float centerTurnDelta(float angleDiff, float maxTurnRate)
 	return angleDiff;
 }
 
+inline bool usesFastTurnRadius(float scalarSpeed, float actualSpeed, float maxSpeed)
+{
+	const float effectiveSpeed = scalarSpeed < actualSpeed ? scalarSpeed : actualSpeed;
+	return effectiveSpeed > maxSpeed * 0.25f;
+}
+
 inline bool keepsInitialPosition(bool independentHeroMonster, bool normalGroundWheels, bool canMoveBackward,
 	float pivotOffset, float minSpeed, float speed)
 {
