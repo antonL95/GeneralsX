@@ -1550,13 +1550,148 @@ Bool Pathfinder::validMovementPosition( Bool isCrusher, LocomotorSurfaceTypeMask
 	return true;
 }
 
+struct Pathfinder::DestinationClaims
+{
+	Int lowX, highX, lowY, highY;
+	Int left, bottom, width, height;
+	std::vector<unsigned char> blocked;
+
+	static Bool projects(Object* obj)
+	{
+		auto* ai = obj->getAI();
+		if (!ai || obj->getContainedBy() || obj->isEffectivelyDead() || obj->isKindOf(KINDOF_AIRCRAFT))
+			return FALSE;
+		const auto source = ai->getLastCommandSource();
+		return (source == CMD_FROM_SCRIPT || source == CMD_FROM_PLAYER) && ai->isPlainGroundMove() &&
+			!ai->isFollowingRetailGroupRoute() && obj->getLayer() == LAYER_GROUND;
+	}
+
+	void mark(Int x, Int y)
+	{
+		if (x >= left && x < left + width && y >= bottom && y < bottom + height)
+			blocked[(y - bottom) * width + x - left] = 1;
+	}
+
+	Bool overlaps(Int x, Int y) const
+	{
+		for (Int j = y + lowY; j <= y + highY; ++j)
+			for (Int i = x + lowX; i <= x + highX; ++i)
+				if (blocked[(j - bottom) * width + i - left])
+					return TRUE;
+		return FALSE;
+	}
+
+	void collect(Pathfinder& finder, Object* mover, const ICoord2D& origin, Int radius, Bool center, Int limit)
+	{
+		lowX = lowY = -radius;
+		highX = highY = radius - (center ? 0 : 1);
+		if (HordeContain::get(mover))
+		{
+			const auto& shape = mover->getGeometryInfo();
+			if (mover->isKindOf(KINDOF_LARGE_RECTANGLE_PATHFIND))
+			{
+				lowX = -REAL_TO_INT_FLOOR(shape.getMajorRadius() / PATHFIND_CELL_SIZE_F);
+				highX = -lowX - 1;
+				lowY = -REAL_TO_INT_FLOOR(shape.getMinorRadius() / PATHFIND_CELL_SIZE_F);
+				highY = REAL_TO_INT_CEIL(shape.getMinorRadius() / PATHFIND_CELL_SIZE_F) - 1;
+			}
+			else
+			{
+				highX = highY = std::min<Int>(4, REAL_TO_INT_FLOOR(shape.getBoundingCircleRadius() / PATHFIND_CELL_SIZE_F));
+				lowX = lowY = -highX;
+			}
+		}
+
+		Int reach = 0;
+		while (limit > 0)
+			limit -= 8 * ++reach - 2;
+		left = origin.x - reach + lowX;
+		bottom = origin.y - reach + lowY;
+		width = 2 * reach + highX - lowX + 1;
+		height = 2 * reach + highY - lowY + 1;
+		blocked.assign(width * height, 0);
+
+		const ObjectID ignored = mover->getAI()->getIgnoredObstacleID();
+		const Bool heavy = mover->isKindOf(KINDOF_HEAVY_MELEE_HITTER);
+		const auto blocks = [&](const Object* unit) {
+			return unit && unit != mover && unit->getID() != ignored && !unit->isEffectivelyDead() &&
+				!isSameHorde(mover, unit) && (!heavy || unit->isKindOf(KINDOF_HEAVY_MELEE_HITTER));
+		};
+
+		for (Int y = bottom; y < bottom + height; ++y)
+			for (Int x = left; x < left + width; ++x)
+			{
+				auto* cell = finder.getCell(LAYER_GROUND, x, y);
+				if (!cell || cell->getGoalUnit() == INVALID_ID)
+					continue;
+				Object* owner = TheGameLogic->findObjectByID(cell->getGoalUnit());
+				if (!blocks(owner) || mover->getRelationship(owner) != ALLIES)
+					continue;
+				Object* anchor = HordeContain::getAnchor(owner);
+				if (!projects(anchor ? anchor : owner))
+					mark(x, y);
+			}
+
+		std::vector<Object*> movers;
+		for (Object* unit = TheGameLogic->getFirstObject(); unit; unit = unit->getNextObject())
+			if (unit != mover && unit->getID() != ignored && projects(unit) &&
+				unit->getDestinationLayer() == LAYER_GROUND && mover->getRelationship(unit) == ALLIES)
+				movers.push_back(unit);
+		std::sort(movers.begin(), movers.end(), [](const Object* a, const Object* b) { return a->getID() < b->getID(); });
+
+		const auto reserve = [&](const Object* unit, const Coord3D& point) {
+			if (!blocks(unit))
+				return;
+			Int r;
+			Bool centered;
+			finder.getRadiusAndCenter(unit, r, centered);
+			const Real bias = centered ? 0.0f : 0.5f;
+			const Int x = REAL_TO_INT_FLOOR(point.x / PATHFIND_CELL_SIZE_F + bias);
+			const Int y = REAL_TO_INT_FLOOR(point.y / PATHFIND_CELL_SIZE_F + bias);
+			const Int end = r + (centered ? 1 : 0);
+			for (Int j = -r; j < end; ++j)
+				for (Int i = -r; i < end; ++i)
+					mark(x + i, y + j);
+		};
+		for (Object* unit : movers)
+		{
+			auto* ai = unit->getAI();
+			const auto* last = !ai->isWaitingForPath() && ai->getPath() ? ai->getPath()->getLastNode() : nullptr;
+			const Coord3D& point = last ? *last->getPosition() : *ai->friend_getRequestedDestination();
+			const HordeContain* horde = HordeContain::get(unit);
+			if (!horde)
+			{
+				reserve(unit, point);
+				continue;
+			}
+			if (blocks(unit))
+				mark(REAL_TO_INT_FLOOR(point.x / PATHFIND_CELL_SIZE_F), REAL_TO_INT_FLOOR(point.y / PATHFIND_CELL_SIZE_F));
+			const auto midpoint = horde->getFormationCenter();
+			const auto& slots = horde->getActiveFormation()->m_layout.slots();
+			for (const Object* member : *horde->getContainedItemsList())
+			{
+				const Int slot = horde->getMemberSlot(member->getID());
+				if (slot < 0 || static_cast<std::size_t>(slot) >= slots.size())
+					continue;
+				Coord3D target = point;
+				target.x += slots[slot].position.x - midpoint.x;
+				target.y += slots[slot].position.y - midpoint.y;
+				reserve(member, target);
+			}
+		}
+	}
+};
+
 /**
  * Checks to see if obj can occupy the pathfind cell at x,y.
  * Returns false if there is another unit's goal already there.
  * Assumes your locomotor already said you can go there.
  */
-Bool Pathfinder::checkDestination(const Object *obj, Int cellX, Int cellY, PathfindLayerEnum layer, Int iRadius, Bool centerInCell, Bool ignoreAllyGoals)
+Bool Pathfinder::checkDestination(const Object *obj, Int cellX, Int cellY, PathfindLayerEnum layer, Int iRadius, Bool centerInCell,
+	Bool ignoreAllyGoals, const DestinationClaims* claims)
 {
+	if (claims && claims->overlaps(cellX, cellY))
+		return FALSE;
 	// If obj==nullptr, means we are checking for any ground units present.  jba.
 	Int numCellsAbove = iRadius;
 	if (centerInCell) numCellsAbove++;
@@ -1625,12 +1760,14 @@ Bool Pathfinder::checkDestination(const Object *obj, Int cellX, Int cellY, Pathf
 				continue;
 			}
 			if (isSameHorde(obj, unit)) {
+				if (claims)
+					continue;
 				return false;
 			}
 
 			// order matters: we want to know if I consider it to be an ally, not vice versa
 			if (obj->getRelationship(unit) == ALLIES) {
-				if (ignoreAllyGoals) {
+				if (ignoreAllyGoals || claims) {
 					continue;
 				}
 				if (obj->isKindOf(KINDOF_HEAVY_MELEE_HITTER) && !unit->isKindOf(KINDOF_HEAVY_MELEE_HITTER) &&
@@ -1974,7 +2111,8 @@ Bool Pathfinder::goalPosition(Object *obj, Coord3D *pos)
 
 Bool Pathfinder::checkForAdjust(Object *obj, const LocomotorSet& locomotorSet, Bool isHuman,
 																Int cellX, Int cellY, PathfindLayerEnum layer,
-																Int iRadius, Bool center, Coord3D *dest, const Coord3D *groupDest)
+																Int iRadius, Bool center, Coord3D *dest, const Coord3D *groupDest,
+																const DestinationClaims* claims)
 {
 	Coord3D adjustDest;
 	PathfindCell *cellP = getCell(layer, cellX, cellY);
@@ -1989,7 +2127,7 @@ Bool Pathfinder::checkForAdjust(Object *obj, const LocomotorSet& locomotorSet, B
 				cellX > m_logicalExtent.hi.x ||
 				cellY > m_logicalExtent.hi.y) return false;
 	}
-	if (checkDestination(obj, cellX, cellY, layer, iRadius, center)) {
+	if (checkDestination(obj, cellX, cellY, layer, iRadius, center, FALSE, claims)) {
 		adjustCoordToCell(cellX, cellY,  center, adjustDest, cellP->getLayer());
 		Bool adjustedPathExists;
 		if (obj->isKindOf(KINDOF_AIRCRAFT)) {
@@ -2152,7 +2290,14 @@ Bool Pathfinder::adjustDestination(Object *obj, const LocomotorSet& locomotorSet
 	Int j = cell.y;
 	// Check the center cell
 	Coord3D adjustDest = *dest;
-	if (checkForAdjust(obj, locomotorSet, isHuman, i, j, layer, iRadius, center, &adjustDest, groupDest)) {
+	DestinationClaims window;
+	const DestinationClaims* claims = nullptr;
+	if (search == DestinationSearch::NearestInFirstRing && !groupDest && layer == LAYER_GROUND && DestinationClaims::projects(obj))
+	{
+		window.collect(*this, obj, cell, iRadius, center, TheGlobalData->m_maxCellsAdjustDestination);
+		claims = &window;
+	}
+	if (checkForAdjust(obj, locomotorSet, isHuman, i, j, layer, iRadius, center, &adjustDest, groupDest, claims)) {
 		// TheSuperHackers @bugfix stephanmeesters 15/06/2026 Destination adjustment always snaps to the nearest grid cell
 		// even when no adjustment is necessary because there are no obstructions. For single units this adjustment
 		// can be skipped in order to provide more accurate movement, which is especially noticeable for chinooks.
@@ -2196,7 +2341,7 @@ Bool Pathfinder::adjustDestination(Object *obj, const LocomotorSet& locomotorSet
 				const Int distanceSquared = isRetailRingSearch ? dx * dx + dy * dy : 0;
 				Coord3D candidate = *dest;
 				if (distanceSquared < nearestDistanceSquared &&
-					checkForAdjust(obj, locomotorSet, isHuman, i, j, layer, iRadius, center, &candidate, groupDest)) {
+					checkForAdjust(obj, locomotorSet, isHuman, i, j, layer, iRadius, center, &candidate, groupDest, claims)) {
 					if (!isRetailRingSearch) {
 						*dest = candidate;
 						return true;
