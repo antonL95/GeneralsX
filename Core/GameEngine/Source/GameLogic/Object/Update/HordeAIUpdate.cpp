@@ -860,16 +860,36 @@ UpdateSleepTime HordeAIUpdate::update()
 		}
 	}
 	const Bool attackGround = m_order == AICMD_ATTACK_POSITION;
+	const auto& members = *contain->getContainedItemsList();
+	const Weapon* hordeWeapon = horde->getCurrentWeapon();
+	const Real contactDistance = std::max(8.0f, formation->m_meleeAttackLeashDistance);
+	const Bool rangedFinder = target && hordeWeapon && !hordeWeapon->getTemplate()->isMeleeWeapon() &&
+		hordeWeapon->getAttackRange(horde) > contactDistance;
+	const Bool finderInRange = rangedFinder && hordeWeapon->isWithinAttackRange(horde, target);
+	HordeAttackRanks ranks;
+	if (finderInRange)
+	{
+		for (const Object* member : members)
+		{
+			if (const Weapon* weapon = member->getCurrentWeapon();
+				weapon && !member->isEffectivelyDead() && contain->rankCanAttack(member))
+				ranks.addWeapon(weapon->getTemplate()->isMeleeWeapon());
+			if (ranks.melee && ranks.ranged)
+				break;
+		}
+	}
+	const Bool mixedRanged = ranks.engageAtRange(rangedFinder, finderInRange);
+	if (m_attackState == AttackState::MixedRanged && !mixedRanged)
+		m_attackState = AttackState::None;
 	const Bool wasEngaging = isEngaging();
 	const Bool autonomousMelee = autonomous && !hold && target && hasMeleeWeapon(horde);
 	if (!autonomousMelee || !wasEngaging)
 		m_engagement = {};
 	const Bool keepEngaged = autonomousMelee && wasEngaging &&
 		m_engagement.remainsStationary(target->getID(), target->getPosition()->x, target->getPosition()->y);
-	const auto& members = *contain->getContainedItemsList();
-	if (target && hold)
+	if (mixedRanged || (target && hold))
 	{
-		m_attackState = AttackState::Engaged;
+		m_attackState = mixedRanged ? AttackState::MixedRanged : AttackState::Engaged;
 		if (isMoving())
 			privateIdle(m_attackSource);
 	}
@@ -896,9 +916,7 @@ UpdateSleepTime HordeAIUpdate::update()
 			}
 		}
 
-		const Real contactDistance = std::max(8.0f, formation->m_meleeAttackLeashDistance);
 		const Real targetRadius = structureAwareTargetRadius(*horde, target);
-		const Weapon* hordeWeapon = horde->getCurrentWeapon();
 		const Bool rangedHorde = hordeWeapon && !meleeMembers &&
 			hordeWeapon->getAttackRange(horde) > contactDistance;
 		const Real meleeRange = hordeWeapon && hordeWeapon->getTemplate()->isMeleeWeapon()
@@ -963,7 +981,7 @@ UpdateSleepTime HordeAIUpdate::update()
 	Bool amoebaMelee = FALSE;
 	const Bool footMelee = contain->getModuleNameKey() == NAMEKEY("HordeContain") &&
 		horde->getLayer() == LAYER_GROUND && hasMeleeWeapon(horde);
-	if (isEngaging() && target && !attackGround && !hold &&
+	if (isEngaging() && !mixedRanged && target && !attackGround && !hold &&
 		melee->name.compareNoCase("Amoeba") == 0)
 	{
 		for (const Object* member : members)
@@ -1054,10 +1072,12 @@ UpdateSleepTime HordeAIUpdate::update()
 		{
 			if (target)
 			{
+				const Weapon* memberWeapon = mixedRanged ? member->getCurrentWeapon() : nullptr;
+				const Bool stationaryMelee = memberWeapon && memberWeapon->getTemplate()->isMeleeWeapon();
 				const Object* current = ai->getGoalObject();
 				const Bool attackingLiveVictim = ai->isAttacking() && current && !current->isEffectivelyDead() &&
 					(enemy ? current->getContainedBy() == target : current == target);
-				if (attackingLiveVictim)
+				if (attackingLiveVictim && (!stationaryMelee || memberWeapon->isWithinAttackRange(member, current)))
 				{
 					if (!amoebaMelee)
 						continue;
@@ -1068,10 +1088,10 @@ UpdateSleepTime HordeAIUpdate::update()
 						continue;
 					ai->aiIdle(CMD_FROM_SCRIPT);
 				}
-				const Bool attackingAnchor = enemy && current == target && ai->isAttacking();
-				if (attackingAnchor)
+				const Bool needsRetarget = ai->isAttacking() && ((enemy && current == target) || stationaryMelee);
+				if (needsRetarget)
 					ai->aiIdle(CMD_FROM_SCRIPT);
-				if ((refresh || !wasEngaging || attackingAnchor || recovered || (amoebaMelee && ai->isIdle())) && member->isAbleToAttack())
+				if ((refresh || !wasEngaging || needsRetarget || recovered || (amoebaMelee && ai->isIdle())) && member->isAbleToAttack())
 				{
 					CanAttackResult result;
 					Object* victim = target;
@@ -1100,7 +1120,9 @@ UpdateSleepTime HordeAIUpdate::update()
 							continue;
 						}
 					}
-					if (result == ATTACKRESULT_POSSIBLE || (mayApproach && result == ATTACKRESULT_POSSIBLE_AFTER_MOVING))
+					const Bool canStrike = result == ATTACKRESULT_POSSIBLE &&
+						(!stationaryMelee || (victim && memberWeapon->isWithinAttackRange(member, victim)));
+					if (canStrike || (!stationaryMelee && mayApproach && result == ATTACKRESULT_POSSIBLE_AFTER_MOVING))
 					{
 						if (m_forceAttack)
 							ai->aiForceAttackObject(victim, m_maxShots, m_attackSource);
@@ -1108,9 +1130,11 @@ UpdateSleepTime HordeAIUpdate::update()
 							ai->issueRetailPlannerAttack(victim);
 						else
 							ai->aiAttackObject(victim, m_maxShots, m_attackSource);
+						continue;
 					}
 				}
-				continue;
+				if (!stationaryMelee)
+					continue;
 			}
 			if (attackGround)
 			{

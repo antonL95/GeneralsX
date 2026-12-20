@@ -318,3 +318,17 @@ TEST(HordeFormation, AutonomousEngagementEndsOnTargetChangeOrMovement)
 	engagement = {7, 10.0f, 20.0f};
 	EXPECT_FALSE(engagement.remainsStationary(8, 10.0f, 20.0f));
 }
+
+TEST(HordeFormation, MixedAttackNeedsBothWeaponTypesAndRangedReach)
+{
+	HordeAttackRanks ranks;
+	ranks.addWeapon(true);
+	EXPECT_FALSE(ranks.engageAtRange(true, true));
+	ranks.addWeapon(false);
+	EXPECT_TRUE(ranks.engageAtRange(true, true));
+	EXPECT_FALSE(ranks.engageAtRange(true, false));
+	EXPECT_FALSE(ranks.engageAtRange(false, true));
+	HordeAttackRanks bows;
+	bows.addWeapon(false);
+	EXPECT_FALSE(bows.engageAtRange(true, true));
+}

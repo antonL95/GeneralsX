@@ -16,3 +16,20 @@ struct HordeEngagement
 		return true;
 	}
 };
+
+struct HordeAttackRanks
+{
+	bool melee = false;
+	bool ranged = false;
+
+	void addWeapon(bool isMelee)
+	{
+		melee |= isMelee;
+		ranged |= !isMelee;
+	}
+
+	bool engageAtRange(bool rangedFinder, bool inRange) const
+	{
+		return melee && ranged && rangedFinder && inRange;
+	}
+};

@@ -54,7 +54,7 @@ public:
 	Bool isCharging() const { return m_attackState == AttackState::Charge; }
 	Bool isFollowingMeleeMembers() const { return m_attackState == AttackState::FollowingMembers; }
 	Bool isOpeningAmoebaAttack() const { return m_attackState == AttackState::Opening; }
-	Bool isEngaging() const { return m_attackState == AttackState::Engaged || isOpeningAmoebaAttack() || m_attackState == AttackState::FollowingMembers; }
+	Bool isEngaging() const { return m_attackState == AttackState::Engaged || m_attackState == AttackState::MixedRanged || isOpeningAmoebaAttack() || m_attackState == AttackState::FollowingMembers; }
 	Bool isApproachingAttackTarget() const { return m_attackTarget != INVALID_ID && !isEngaging() && isMoving(); }
 	Real getCavalryTurn() const { return m_cavalryTurn; }
 	Bool isCavalryReforming() const { return m_cavalryReforming; }
@@ -77,7 +77,7 @@ private:
 	Bool advanceSiegeDeployment();
 	void respondToAttack(Object* attacker, Int maxShots, CommandSourceType source);
 	Object* updateOrder(Object* anchor, Object* target, Bool refresh);
-	enum class AttackState : UnsignedByte { None, Approach, Charge, Engaged, Opening, FollowingMembers };
+	enum class AttackState : UnsignedByte { None, Approach, Charge, Engaged, Opening, FollowingMembers, MixedRanged };
 	void approach(const Coord3D& position, Bool inRange, AttackState moving);
 	void advance(const Coord3D& position);
 	Bool isFootAttack() const;
