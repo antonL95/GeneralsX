@@ -97,7 +97,6 @@ private:
 	Real m_flightSpeed = 0.0f;
 	Real m_flightRawSpeed = 0.0f;
 	Bool m_swoopFromClimb = FALSE;
-	Bool m_previousSwoopSharp = FALSE;
 	Real m_flightSlope = 0.0f;
 	Real m_flightTurn = 0.0f;
 	UnsignedInt m_nextSpeedFrame = 0;

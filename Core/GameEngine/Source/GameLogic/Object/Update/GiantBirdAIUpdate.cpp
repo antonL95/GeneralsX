@@ -134,7 +134,7 @@ static Real flightPathSpeedCap(const Object& bird, const Locomotor& locomotor, c
 
 Real GiantBirdAIUpdate::previousSwoopStep(Real cap) const
 {
-	if (!m_swoopFromClimb || m_previousSwoopSharp)
+	if (!m_swoopFromClimb)
 		return cap;
 	return m_flightRawSpeed == 0.0f ? 0.0f : m_flightSpeed;
 }
@@ -312,7 +312,6 @@ void GiantBirdAIUpdate::clearFlightPath()
 	m_flightSpeed = 0.0f;
 	m_flightRawSpeed = 0.0f;
 	m_swoopFromClimb = FALSE;
-	m_previousSwoopSharp = FALSE;
 	m_flightSlope = 0.0f;
 	m_flightTurn = 0.0f;
 	m_nextSpeedFrame = 0;
@@ -533,13 +532,13 @@ void GiantBirdAIUpdate::advanceFlightPath(Locomotor& locomotor, Real desiredSpee
 	const Bool sharpTurn = WWMath::Fabs(turn) > turnRate * 3.0f;
 	if (carriedStep > 0.0f)
 	{
-		m_previousSwoopSharp = sharpTurn;
-		m_flightSpeed = sharpTurn ? carriedStep : carriedStep * 0.5f;
+		m_flightSpeed = carriedStep;
 		m_nextSpeedFrame = now + 1;
 	}
 	else if (now >= m_nextSpeedFrame)
 	{
-		Real slope = (back.z + front.z) * sampleWeight;
+		const Real pathSlope = (back.z + front.z) * sampleWeight;
+		Real slope = pathSlope;
 		const Real turnLimit = turnRate;
 		m_flightTurn = std::clamp(turn, -turnLimit, turnLimit) * 0.2f + m_flightTurn * 0.8f;
 		if (end - m_flightDistance < m_flightSpeed * 4.0f && slope < 0.0f)
@@ -550,11 +549,11 @@ void GiantBirdAIUpdate::advanceFlightPath(Locomotor& locomotor, Real desiredSpee
 		if (swoopApproach)
 		{
 			const Real previousStep = previousSwoopStep(maxSpeed);
+			const Bool firstStep = m_flightRawSpeed == 0.0f;
 			m_flightRawSpeed = RotwkLocomotorRules::swoopApproachRawSpeed(m_flightRawSpeed, maxSpeed);
-			m_flightSpeed = RotwkLocomotorRules::swoopApproachStep(m_flightRawSpeed, maxSpeed, locomotor.getMinSpeed(), sharpTurn);
-			if (!sharpTurn)
-				m_flightSpeed = RotwkLocomotorRules::swoopAcceleratedStep(m_flightSpeed, previousStep, maxSpeed);
-			m_previousSwoopSharp = sharpTurn;
+			m_flightSpeed = m_swoopFromClimb
+				? RotwkLocomotorRules::swoopAcceleratedStep(m_flightRawSpeed, previousStep, maxSpeed, pathSlope, sharpTurn && !firstStep)
+				: RotwkLocomotorRules::swoopApproachStep(m_flightRawSpeed, maxSpeed, locomotor.getMinSpeed(), sharpTurn);
 		}
 		else
 		{
@@ -794,7 +793,6 @@ Bool GiantBirdAIUpdate::updateSwoop(Real carriedStep)
 		{
 			m_flightRawSpeed = 0.0f;
 			m_swoopFromClimb = carriedStep > 0.0f;
-			m_previousSwoopSharp = FALSE;
 		}
 		setSwooping(TRUE);
 	}
@@ -936,7 +934,6 @@ void GiantBirdAIUpdate::xferFlightState(Xfer* xfer)
 	xfer->xferBool(&m_strikeLift);
 	xfer->xferReal(&m_flightRawSpeed);
 	xfer->xferBool(&m_swoopFromClimb);
-	xfer->xferBool(&m_previousSwoopSharp);
 }
 
 void GiantBirdAIUpdate::xferRetailBlocks(Xfer* xfer, Bool present)

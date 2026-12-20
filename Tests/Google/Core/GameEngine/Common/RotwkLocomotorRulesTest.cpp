@@ -270,6 +270,8 @@ TEST(RotwkLocomotorRulesTest, SwoopAfterClimbUsesThePreviousCoveredStep)
 	EXPECT_NEAR(swoopAcceleratedStep(20.09f, 10.24f, 27.0f), 16.90f, 0.01f);
 	EXPECT_FLOAT_EQ(swoopAcceleratedStep(21.47f, 16.92f, 27.0f), 21.47f);
 	EXPECT_FLOAT_EQ(swoopAcceleratedStep(16.2f, 0.0f, 27.0f), 8.1f);
+	EXPECT_NEAR(swoopAcceleratedStep(24.17f, 8.3f, 27.0f, -0.15f), 19.8f, 0.1f);
+	EXPECT_NEAR(swoopAcceleratedStep(23.46f, 8.25f, 27.0f, -0.15f, true), 8.4f, 0.05f);
 	EXPECT_FLOAT_EQ(swoopAcceleratedStep(0.0f, 0.0f, 0.0f), 0.0f);
 }
 

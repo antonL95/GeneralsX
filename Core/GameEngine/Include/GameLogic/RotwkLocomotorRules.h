@@ -35,13 +35,15 @@ inline float swoopApproachRawSpeed(float raw, float cap)
 inline constexpr unsigned SWOOP_APPROACH_TICKS = 3;
 inline constexpr float FLIGHT_PATH_MAX_SPEED_SCALE = 0.9f;
 
-inline float swoopAcceleratedStep(float chain, float previousStep, float cap)
+inline float swoopAcceleratedStep(float chain, float previousStep, float cap, float slope = 0.0f, bool sharp = false)
 {
 	if (cap <= 0.0f)
 		return 0.0f;
 	const float setSpeed = cap / FLIGHT_PATH_MAX_SPEED_SCALE;
 	const float fraction = previousStep / setSpeed + 0.5f;
-	return fraction < 1.0f ? chain * fraction : chain;
+	const float loss = slope + (sharp ? SWOOP_TURN_LOSS : 0.0f);
+	const float step = chain * fraction * (1.0f - SWOOP_LOSS_RATE * loss);
+	return step < chain ? step : chain;
 }
 
 inline unsigned swoopTicksToContact(float remaining, float raw, float cap, float previousStep)
