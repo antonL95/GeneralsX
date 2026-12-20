@@ -127,24 +127,25 @@ TEST(LogicRateTest, HordeAnchorBrakesMonotonicallyLikeTheOriginalKnightHorde)
 		EXPECT_NEAR(steps[i], expected[i], 0.05f) << i;
 }
 
-TEST(LogicRateTest, HordeAnchorStopsFifteenShortOfItsGoal)
+TEST(LogicRateTest, HordeAnchorBrakesAtExactBoundaryLikeBlackrootLegTwo)
 {
-	EXPECT_FLOAT_EQ(LogicRate::HORDE_ANCHOR_STOP_SHORT, 15.0f);
+	const float braking = 10.0f / 3.0f;
+	EXPECT_NEAR(LogicRate::hordeAnchorBrakeSpeed(30.0f, braking), 2.0f * braking, 1e-3f);
+	EXPECT_NEAR(LogicRate::hordeAnchorBrakeSpeed(16.6667f, braking), braking, 1e-3f);
+	const auto steps = hordeBrakeSteps(10.0f, braking, 29.9999f, 12);
+	const float expected[] = { 6.6667f, 6.6667f, 3.3333f, 3.3333f, 3.3333f, 3.3333f, 3.3333f };
+	ASSERT_EQ(steps.size(), 7u);
+	for (size_t i = 0; i < steps.size(); ++i)
+		EXPECT_NEAR(steps[i], expected[i], 0.05f) << i;
 }
 
-TEST(LogicRateTest, HordeAnchorStopsShortOnlyAtAPlainMoveDestination)
+TEST(LogicRateTest, HordeAnchorMoveEndsOnceItHasStoppedAtAPlainDestination)
 {
-	EXPECT_FLOAT_EQ(LogicRate::hordeAnchorStopShort(true), 15.0f);
-	EXPECT_FLOAT_EQ(LogicRate::hordeAnchorStopShort(false), 0.0f);
-}
-
-TEST(LogicRateTest, HordeAnchorMoveEndsOnceItHasStoppedShortOfAPlainDestination)
-{
-	EXPECT_TRUE(LogicRate::hordeAnchorHasStoppedShort(true, 14.94f, 1.0f, 0.0f));
-	EXPECT_TRUE(LogicRate::hordeAnchorHasStoppedShort(true, 15.0000004f, 1.0f, 0.0f));
-	EXPECT_FALSE(LogicRate::hordeAnchorHasStoppedShort(true, 14.94f, 1.0f, 3.0f));
-	EXPECT_FALSE(LogicRate::hordeAnchorHasStoppedShort(true, 40.0f, 1.0f, 0.0f));
-	EXPECT_FALSE(LogicRate::hordeAnchorHasStoppedShort(false, 14.94f, 1.0f, 0.0f));
+	EXPECT_TRUE(LogicRate::hordeAnchorHasStoppedAtDestination(true, 0.94f, 1.0f, 0.0f));
+	EXPECT_TRUE(LogicRate::hordeAnchorHasStoppedAtDestination(true, 1.0f, 1.0f, 0.0f));
+	EXPECT_FALSE(LogicRate::hordeAnchorHasStoppedAtDestination(true, 0.94f, 1.0f, 3.0f));
+	EXPECT_FALSE(LogicRate::hordeAnchorHasStoppedAtDestination(true, 15.0f, 1.0f, 0.0f));
+	EXPECT_FALSE(LogicRate::hordeAnchorHasStoppedAtDestination(false, 0.94f, 1.0f, 0.0f));
 }
 
 TEST(LogicRateTest, LargeRectangleRestOffsetOfAScriptOrderIsTwoCellsWestFromEveryDirection)

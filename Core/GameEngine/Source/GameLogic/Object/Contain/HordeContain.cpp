@@ -2095,9 +2095,9 @@ Bool HordeContain::getFormationGoal(const Object* member, FormationGoal& goal) c
 
 	const PhysicsBehavior* physics = horde->getPhysics();
 	goal.hordeMoving = hordeAI && hordeAI->isMoving() && physics;
-	goal.anchorStoppedShort = goal.hordeMoving && hordeAI->getModuleNameKey() == NAMEKEY("HordeAIUpdate") &&
-		const_cast<HordeAIUpdate*>(static_cast<const HordeAIUpdate*>(hordeAI))->hasStoppedShortOfPlainDestination();
-	const Bool hordeStopped = !goal.hordeMoving || goal.anchorStoppedShort;
+	goal.anchorStoppedAtDestination = goal.hordeMoving && hordeAI->getModuleNameKey() == NAMEKEY("HordeAIUpdate") &&
+		const_cast<HordeAIUpdate*>(static_cast<const HordeAIUpdate*>(hordeAI))->hasStoppedAtPlainDestination();
+	const Bool hordeStopped = !goal.hordeMoving || goal.anchorStoppedAtDestination;
 	const AIUpdateInterface* memberAI = member->getAI();
 	const Bool routed = memberAI && memberAI->hasMemberRoute();
 	const HordeAIUpdate* cavalryAI = !hordeStopped && !routed &&

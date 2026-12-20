@@ -149,7 +149,7 @@ public:
 		Real error;
 		Real facing;
 		Bool hordeMoving;
-		Bool anchorStoppedShort = FALSE;
+		Bool anchorStoppedAtDestination = FALSE;
 		Bool turnInPlace;
 		Bool backing;
 		ObjectID backingSource;

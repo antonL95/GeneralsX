@@ -22,18 +22,6 @@ inline float distanceAfterStep(float distanceToGoal, float speedPerStep)
 	return distanceToGoal - speedPerStep;
 }
 
-inline constexpr float HORDE_ANCHOR_STOP_SHORT = 15.0f;
-
-inline constexpr float hordeAnchorStopShort(bool plainMoveDestination)
-{
-	return plainMoveDestination ? HORDE_ANCHOR_STOP_SHORT : 0.0f;
-}
-
-inline constexpr bool hordeAnchorHasStoppedShort(bool plainMoveDestination, float distanceToGoal, float closeEnough, float speed)
-{
-	return plainMoveDestination && distanceToGoal <= HORDE_ANCHOR_STOP_SHORT + closeEnough && speed <= 0.0f;
-}
-
 inline constexpr float REST_CELL_SIZE = 10.0f;
 inline constexpr int REST_CELLS_FROM_GOAL = 2;
 
@@ -77,12 +65,17 @@ inline RestOffset largeRectangleRestOffset(RestSource source, float startX, floa
 		(dy < 0.0f ? -1.0f : 1.0f) * static_cast<float>(cy) * REST_CELL_SIZE };
 }
 
+inline constexpr bool hordeAnchorHasStoppedAtDestination(bool plainMoveDestination, float distanceToGoal, float closeEnough, float speed)
+{
+	return plainMoveDestination && distanceToGoal <= closeEnough && speed <= 0.0f;
+}
+
 inline float hordeAnchorBrakeSpeed(float distanceToStop, float braking)
 {
 	if (distanceToStop <= 0.0f || braking <= 0.0f)
 		return 0.0f;
 	float level = 0.0f;
-	while (braking * ((level + 1.0f) * (level + 2.0f) * 0.5f + (level + 1.0f)) <= distanceToStop)
+	while (braking * ((level + 1.0f) * (level + 2.0f) * 0.5f + (level + 1.0f)) + 1e-3f < distanceToStop)
 		level += 1.0f;
 	return level > 0.0f ? level * braking : (distanceToStop < braking ? distanceToStop : braking);
 }

@@ -2014,6 +2014,14 @@ Bool AIUpdateInterface::computePath( PathfindServicesInterface *pathServices, Co
 		if (getCurLocomotor() && getCurLocomotor()->isUltraAccurate()) {
 			// Move exactly to the destination.  Normal ground pathfinding moves to a gridded location.
 			theNewPath->updateLastNode(&originalDestination);
+		} else if (theNewPath->getLastNode()) {
+			if (auto* hordeAI = dynamic_cast<HordeAIUpdate*>(this)) {
+				Coord3D endpoint = *theNewPath->getLastNode()->getPosition();
+				if (hordeAI->shiftRestEnd(endpoint)) {
+					endpoint.z = TheTerrainLogic->getLayerHeight(endpoint.x, endpoint.y, theNewPath->getLastNode()->getLayer());
+					theNewPath->updateLastNode(&endpoint);
+				}
+			}
 		}
 		setLocomotorGoalPositionOnPath();
 		if (!getObject()->isKindOf(KINDOF_SIEGE_LADDER))
@@ -2458,7 +2466,7 @@ Bool AIUpdateInterface::steerInFormation()
 
 	const Real ARRIVED_DISTANCE = 2.0f;
 	const Real FACING_TOLERANCE = 0.05f;
-	const Bool hordeStopped = !goal.hordeMoving || goal.anchorStoppedShort;
+	const Bool hordeStopped = !goal.hordeMoving || goal.anchorStoppedAtDestination;
 	if (goal.turnInPlace || (hordeStopped && goal.error < ARRIVED_DISTANCE))
 	{
 		obj->clearModelConditionState(MODELCONDITION_MOVING);

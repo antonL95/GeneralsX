@@ -348,7 +348,11 @@ void HordeAIUpdate::aiDoCommand(const AICommandParms* parms)
 	if (m_updatingAnchor && m_order != NO_ORDER && command == AICMD_ATTACKMOVE_TO_POSITION)
 		return;
 	if (!m_updatingAnchor)
+	{
 		m_reformUntil = 0;
+		m_restSource = LogicRate::RestSource::None;
+		m_restEndSet = FALSE;
+	}
 	if (!m_updatingAnchor)
 		EmotionTrackerUpdate::interruptScriptedFear(getObject());
 	if (command == AICMD_GUARD_RETALIATE)
@@ -416,16 +420,42 @@ void HordeAIUpdate::aiDoCommand(const AICommandParms* parms)
 		return;
 	}
 
+	const Bool plainMove = command == AICMD_MOVE_TO_POSITION || command == AICMD_MOVE_TO_POSITION_EVEN_IF_SLEEPING ||
+		command == AICMD_MOVE_TO_POSITION_AND_ORIENT;
+	if (plainMove && !m_updatingAnchor)
+	{
+		m_restSource = parms->m_cmdSource == CMD_FROM_SCRIPT ? LogicRate::RestSource::Script
+			: parms->m_cmdSource == CMD_FROM_PLAYER ? LogicRate::RestSource::Player : LogicRate::RestSource::None;
+		m_restStart = *getObject()->getPosition();
+		m_restEndSet = FALSE;
+	}
+
 	AIUpdateInterface::aiDoCommand(parms);
 }
 
-Bool HordeAIUpdate::hasStoppedShortOfPlainDestination()
+Bool HordeAIUpdate::shiftRestEnd(Coord3D& pathEnd)
+{
+	if (!getObject()->isKindOf(KINDOF_LARGE_RECTANGLE_PATHFIND) || !isMovingToPlainDestination())
+		return FALSE;
+	if (m_restEndSet && pathEnd.x == m_restEnd.x && pathEnd.y == m_restEnd.y)
+		return FALSE;
+	const LogicRate::RestOffset rest = LogicRate::largeRectangleRestOffset(m_restSource, m_restStart.x, m_restStart.y, pathEnd.x, pathEnd.y);
+	if (rest.x == 0.0f && rest.y == 0.0f)
+		return FALSE;
+	pathEnd.x += rest.x;
+	pathEnd.y += rest.y;
+	m_restEnd = pathEnd;
+	m_restEndSet = TRUE;
+	return TRUE;
+}
+
+Bool HordeAIUpdate::hasStoppedAtPlainDestination()
 {
 	const Locomotor* locomotor = getCurLocomotor();
 	const PhysicsBehavior* physics = getObject()->getPhysics();
 	if (!isMoving() || !locomotor || !physics || !getPath())
 		return FALSE;
-	return LogicRate::hordeAnchorHasStoppedShort(isMovingToPlainDestination(), getLocomotorDistanceToGoal(FALSE),
+	return LogicRate::hordeAnchorHasStoppedAtDestination(isMovingToPlainDestination(), getLocomotorDistanceToGoal(FALSE),
 		locomotor->getCloseEnoughDist(), physics->getVelocityMagnitude());
 }
 
@@ -1235,11 +1265,12 @@ void HordeAIUpdate::crc(Xfer* xfer)
 	crcReformState(xfer);
 	xfer->xferCoord3D(&m_chargeOrigin);
 	xferRetailBlocks(xfer, TRUE);
+	xferRestOrder(xfer);
 }
 
 void HordeAIUpdate::xfer(Xfer* xfer)
 {
-	const XferVersion currentVersion = 9;
+	const XferVersion currentVersion = 10;
 	XferVersion version = currentVersion;
 	xfer->xferVersion(&version, currentVersion);
 	AIUpdateInterface::xfer(xfer);
@@ -1284,6 +1315,21 @@ void HordeAIUpdate::xfer(Xfer* xfer)
 	else if (xfer->getXferMode() == XFER_LOAD)
 		m_reformUntil = 0;
 	xferRetailBlocks(xfer, version >= 9);
+	if (version >= 10)
+		xferRestOrder(xfer);
+	else if (xfer->getXferMode() == XFER_LOAD)
+	{
+		m_restSource = LogicRate::RestSource::None;
+		m_restEndSet = FALSE;
+	}
+}
+
+void HordeAIUpdate::xferRestOrder(Xfer* xfer)
+{
+	xfer->xferUser(&m_restSource, sizeof(m_restSource));
+	xfer->xferCoord3D(&m_restStart);
+	xfer->xferBool(&m_restEndSet);
+	xfer->xferCoord3D(&m_restEnd);
 }
 
 void HordeAIUpdate::xferRetailBlocks(Xfer* xfer, Bool present)

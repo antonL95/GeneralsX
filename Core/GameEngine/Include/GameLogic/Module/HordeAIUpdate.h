@@ -1,5 +1,6 @@
 #pragma once
 
+#include "Common/LogicRate.h"
 #include "GameLogic/Module/AIUpdate.h"
 #include <optional>
 
@@ -29,7 +30,8 @@ public:
 	Bool hasAttackOrder() const { return m_attackTarget != INVALID_ID || m_order == AICMD_ATTACKMOVE_TO_POSITION; }
 	Bool isMovingToPlainDestination() const { return m_order == NO_ORDER && m_attackTarget == INVALID_ID && getLastCommandSource() != CMD_FROM_AI && !isEnteringAtPoint(); }
 	Bool isEnteringAtPoint() const;
-	Bool hasStoppedShortOfPlainDestination();
+	Bool hasStoppedAtPlainDestination();
+	Bool shiftRestEnd(Coord3D& pathEnd);
 	Bool hasActiveAttack() const { return m_order == AICMD_ATTACK_POSITION || getAttackTarget() != nullptr; }
 	Bool hasGuardOrder() const;
 	ObjectID getGuardObject() const override { return m_order == AICMD_GUARD_OBJECT ? m_guardObject : INVALID_ID; }
@@ -79,6 +81,7 @@ private:
 	Bool isMemberInReach() const;
 	Bool isHeldInRank(const Object* member, Real margin) const;
 	void xferOrder(Xfer* xfer);
+	void xferRestOrder(Xfer* xfer);
 
 	ObjectID m_attackTarget = INVALID_ID;
 	ObjectID m_contactTarget = INVALID_ID;
@@ -105,4 +108,8 @@ private:
 	UnsignedInt m_plannerOrderFrame = 0;
 	UnsignedInt m_blockedPlannerRevision = 0;
 	SiegeDeployment m_siegeDeployment;
+	LogicRate::RestSource m_restSource = LogicRate::RestSource::None;
+	Coord3D m_restStart{};
+	Bool m_restEndSet = FALSE;
+	Coord3D m_restEnd{};
 };
