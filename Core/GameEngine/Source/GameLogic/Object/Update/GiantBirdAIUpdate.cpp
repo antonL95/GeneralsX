@@ -33,6 +33,7 @@ namespace
 #define FOLLOW_THROUGH_DURATION 40
 constexpr Real GRAB_TOSS_SPEED_SCALE = 0.5f;
 constexpr Real GRAB_TOSS_VERTICAL_VELOCITY = -6.0f;
+constexpr Real FLIGHT_PATH_MAX_SPEED_SCALE = 0.9f;
 
 Real flightLength(const Coord3D& delta)
 {
@@ -468,7 +469,7 @@ void GiantBirdAIUpdate::advanceFlightPath(Locomotor& locomotor, Real desiredSpee
 	Object& bird = *getObject();
 	PhysicsBehavior& physics = *bird.getPhysics();
 	const BodyDamageType damage = bird.getBodyModule()->getDamageState();
-	const Real maxSpeed = locomotor.getMaxSpeedForCondition(damage, &bird);
+	const Real maxSpeed = locomotor.getMaxSpeedForCondition(damage, &bird) * FLIGHT_PATH_MAX_SPEED_SCALE;
 	const Real end = m_flightSamples[m_flightSampleCount - 1].distance;
 	const Real radius = bird.getGeometryInfo().getBoundingCircleRadius();
 	const Real lookAhead = radius * 0.5f * std::max(1.0f, locomotor.getLookAheadMult());
