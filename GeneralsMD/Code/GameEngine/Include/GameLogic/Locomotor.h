@@ -544,6 +544,7 @@ public:
 protected:
 	Real getMaxSpeedOverride() const;
 
+	Real footApproachSpeed(Real goalSpeed, Real actualSpeed, Real distance);
 	void moveTowardsPositionLegs(Object* obj, PhysicsBehavior *physics, const Coord3D& goalPos, Real onPathDistToGoal, Real desiredSpeed);
 	Bool moveFromRestToAttack(Object* obj, PhysicsBehavior* physics, Real desiredSpeed, ObjectID previousTarget);
 	void moveRetailGroundTowardsPosition(Object* obj, PhysicsBehavior* physics, const Coord3D& goalPos, Real onPathDistToGoal,
