@@ -273,6 +273,7 @@ void GiantBirdAIUpdate::clearFlightPath()
 	m_flightSlope = 0.0f;
 	m_flightTurn = 0.0f;
 	m_nextSpeedFrame = 0;
+	m_travelTerminalFlight = FALSE;
 }
 
 void GiantBirdAIUpdate::sampleFlightPath()
@@ -415,6 +416,7 @@ void GiantBirdAIUpdate::buildFlightPath(const Coord3D& goal, const Coord3D* next
 	m_flightPoints[m_flightPointCount++] = after;
 	m_flightGoal = goal;
 	m_flightDistance = 0.0f;
+	m_travelTerminalFlight = FALSE;
 	if (m_nextSpeedFrame == 0)
 		m_flightSpeed = bird.getPhysics()->getVelocityMagnitude();
 	sampleFlightPath();
@@ -720,10 +722,10 @@ Bool GiantBirdAIUpdate::updateTravelFlight(Locomotor& locomotor)
 		return FALSE;
 	Coord3D goal = *target;
 	goal.z = TheTerrainLogic->getGroundHeight(goal.x, goal.y) + locomotor.getPreferredHeight();
+	const Int waypoint = friend_getCurrentGoalPathIndex();
+	const Coord3D* nextWaypoint = waypoint >= 0 ? friend_getGoalPathPosition(waypoint + 1) : nullptr;
 	if (m_flightPointCount == 0 || !goal.equals(m_flightGoal))
 	{
-		const Int waypoint = friend_getCurrentGoalPathIndex();
-		const Coord3D* nextWaypoint = waypoint >= 0 ? friend_getGoalPathPosition(waypoint + 1) : nullptr;
 		Coord3D next;
 		if (nextWaypoint)
 		{
@@ -732,6 +734,7 @@ Bool GiantBirdAIUpdate::updateTravelFlight(Locomotor& locomotor)
 		}
 		buildFlightPath(goal, nextWaypoint ? &next : nullptr, FlightPathShape::Normal);
 	}
+	m_travelTerminalFlight = nextWaypoint == nullptr;
 	if (m_flightDistance >= m_flightSamples[m_flightSampleCount - 1].distance)
 		return FALSE;
 	advanceFlightPath(locomotor, std::min(getDesiredSpeed(), getCurLocomotorSpeed()));
@@ -798,6 +801,15 @@ UpdateSleepTime GiantBirdAIUpdate::doLocomotor()
 		}
 		if (updateTravelFlight(*normal))
 			return UPDATE_SLEEP_NONE;
+	}
+	if (m_flightSampleCount && m_travelTerminalFlight && !isMoving() &&
+		m_flightDistance < m_flightSamples[m_flightSampleCount - 1].distance)
+	{
+		if (Locomotor* normal = getCurLocomotor())
+			advanceFlightPath(*normal, std::min(getDesiredSpeed(), getCurLocomotorSpeed()));
+		physics->scrubVelocity2D(0.0f);
+		clearFlightPath();
+		return UPDATE_SLEEP_NONE;
 	}
 	if (m_flightSampleCount && m_flightDistance >= m_flightSamples[m_flightSampleCount - 1].distance)
 		physics->scrubVelocity2D(0.0f);

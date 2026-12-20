@@ -53,6 +53,7 @@ private:
 	Coord3D m_followThroughGoal = {};
 	Bool m_followingThrough = FALSE;
 	Bool m_swooping = FALSE;
+	Bool m_travelTerminalFlight = FALSE;
 	ObjectID m_grabbedPassenger = INVALID_ID;
 	Bool m_killPassengerOnLanding = FALSE;
 	ObjectID m_swoopVictim = INVALID_ID;
