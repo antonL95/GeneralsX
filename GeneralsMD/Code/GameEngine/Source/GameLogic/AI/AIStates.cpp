@@ -8590,6 +8590,11 @@ StateReturnType AIFaceState::update()
 		pos = target->getPosition();
 	}
 	Real relAngle = ThePartitionManager->getRelativeAngle2D( obj, pos );
+	if (const auto* horde = HordeContain::get(obj); horde && !horde->isAodFormation() && !obj->getContainedBy() && !obj->isEffectivelyDead())
+	{
+		obj->setOrientation(obj->getOrientation() + relAngle);
+		return STATE_SUCCESS;
+	}
 
 	const Real REL_THRESH = 0.035f;	// about 2 degrees. (getRelativeAngle2D is current only accurate to about 1.25 degrees)
 	if( fabs( relAngle ) < REL_THRESH )

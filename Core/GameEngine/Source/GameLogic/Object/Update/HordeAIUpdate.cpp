@@ -12,7 +12,6 @@
 #include "GameLogic/HordeEntryRules.h"
 #include "Common/LogicRate.h"
 #include "GameLogic/Locomotor.h"
-#include "GameLogic/MeleeApproachRules.h"
 #include "GameLogic/Module/BodyModule.h"
 #include "GameLogic/Module/HordeContain.h"
 #include "GameLogic/Module/PhysicsUpdate.h"
@@ -713,26 +712,6 @@ Bool HordeAIUpdate::advanceSiegeDeployment()
 	return TRUE;
 }
 
-static Bool canFaceAsFormation(const Object* horde)
-{
-	const HordeContain* contain = HordeContain::get(horde);
-	if (!contain || contain->isAodFormation() || horde->isEffectivelyDead() || horde->getContainedBy() ||
-		!horde->isKindOf(KINDOF_INFANTRY) || horde->isKindOf(KINDOF_CAVALRY) || horde->isKindOf(KINDOF_MONSTER) ||
-		horde->getLayer() != LAYER_GROUND || !hasMeleeWeapon(horde))
-		return FALSE;
-	const auto* formation = contain->getActiveFormation();
-	const auto& ranks = formation->m_rankInfos;
-	if (formation->m_meleeBehavior.name.compareNoCase("Amoeba") != 0 ||
-		formation->m_randomOffset.x != 0.0f || formation->m_randomOffset.y != 0.0f ||
-		ranks.size() != 2 || ranks[0].rank.positions.size() != ranks[1].rank.positions.size())
-		return FALSE;
-	const auto& members = *contain->getContainedItemsList();
-	return !members.empty() && members.size() == formation->m_layout.slots().size() &&
-		std::all_of(members.begin(), members.end(), [contain](const Object* member) {
-			return !member->isEffectivelyDead() && contain->getMemberSlot(member->getID()) >= 0 && hasMeleeWeapon(member);
-		});
-}
-
 UpdateSleepTime HordeAIUpdate::update()
 {
 	if (advanceSiegeDeployment())
@@ -766,14 +745,7 @@ UpdateSleepTime HordeAIUpdate::update()
 	if (comboEnabled)
 		setRetailComboLocomotor(useComboForTarget(target));
 	const Real facingBefore = horde->getOrientation();
-	if (getCurrentStateID() == AI_FACE_POSITION && getLastCommandSource() == CMD_FROM_SCRIPT &&
-		m_order == NO_ORDER && !target && !isMoving() && getCurLocomotorSetType() == LOCOMOTORSET_NORMAL &&
-		(!horde->getPhysics() || horde->getPhysics()->getVelocityMagnitude() == 0.0f) && canFaceAsFormation(horde))
-	{
-		const Real turn = ThePartitionManager->getRelativeAngle2D(horde, getGoalPosition());
-		if (!MeleeApproachRules::needsContactTurn(PI - fabs(turn), horde->getCurrentWeapon()->getAimDelta()))
-			horde->setOrientation(facingBefore + turn);
-	}
+	const Bool facingOrder = getCurrentStateID() == AI_FACE_POSITION || getCurrentStateID() == AI_FACE_OBJECT;
 	Path* path = getPath();
 	const PathNode* end = path ? path->getLastNode() : nullptr;
 	const Locomotor* locomotor = getCurLocomotor();
@@ -801,11 +773,12 @@ UpdateSleepTime HordeAIUpdate::update()
 	if (!contain || horde->isEffectivelyDead() || (horde->getContainedBy() != nullptr))
 		return UPDATE_SLEEP_NONE;
 	const Real turn = stdAngleDiff(horde->getOrientation(), facingBefore);
+	const Bool faceReform = facingOrder && !contain->isAodFormation() && turn != 0.0f;
 	const Bool cavalry = horde->isKindOf(KINDOF_CAVALRY);
 	if (cavalry)
 	{
 		m_cavalryTurn = turn;
-		if (locomotor && fabs(turn) > locomotor->getMaxTurnWithoutReform())
+		if (faceReform || (locomotor && fabs(turn) > locomotor->getMaxTurnWithoutReform()))
 		{
 			const_cast<HordeContain*>(contain)->reassignSlotsByPosition();
 			m_cavalryTurn = 0.0f;
@@ -820,8 +793,8 @@ UpdateSleepTime HordeAIUpdate::update()
 		if (!isMoving())
 			m_cavalryReforming = FALSE;
 	}
-	else if (!contain->isAodFormation() &&
-		fabs(turn) > (locomotor ? locomotor->getMaxTurnWithoutReform() : FORMATION_REFORM_ANGLE))
+	else if (faceReform || (!contain->isAodFormation() &&
+		fabs(turn) > (locomotor ? locomotor->getMaxTurnWithoutReform() : FORMATION_REFORM_ANGLE)))
 	{
 		const_cast<HordeContain*>(contain)->reassignSlotsByPosition();
 	}
