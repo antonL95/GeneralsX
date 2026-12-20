@@ -53,6 +53,8 @@ private:
 	Coord3D m_followThroughGoal = {};
 	Bool m_followingThrough = FALSE;
 	Bool m_swooping = FALSE;
+	Bool m_strikeFired = FALSE;
+	Bool m_strikeLift = FALSE;
 	Bool m_travelTerminalFlight = FALSE;
 	ObjectID m_grabbedPassenger = INVALID_ID;
 	Bool m_killPassengerOnLanding = FALSE;
@@ -75,12 +77,12 @@ private:
 	void sampleFlightPath();
 	Coord3D flightPosition(Real distance) const;
 	Real flightClearance(const Coord3D& point, Coord3D* offset = nullptr) const;
-	void advanceFlightPath(Locomotor& locomotor, Real desiredSpeed, const LocomotorTemplate* speedSource = nullptr, Bool swoopApproach = FALSE);
+	void advanceFlightPath(Locomotor& locomotor, Real desiredSpeed, const LocomotorTemplate* speedSource = nullptr, Bool swoopApproach = FALSE, Real carriedStep = 0.0f);
 	const LocomotorTemplate* findSwoopSpeedSource() const;
 	Coord3D findContact(const Object& victim) const;
 	void startFollowThrough(Bool lift);
-	Bool updateFollowThrough(Locomotor& locomotor);
-	Bool updateSwoop();
+	Bool updateFollowThrough(Locomotor& locomotor, Real& carriedStep);
+	Bool updateSwoop(Real carriedStep);
 	Bool updateTravelFlight(Locomotor& locomotor);
 
 	std::array<Coord3D, MAX_FLIGHT_POINTS> m_flightPoints{};

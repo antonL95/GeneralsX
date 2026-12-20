@@ -17,11 +17,6 @@ inline bool shouldBrakeFootMove(float remaining, float speed, float braking, flo
 	return remaining - speed < stoppingDistance * SLOW_DOWN_FACTOR;
 }
 
-inline bool shouldStartSwoopFollowThrough(bool fired, bool reachedContact)
-{
-	return fired || reachedContact;
-}
-
 inline float swoopApproachMaxSpeed(bool supersonicAvailable, float supersonicMax, float activeMax)
 {
 	return supersonicAvailable ? supersonicMax : activeMax;

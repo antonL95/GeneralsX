@@ -251,15 +251,6 @@ TEST(RotwkLocomotorRulesTest, SettlingRiderThreeUnitsFromSlotLandsInOneStepWitho
 	EXPECT_FLOAT_EQ(distToSlot - goalSpeed, 0.0f);
 }
 
-TEST(RotwkLocomotorRulesTest, SwoopFollowsThroughOnShotOrContact)
-{
-	using RotwkLocomotorRules::shouldStartSwoopFollowThrough;
-	EXPECT_FALSE(shouldStartSwoopFollowThrough(false, false));
-	EXPECT_TRUE(shouldStartSwoopFollowThrough(true, false));
-	EXPECT_TRUE(shouldStartSwoopFollowThrough(false, true));
-	EXPECT_TRUE(shouldStartSwoopFollowThrough(true, true));
-}
-
 TEST(RotwkLocomotorRulesTest, SwoopApproachCapComesFromTheSupersonicSetWhenThereIsOne)
 {
 	using RotwkLocomotorRules::swoopApproachMaxSpeed;
