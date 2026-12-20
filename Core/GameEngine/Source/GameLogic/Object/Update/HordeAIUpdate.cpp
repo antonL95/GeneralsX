@@ -780,7 +780,7 @@ UpdateSleepTime HordeAIUpdate::update()
 		m_cavalryTurn = turn;
 		if (faceReform || (locomotor && fabs(turn) > locomotor->getMaxTurnWithoutReform()))
 		{
-			const_cast<HordeContain*>(contain)->reassignSlotsByPosition();
+			const_cast<HordeContain*>(contain)->reassignSlotsByPosition(fabs(turn));
 			m_cavalryTurn = 0.0f;
 			m_cavalryReforming = TRUE;
 		}
@@ -796,7 +796,7 @@ UpdateSleepTime HordeAIUpdate::update()
 	else if (faceReform || (!contain->isAodFormation() &&
 		fabs(turn) > (locomotor ? locomotor->getMaxTurnWithoutReform() : FORMATION_REFORM_ANGLE)))
 	{
-		const_cast<HordeContain*>(contain)->reassignSlotsByPosition();
+		const_cast<HordeContain*>(contain)->reassignSlotsByPosition(fabs(turn));
 	}
 
 	target = liveTarget(m_attackTarget);

@@ -2233,7 +2233,7 @@ void HordeContain::constrainGroundMovement(const Object* member, Coord3D& moveme
 		movement.x = movement.y = 0.0f;
 }
 
-void HordeContain::reassignSlotsByPosition()
+void HordeContain::reassignSlotsByPosition(Real turnMagnitude)
 {
 	const Object* horde = getObject();
 	const HordeLayout& layout = getActiveFormation()->m_layout;
@@ -2264,7 +2264,7 @@ void HordeContain::reassignSlotsByPosition()
 		reserved[slot] = false;
 	}
 
-	const std::vector<int> slots = layout.nearestSlots(current, positions, WWMath::SqrtfOrigin, reserved);
+	const std::vector<int> slots = layout.nearestSlots(current, positions, WWMath::SqrtfOrigin, turnMagnitude, reserved);
 	std::vector<ObjectID> members(m_slotMembers.size(), INVALID_ID);
 	std::vector<Coord2D> offsets(m_slotOffsets.size(), Coord2D{0.0f, 0.0f});
 	for (std::size_t index = 0; index < m_slotMembers.size(); ++index)

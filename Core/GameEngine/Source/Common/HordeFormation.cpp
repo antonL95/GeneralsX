@@ -373,7 +373,7 @@ bool HordeLayout::rankCanAttack(int rank, const std::vector<int>& released, cons
 }
 
 std::vector<int> HordeLayout::nearestSlots(const std::vector<int>& currentSlots, const std::vector<HordePoint>& positions,
-	float (*squareRoot)(float), const std::vector<bool>& reserved) const
+	float (*squareRoot)(float), float turnMagnitude, const std::vector<bool>& reserved) const
 {
 	std::vector<int> result(currentSlots.size(), -1);
 	struct Group
@@ -406,6 +406,76 @@ std::vector<int> HordeLayout::nearestSlots(const std::vector<int>& currentSlots,
 			continue;
 		groups[typeKey(point.unitType)].slots.push_back(static_cast<int>(slot));
 	}
+	const auto assignRanks = [&](std::vector<std::size_t>& members, const std::vector<int>& available) {
+		struct Rank
+		{
+			double x = 0.0;
+			int number = 0;
+			std::vector<std::size_t> slots;
+		};
+		std::map<int, Rank> byRank;
+		for (int slot : available)
+		{
+			const HordeSlot& point = m_slots[slot];
+			Rank& rank = byRank[point.rank];
+			rank.number = point.rank;
+			rank.x += point.position.x;
+			rank.slots.push_back(slot);
+		}
+		std::sort(members.begin(), members.end(), [&](std::size_t a, std::size_t b) {
+			return std::tie(positions[a].x, positions[a].y, currentSlots[a], a) <
+				std::tie(positions[b].x, positions[b].y, currentSlots[b], b);
+		});
+		std::vector<Rank*> ranks;
+		for (auto& item : byRank)
+		{
+			Rank& rank = item.second;
+			rank.x /= rank.slots.size();
+			ranks.push_back(&rank);
+		}
+		std::sort(ranks.begin(), ranks.end(), [](const Rank* a, const Rank* b) {
+			return std::tie(a->x, a->number) < std::tie(b->x, b->number);
+		});
+		auto first = members.begin();
+		std::size_t laterCapacity = available.size();
+		for (std::size_t row = 0; row < ranks.size() && first != members.end(); ++row)
+		{
+			auto& slots = ranks[row]->slots;
+			laterCapacity -= slots.size();
+			const std::size_t left = members.end() - first;
+			const std::size_t minimum = left > laterCapacity ? left - laterCapacity : 0;
+			const std::size_t maximum = std::min(left, slots.size());
+			auto last = first + maximum;
+			if (row + 1 < ranks.size() && minimum < maximum)
+			{
+				const float boundary = static_cast<float>(0.5 * (ranks[row]->x + ranks[row + 1]->x));
+				last = std::upper_bound(first + minimum, last, boundary, [&](float x, std::size_t member) {
+					return x < positions[member].x;
+				});
+			}
+			std::sort(first, last, [&](std::size_t a, std::size_t b) {
+				return std::tie(positions[a].y, positions[a].x, currentSlots[a], a) <
+					std::tie(positions[b].y, positions[b].x, currentSlots[b], b);
+			});
+			std::sort(slots.begin(), slots.end(), [&](std::size_t a, std::size_t b) {
+				return std::tie(m_slots[a].position.y, m_slots[a].position.x, a) <
+					std::tie(m_slots[b].position.y, m_slots[b].position.x, b);
+			});
+			auto slot = slots.begin();
+			for (; first != last; ++first)
+			{
+				const auto latest = slots.end() - (last - first);
+				const float y = positions[*first].y;
+				auto closest = std::lower_bound(slot, latest, y, [&](std::size_t index, float value) {
+					return m_slots[index].position.y < value;
+				});
+				if (closest != slot && y - m_slots[*(closest - 1)].position.y <= m_slots[*closest].position.y - y)
+					--closest;
+				result[*first] = static_cast<int>(*closest);
+				slot = closest + 1;
+			}
+		}
+	};
 	const auto distance = [&](std::size_t member, int slot) {
 		const float dx = positions[member].x - m_slots[slot].position.x;
 		const float dy = positions[member].y - m_slots[slot].position.y;
@@ -417,6 +487,12 @@ std::vector<int> HordeLayout::nearestSlots(const std::vector<int>& currentSlots,
 		auto& slots = entry.second.slots;
 		if (members.empty() || members.size() > slots.size())
 			continue;
+		constexpr float reversalThreshold = 3.14159265358979323846f * 0.75f;
+		if (turnMagnitude <= reversalThreshold)
+		{
+			assignRanks(members, slots);
+			continue;
+		}
 		std::sort(slots.begin(), slots.end(), [&](int a, int b) {
 			const auto& left = m_slots[a].position;
 			const auto& right = m_slots[b].position;

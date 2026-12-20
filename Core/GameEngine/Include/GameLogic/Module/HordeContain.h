@@ -165,7 +165,7 @@ public:
 	static void constrainGroundMovement(const Object* member, Coord3D& movement);
 	virtual Bool isHeadingAligned(Real heading) const { return TRUE; }
 	HordePoint getFormationCenter() const;
-	void reassignSlotsByPosition();
+	void reassignSlotsByPosition(Real turnMagnitude = 0.0f);
 	void followMemberAtCenter();
 	void takeMeleeStep(Object* member, const Coord3D& next) const;
 	void updateAmoebaMelee(Object* target, const HordeContainModuleData::MeleeBehavior& melee);
