@@ -34,6 +34,49 @@ inline constexpr bool hordeAnchorHasStoppedShort(bool plainMoveDestination, floa
 	return plainMoveDestination && distanceToGoal <= HORDE_ANCHOR_STOP_SHORT + closeEnough && speed <= 0.0f;
 }
 
+inline constexpr float REST_CELL_SIZE = 10.0f;
+inline constexpr int REST_CELLS_FROM_GOAL = 2;
+
+enum class RestSource : unsigned char { None, Script, Player };
+
+struct RestOffset
+{
+	float x;
+	float y;
+};
+
+inline RestOffset largeRectangleRestOffset(RestSource source, float startX, float startY, float goalX, float goalY)
+{
+	constexpr float reach = REST_CELL_SIZE * static_cast<float>(REST_CELLS_FROM_GOAL);
+	if (source == RestSource::Script)
+		return { -reach, 0.0f };
+	if (source != RestSource::Player)
+		return { 0.0f, 0.0f };
+	const float dx = startX - goalX;
+	const float dy = startY - goalY;
+	const float ax = dx < 0.0f ? -dx : dx;
+	const float ay = dy < 0.0f ? -dy : dy;
+	if (ax == 0.0f && ay == 0.0f)
+		return { 0.0f, 0.0f };
+	const float distanceSquared = dx * dx + dy * dy;
+	int cx = 0;
+	int cy = 0;
+	while (true)
+	{
+		const float walkedSquared = static_cast<float>(cx * cx + cy * cy) * (REST_CELL_SIZE * REST_CELL_SIZE);
+		if (cx * cx + cy * cy >= REST_CELLS_FROM_GOAL * REST_CELLS_FROM_GOAL || walkedSquared > distanceSquared)
+			break;
+		const float crossX = static_cast<float>(2 * cx + 1) * ay;
+		const float crossY = static_cast<float>(2 * cy + 1) * ax;
+		if (crossX < crossY)
+			++cx;
+		else
+			++cy;
+	}
+	return { (dx < 0.0f ? -1.0f : 1.0f) * static_cast<float>(cx) * REST_CELL_SIZE,
+		(dy < 0.0f ? -1.0f : 1.0f) * static_cast<float>(cy) * REST_CELL_SIZE };
+}
+
 inline float hordeAnchorBrakeSpeed(float distanceToStop, float braking)
 {
 	if (distanceToStop <= 0.0f || braking <= 0.0f)
