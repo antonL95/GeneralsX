@@ -6156,6 +6156,9 @@ StateReturnType AIAttackFireWeaponState::update()
 		return STATE_CONTINUE;
 
 	WeaponStatus status = weapon->getStatus();
+	if (status == BETWEEN_FIRING_SHOTS && weapon->getTemplate()->canSwoop() &&
+		GiantBirdAIUpdate::isWithinSwoopRange(obj, victim))
+		return STATE_CONTINUE;
 	if (status == PRE_ATTACK)
 	{
 		if (Locomotor* loco = obj->getAI()->getCurLocomotor(); loco && !loco->faceMonsterSwingTarget(obj, victim))

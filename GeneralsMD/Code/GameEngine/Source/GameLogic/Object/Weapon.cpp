@@ -2473,6 +2473,11 @@ static void clipToTerrainExtent(Coord3D& approachTargetPos)
 }
 
 //-------------------------------------------------------------------------------------------------
+static Bool usesSwoopCooldown(const WeaponTemplate& weapon, const Object* source)
+{
+	return weapon.canSwoop() && source && source->findUpdateModule(NAMEKEY("GiantBirdAIUpdate"));
+}
+
 void Weapon::onWeaponBonusChange(const Object *source)
 {
 	// We are concerned with our reload times being off if our ROF just changed.
@@ -2491,6 +2496,8 @@ void Weapon::onWeaponBonusChange(const Object *source)
 	}
 	else if( getStatus() == BETWEEN_FIRING_SHOTS )
 	{
+		if (usesSwoopCooldown(*m_template, source))
+			return;
 		newDelay = m_template->getDelayBetweenShots(bonus);
 		needUpdate = TRUE;
 	}
@@ -3321,7 +3328,8 @@ Bool Weapon::finishShot(const Object* sourceObj, const WeaponBonus& bonus, Unsig
 	else
 	{
 		m_status = BETWEEN_FIRING_SHOTS;
-		Int delay = linearDelay >= 0 ? linearDelay : m_template->getDelayBetweenShots(bonus);
+		const Int delay = usesSwoopCooldown(*m_template, sourceObj) ? static_cast<Int>(m_template->getFiringDuration()) :
+			linearDelay >= 0 ? linearDelay : m_template->getDelayBetweenShots(bonus);
 		m_whenLastReloadStarted = now;
 		m_whenWeCanFireAgain = now + delay;
 		if (RetailTestCommands::tracesCombat())
