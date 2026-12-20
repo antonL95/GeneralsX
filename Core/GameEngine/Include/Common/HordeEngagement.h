@@ -28,8 +28,31 @@ struct HordeAttackRanks
 		ranged |= !isMelee;
 	}
 
+	float attackMoveRadius(float finderRange, float anchorRadius) const
+	{
+		return ranged && !melee && finderRange > 0.0f ? finderRange + anchorRadius : 0.0f;
+	}
+
 	bool engageAtRange(bool rangedFinder, bool inRange) const
 	{
 		return melee && ranged && rangedFinder && inRange;
 	}
+};
+
+template<typename Unit>
+struct HordeAttackMoveSearch
+{
+	explicit HordeAttackMoveSearch(float radius) : limitSquared(radius * radius) {}
+
+	void consider(Unit* candidate, float distanceSquared)
+	{
+		if (distanceSquared < limitSquared || (!target && distanceSquared == limitSquared))
+		{
+			target = candidate;
+			limitSquared = distanceSquared;
+		}
+	}
+
+	Unit* target = nullptr;
+	float limitSquared;
 };

@@ -29,6 +29,7 @@
 
 #include "PreRTS.h"
 
+#include <optional>
 #include <utility>
 
 #define DEFINE_LOCOMOTORSET_NAMES					// for TheLocomotorSetNames[]
@@ -5219,7 +5220,8 @@ Bool AIUpdateInterface::canAutoAcquireWhileStealthed() const
 /**
  * Return the next object that our mood suggests we should attack.
  */
-Object* AIUpdateInterface::getNextMoodTarget( Bool calledByAI, Bool calledDuringIdle, Bool pursueBeyondWeaponRange )
+Object* AIUpdateInterface::getNextMoodTarget( Bool calledByAI, Bool calledDuringIdle, Bool pursueBeyondWeaponRange,
+	Real attackMoveRadius )
 {
 	if (m_rampageUntil || m_fearUntil > TheGameLogic->getFrame())
 		return nullptr;
@@ -5277,7 +5279,7 @@ Object* AIUpdateInterface::getNextMoodTarget( Bool calledByAI, Bool calledDuring
 
 	// Check if team auto targets same victim.
 	Object *teamVictim = nullptr;
-	if (calledByAI && obj->getTeam()->getPrototype()->getTemplateInfo()->m_attackCommonTarget)
+	if (calledByAI && attackMoveRadius == 0.0f && obj->getTeam()->getPrototype()->getTemplateInfo()->m_attackCommonTarget)
 	{
 		teamVictim = obj->getTeam()->getTeamTargetObject();
 		if (teamVictim) {
@@ -5325,6 +5327,7 @@ Object* AIUpdateInterface::getNextMoodTarget( Bool calledByAI, Bool calledDuring
 		rangeToFindWithin += container->getGeometryInfo().getBoundingCircleRadius();
 	}
 
+	std::optional<PartitionFilterLastAttackedBy> retaliation;
 	UnsignedInt moodMatrixVal = getMoodMatrixValue();
 	if ((moodMatrixVal & MM_Controller_AI) && (moodMatrixVal & MM_Mood_Passive))
 	{
@@ -5336,13 +5339,18 @@ Object* AIUpdateInterface::getNextMoodTarget( Bool calledByAI, Bool calledDuring
 		//Do not allow units that healed me to get acquired! They are our friends!!!
 		if( bmi->getLastDamageInfo()->in.m_damageType != DAMAGE_HEALING )
 		{
-			Object* attacker = TheGameLogic->findObjectByID(bmi->getLastDamageInfo()->in.m_sourceID);
-			if (!attacker)
-				return attacker;
-			CanAttackResult result = obj->getAbleToAttackSpecificObject(ATTACK_NEW_TARGET, attacker, CMD_FROM_AI);
-			if (result == ATTACKRESULT_POSSIBLE || result == ATTACKRESULT_POSSIBLE_AFTER_MOVING)
-				return attacker;
-			return nullptr;
+			if (attackMoveRadius > 0.0f)
+				retaliation.emplace(obj);
+			else
+			{
+				Object* attacker = TheGameLogic->findObjectByID(bmi->getLastDamageInfo()->in.m_sourceID);
+				if (!attacker)
+					return attacker;
+				CanAttackResult result = obj->getAbleToAttackSpecificObject(ATTACK_NEW_TARGET, attacker, CMD_FROM_AI);
+				if (result == ATTACKRESULT_POSSIBLE || result == ATTACKRESULT_POSSIBLE_AFTER_MOVING)
+					return attacker;
+				return nullptr;
+			}
 		}
 	}
 	UnsignedInt flags = AI::CAN_ATTACK | AI::USE_HORDE_VISION;
@@ -5384,7 +5392,8 @@ Object* AIUpdateInterface::getNextMoodTarget( Bool calledByAI, Bool calledDuring
 
 	if (holdsGround)
 		flags |= AI::HOLD_GROUND_CLOSE_RANGE;
-	Object *newVictim = TheAI->findClosestEnemy(obj, rangeToFindWithin, flags, getAttackInfo());
+	Object *newVictim = TheAI->findClosestEnemy(obj, rangeToFindWithin, flags, getAttackInfo(),
+		retaliation ? &*retaliation : nullptr, attackMoveRadius);
 
 /*
 DEBUG_LOG(("GNMT frame %d: %s %08lx (con %s %08lx) uses range %f, flags %08lx, %s finds %s %08lx",

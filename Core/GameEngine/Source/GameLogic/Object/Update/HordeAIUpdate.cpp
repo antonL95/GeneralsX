@@ -65,6 +65,35 @@ Bool hasMeleeWeapon(const Object* horde)
 	return weaponTemplate && weaponTemplate->isMeleeWeapon();
 }
 
+HordeAttackRanks attackRanks(const HordeContain& contain)
+{
+	HordeAttackRanks ranks;
+	for (const Object* member : *contain.getContainedItemsList())
+	{
+		if (const Weapon* weapon = member->getCurrentWeapon();
+			weapon && !member->isEffectivelyDead() && contain.rankCanAttack(member))
+			ranks.addWeapon(weapon->getTemplate()->isMeleeWeapon());
+		if (ranks.melee && ranks.ranged)
+			break;
+	}
+	return ranks;
+}
+
+Real bowAttackMoveRadius(const Object* anchor)
+{
+	const Weapon* finder = anchor->getCurrentWeapon();
+	if (!finder || finder->getTemplate()->isMeleeWeapon() || anchor->isKindOf(KINDOF_CAVALRY))
+		return 0.0f;
+	const HordeContain* contain = HordeContain::get(anchor);
+	const auto* stances = StancesBehavior::findForUnit(anchor);
+	if (!contain || contain->isAodFormation() || !stances ||
+		(stances->getStance() != AttributeModifierRules::STANCE_BATTLE &&
+		 stances->getStance() != AttributeModifierRules::STANCE_AGGRESSIVE))
+		return 0.0f;
+	return attackRanks(*contain).attackMoveRadius(finder->getTemplate()->getUnmodifiedAttackRange(),
+		anchor->getGeometryInfo().getBoundingCircleRadius());
+}
+
 Real battleGuardRange(const Object* horde)
 {
 	Real range = TheAI && TheAI->getAiData() ? TheAI->getAiData()->m_maxRetaliateDistance : 0.0f;
@@ -538,7 +567,7 @@ Object* HordeAIUpdate::updateOrder(Object* anchor, Object* target, Bool refresh)
 	switch (m_order)
 	{
 		case AICMD_ATTACKMOVE_TO_POSITION:
-			target = getNextMoodTarget(TRUE, FALSE);
+			target = getNextMoodTarget(TRUE, FALSE, FALSE, bowAttackMoveRadius(anchor));
 			break;
 		case AICMD_HUNT:
 			target = TheAI->findClosestEnemy(anchor, 9999.9f, AI::CAN_ATTACK, getAttackInfo());
@@ -866,18 +895,7 @@ UpdateSleepTime HordeAIUpdate::update()
 	const Bool rangedFinder = target && hordeWeapon && !hordeWeapon->getTemplate()->isMeleeWeapon() &&
 		hordeWeapon->getAttackRange(horde) > contactDistance;
 	const Bool finderInRange = rangedFinder && hordeWeapon->isWithinAttackRange(horde, target);
-	HordeAttackRanks ranks;
-	if (finderInRange)
-	{
-		for (const Object* member : members)
-		{
-			if (const Weapon* weapon = member->getCurrentWeapon();
-				weapon && !member->isEffectivelyDead() && contain->rankCanAttack(member))
-				ranks.addWeapon(weapon->getTemplate()->isMeleeWeapon());
-			if (ranks.melee && ranks.ranged)
-				break;
-		}
-	}
+	const HordeAttackRanks ranks = finderInRange ? attackRanks(*contain) : HordeAttackRanks{};
 	const Bool mixedRanged = ranks.engageAtRange(rangedFinder, finderInRange);
 	if (m_attackState == AttackState::MixedRanged && !mixedRanged)
 		m_attackState = AttackState::None;

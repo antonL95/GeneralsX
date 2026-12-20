@@ -332,3 +332,34 @@ TEST(HordeFormation, MixedAttackNeedsBothWeaponTypesAndRangedReach)
 	bows.addWeapon(false);
 	EXPECT_FALSE(bows.engageAtRange(true, true));
 }
+
+TEST(HordeFormation, BowAttackMoveChoosesNearestCentreDespiteFartherCandidates)
+{
+	HordeAttackRanks ranks;
+	ranks.addWeapon(false);
+	HordeAttackMoveSearch<int> search(ranks.attackMoveRadius(250.0f, 50.0f));
+	int outside = 1, edge = 2, near = 3;
+	search.consider(&outside, 301.0f * 301.0f);
+	search.consider(&edge, 300.0f * 300.0f);
+	EXPECT_EQ(search.target, &edge);
+	search.consider(&near, 280.0f * 280.0f);
+	search.consider(&outside, 301.0f * 301.0f);
+	EXPECT_EQ(search.target, &near);
+}
+
+TEST(HordeFormation, BowAttackMoveKeepsRouteWithoutTargetInReach)
+{
+	HordeAttackMoveSearch<int> search(300.0f);
+	int outside = 1;
+	search.consider(&outside, 301.0f * 301.0f);
+	EXPECT_EQ(search.target, nullptr);
+}
+
+TEST(HordeFormation, MeleeAndMixedRanksKeepNormalAttackMoveSearch)
+{
+	HordeAttackRanks ranks;
+	ranks.addWeapon(true);
+	EXPECT_EQ(ranks.attackMoveRadius(250.0f, 50.0f), 0.0f);
+	ranks.addWeapon(false);
+	EXPECT_EQ(ranks.attackMoveRadius(250.0f, 50.0f), 0.0f);
+}

@@ -44,6 +44,7 @@
 #include "GameLogic/PartitionManager.h"
 #include "GameLogic/TargetScanPrefetch.h"
 #include "GameLogic/Module/AIUpdate.h"
+#include "Common/HordeEngagement.h"
 #include "GameLogic/Module/HordeContain.h"
 #include "GameLogic/Module/ContainModule.h"
 #include "GameLogic/ScriptEngine.h"
@@ -696,7 +697,7 @@ static Object* findRetailCombatTarget(const Object* attacker, Real range, Partit
 }
 
 Object *AI::findClosestEnemy( const Object *me, Real range, UnsignedInt qualifiers,
-														 const AttackPriorityInfo *info, PartitionFilter *optionalFilter)
+	const AttackPriorityInfo *info, PartitionFilter *optionalFilter, Real attackMoveRadius)
 {
 
 	if ((qualifiers & CAN_ATTACK) && !me->isAbleToAttack())
@@ -811,6 +812,25 @@ Object *AI::findClosestEnemy( const Object *me, Real range, UnsignedInt qualifie
 	const Bool useCombatChain = (qualifiers & CAN_ATTACK) &&
 		AISkirmishPlayer::hasRetailCombatChain(*me->getTemplate());
 	const PartitionScanCandidates *prefetched = TargetScanPrefetch::take(*me, range);
+
+	if (attackMoveRadius > 0.0f)
+	{
+		HordeAttackMoveSearch<Object> search(attackMoveRadius);
+		ObjectIterator* iter = ThePartitionManager->iterateObjectsInRange(me, range, FROM_BOUNDINGSPHERE_2D,
+			filters, ITER_SORTED_NEAR_TO_FAR, prefetched);
+		MemoryPoolObjectHolder holder(iter);
+		if (!info)
+			info = TheScriptEngine->getDefaultAttackInfo();
+		for (Object* enemy = iter->first(); enemy; enemy = iter->next())
+		{
+			if (enemy->isKindOf(KINDOF_STRUCTURE) || info->getPriority(enemy->getTemplate()) == 0)
+				continue;
+			if (useCombatChain && AISkirmishPlayer::getRetailCombatChainModifier(*me->getTemplate(), *enemy->getTemplate()) == -1.0f)
+				continue;
+			search.consider(enemy, ThePartitionManager->getDistanceSquared(me, enemy, FROM_CENTER_2D));
+		}
+		return search.target;
+	}
 
 	if (useCombatChain)
 		return findRetailCombatTarget(me, range, filters, info, getAiData()->m_attackPriorityDistanceModifier, prefetched);
