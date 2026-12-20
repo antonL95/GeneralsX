@@ -16,6 +16,7 @@
 #include "Common/Player.h"
 #include "Common/ThingTemplate.h"
 #include "GameLogic/GameLogic.h"
+#include "GameLogic/AI.h"
 #include "GameLogic/Module/BodyModule.h"
 #include "GameLogic/Object.h"
 #include "GameLogic/TerrainLogic.h"
@@ -620,11 +621,28 @@ void traceGroupCommand(const RetailTestCommands::Context& ctx)
 	}
 }
 
+bool parseLegOrderSource(const char* text, CommandSourceType& source)
+{
+	if (std::strcmp(text, "player") == 0)
+		source = CMD_FROM_PLAYER;
+	else if (std::strcmp(text, "script") == 0)
+		source = CMD_FROM_SCRIPT;
+	else
+		return false;
+	return true;
+}
+
 void traceLegCommand(const RetailTestCommands::Context& ctx)
 {
 	TraceUnit* unit = s_trace.active ? findTraceUnit(ctx.ordinal) : nullptr;
 	if (!unit || !TheGameLogic || !ctx.player || !TheMessageStream)
 		return;
+	CommandSourceType source = CMD_FROM_PLAYER;
+	if (!ctx.argument || !parseLegOrderSource(ctx.argument, source))
+	{
+		std::fprintf(stderr, "measured-trace-leg: order source must be player or script, got '%s'\n", ctx.argument ? ctx.argument : "");
+		return;
+	}
 	Coord3D destination = ctx.position;
 	if (TheTerrainLogic)
 		destination.z = TheTerrainLogic->getGroundHeight(destination.x, destination.y);
@@ -632,6 +650,15 @@ void traceLegCommand(const RetailTestCommands::Context& ctx)
 	const Object* object = TheGameLogic->findObjectByID(unit->objectId);
 	if (!object || object->isEffectivelyDead())
 		return;
+	if (source == CMD_FROM_SCRIPT)
+	{
+		AIGroupPtr group = TheAI->createGroup();
+		if (!group)
+			return;
+		group->add(TheGameLogic->findObjectByID(unit->objectId));
+		group->groupMoveToPosition(&destination, false, CMD_FROM_SCRIPT);
+		return;
+	}
 	const PlayerIndex playerIndex = ctx.player->getPlayerIndex();
 	GameMessage* select = TheMessageStream->appendMessage(GameMessage::MSG_CREATE_SELECTED_GROUP);
 	select->friend_setPlayerIndex(playerIndex);
