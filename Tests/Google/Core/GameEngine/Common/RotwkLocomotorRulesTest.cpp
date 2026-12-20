@@ -254,10 +254,23 @@ TEST(RotwkLocomotorRulesTest, SettlingRiderThreeUnitsFromSlotLandsInOneStepWitho
 TEST(RotwkLocomotorRulesTest, SwoopContactIncludesAccelerationThroughTheLastThreeTicks)
 {
 	using RotwkLocomotorRules::swoopTicksToContact;
-	EXPECT_EQ(swoopTicksToContact(77.2f, 25.55f, 27.0f), 3u);
-	EXPECT_GT(swoopTicksToContact(78.2f, 25.55f, 27.0f), 3u);
-	EXPECT_EQ(swoopTicksToContact(25.84f, 25.55f, 27.0f), 1u);
-	EXPECT_EQ(swoopTicksToContact(25.85f, 25.55f, 27.0f), 2u);
+	EXPECT_EQ(swoopTicksToContact(77.2f, 25.55f, 27.0f, 25.55f), 3u);
+	EXPECT_GT(swoopTicksToContact(78.2f, 25.55f, 27.0f, 25.55f), 3u);
+	EXPECT_EQ(swoopTicksToContact(25.84f, 25.55f, 27.0f, 25.55f), 1u);
+	EXPECT_EQ(swoopTicksToContact(25.85f, 25.55f, 27.0f, 25.55f), 2u);
+	EXPECT_EQ(swoopTicksToContact(22.0f, 0.0f, 27.0f, 0.0f), 2u);
+	EXPECT_EQ(swoopTicksToContact(23.0f, 0.0f, 27.0f, 0.0f), 3u);
+	EXPECT_GT(swoopTicksToContact(42.0f, 0.0f, 27.0f, 0.0f), 3u);
+}
+
+TEST(RotwkLocomotorRulesTest, SwoopAfterClimbUsesThePreviousCoveredStep)
+{
+	using RotwkLocomotorRules::swoopAcceleratedStep;
+	EXPECT_NEAR(swoopAcceleratedStep(18.36f, 1.72f, 27.0f), 10.23f, 0.01f);
+	EXPECT_NEAR(swoopAcceleratedStep(20.09f, 10.24f, 27.0f), 16.90f, 0.01f);
+	EXPECT_FLOAT_EQ(swoopAcceleratedStep(21.47f, 16.92f, 27.0f), 21.47f);
+	EXPECT_FLOAT_EQ(swoopAcceleratedStep(16.2f, 0.0f, 27.0f), 8.1f);
+	EXPECT_FLOAT_EQ(swoopAcceleratedStep(0.0f, 0.0f, 0.0f), 0.0f);
 }
 
 TEST(RotwkLocomotorRulesTest, SwoopApproachCapComesFromTheSupersonicSetWhenThereIsOne)

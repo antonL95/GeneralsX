@@ -80,6 +80,7 @@ private:
 	Real flightClearance(const Coord3D& point, Coord3D* offset = nullptr) const;
 	void advanceFlightPath(Locomotor& locomotor, Real desiredSpeed, const LocomotorTemplate* speedSource = nullptr, Bool swoopApproach = FALSE, Real carriedStep = 0.0f);
 	UnsignedInt swoopTicksToContact() const;
+	Real previousSwoopStep(Real cap) const;
 	const LocomotorTemplate* findSwoopSpeedSource() const;
 	Coord3D findContact(const Object& victim) const;
 	void startFollowThrough(Bool lift);
@@ -95,6 +96,8 @@ private:
 	Real m_flightDistance = 0.0f;
 	Real m_flightSpeed = 0.0f;
 	Real m_flightRawSpeed = 0.0f;
+	Bool m_swoopFromClimb = FALSE;
+	Bool m_previousSwoopSharp = FALSE;
 	Real m_flightSlope = 0.0f;
 	Real m_flightTurn = 0.0f;
 	UnsignedInt m_nextSpeedFrame = 0;

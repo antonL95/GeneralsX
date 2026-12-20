@@ -33,13 +33,24 @@ inline float swoopApproachRawSpeed(float raw, float cap)
 }
 
 inline constexpr unsigned SWOOP_APPROACH_TICKS = 3;
+inline constexpr float FLIGHT_PATH_MAX_SPEED_SCALE = 0.9f;
 
-inline unsigned swoopTicksToContact(float remaining, float raw, float cap)
+inline float swoopAcceleratedStep(float chain, float previousStep, float cap)
+{
+	if (cap <= 0.0f)
+		return 0.0f;
+	const float setSpeed = cap / FLIGHT_PATH_MAX_SPEED_SCALE;
+	const float fraction = previousStep / setSpeed + 0.5f;
+	return fraction < 1.0f ? chain * fraction : chain;
+}
+
+inline unsigned swoopTicksToContact(float remaining, float raw, float cap, float previousStep)
 {
 	for (unsigned tick = 1; tick <= SWOOP_APPROACH_TICKS; ++tick)
 	{
 		raw = swoopApproachRawSpeed(raw, cap);
-		remaining -= raw;
+		previousStep = swoopAcceleratedStep(raw, previousStep, cap);
+		remaining -= previousStep;
 		if (remaining <= 0.0f)
 			return tick;
 	}
