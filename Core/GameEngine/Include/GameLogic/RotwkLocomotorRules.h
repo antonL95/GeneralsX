@@ -33,8 +33,9 @@ inline float centerTurnDelta(float angleDiff, float maxTurnRate)
 
 inline bool usesFastTurnRadius(float scalarSpeed, float actualSpeed, float maxSpeed)
 {
-	const float effectiveSpeed = scalarSpeed < actualSpeed ? scalarSpeed : actualSpeed;
-	return effectiveSpeed > maxSpeed * 0.25f;
+	if (actualSpeed <= 0.0f)
+		return false;
+	return scalarSpeed > maxSpeed * 0.25f;
 }
 
 struct PolylineStep
