@@ -2084,7 +2084,8 @@ Bool HordeContain::getFormationGoal(const Object* member, FormationGoal& goal) c
 	goal.backingSource = INVALID_ID;
 	const AIUpdateInterface* hordeAI = horde->getAI();
 	if (hordeAI && hordeAI->getModuleNameKey() == NAMEKEY("HordeAIUpdate") &&
-		static_cast<const HordeAIUpdate*>(hordeAI)->isOpeningAmoebaAttack())
+		(static_cast<const HordeAIUpdate*>(hordeAI)->isOpeningAmoebaAttack() ||
+		 static_cast<const HordeAIUpdate*>(hordeAI)->isFollowingMeleeMembers()))
 		return FALSE;
 	goal.slot = getMemberPosition(member->getID(), FALSE);
 	const Real dx = goal.slot.x - position.x;
@@ -2310,58 +2311,30 @@ void HordeContain::followMemberAtCenter()
 		horde->setPosition(nearest->getPosition());
 }
 
-Bool HordeContain::stepTogether(const Object& target, Bool apply)
+void HordeContain::takeMeleeStep(Object* member, const Coord3D& next) const
 {
-	const Coord3D& origin = *getObject()->getPosition();
-	const Real dx = target.getPosition()->x - origin.x;
-	const Real dy = target.getPosition()->y - origin.y;
-	const Real distance = WWMath::SqrtfOrigin(dx * dx + dy * dy);
-	if (distance <= 0.0f)
-		return FALSE;
-	const Real scale = PATHFIND_CELL_SIZE_F / distance;
-	Real extent = 0.0f;
-	std::vector<std::pair<Object*, Coord3D>> moves;
-	for (Object* member : getContainList())
-	{
-		Coord3D next = *member->getPosition();
-		next.x += dx * scale;
-		next.y += dy * scale;
-		if (!member->getAI() || !isFormationLineOpen(member, next) ||
-			!TheAI->pathfinder()->isMovementSegmentPassable(member, member->getAI()->getCurLocomotor()->getLegalSurfaces(),
-				member->getLayer(), *member->getPosition(), next, FALSE))
-			return FALSE;
-		if (TheTerrainLogic)
-			next.z = TheTerrainLogic->getLayerHeight(next.x, next.y, member->getLayer());
-		extent = std::max(extent, WWMath::SqrtfOrigin(sqr(next.x - origin.x) + sqr(next.y - origin.y)) +
-			member->getGeometryInfo().getBoundingCircleRadius());
-		moves.emplace_back(member, next);
-	}
-	for (const Object* other = TheGameLogic->getFirstObject(); other; other = other->getNextObject())
-	{
-		if (other == getObject() || other->getContainedBy() == getObject() || other->isEffectivelyDead() ||
-			other->isKindOf(KINDOF_NO_COLLIDE) || (!other->isKindOf(KINDOF_STRUCTURE) && !other->isKindOf(KINDOF_IMMOBILE)))
-			continue;
-		const Coord3D& point = *other->getPosition();
-		if (sqr(point.x - origin.x) + sqr(point.y - origin.y) > sqr(extent + other->getGeometryInfo().getBoundingCircleRadius()))
-			continue;
-		for (const auto& [member, next] : moves)
-		{
-			if (ThePartitionManager->geomCollidesWithGeom(&next, member->getGeometryInfo(), member->getOrientation(),
-				&point, other->getGeometryInfo(), other->getOrientation()))
-				return FALSE;
-		}
-	}
-	if (!apply)
-		return TRUE;
-	for (auto& [member, next] : moves)
-	{
-		member->setPosition(&next);
-		member->setOrientation(getObject()->getOrientation());
-		m_amoebaHistory[member->getID()].push_back(ICoord2D{
-			static_cast<Int>(WWMath::Floor(next.x / PATHFIND_CELL_SIZE_F)),
-			static_cast<Int>(WWMath::Floor(next.y / PATHFIND_CELL_SIZE_F))});
-	}
-	return TRUE;
+	const Coord3D previous = *member->getPosition();
+	Pathfinder* pathfinder = TheAI->pathfinder();
+	const PathfindCell* cell = pathfinder->getCell(member->getLayer(), &next);
+	const auto claimed = [this, member](ObjectID id) {
+		if (id == INVALID_ID || id == member->getID() || id == getObject()->getID())
+			return false;
+		const Object* other = TheGameLogic->findObjectByID(id);
+		return !other || other->getContainedBy() != getObject() || !other->getAI() || !other->getAI()->isIdle();
+	};
+	if (!cell || claimed(cell->getPosUnit()) || claimed(cell->getGoalUnit()) ||
+		!isFormationLineOpen(member, next) ||
+		!pathfinder->isMovementSegmentPassable(member, member->getAI()->getCurLocomotor()->getLegalSurfaces(),
+			member->getLayer(), previous, next, FALSE))
+		return;
+	for (const Object* other : *getContainedItemsList())
+		if (other != member && !other->isEffectivelyDead() && pathfinder->getCell(other->getLayer(), other->getPosition()) == cell)
+			return;
+	member->setOrientation(WWMath::Atan2Origin(next.y - previous.y, next.x - previous.x));
+	member->setPosition(&next);
+	pathfinder->updatePos(member, &next);
+	member->setModelConditionState(MODELCONDITION_MOVING);
+	TheGameLogic->interpolateDrawablePosition(member->getID(), previous, next, 1);
 }
 
 void HordeContain::updateAmoebaMelee(Object* target, const HordeContainModuleData::MeleeBehavior&)

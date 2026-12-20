@@ -167,7 +167,7 @@ public:
 	HordePoint getFormationCenter() const;
 	void reassignSlotsByPosition();
 	void followMemberAtCenter();
-	Bool stepTogether(const Object& target, Bool apply);
+	void takeMeleeStep(Object* member, const Coord3D& next) const;
 	void updateAmoebaMelee(Object* target, const HordeContainModuleData::MeleeBehavior& melee);
 	void stopAmoebaMelee();
 	Bool chooseAmoebaStep(Object* member, const Object* target, const HordeContainModuleData::MeleeBehavior& melee,

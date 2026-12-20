@@ -638,27 +638,6 @@ Bool HordeAIUpdate::isFootAttack() const
 	});
 }
 
-Bool HordeAIUpdate::isMemberInReach() const
-{
-	const HordeContain* contain = HordeContain::get(getObject());
-	const auto& members = *contain->getContainedItemsList();
-	return std::any_of(members.begin(), members.end(), [this, contain](const Object* member) {
-		return member->getCurrentWeapon() && !member->isEffectivelyDead() && contain->rankCanAttack(member) &&
-			!isHeldInRank(member, 2.0f * PATHFIND_CELL_SIZE_F);
-	});
-}
-
-Bool HordeAIUpdate::isHeldInRank(const Object* member, Real margin) const
-{
-	const Weapon* weapon = member->getCurrentWeapon();
-	const Object* prey = HordeContain::get(liveTarget(m_attackTarget))->findNearestLivingMember(*member->getPosition());
-	if (!weapon || !prey)
-		return TRUE;
-	const Real reach = weapon->getAttackRange(member) + member->getGeometryInfo().getBoundingCircleRadius() +
-		prey->getGeometryInfo().getBoundingCircleRadius() + margin;
-	return distanceSquared(*member->getPosition(), *prey->getPosition()) > reach * reach;
-}
-
 Bool HordeAIUpdate::processCollision(PhysicsBehavior* physics, Object* other)
 {
 	if (m_attackState == AttackState::Charge || (m_attackState != AttackState::None && isFootAttack()))
@@ -752,27 +731,6 @@ static Bool canFaceAsFormation(const Object* horde)
 		std::all_of(members.begin(), members.end(), [contain](const Object* member) {
 			return !member->isEffectivelyDead() && contain->getMemberSlot(member->getID()) >= 0 && hasMeleeWeapon(member);
 		});
-}
-
-static Bool canOpenTogether(const Object& horde, const HordeContain& contain, const Object& target, Real outer)
-{
-	if (target.isDestroyed() || !canFaceAsFormation(&horde) || horde.getCurrentWeapon()->getAttackRange(&horde) > PATHFIND_CELL_SIZE_F ||
-		horde.getAI()->getCurLocomotorSetType() != LOCOMOTORSET_NORMAL ||
-		horde.getAI()->isMoving() || (horde.getPhysics() && horde.getPhysics()->getVelocityMagnitude() != 0.0f))
-		return FALSE;
-	const Real angle = ThePartitionManager->getRelativeAngle2D(&horde, &target);
-	if (!MeleeApproachRules::canStepAlongAxis(angle, PI - fabs(angle), horde.getCurrentWeapon()->getAimDelta()))
-		return FALSE;
-	for (const Object* member : *contain.getContainedItemsList())
-	{
-		const Weapon* weapon = member->getCurrentWeapon();
-		if (member->isDestroyed() || !member->getAI() || !member->getAI()->isIdle() || contain.isPendingMember(member->getID()) ||
-			!contain.rankCanAttack(member) || !weapon->isContactWeapon() || weapon->getAttackRange(member) > PATHFIND_CELL_SIZE_F ||
-			weapon->isWithinAttackRange(member, &target) ||
-			canCloseForAmoebaAttack(horde, *member, target, outer))
-			return FALSE;
-	}
-	return TRUE;
 }
 
 UpdateSleepTime HordeAIUpdate::update()
@@ -1001,36 +959,9 @@ UpdateSleepTime HordeAIUpdate::update()
 			const Coord3D through{beyond.x, beyond.y, destination.z};
 			approach(through, isCharging() ? passed || (!isMoving() && close) : close, AttackState::Charge);
 		}
-		else if (hordeWeapon && isFootAttack())
-		{
-			const Real engageRange = hordeWeapon->getAttackRange(horde) + targetRadius +
-				horde->getGeometryInfo().getBoundingCircleRadius();
-			if (distanceSquared(*horde->getPosition(), destination) <= engageRange * engageRange)
-				m_attackState = AttackState::Engaged;
-			else
-				approach(destination, FALSE, AttackState::Approach);
-		}
 		else
 		{
 			Bool engage = rankedAdvance ? rankReached : inRange;
-			Bool openTogether = FALSE;
-			if (!rankedAdvance && m_attackState == AttackState::None && target && !m_plannerOrder &&
-				(m_order == AICMD_ATTACK_OBJECT || m_order == AICMD_FORCE_ATTACK_OBJECT) &&
-				(m_attackSource == CMD_FROM_PLAYER || m_attackSource == CMD_FROM_SCRIPT) &&
-				meleeMembers && !hasNonMeleeMember && hordeWeapon && hordeWeapon->getTemplate()->isMeleeWeapon() &&
-				melee->name.compareNoCase("Amoeba") == 0 && !contain->isAodFormation() &&
-				horde->isKindOf(KINDOF_INFANTRY) && !horde->isKindOf(KINDOF_CAVALRY) && !horde->isKindOf(KINDOF_MONSTER) &&
-				!horde->getContainedBy() && horde->getLayer() == LAYER_GROUND && target->getLayer() == LAYER_GROUND &&
-				target->isKindOf(KINDOF_INFANTRY) && !target->isKindOf(KINDOF_STRUCTURE) && !target->isAirborneTarget() &&
-				!HordeContain::get(target) && !target->getContainedBy())
-			{
-				const Real angle = ThePartitionManager->getRelativeAngle2D(horde, target);
-				const Bool aligned = !MeleeApproachRules::needsContactTurn(angle, hordeWeapon->getAimDelta());
-				const Bool close = engage || canCloseForAmoebaAttack(*horde, *horde, *target, melee->outerRange);
-				openTogether = close && canOpenTogether(*horde, *contain, *target, melee->outerRange) &&
-					const_cast<HordeContain*>(contain)->stepTogether(*target, FALSE);
-				engage = engage || (close && aligned) || openTogether;
-			}
 			if (!engage && !rankedAdvance && m_order == AICMD_FORCE_ATTACK_OBJECT && target &&
 				meleeMembers && horde->isKindOf(KINDOF_CAVALRY) && !contain->isAodFormation() &&
 				target->isKindOf(KINDOF_INFANTRY) && !target->isKindOf(KINDOF_STRUCTURE) &&
@@ -1043,29 +974,17 @@ UpdateSleepTime HordeAIUpdate::update()
 				});
 			}
 			approach(destination, engage, AttackState::Approach);
-			if (openTogether)
-				m_attackState = AttackState::Opening;
 		}
 		if (target && m_attackTarget == INVALID_ID)
 			target = nullptr;
-	}
-
-	const Bool footAttack = target && isEngaging() && isFootAttack();
-	if (footAttack)
-	{
-		if (isMemberInReach())
-		{
-			if (isMoving())
-				privateIdle(m_attackSource);
-		}
-		else if (isIdle() || distanceSquared(*getGoalPosition(), *target->getPosition()) > 100.0f)
-			advance(*target->getPosition());
 	}
 
 	const HordeContain* enemy = HordeContain::get(target);
 	const auto attackType = m_forceAttack ? ATTACK_NEW_TARGET_FORCED : ATTACK_NEW_TARGET;
 	Bool groundAttackInProgress = FALSE;
 	Bool amoebaMelee = FALSE;
+	const Bool footMelee = contain->getModuleNameKey() == NAMEKEY("HordeContain") &&
+		horde->getLayer() == LAYER_GROUND && hasMeleeWeapon(horde);
 	if (isEngaging() && target && !attackGround && !hold &&
 		melee->name.compareNoCase("Amoeba") == 0)
 	{
@@ -1073,7 +992,7 @@ UpdateSleepTime HordeAIUpdate::update()
 		{
 			if (const Weapon* weapon = member->getCurrentWeapon();
 				weapon && !member->isEffectivelyDead() && contain->rankCanAttack(member) &&
-				weapon->isContactWeapon())
+				(weapon->isContactWeapon() || (footMelee && weapon->getTemplate()->isMeleeWeapon())))
 			{
 				amoebaMelee = TRUE;
 				break;
@@ -1083,21 +1002,25 @@ UpdateSleepTime HordeAIUpdate::update()
 	if (amoebaMelee)
 	{
 		HordeContain* group = const_cast<HordeContain*>(contain);
-		if (isOpeningAmoebaAttack() && wasEngaging)
+		if (footMelee)
 		{
-			m_attackState = canOpenTogether(*horde, *contain, *target, melee->outerRange) && group->stepTogether(*target, TRUE)
-				? AttackState::FollowingMembers : AttackState::Engaged;
-		}
-		if (isOpeningAmoebaAttack() || m_attackState == AttackState::FollowingMembers)
-		{
-			if (target->isDestroyed() || !canFaceAsFormation(horde))
-				m_attackState = AttackState::Engaged;
-			else
+			if (PhysicsBehavior* physics = horde->getPhysics())
+				physics->scrubVelocity2D(0.0f);
+			m_attackState = wasEngaging ? AttackState::FollowingMembers : AttackState::Opening;
+			if (!wasEngaging)
 				group->followMemberAtCenter();
 		}
 		group->updateAmoebaMelee(target, *melee);
 		if (isOpeningAmoebaAttack())
+		{
+			for (Object* member : members)
+				if (!member->isEffectivelyDead() && member->getAI() && member->getAI()->isIdle())
+				{
+					TheAI->pathfinder()->removeGoal(member);
+					member->clearModelConditionState(MODELCONDITION_MOVING);
+				}
 			return UPDATE_SLEEP_NONE;
+		}
 	}
 	else
 	{
@@ -1133,8 +1056,9 @@ UpdateSleepTime HordeAIUpdate::update()
 			continue;
 		}
 		const Bool recovered = backing == HordeContain::BackingPhase::Recovered;
-		if (isEngaging() && contain->rankCanAttack(member) &&
-			(!footAttack || ai->isAttacking() || !isHeldInRank(member, PATHFIND_CELL_SIZE_F)))
+		if (isFollowingMeleeMembers() && ai->isIdle())
+			member->clearModelConditionState(MODELCONDITION_MOVING);
+		if (isEngaging() && contain->rankCanAttack(member))
 		{
 			if (target)
 			{
@@ -1175,7 +1099,12 @@ UpdateSleepTime HordeAIUpdate::update()
 						{
 							Coord3D stepPos;
 							if (const_cast<HordeContain*>(contain)->chooseAmoebaStep(member, target, *melee, stepPos))
-								ai->aiMoveToPositionEvenIfSleeping(&stepPos, CMD_FROM_SCRIPT);
+							{
+								if (isFollowingMeleeMembers())
+									contain->takeMeleeStep(member, stepPos);
+								else
+									ai->aiMoveToPositionEvenIfSleeping(&stepPos, CMD_FROM_SCRIPT);
+							}
 							continue;
 						}
 					}
@@ -1232,6 +1161,8 @@ UpdateSleepTime HordeAIUpdate::update()
 			ai->wakeForFormation();
 	}
 
+	if (isFollowingMeleeMembers())
+		const_cast<HordeContain*>(contain)->followMemberAtCenter();
 	if (contain->isAodFormation())
 		const_cast<HordeContain*>(contain)->updateAodFormation();
 
