@@ -338,3 +338,35 @@ TEST(RotwkLocomotorRulesTest, UnitAtRestUsesSlowTurnRadiusEvenWhenStoredSpeedIsS
 	EXPECT_TRUE(usesFastTurnRadius(11.5f, 11.5f, maxSpeed));
 	EXPECT_TRUE(usesFastTurnRadius(17.25f, 17.25f, maxSpeed));
 }
+
+TEST(RotwkLocomotorRulesTest, StepAlongArcPassesMultiplePointsAndStopsAtPathEnd)
+{
+	const float radius = 48.0f;
+	const float chordAngle = 5.78f / radius;
+	float curX = radius;
+	float curY = 0.0f;
+	float remaining = 17.25f;
+	int pointsPassed = 0;
+	for (int i = 1; i <= 12 && remaining > 0.0f; ++i)
+	{
+		const float nextX = radius * std::cos(chordAngle * static_cast<float>(i));
+		const float nextY = radius * std::sin(chordAngle * static_cast<float>(i));
+		const float segLen = std::hypot(nextX - curX, nextY - curY);
+		const auto step = RotwkLocomotorRules::advancePolylineSegment(curX, curY, nextX, nextY, segLen, remaining);
+		curX = step.x;
+		curY = step.y;
+		remaining = step.remaining;
+		if (!step.reachedEnd)
+			++pointsPassed;
+	}
+	EXPECT_EQ(remaining, 0.0f);
+	EXPECT_GE(pointsPassed, 2);
+	const float chordDist = std::hypot(curX - radius, curY);
+	EXPECT_NEAR(chordDist, 17.16f, 0.2f);
+
+	const auto endStep = RotwkLocomotorRules::advancePolylineSegment(0.0f, 0.0f, 5.75f, 0.0f, 5.75f, 14.375f);
+	EXPECT_FALSE(endStep.reachedEnd);
+	EXPECT_FLOAT_EQ(endStep.x, 5.75f);
+	EXPECT_FLOAT_EQ(endStep.y, 0.0f);
+	EXPECT_NEAR(endStep.remaining, 8.625f, 1e-4f);
+}

@@ -2623,6 +2623,76 @@ static Bool isFinalFootMove(Object* obj, const Locomotor& loco, const Coord3D& g
 			obj->getLayer(), *obj->getPosition(), goalPos, TRUE, TRUE);
 }
 
+static const PathNode* nextOptimizedNodeAfter(Path* path, const Coord3D& target)
+{
+	if (!path)
+		return nullptr;
+	constexpr Real matchTolerance = 0.01f;
+	for (const PathNode* node = path->getFirstNode(); node; node = node->getNextOptimized())
+	{
+		const Coord3D& pos = *node->getPosition();
+		if (fabs(pos.x - target.x) <= matchTolerance && fabs(pos.y - target.y) <= matchTolerance)
+			return node->getNextOptimized();
+		const PathNode* next = node->getNextOptimized();
+		if (next)
+		{
+			const Coord3D& nextPos = *next->getPosition();
+			const Real midX = (pos.x + nextPos.x) * 0.5f;
+			const Real midY = (pos.y + nextPos.y) * 0.5f;
+			if (fabs(midX - target.x) <= matchTolerance && fabs(midY - target.y) <= matchTolerance)
+				return next;
+		}
+	}
+	return nullptr;
+}
+
+static Bool advanceRetailStepAlongPath(Object* obj, const Locomotor& loco, const Coord3D& position,
+	const Coord3D& firstTarget, Real firstDistance, Real stepLength, Coord3D& outEnd, Real& outHeading)
+{
+	AIUpdateInterface* ai = obj->getAI();
+	Path* path = ai ? ai->getPath() : nullptr;
+	const PathNode* node = nextOptimizedNodeAfter(path, firstTarget);
+	if (!node)
+		return FALSE;
+
+	const PathfindLayerEnum layer = obj->getLayer();
+	Coord3D cur = firstTarget;
+	Real remaining = stepLength - firstDistance;
+	Real heading = 0.0f;
+	Bool advanced = FALSE;
+	while (node && remaining > 0.0f)
+	{
+		if (node->getLayer() != layer)
+			break;
+		const Coord3D& nextPos = *node->getPosition();
+		const Real segDx = nextPos.x - cur.x;
+		const Real segDy = nextPos.y - cur.y;
+		const Real segLen = WWMath::SqrtfOrigin(sqr(segDx) + sqr(segDy));
+		if (segLen <= 0.0f)
+		{
+			node = node->getNextOptimized();
+			continue;
+		}
+		const auto stepped = RotwkLocomotorRules::advancePolylineSegment(
+			cur.x, cur.y, nextPos.x, nextPos.y, segLen, remaining);
+		Coord3D candidate{stepped.x, stepped.y, nextPos.z};
+		if (!TheAI->pathfinder()->isLinePassable(obj, loco.getLegalSurfaces(), layer, position, candidate, FALSE, TRUE))
+			break;
+		cur = candidate;
+		heading = WWMath::Atan2Origin(segDy, segDx);
+		remaining = stepped.remaining;
+		advanced = TRUE;
+		if (stepped.reachedEnd)
+			break;
+		node = node->getNextOptimized();
+	}
+	if (!advanced)
+		return FALSE;
+	outEnd = cur;
+	outHeading = heading;
+	return TRUE;
+}
+
 void Locomotor::moveRetailGroundTowardsPosition(Object* obj, PhysicsBehavior* physics, const Coord3D& goalPos,
 	Real onPathDistToGoal, Real desiredSpeed, Bool travelTowardGoal)
 {
@@ -2650,11 +2720,11 @@ void Locomotor::moveRetailGroundTowardsPosition(Object* obj, PhysicsBehavior* ph
 	const Real angle = fabs(headingError);
 	const Real maxSpeed = getMaxSpeedForCondition(damage, obj);
 	const Real radius = mounted && !travelTowardGoal ? getRetailTurnRadius(speed, maxSpeed) : 0.0f;
+	Real turnRate = getMaxTurnRate(damage);
+	if (radius > 0.0f && speed > 0.0f && !startingMountedTurn)
+		turnRate = std::min(turnRate, speed / radius);
 	if (distance > 0.0f)
 	{
-		Real turnRate = getMaxTurnRate(damage);
-		if (radius > 0.0f && speed > 0.0f && !startingMountedTurn)
-			turnRate = std::min(turnRate, speed / radius);
 		physics->setTurning(rotateAroundCenter(obj, goalPos, turnRate, nullptr));
 
 		if (mounted)
@@ -2712,11 +2782,28 @@ void Locomotor::moveRetailGroundTowardsPosition(Object* obj, PhysicsBehavior* ph
 		m_retailScalarSpeed = steeredSpeed;
 	else
 		advanceRetailScalarSpeed(obj, desiredSpeed);
-	const Real nextSpeed = std::min(distance, std::max(minimumTravelSpeed, steeredSpeed));
+	const Real stepLength = std::max(minimumTravelSpeed, steeredSpeed);
+	Coord3D stepEnd;
+	Real stepHeading = goalHeading;
 	physics->scrubVelocity2D(0.0f);
-	Coord3D direction{Cos(goalHeading), Sin(goalHeading), 0.0f};
-	direction.scale(physics->getMass() * nextSpeed);
-	physics->applyMotiveForce(&direction);
+	if (distance > 0.0f && stepLength > distance &&
+		advanceRetailStepAlongPath(obj, *this, position, goalPos, distance, stepLength, stepEnd, stepHeading))
+	{
+		const Real amount = stdAngleDiff(stepHeading, facing);
+		updateRetailTurnConditions(obj, amount);
+		obj->setOrientation(normalizeAngle(facing + RotwkLocomotorRules::centerTurnDelta(amount, turnRate)));
+		physics->setTurning(amount > turnRate ? TURN_POSITIVE : amount < -turnRate ? TURN_NEGATIVE : TURN_NONE);
+		Coord3D direction{stepEnd.x - position.x, stepEnd.y - position.y, 0.0f};
+		direction.scale(physics->getMass());
+		physics->applyMotiveForce(&direction);
+	}
+	else
+	{
+		const Real nextSpeed = std::min(distance, stepLength);
+		Coord3D direction{Cos(goalHeading), Sin(goalHeading), 0.0f};
+		direction.scale(physics->getMass() * nextSpeed);
+		physics->applyMotiveForce(&direction);
+	}
 	updateRetailGait(obj, onPathDistToGoal, desiredSpeed + MIN_GAIT_SPEED < scalarBefore, scalarBefore);
 }
 

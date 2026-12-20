@@ -37,6 +37,27 @@ inline bool usesFastTurnRadius(float scalarSpeed, float actualSpeed, float maxSp
 	return effectiveSpeed > maxSpeed * 0.25f;
 }
 
+struct PolylineStep
+{
+	float x;
+	float y;
+	float remaining;
+	bool reachedEnd;
+};
+
+inline PolylineStep advancePolylineSegment(float startX, float startY, float endX, float endY,
+	float segmentLength, float remaining)
+{
+	if (segmentLength <= 0.0f)
+		return {endX, endY, remaining, false};
+	if (remaining <= segmentLength)
+	{
+		const float fraction = remaining / segmentLength;
+		return {startX + (endX - startX) * fraction, startY + (endY - startY) * fraction, 0.0f, true};
+	}
+	return {endX, endY, remaining - segmentLength, false};
+}
+
 inline bool keepsInitialPosition(bool independentHeroMonster, bool normalGroundWheels, bool canMoveBackward,
 	float pivotOffset, float minSpeed, float speed)
 {
