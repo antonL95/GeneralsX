@@ -555,6 +555,10 @@ void GiantBirdAIUpdate::advanceFlightPath(Locomotor& locomotor, Real desiredSpee
 				? RotwkLocomotorRules::swoopAcceleratedStep(m_flightRawSpeed, previousStep, maxSpeed, pathSlope, sharpTurn && !firstStep)
 				: RotwkLocomotorRules::swoopApproachStep(m_flightRawSpeed, maxSpeed, locomotor.getMinSpeed(), sharpTurn);
 		}
+		else if (m_followingThrough)
+		{
+			m_flightSpeed = RotwkLocomotorRules::swoopAcceleratedStep(maxSpeed, m_flightSpeed, maxSpeed, pathSlope, sharpTurn);
+		}
 		else
 		{
 			m_flightSpeed += std::clamp(desiredSpeed - m_flightSpeed,

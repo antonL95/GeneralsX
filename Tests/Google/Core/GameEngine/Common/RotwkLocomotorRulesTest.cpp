@@ -263,6 +263,13 @@ TEST(RotwkLocomotorRulesTest, SwoopContactIncludesAccelerationThroughTheLastThre
 	EXPECT_GT(swoopTicksToContact(42.0f, 0.0f, 27.0f, 0.0f), 3u);
 }
 
+TEST(RotwkLocomotorRulesTest, SwoopClimbAppliesSlopeBeforeTheSpeedCap)
+{
+	using RotwkLocomotorRules::swoopAcceleratedStep;
+	EXPECT_FLOAT_EQ(swoopAcceleratedStep(15.3f, 26.26f, 15.3f, 0.3f), 15.3f);
+	EXPECT_FLOAT_EQ(swoopAcceleratedStep(22.5f, 22.5f, 22.5f, 0.24f), 22.5f);
+}
+
 TEST(RotwkLocomotorRulesTest, SwoopAfterClimbUsesThePreviousCoveredStep)
 {
 	using RotwkLocomotorRules::swoopAcceleratedStep;
