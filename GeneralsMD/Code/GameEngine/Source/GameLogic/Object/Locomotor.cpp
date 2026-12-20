@@ -2954,11 +2954,26 @@ void Locomotor::moveTowardsPositionLegs(Object* obj, PhysicsBehavior *physics, c
 
 	Real goalSpeed = (1.0f - angleCoeff) * desiredSpeed;
 
-	//Real slowDownDist = (actualSpeed - m_template->m_minSpeed) / getBraking();
 	Real slowDownDist = calcSlowDownDist(actualSpeed, getMinSpeed(), getBraking());
-	if (slowDownTestDistance(onPathDistToGoal, actualSpeed) < slowDownDist && !getFlag(NO_SLOW_DOWN_AS_APPROACHING_DEST))
+	if (!getFlag(NO_SLOW_DOWN_AS_APPROACHING_DEST))
 	{
-		goalSpeed = getMinSpeed();
+		if (slowDownTestDistance(onPathDistToGoal, actualSpeed) < slowDownDist)
+		{
+			setFlag(IS_BRAKING, true);
+			goalSpeed = getMinSpeed();
+		}
+		else if (onPathDistToGoal > PATHFIND_CELL_SIZE_F && onPathDistToGoal > 2.0f * slowDownDist)
+		{
+			setFlag(IS_BRAKING, false);
+		}
+		else if (getFlag(IS_BRAKING))
+		{
+			goalSpeed = std::min(goalSpeed, actualSpeed);
+		}
+	}
+	else
+	{
+		setFlag(IS_BRAKING, false);
 	}
 	goalSpeed = clampStepToGoal(goalSpeed, onPathDistToGoal);
 
@@ -3083,11 +3098,26 @@ void Locomotor::moveTowardsPositionClimb(Object* obj, PhysicsBehavior *physics, 
 		actualSpeed = -actualSpeed;
 	}
 
-	//Real slowDownDist = (actualSpeed - m_template->m_minSpeed) / getBraking();
 	Real slowDownDist = calcSlowDownDist(actualSpeed, getMinSpeed(), getBraking());
-	if (slowDownTestDistance(onPathDistToGoal, actualSpeed) < slowDownDist && !getFlag(NO_SLOW_DOWN_AS_APPROACHING_DEST))
+	if (!getFlag(NO_SLOW_DOWN_AS_APPROACHING_DEST))
 	{
-		goalSpeed = getMinSpeed();
+		if (slowDownTestDistance(onPathDistToGoal, actualSpeed) < slowDownDist)
+		{
+			setFlag(IS_BRAKING, true);
+			goalSpeed = getMinSpeed();
+		}
+		else if (onPathDistToGoal > PATHFIND_CELL_SIZE_F && onPathDistToGoal > 2.0f * slowDownDist)
+		{
+			setFlag(IS_BRAKING, false);
+		}
+		else if (getFlag(IS_BRAKING))
+		{
+			goalSpeed = std::min(goalSpeed, actualSpeed);
+		}
+	}
+	else
+	{
+		setFlag(IS_BRAKING, false);
 	}
 	goalSpeed = clampStepToGoal(goalSpeed, onPathDistToGoal);
 
