@@ -877,7 +877,6 @@ UpdateSleepTime HordeAIUpdate::update()
 	{
 		Real approachRange = 0.0f;
 		Bool meleeMembers = FALSE;
-		Bool hasNonMeleeMember = FALSE;
 		Bool rankedAdvance = FALSE;
 		Bool rankReached = FALSE;
 		const Coord3D& destination = target ? *target->getPosition() : m_orderPosition;
@@ -888,7 +887,6 @@ UpdateSleepTime HordeAIUpdate::update()
 			{
 				approachRange = std::max(approachRange, weapon->getAttackRange(member));
 				meleeMembers |= weapon->getTemplate()->isMeleeWeapon();
-				hasNonMeleeMember |= !weapon->getTemplate()->isMeleeWeapon();
 				if (contain->rankStopsAdvance(member))
 				{
 					rankedAdvance = TRUE;
