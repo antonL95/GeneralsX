@@ -2360,6 +2360,12 @@ Bool Pathfinder::adjustDestination(Object *obj, const LocomotorSet& locomotorSet
 		}
 	}
 
+	if (claims)
+	{
+		std::fill(window.blocked.begin(), window.blocked.end(), 0);
+		return checkForAdjust(obj, locomotorSet, isHuman, cell.x, cell.y, layer, iRadius, center, dest, nullptr, claims);
+	}
+
 	if (groupDest) {
 		// Didn't work, so just do simple adjust.
 		return adjustDestination(obj, locomotorSet, dest, nullptr, search);
