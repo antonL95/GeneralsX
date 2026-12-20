@@ -2311,28 +2311,37 @@ void HordeContain::followMemberAtCenter()
 		horde->setPosition(nearest->getPosition());
 }
 
+static Bool meleeCellOpen(const HordeContain& group, const Object* anchor, const Object* member, const Coord3D& next)
+{
+	const Real spacing = 1.5f * PATHFIND_CELL_SIZE_F;
+	for (const Object* other : *group.getContainedItemsList())
+	{
+		if (other == member || other->isEffectivelyDead())
+			continue;
+		const Coord3D& position = *other->getPosition();
+		if (fabs(position.x - next.x) < spacing && fabs(position.y - next.y) < spacing)
+			return FALSE;
+	}
+	Pathfinder* pathfinder = TheAI->pathfinder();
+	const PathfindCell* cell = pathfinder->getCell(member->getLayer(), &next);
+	const auto claimed = [anchor, member](ObjectID id) {
+		if (id == INVALID_ID || id == member->getID() || id == anchor->getID())
+			return false;
+		const Object* other = TheGameLogic->findObjectByID(id);
+		return !other || other->getContainedBy() != anchor || !other->getAI() || !other->getAI()->isIdle();
+	};
+	return cell && !claimed(cell->getPosUnit()) && !claimed(cell->getGoalUnit()) &&
+		HordeContain::isFormationLineOpen(member, next) &&
+		pathfinder->isMovementSegmentPassable(member, member->getAI()->getCurLocomotor()->getLegalSurfaces(),
+			member->getLayer(), *member->getPosition(), next, FALSE);
+}
+
 void HordeContain::takeMeleeStep(Object* member, const Coord3D& next) const
 {
 	const Coord3D previous = *member->getPosition();
-	Pathfinder* pathfinder = TheAI->pathfinder();
-	const PathfindCell* cell = pathfinder->getCell(member->getLayer(), &next);
-	const auto claimed = [this, member](ObjectID id) {
-		if (id == INVALID_ID || id == member->getID() || id == getObject()->getID())
-			return false;
-		const Object* other = TheGameLogic->findObjectByID(id);
-		return !other || other->getContainedBy() != getObject() || !other->getAI() || !other->getAI()->isIdle();
-	};
-	if (!cell || claimed(cell->getPosUnit()) || claimed(cell->getGoalUnit()) ||
-		!isFormationLineOpen(member, next) ||
-		!pathfinder->isMovementSegmentPassable(member, member->getAI()->getCurLocomotor()->getLegalSurfaces(),
-			member->getLayer(), previous, next, FALSE))
-		return;
-	for (const Object* other : *getContainedItemsList())
-		if (other != member && !other->isEffectivelyDead() && pathfinder->getCell(other->getLayer(), other->getPosition()) == cell)
-			return;
 	member->setOrientation(WWMath::Atan2Origin(next.y - previous.y, next.x - previous.x));
 	member->setPosition(&next);
-	pathfinder->updatePos(member, &next);
+	TheAI->pathfinder()->updatePos(member, &next);
 	member->setModelConditionState(MODELCONDITION_MOVING);
 	TheGameLogic->interpolateDrawablePosition(member->getID(), previous, next, 1);
 }
@@ -2382,6 +2391,9 @@ Bool HordeContain::chooseAmoebaStep(Object* member, const Object* target,
 	const Int cellY = static_cast<Int>(WWMath::Floor(memberPos.y / 10.0f));
 	const auto historyIt = m_amoebaHistory.find(member->getID());
 	const HordeContain* enemyHorde = HordeContain::get(target);
+	const auto* ai = horde->getAI();
+	const Bool stepping = ai && ai->getModuleNameKey() == NAMEKEY("HordeAIUpdate") &&
+		static_cast<const HordeAIUpdate*>(ai)->isFollowingMeleeMembers();
 
 	Real bestScore = 0.0f;
 	Bool found = FALSE;
@@ -2419,6 +2431,8 @@ Bool HordeContain::chooseAmoebaStep(Object* member, const Object* target,
 			};
 			if (TheTerrainLogic)
 				candPos.z = TheTerrainLogic->getLayerHeight(candPos.x, candPos.y, member->getLayer());
+			if (stepping && !meleeCellOpen(*this, horde, member, candPos))
+				continue;
 			validCell[ix + 1][iy + 1] = TRUE;
 
 			const Real stepAngle = WWMath::Atan2(candPos.y - memberPos.y, candPos.x - memberPos.x);

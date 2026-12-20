@@ -1030,7 +1030,21 @@ UpdateSleepTime HordeAIUpdate::update()
 	}
 	const Bool comboPursuit = comboEnabled && useComboForTarget(target);
 	const Real anchorRadius = horde->getGeometryInfo().getBoundingCircleRadius();
-	for (Object* member : members)
+	ContainedItemsList attackOrder;
+	if (isFollowingMeleeMembers() && target)
+	{
+		attackOrder = members;
+		const auto separation = [enemy, target](const Object* member) {
+			const Object* nearest = enemy ? enemy->findNearestLivingMember(*member->getPosition()) : nullptr;
+			return distanceSquared(*member->getPosition(), *(nearest ? nearest : target)->getPosition());
+		};
+		attackOrder.sort([&separation](const Object* left, const Object* right) {
+			const Real a = separation(left);
+			const Real b = separation(right);
+			return a == b ? left->getID() < right->getID() : a < b;
+		});
+	}
+	for (Object* member : attackOrder.empty() ? members : attackOrder)
 	{
 		AIUpdateInterface* ai = member->getAI();
 		if (!ai || member->isEffectivelyDead())
