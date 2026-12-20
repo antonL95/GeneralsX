@@ -1555,7 +1555,7 @@ Bool Pathfinder::validMovementPosition( Bool isCrusher, LocomotorSurfaceTypeMask
  * Returns false if there is another unit's goal already there.
  * Assumes your locomotor already said you can go there.
  */
-Bool Pathfinder::checkDestination(const Object *obj, Int cellX, Int cellY, PathfindLayerEnum layer, Int iRadius, Bool centerInCell)
+Bool Pathfinder::checkDestination(const Object *obj, Int cellX, Int cellY, PathfindLayerEnum layer, Int iRadius, Bool centerInCell, Bool ignoreAllyGoals)
 {
 	// If obj==nullptr, means we are checking for any ground units present.  jba.
 	Int numCellsAbove = iRadius;
@@ -1630,6 +1630,13 @@ Bool Pathfinder::checkDestination(const Object *obj, Int cellX, Int cellY, Pathf
 
 			// order matters: we want to know if I consider it to be an ally, not vice versa
 			if (obj->getRelationship(unit) == ALLIES) {
+				if (ignoreAllyGoals) {
+					continue;
+				}
+				if (obj->isKindOf(KINDOF_HEAVY_MELEE_HITTER) && !unit->isKindOf(KINDOF_HEAVY_MELEE_HITTER) &&
+					obj->getAI() && obj->getAI()->isPlainGroundMove()) {
+					continue;
+				}
 				return false; 	// Don't usurp your allies goals.  jba.
 			}
 			if (cell->getFlags()==PathfindCell::UNIT_PRESENT_FIXED) {
@@ -3285,7 +3292,8 @@ Path *Pathfinder::internalFindPath( Object *obj, const LocomotorSet& locomotorSe
 	ICoord2D cell;
 	worldToCell( to, &cell );
 
-	if (!checkDestination(obj, cell.x, cell.y, destinationLayer, radius, centerInCell)) {
+	const Bool ignoreAllyGoals = obj && obj->getAI() && obj->getAI()->isPlainGroundMove();
+	if (!checkDestination(obj, cell.x, cell.y, destinationLayer, radius, centerInCell, ignoreAllyGoals)) {
 		return nullptr;
 	}
 	// determine start cell
