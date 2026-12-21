@@ -98,3 +98,10 @@ TEST(HordeEntryRulesTest, PendingMemberIsAdmittedAfterOrderOnceExitFinishes)
 	EXPECT_FALSE(HordeEntryRules::shouldAdmitPendingMember(true, true));
 	EXPECT_TRUE(HordeEntryRules::shouldAdmitPendingMember(true, false));
 }
+
+TEST(HordeEntryRulesTest, OnlyAnEnteringMemberWalksThroughTheObstacleItIgnores)
+{
+	EXPECT_EQ(HordeEntryRules::movementObstacle(true, 7, 0), 7);
+	EXPECT_EQ(HordeEntryRules::movementObstacle(false, 7, 0), 0);
+	EXPECT_EQ(HordeEntryRules::movementObstacle(true, 0, 0), 0);
+}

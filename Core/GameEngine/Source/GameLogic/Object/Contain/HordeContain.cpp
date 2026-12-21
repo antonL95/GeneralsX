@@ -13,6 +13,7 @@
 #include "GameLogic/AI.h"
 #include "GameLogic/AIPathfind.h"
 #include "GameLogic/GameLogic.h"
+#include "GameLogic/HordeEntryRules.h"
 #include "GameLogic/Locomotor.h"
 #include "GameLogic/LogicRandomValue.h"
 #include "GameLogic/Module/AIUpdate.h"
@@ -2261,21 +2262,24 @@ void HordeContain::constrainGroundMovement(const Object* member, Coord3D& moveme
 	const auto surfaces = locomotor->getLegalSurfaces();
 	if (!pathfinder->validMovementTerrain(layer, locomotor, &position))
 		return;
+	pathfinder->setIgnoreObstacleID(HordeEntryRules::movementObstacle(
+		ai->getCurrentStateID() == AI_ENTER, ai->getIgnoredObstacleID(), INVALID_ID));
 	const Bool terrainOnly = !isHordeMember ||
 		!pathfinder->isMovementSegmentPassable(member, surfaces, layer, position, position, FALSE);
 	const auto passable = [&](Real dx, Real dy) {
 		const Coord3D next = {position.x + dx, position.y + dy, position.z};
 		return pathfinder->isMovementSegmentPassable(member, surfaces, layer, position, next, terrainOnly);
 	};
-	if (passable(movement.x, movement.y))
-		return;
-
-	if (movement.y != 0.0f && passable(0.0f, movement.y))
-		movement.x = 0.0f;
-	else if (movement.x != 0.0f && passable(movement.x, 0.0f))
-		movement.y = 0.0f;
-	else
-		movement.x = movement.y = 0.0f;
+	if (!passable(movement.x, movement.y))
+	{
+		if (movement.y != 0.0f && passable(0.0f, movement.y))
+			movement.x = 0.0f;
+		else if (movement.x != 0.0f && passable(movement.x, 0.0f))
+			movement.y = 0.0f;
+		else
+			movement.x = movement.y = 0.0f;
+	}
+	pathfinder->setIgnoreObstacleID(INVALID_ID);
 }
 
 void HordeContain::reassignSlotsByPosition(Real turnMagnitude)

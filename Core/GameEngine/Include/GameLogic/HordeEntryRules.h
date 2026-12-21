@@ -22,6 +22,12 @@ bool hasArrived(const Point& position, const Point& goal)
 	return dx * dx + dy * dy <= ARRIVAL_DISTANCE * ARRIVAL_DISTANCE;
 }
 
+template <class Id>
+constexpr Id movementObstacle(bool entering, Id ignored, Id none)
+{
+	return entering ? ignored : none;
+}
+
 template <class Point>
 bool circleOverlapsCircle(const Point& centre, float radius, const Point& other, float otherRadius)
 {
