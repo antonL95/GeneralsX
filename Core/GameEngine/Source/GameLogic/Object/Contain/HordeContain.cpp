@@ -2309,7 +2309,9 @@ void HordeContain::reassignSlotsByPosition(Real turnMagnitude)
 		reserved[slot] = false;
 	}
 
-	const std::vector<int> slots = layout.nearestSlots(current, positions, WWMath::SqrtfOrigin, turnMagnitude, reserved);
+	const std::vector<int> slots = horde->isKindOf(KINDOF_CAVALRY)
+		? layout.nearestSlots(current, positions, WWMath::SqrtfOrigin, turnMagnitude, reserved)
+		: layout.farthestFirstSlots(current, positions, reserved);
 	std::vector<ObjectID> members(m_slotMembers.size(), INVALID_ID);
 	std::vector<Coord2D> offsets(m_slotOffsets.size(), Coord2D{0.0f, 0.0f});
 	for (std::size_t index = 0; index < m_slotMembers.size(); ++index)

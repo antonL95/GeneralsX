@@ -542,6 +542,81 @@ std::vector<int> HordeLayout::nearestSlots(const std::vector<int>& currentSlots,
 	return result;
 }
 
+std::vector<int> HordeLayout::farthestFirstSlots(const std::vector<int>& currentSlots, const std::vector<HordePoint>& positions,
+	const std::vector<bool>& reserved) const
+{
+	std::vector<int> result(currentSlots.size(), -1);
+	struct Group
+	{
+		std::vector<std::size_t> members;
+		std::vector<int> slots;
+	};
+	const auto typeKey = [](std::string type) {
+		for (char& letter : type)
+		{
+			if ('A' <= letter && letter <= 'Z')
+				letter += 'a' - 'A';
+		}
+		return type;
+	};
+	std::map<std::string, Group> groups;
+	for (std::size_t member = 0; member < currentSlots.size() && member < positions.size(); ++member)
+	{
+		const int slot = currentSlots[member];
+		if (slot >= 0 && static_cast<std::size_t>(slot) < m_slots.size() &&
+			std::isfinite(positions[member].x) && std::isfinite(positions[member].y))
+			groups[typeKey(m_slots[slot].unitType)].members.push_back(member);
+	}
+	for (std::size_t slot = 0; slot < m_slots.size(); ++slot)
+	{
+		if (slot < reserved.size() && reserved[slot])
+			continue;
+		const HordeSlot& point = m_slots[slot];
+		if (!std::isfinite(point.position.x) || !std::isfinite(point.position.y))
+			continue;
+		groups[typeKey(point.unitType)].slots.push_back(static_cast<int>(slot));
+	}
+	for (auto& entry : groups)
+	{
+		auto& members = entry.second.members;
+		auto& slots = entry.second.slots;
+		while (!members.empty() && !slots.empty())
+		{
+			std::size_t worstMember = 0;
+			std::size_t worstSlot = 0;
+			float worstDistSq = -1.0f;
+			for (std::size_t mi = 0; mi < members.size(); ++mi)
+			{
+				const HordePoint& pos = positions[members[mi]];
+				std::size_t bestSlot = 0;
+				float bestDistSq = std::numeric_limits<float>::infinity();
+				for (std::size_t si = 0; si < slots.size(); ++si)
+				{
+					const HordePoint& dst = m_slots[slots[si]].position;
+					const float dx = pos.x - dst.x;
+					const float dy = pos.y - dst.y;
+					const float distSq = dx * dx + dy * dy;
+					if (distSq < bestDistSq)
+					{
+						bestDistSq = distSq;
+						bestSlot = si;
+					}
+				}
+				if (bestDistSq > worstDistSq)
+				{
+					worstDistSq = bestDistSq;
+					worstMember = mi;
+					worstSlot = bestSlot;
+				}
+			}
+			result[members[worstMember]] = slots[worstSlot];
+			members.erase(members.begin() + static_cast<std::ptrdiff_t>(worstMember));
+			slots.erase(slots.begin() + static_cast<std::ptrdiff_t>(worstSlot));
+		}
+	}
+	return result;
+}
+
 float HordeLayout::memberFollowSpeed(float hordeSpeed, float behind, float catchUpPerFrame)
 {
 	const float slotLag = std::max(0.0f, behind - hordeSpeed);

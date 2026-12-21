@@ -291,6 +291,51 @@ TEST(HordeFormation, FootDirectSlotStepClampsToOwnMaxSpeed)
 	EXPECT_FLOAT_EQ(HordeLayout::footDirectSlotStep(5.0f, 0.0f), 0.0f);
 }
 
+TEST(HordeFormation, FarthestFirstSlotsGivesOutermostMemberFirstPick)
+{
+	HordeLayout layout;
+	layout.addRank(rank("RankNumber:1 UnitType:Soldier Position:X:0 Y:0 Position:X:0 Y:20 Position:X:0 Y:40"));
+	const std::vector<int> current = {0, 1, 2};
+	const std::vector<HordePoint> positions = {{0.0f, 10.0f}, {0.0f, 20.0f}, {0.0f, 80.0f}};
+	EXPECT_EQ(layout.farthestFirstSlots(current, positions), (std::vector<int>{0, 1, 2}));
+}
+
+TEST(HordeFormation, FarthestFirstSlotsRespectsUnitTypesAndCasualtyReservations)
+{
+	HordeLayout layout;
+	layout.addRank(rank("RankNumber:1 UnitType:Pike Position:X:10 Y:0 Position:X:10 Y:20"));
+	layout.addRank(rank("RankNumber:2 UnitType:Bow Position:X:-10 Y:0 Position:X:-10 Y:20"));
+	const std::vector<int> current = {0, 2};
+	const std::vector<HordePoint> positions = {{-10.0f, 20.0f}, {10.0f, 0.0f}};
+	EXPECT_EQ(layout.farthestFirstSlots(current, positions, {false, true, false, false}), (std::vector<int>{0, 2}));
+}
+
+TEST(HordeFormation, FarthestFirstSlotsKeepsUniformDistancesOnNinetyDegreeTurn)
+{
+	HordeLayout layout;
+	layout.addRank(rank("RankNumber:1 UnitType:Archer Position:X:7.3 Y:0 Position:X:7.3 Y:20 Position:X:7.3 Y:-20 Position:X:7.3 Y:40 Position:X:7.3 Y:-40"));
+	layout.addRank(rank("RankNumber:2 UnitType:Archer Position:X:-12.7 Y:0 Position:X:-12.7 Y:20 Position:X:-12.7 Y:-20 Position:X:-12.7 Y:40 Position:X:-12.7 Y:-40"));
+	std::vector<int> current;
+	std::vector<HordePoint> rotated;
+	for (int i = 0; i < 10; ++i)
+	{
+		current.push_back(i);
+		const HordePoint p = layout.slots()[i].position;
+		rotated.push_back(HordePoint{p.y, -p.x});
+	}
+	const std::vector<int> assigned = layout.farthestFirstSlots(current, rotated);
+	float maxDistSq = 0.0f;
+	for (std::size_t i = 0; i < assigned.size(); ++i)
+	{
+		ASSERT_GE(assigned[i], 0);
+		const HordePoint& dst = layout.slots()[assigned[i]].position;
+		const float dx = rotated[i].x - dst.x;
+		const float dy = rotated[i].y - dst.y;
+		maxDistSq = std::max(maxDistSq, dx * dx + dy * dy);
+	}
+	EXPECT_LE(maxDistSq, 36.0f * 36.0f);
+}
+
 TEST(HordeFormation, RiderHeadingAlignedRequiresWithinFifteenDegrees)
 {
 	EXPECT_TRUE(HordeLayout::isRiderHeadingAligned(0.0f));
