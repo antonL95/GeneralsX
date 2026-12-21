@@ -1383,7 +1383,22 @@ void Locomotor::locoUpdate_moveTowardsAngle(Object* obj, Real goalAngle)
 			Coord3D desiredPos = *obj->getPosition();
 			desiredPos.x += Cos(goalAngle) * 1000.0f;
 			desiredPos.y += Sin(goalAngle) * 1000.0f;
-			physics->setTurning(rotateTowardsPosition(obj, desiredPos));
+			const Bool retailIndependent = !obj->getContainedBy();
+			const Bool retailHero = retailIndependent && obj->isKindOf(KINDOF_HERO);
+			const Bool mountedHero = retailHero && ai &&
+				ai->getCurLocomotorSetType() == LOCOMOTORSET_MOUNTED;
+			const Bool independentCavalry = retailIndependent && !retailHero && obj->isKindOf(KINDOF_CAVALRY);
+			const Bool forwardOnlyFourWheels = RotwkLocomotorRules::usesForwardOnlyFourWheelsCenterTurn(
+				getAppearance() == LOCO_WHEELS_FOUR, canMoveBackwards(), mountedHero, independentCavalry);
+			if (forwardOnlyFourWheels)
+			{
+				const Real rate = getMaxTurnRate(obj->getBodyModule()->getDamageState());
+				physics->setTurning(rotateAroundCenter(obj, desiredPos, rate, nullptr));
+			}
+			else
+			{
+				physics->setTurning(rotateTowardsPosition(obj, desiredPos));
+			}
 		}
 		handleBehaviorZ(obj, physics, *obj->getPosition());
 	}
@@ -1580,8 +1595,8 @@ void Locomotor::locoUpdate_moveTowardsPosition(Object* obj, const Coord3D& goalP
 	const Bool mountedHero = retailHero && obj->getAI() &&
 		obj->getAI()->getCurLocomotorSetType() == LOCOMOTORSET_MOUNTED;
 	const Bool independentCavalry = retailIndependent && !retailHero && obj->isKindOf(KINDOF_CAVALRY);
-	const Bool forwardOnlyFourWheels = authoredAppearance == LOCO_WHEELS_FOUR && !m_template->m_canMoveBackward &&
-		!mountedHero && !independentCavalry;
+	const Bool forwardOnlyFourWheels = RotwkLocomotorRules::usesForwardOnlyFourWheelsCenterTurn(
+		authoredAppearance == LOCO_WHEELS_FOUR, m_template->m_canMoveBackward, mountedHero, independentCavalry);
 
 	if (*blocked)
 	{

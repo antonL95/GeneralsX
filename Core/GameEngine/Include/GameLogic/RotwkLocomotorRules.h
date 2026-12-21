@@ -102,6 +102,12 @@ inline bool facesFromCenter(bool scriptedPosition, bool independentHeroMonster, 
 	return scriptedPosition && independentHeroMonster && normalGroundWheels && !canMoveBackward && speed == 0.0f;
 }
 
+inline bool usesForwardOnlyFourWheelsCenterTurn(bool isFourWheels, bool canMoveBackward,
+	bool mountedHero, bool independentCavalry)
+{
+	return isFourWheels && !canMoveBackward && !mountedHero && !independentCavalry;
+}
+
 inline bool startsRearApproach(float speed, float angle)
 {
 	return speed == 0.0f && angle > FULL_TURN / 4.0f;

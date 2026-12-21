@@ -51,6 +51,16 @@ TEST(RotwkLocomotorRulesTest, OnlyStationaryScriptedPositionFacesUseTheCenter)
 	EXPECT_FALSE(facesFromCenter(true, true, true, false, 0.1f));
 }
 
+TEST(RotwkLocomotorRulesTest, ForwardOnlyFourWheelsCenterTurn)
+{
+	using RotwkLocomotorRules::usesForwardOnlyFourWheelsCenterTurn;
+	EXPECT_TRUE(usesForwardOnlyFourWheelsCenterTurn(true, false, false, false));
+	EXPECT_FALSE(usesForwardOnlyFourWheelsCenterTurn(false, false, false, false));
+	EXPECT_FALSE(usesForwardOnlyFourWheelsCenterTurn(true, true, false, false));
+	EXPECT_FALSE(usesForwardOnlyFourWheelsCenterTurn(true, false, true, false));
+	EXPECT_FALSE(usesForwardOnlyFourWheelsCenterTurn(true, false, false, true));
+}
+
 TEST(RotwkLocomotorRulesTest, RearOpeningRequiresGradualAccelerationAndBraking)
 {
 	using namespace RotwkLocomotorRules;
