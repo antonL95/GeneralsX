@@ -28,6 +28,7 @@
 ///////////////////////////////////////////////////////////////////////////////////////////////////
 
 #include "PreRTS.h"	// This must go first in EVERY cpp file in the GameEngine
+#include "GameLogic/SpawnExit.h"
 
 #include "Common/GameState.h"
 #include "Common/ModuleFactory.h"
@@ -729,79 +730,62 @@ Bool SpawnBehavior::createSpawn()
 
 	m_spawnIDs.push_back( newSpawn->getID() );
 
-	if( reclaimedOrphan == FALSE )
+	if (reclaimedOrphan || !md->m_exitByBudding)
+		finishSpawnExit(exitInterface, newSpawn, exitDoor, reclaimedOrphan);
+	else
 	{
-		if ( md->m_exitByBudding )
+
+		Bool barracksExitSuccess = FALSE;
+
+		if ( m_initialBurstCountdown > 0 )
 		{
-
-			Bool barracksExitSuccess = FALSE;
-
-			if ( m_initialBurstCountdown > 0 )
+			Object *barracks = TheGameLogic->findObjectByID( parent->getProducerID() );
+			if ( barracks && barracks->isKindOf( KINDOF_STRUCTURE ) )
 			{
-				Object *barracks = TheGameLogic->findObjectByID( parent->getProducerID() );
-				if ( barracks && barracks->isKindOf( KINDOF_STRUCTURE ) )
+				ExitInterface* barracksExitInterface = barracks->getObjectExitInterface();
+				if ( barracksExitInterface )
 				{
-					ExitInterface* barracksExitInterface = barracks->getObjectExitInterface();
-					if ( barracksExitInterface )
-					{
-						ExitDoorType barracksDoor = barracksExitInterface->reserveDoorForExit(nullptr, nullptr);
-						barracksExitInterface->exitObjectViaDoor( newSpawn, barracksDoor );
-						newSpawn->setProducer(parent);//let parents producer exit him, but he thinks it was me
-						--m_initialBurstCountdown;
-						barracksExitSuccess = TRUE;
-					}
-
+					ExitDoorType barracksDoor = barracksExitInterface->reserveDoorForExit(nullptr, nullptr);
+					barracksExitInterface->exitObjectViaDoor( newSpawn, barracksDoor );
+					newSpawn->setProducer(parent);//let parents producer exit him, but he thinks it was me
+					--m_initialBurstCountdown;
+					barracksExitSuccess = TRUE;
 				}
-
-			}
-
-			if ( ! barracksExitSuccess )
-			{
-				// find the closest spawn to the nexus...
-				//there is probably a more elegant way to choose the budHost, but oh well
-				Object *budHost = nullptr;
-				Object *curSpawn = nullptr;
-				Real tapeMeasure = 99999;
-				Real closest = 999999.9f; // 1000 * 1000
-				objectIDListIterator iter;
-				for( iter = m_spawnIDs.begin(); iter != m_spawnIDs.end(); iter++)
-				{
-					curSpawn = TheGameLogic->findObjectByID( *iter );
-					if ( curSpawn )
-					{
-						if (curSpawn == newSpawn )
-							continue;
-
-						tapeMeasure = ThePartitionManager->getDistanceSquared( curSpawn, parent, FROM_CENTER_2D );
-						if ( tapeMeasure < closest )
-						{
-							closest = tapeMeasure;
-							budHost = curSpawn;
-						}
-					}
-				}
-				exitInterface->exitObjectByBudding( newSpawn, budHost );// also handles the nullptr pointer okay
 
 			}
 
 		}
-		else
+
+		if ( ! barracksExitSuccess )
 		{
-			exitInterface->exitObjectViaDoor( newSpawn, exitDoor );
-			if (!md->m_spawnInsideBuilding && newSpawn->getAI())
+			// find the closest spawn to the nexus...
+			//there is probably a more elegant way to choose the budHost, but oh well
+			Object *budHost = nullptr;
+			Object *curSpawn = nullptr;
+			Real tapeMeasure = 99999;
+			Real closest = 999999.9f; // 1000 * 1000
+			objectIDListIterator iter;
+			for( iter = m_spawnIDs.begin(); iter != m_spawnIDs.end(); iter++)
 			{
-				Coord3D worldPoint;
-				if (exitInterface->getNaturalRallyPoint(worldPoint))
+				curSpawn = TheGameLogic->findObjectByID( *iter );
+				if ( curSpawn )
 				{
-					newSpawn->setPosition(&worldPoint);
-					newSpawn->getAI()->aiIdle(CMD_FROM_AI);
+					if (curSpawn == newSpawn )
+						continue;
+
+					tapeMeasure = ThePartitionManager->getDistanceSquared( curSpawn, parent, FROM_CENTER_2D );
+					if ( tapeMeasure < closest )
+					{
+						closest = tapeMeasure;
+						budHost = curSpawn;
+					}
 				}
 			}
+			exitInterface->exitObjectByBudding( newSpawn, budHost );// also handles the nullptr pointer okay
+
 		}
 
 	}
-	else
-		exitInterface->unreserveDoorForExit( exitDoor );
 
 	if (!reclaimedOrphan && md->m_fadeInTime)
 	{
