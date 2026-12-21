@@ -3892,7 +3892,7 @@ void Locomotor::locoUpdate_turnInPlace(Object* obj, Real goalAngle)
 }
 
 void Locomotor::locoUpdate_moveTowardsFormationSlot(Object* obj, const Coord3D& goalPos, Real onPathDistToGoal,
-	Real desiredSpeed, Bool backing, ObjectID backingSource, Bool settling)
+	Real desiredSpeed, Bool backing, ObjectID backingSource, Bool settling, Bool directStep)
 {
 	const Real SLIDE_IN_PLACE_DISTANCE = 0.1f;
 	PhysicsBehavior* physics = obj->getPhysics();
@@ -3967,6 +3967,24 @@ void Locomotor::locoUpdate_moveTowardsFormationSlot(Object* obj, const Coord3D& 
 			physics->setTurning(TURN_NONE);
 			updateRetailTurnConditions(obj, 0.0f);
 		}
+	}
+	if (directStep)
+	{
+		const Real stepSpeed = distToGoal < SLIDE_IN_PLACE_DISTANCE ? 0.0f : HordeLayout::footDirectSlotStep(distToGoal, desiredSpeed);
+		const Real scalarBefore = m_retailScalarSpeed;
+		advanceRetailScalarSpeed(obj, stepSpeed);
+		physics->scrubVelocity2D(0.0f);
+		if (stepSpeed > 0.0f)
+		{
+			const Real scale = physics->getMass() * stepSpeed;
+			Coord3D force{dir.x * scale, dir.y * scale, 0.0f};
+			physics->applyMotiveForce(&force);
+		}
+		if (stepSpeed <= MIN_GAIT_SPEED && m_retailScalarSpeed <= MIN_GAIT_SPEED)
+			clearRetailGait(obj);
+		else
+			updateRetailGait(obj, distToGoal, stepSpeed + MIN_GAIT_SPEED < scalarBefore, scalarBefore);
+		return;
 	}
 	steerVelocity(obj, physics, dir, onPathDistToGoal, desiredSpeed, backing, TRUE);
 }

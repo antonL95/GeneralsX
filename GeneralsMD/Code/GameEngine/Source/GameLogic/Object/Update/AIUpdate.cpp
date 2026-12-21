@@ -2480,11 +2480,18 @@ Bool AIUpdateInterface::steerInFormation()
 		return TRUE;
 	}
 
+	if (goal.directStep && goal.distance == 0.0f)
+	{
+		obj->clearModelConditionState(MODELCONDITION_MOVING);
+		m_curLocomotor->locoUpdate_maintainCurrentPosition(obj);
+		return TRUE;
+	}
+
 	obj->setModelConditionState(MODELCONDITION_MOVING);
 	if (goal.backing)
 		m_curLocomotor->locoUpdate_moveTowardsFormationSlot(obj, goal.position, goal.distance, goal.speed, TRUE, goal.backingSource);
 	else
-		m_curLocomotor->locoUpdate_moveTowardsFormationSlot(obj, goal.position, goal.distance, goal.speed, FALSE, INVALID_ID, hordeStopped);
+		m_curLocomotor->locoUpdate_moveTowardsFormationSlot(obj, goal.position, goal.distance, goal.speed, FALSE, INVALID_ID, hordeStopped, goal.directStep);
 	return TRUE;
 }
 

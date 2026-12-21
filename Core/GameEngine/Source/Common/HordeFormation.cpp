@@ -548,6 +548,20 @@ float HordeLayout::memberFollowSpeed(float hordeSpeed, float behind, float catch
 	return std::max(0.0f, hordeSpeed + slotLag * catchUpPerFrame);
 }
 
+HordeLayout::FootFormationStep HordeLayout::footFormationStep(bool hordeStopped, bool hasPreviousPose, bool previousAnchorMoving)
+{
+	if (hordeStopped || !hasPreviousPose)
+		return FootFormationStep::CurrentSlot;
+	return previousAnchorMoving ? FootFormationStep::PreviousSlot : FootFormationStep::HoldStart;
+}
+
+float HordeLayout::footDirectSlotStep(float distance, float maxSpeed)
+{
+	if (distance <= 0.0f || maxSpeed <= 0.0f)
+		return 0.0f;
+	return std::min(distance, maxSpeed);
+}
+
 bool HordeLayout::isRiderHeadingAligned(float angleDiffRadians)
 {
 	return std::fabs(angleDiffRadians) <= RIDER_HEADING_ALIGN_TOLERANCE;

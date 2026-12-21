@@ -152,6 +152,7 @@ public:
 		Bool anchorStoppedAtDestination = FALSE;
 		Bool turnInPlace;
 		Bool backing;
+		Bool directStep = FALSE;
 		ObjectID backingSource;
 	};
 	virtual Coord3D getMemberPosition(ObjectID id, Bool followLeader) const;
@@ -212,6 +213,7 @@ protected:
 	void redeployOccupants() override {}
 
 private:
+	Coord3D getMemberPositionAt(ObjectID id, Bool followLeader, const Coord3D& anchorPos, Real anchorOrientation) const;
 	const Object* getBannerCarrier() const;
 	const HordeBannerCarrierPosition* getBannerFormationPosition() const;
 	HordePoint getBannerOffset() const;
@@ -252,6 +254,10 @@ private:
 	ObjectID m_backingSource = INVALID_ID;
 	ObjectID m_meleeTargetID = INVALID_ID;
 	std::map<ObjectID, std::deque<ICoord2D>> m_amoebaHistory;
+	Coord3D m_prevAnchorPos{0.0f, 0.0f, 0.0f};
+	Real m_prevAnchorOrientation = 0.0f;
+	Bool m_hasPrevAnchorPose = FALSE;
+	Bool m_prevAnchorMoving = FALSE;
 };
 
 class BannerCarrierUpdateModuleData : public UpdateModuleData

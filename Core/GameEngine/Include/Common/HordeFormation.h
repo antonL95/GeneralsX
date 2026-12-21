@@ -103,9 +103,18 @@ public:
 	std::vector<int> nearestSlots(const std::vector<int>& currentSlots, const std::vector<HordePoint>& positions,
 		float (*squareRoot)(float), float turnMagnitude, const std::vector<bool>& reserved = {}) const;
 
+	enum class FootFormationStep
+	{
+		CurrentSlot,
+		HoldStart,
+		PreviousSlot
+	};
+
 	static constexpr float RIDER_HEADING_ALIGN_TOLERANCE = 3.14159265358979323846f / 12.0f;
 	static HordePoint rotate(HordePoint offset, float cosAngle, float sinAngle);
 	static float memberFollowSpeed(float hordeSpeed, float behind, float catchUpPerFrame);
+	static FootFormationStep footFormationStep(bool hordeStopped, bool hasPreviousPose, bool previousAnchorMoving);
+	static float footDirectSlotStep(float distance, float maxSpeed);
 	static bool isRiderHeadingAligned(float angleDiffRadians);
 	static bool shouldHoldCavalryTurn(bool reforming, bool lowSpeed, bool ridersAligned);
 

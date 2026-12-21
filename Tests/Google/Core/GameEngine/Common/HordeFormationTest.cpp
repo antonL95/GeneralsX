@@ -273,6 +273,24 @@ TEST(HordeFormation, MemberFollowSpeedCruisesAtHordeSpeedAndCatchesUpWhenLagging
 	EXPECT_FLOAT_EQ(HordeLayout::memberFollowSpeed(0.0f, 12.0f, 0.5f), 6.0f);
 }
 
+TEST(HordeFormation, FootFormationStepSelectsHoldThenPreviousSlotWhileMoving)
+{
+	EXPECT_EQ(HordeLayout::footFormationStep(true, true, true), HordeLayout::FootFormationStep::CurrentSlot);
+	EXPECT_EQ(HordeLayout::footFormationStep(true, false, false), HordeLayout::FootFormationStep::CurrentSlot);
+	EXPECT_EQ(HordeLayout::footFormationStep(false, false, false), HordeLayout::FootFormationStep::CurrentSlot);
+	EXPECT_EQ(HordeLayout::footFormationStep(false, true, false), HordeLayout::FootFormationStep::HoldStart);
+	EXPECT_EQ(HordeLayout::footFormationStep(false, true, true), HordeLayout::FootFormationStep::PreviousSlot);
+}
+
+TEST(HordeFormation, FootDirectSlotStepClampsToOwnMaxSpeed)
+{
+	EXPECT_FLOAT_EQ(HordeLayout::footDirectSlotStep(25.0f, 11.0f), 11.0f);
+	EXPECT_FLOAT_EQ(HordeLayout::footDirectSlotStep(7.36f, 11.0f), 7.36f);
+	EXPECT_FLOAT_EQ(HordeLayout::footDirectSlotStep(0.0f, 11.0f), 0.0f);
+	EXPECT_FLOAT_EQ(HordeLayout::footDirectSlotStep(-1.0f, 11.0f), 0.0f);
+	EXPECT_FLOAT_EQ(HordeLayout::footDirectSlotStep(5.0f, 0.0f), 0.0f);
+}
+
 TEST(HordeFormation, RiderHeadingAlignedRequiresWithinFifteenDegrees)
 {
 	EXPECT_TRUE(HordeLayout::isRiderHeadingAligned(0.0f));

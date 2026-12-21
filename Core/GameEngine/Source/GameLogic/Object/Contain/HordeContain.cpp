@@ -1276,7 +1276,18 @@ void HordeContain::xferRetailBlocks(Xfer* xfer, Bool present)
 					}
 				}
 			}
-		}, [this] { m_amoebaHistory.clear(); }}
+		}, [this] { m_amoebaHistory.clear(); }},
+		{"prev-anchor-pose", [this](Xfer* x) {
+			x->xferCoord3D(&m_prevAnchorPos);
+			x->xferReal(&m_prevAnchorOrientation);
+			x->xferBool(&m_hasPrevAnchorPose);
+			x->xferBool(&m_prevAnchorMoving);
+		}, [this] {
+			m_prevAnchorPos = {0.0f, 0.0f, 0.0f};
+			m_prevAnchorOrientation = 0.0f;
+			m_hasPrevAnchorPose = FALSE;
+			m_prevAnchorMoving = FALSE;
+		}}
 	});
 }
 
@@ -1956,7 +1967,13 @@ AsciiString HordeContain::getBannerUnitType() const
 Coord3D HordeContain::getMemberPosition(ObjectID id, Bool followLeader) const
 {
 	const Object* horde = getObject();
-	Coord3D position = *horde->getPosition();
+	return getMemberPositionAt(id, followLeader, *horde->getPosition(), horde->getOrientation());
+}
+
+Coord3D HordeContain::getMemberPositionAt(ObjectID id, Bool followLeader, const Coord3D& anchorPos, Real anchorOrientation) const
+{
+	const Object* horde = getObject();
+	Coord3D position = anchorPos;
 	const auto& layout = getActiveFormation()->m_layout;
 	const Int slot = getMemberSlot(id);
 	if (slot >= 0)
@@ -1976,8 +1993,7 @@ Coord3D HordeContain::getMemberPosition(ObjectID id, Bool followLeader) const
 				offset.y -= layout.slots()[leaderSlot].position.y + m_slotOffsets[leaderSlot].y - center.y;
 			}
 		}
-		const Real angle = horde->getOrientation();
-		const HordePoint worldOffset = HordeLayout::rotate(offset, Cos(angle), Sin(angle));
+		const HordePoint worldOffset = HordeLayout::rotate(offset, Cos(anchorOrientation), Sin(anchorOrientation));
 		position.x += worldOffset.x;
 		position.y += worldOffset.y;
 	}
@@ -1986,18 +2002,17 @@ Coord3D HordeContain::getMemberPosition(ObjectID id, Bool followLeader) const
 		const Object* member = TheGameLogic->findObjectByID(id);
 		if (member && member->getContainedBy() == horde && isBannerCarrier(member))
 		{
-			const Real angle = horde->getOrientation();
 			const HordePoint center = getFormationCenter();
 			const HordePoint banner = getBannerOffset();
 			const HordePoint offset = HordeLayout::rotate(HordePoint{banner.x - center.x, banner.y - center.y},
-				Cos(angle), Sin(angle));
+				Cos(anchorOrientation), Sin(anchorOrientation));
 			position.x += offset.x;
 			position.y += offset.y;
 		}
 	}
 	const PathfindLayerEnum layer = horde->getLayer();
 	if (layer == LAYER_WALL && TheAI && TheAI->pathfinder() && !TheAI->pathfinder()->isPointOnWall(&position))
-		position = *horde->getPosition();
+		position = anchorPos;
 	if (TheTerrainLogic)
 		position.z = TheTerrainLogic->getLayerHeight(position.x, position.y, layer);
 	return position;
@@ -2064,6 +2079,7 @@ Bool HordeContain::getFormationGoal(const Object* member, FormationGoal& goal) c
 
 	const Coord3D& position = *member->getPosition();
 	goal.turnInPlace = FALSE;
+	goal.directStep = FALSE;
 	if (const auto move = m_backingMoves.find(member->getID());
 		move != m_backingMoves.end() && TheGameLogic->getFrame() >= move->second.start)
 	{
@@ -2125,6 +2141,35 @@ Bool HordeContain::getFormationGoal(const Object* member, FormationGoal& goal) c
 		goal.distance = goal.error;
 		if (horde->isKindOf(KINDOF_CAVALRY) && isBannerCarrier(member))
 			avoidBlockingRanks(*this, *horde, *member, goal);
+		return TRUE;
+	}
+
+	if (!horde->isKindOf(KINDOF_CAVALRY) && !isBannerCarrier(member))
+	{
+		const auto stepMode = HordeLayout::footFormationStep(FALSE, m_hasPrevAnchorPose, m_prevAnchorMoving);
+		if (stepMode == HordeLayout::FootFormationStep::HoldStart)
+		{
+			goal.slot = position;
+			goal.position = position;
+			goal.error = 0.0f;
+			goal.distance = 0.0f;
+			goal.speed = 0.0f;
+			goal.facing = m_prevAnchorOrientation;
+			goal.directStep = TRUE;
+			return TRUE;
+		}
+		if (stepMode == HordeLayout::FootFormationStep::PreviousSlot)
+		{
+			goal.slot = getMemberPositionAt(member->getID(), FALSE, m_prevAnchorPos, m_prevAnchorOrientation);
+			const Real prevDx = goal.slot.x - position.x;
+			const Real prevDy = goal.slot.y - position.y;
+			goal.error = WWMath::SqrtfOrigin(prevDx * prevDx + prevDy * prevDy);
+			goal.facing = m_prevAnchorOrientation;
+		}
+		goal.position = goal.slot;
+		goal.distance = goal.error;
+		goal.speed = FAST_AS_POSSIBLE;
+		goal.directStep = TRUE;
 		return TRUE;
 	}
 
@@ -2903,6 +2948,17 @@ UpdateSleepTime HordeContain::update()
 	{
 		updateFlankState();
 		updateReplenishment();
+		const Object* horde = getObject();
+		const AIUpdateInterface* hordeAI = horde->getAI();
+		const PhysicsBehavior* physics = horde->getPhysics();
+		const Coord3D* vel = physics ? physics->getVelocity() : nullptr;
+		const Bool anchorStepped = vel && (vel->x != 0.0f || vel->y != 0.0f);
+		const Bool anchorStopped = hordeAI && hordeAI->getModuleNameKey() == NAMEKEY("HordeAIUpdate") &&
+			const_cast<HordeAIUpdate*>(static_cast<const HordeAIUpdate*>(hordeAI))->hasStoppedAtPlainDestination();
+		m_prevAnchorPos = *horde->getPosition();
+		m_prevAnchorOrientation = horde->getOrientation();
+		m_hasPrevAnchorPose = TRUE;
+		m_prevAnchorMoving = hordeAI && hordeAI->isMoving() && !anchorStopped && anchorStepped;
 	}
 	return sleep;
 }
