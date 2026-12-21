@@ -2309,6 +2309,28 @@ void HordeContain::reassignSlotsByPosition(Real turnMagnitude)
 		reserved[slot] = false;
 	}
 
+	if (!horde->isKindOf(KINDOF_CAVALRY))
+	{
+		std::vector<std::size_t> order(ids.size());
+		for (std::size_t i = 0; i < order.size(); ++i)
+			order[i] = i;
+		std::sort(order.begin(), order.end(), [&](std::size_t a, std::size_t b) {
+			return ids[a] < ids[b];
+		});
+		std::vector<ObjectID> sortedIds(ids.size());
+		std::vector<int> sortedCurrent(current.size());
+		std::vector<HordePoint> sortedPositions(positions.size());
+		for (std::size_t i = 0; i < order.size(); ++i)
+		{
+			sortedIds[i] = ids[order[i]];
+			sortedCurrent[i] = current[order[i]];
+			sortedPositions[i] = positions[order[i]];
+		}
+		ids.swap(sortedIds);
+		current.swap(sortedCurrent);
+		positions.swap(sortedPositions);
+	}
+
 	const std::vector<int> slots = horde->isKindOf(KINDOF_CAVALRY)
 		? layout.nearestSlots(current, positions, WWMath::SqrtfOrigin, turnMagnitude, reserved)
 		: layout.farthestFirstSlots(current, positions, reserved);

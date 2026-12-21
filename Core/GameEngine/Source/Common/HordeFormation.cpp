@@ -560,16 +560,26 @@ std::vector<int> HordeLayout::farthestFirstSlots(const std::vector<int>& current
 		return type;
 	};
 	std::map<std::string, Group> groups;
+	std::vector<bool> slotAdded(m_slots.size(), false);
 	for (std::size_t member = 0; member < currentSlots.size() && member < positions.size(); ++member)
 	{
 		const int slot = currentSlots[member];
 		if (slot >= 0 && static_cast<std::size_t>(slot) < m_slots.size() &&
 			std::isfinite(positions[member].x) && std::isfinite(positions[member].y))
-			groups[typeKey(m_slots[slot].unitType)].members.push_back(member);
+		{
+			const std::string key = typeKey(m_slots[slot].unitType);
+			groups[key].members.push_back(member);
+			if (!(static_cast<std::size_t>(slot) < reserved.size() && reserved[slot]) &&
+				!slotAdded[slot] && std::isfinite(m_slots[slot].position.x) && std::isfinite(m_slots[slot].position.y))
+			{
+				groups[key].slots.push_back(slot);
+				slotAdded[slot] = true;
+			}
+		}
 	}
 	for (std::size_t slot = 0; slot < m_slots.size(); ++slot)
 	{
-		if (slot < reserved.size() && reserved[slot])
+		if (slotAdded[slot] || (slot < reserved.size() && reserved[slot]))
 			continue;
 		const HordeSlot& point = m_slots[slot];
 		if (!std::isfinite(point.position.x) || !std::isfinite(point.position.y))
@@ -610,7 +620,8 @@ std::vector<int> HordeLayout::farthestFirstSlots(const std::vector<int>& current
 				}
 			}
 			result[members[worstMember]] = slots[worstSlot];
-			members.erase(members.begin() + static_cast<std::ptrdiff_t>(worstMember));
+			members[worstMember] = members.back();
+			members.pop_back();
 			slots.erase(slots.begin() + static_cast<std::ptrdiff_t>(worstSlot));
 		}
 	}

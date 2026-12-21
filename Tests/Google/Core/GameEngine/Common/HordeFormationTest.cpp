@@ -336,6 +336,24 @@ TEST(HordeFormation, FarthestFirstSlotsKeepsUniformDistancesOnNinetyDegreeTurn)
 	EXPECT_LE(maxDistSq, 36.0f * 36.0f);
 }
 
+TEST(HordeFormation, FarthestFirstSlotsBreaksSymmetricGridTiesWithSwapPopAndReleasedOrder)
+{
+	HordeLayout layout;
+	layout.addRank(rank("RankNumber:1 UnitType:Miner Position:X:17.5 Y:0 Position:X:17.5 Y:20 Position:X:17.5 Y:-20 Position:X:17.5 Y:40 Position:X:17.5 Y:-40"));
+	layout.addRank(rank("RankNumber:2 UnitType:Miner Position:X:-2.5 Y:0 Position:X:-2.5 Y:20 Position:X:-2.5 Y:-20 Position:X:-2.5 Y:40 Position:X:-2.5 Y:-40"));
+	layout.addRank(rank("RankNumber:3 UnitType:Miner Position:X:-22.5 Y:0 Position:X:-22.5 Y:20 Position:X:-22.5 Y:-20 Position:X:-22.5 Y:40 Position:X:-22.5 Y:-40"));
+	std::vector<int> current;
+	std::vector<HordePoint> rotated;
+	for (int i = 0; i < 15; ++i)
+	{
+		current.push_back(i);
+		const HordePoint p = layout.slots()[i].position;
+		rotated.push_back(HordePoint{p.y, -p.x});
+	}
+	const std::vector<int> expected = {9, 4, 14, 2, 12, 7, 5, 13, 0, 10, 8, 3, 6, 1, 11};
+	EXPECT_EQ(layout.farthestFirstSlots(current, rotated), expected);
+}
+
 TEST(HordeFormation, RiderHeadingAlignedRequiresWithinFifteenDegrees)
 {
 	EXPECT_TRUE(HordeLayout::isRiderHeadingAligned(0.0f));
