@@ -1575,6 +1575,13 @@ void Locomotor::locoUpdate_moveTowardsPosition(Object* obj, const Coord3D& goalP
 	const auto authoredAppearance = m_template->m_appearance;
 	const Bool usesRetailWheelTurn = m_template->m_canMoveBackward &&
 		(authoredAppearance == LOCO_WHEELS_FOUR || authoredAppearance == LOCO_TREADS || authoredAppearance == LOCO_SHIP);
+	const Bool retailIndependent = !obj->getContainedBy();
+	const Bool retailHero = retailIndependent && obj->isKindOf(KINDOF_HERO);
+	const Bool mountedHero = retailHero && obj->getAI() &&
+		obj->getAI()->getCurLocomotorSetType() == LOCOMOTORSET_MOUNTED;
+	const Bool independentCavalry = retailIndependent && !retailHero && obj->isKindOf(KINDOF_CAVALRY);
+	const Bool forwardOnlyFourWheels = authoredAppearance == LOCO_WHEELS_FOUR && !m_template->m_canMoveBackward &&
+		!mountedHero && !independentCavalry;
 
 	if (*blocked)
 	{
@@ -1598,7 +1605,10 @@ void Locomotor::locoUpdate_moveTowardsPosition(Object* obj, const Coord3D& goalP
 		Real turnRate = getMaxTurnRate(obj->getBodyModule()->getDamageState());
 		if (m_template->m_wanderWidthFactor == 0.0f)
 		{
-			*blocked = (TURN_NONE != rotateObjAroundLocoPivot(obj, goalPos, turnRate, nullptr, !usesRetailWheelTurn));
+			if (forwardOnlyFourWheels)
+				*blocked = (TURN_NONE != rotateAroundCenter(obj, goalPos, turnRate, nullptr));
+			else
+				*blocked = (TURN_NONE != rotateObjAroundLocoPivot(obj, goalPos, turnRate, nullptr, !usesRetailWheelTurn));
 		}
 
 		// it is very important to be sure to call this in all situations, even if not moving in 2d space.
@@ -1624,8 +1634,6 @@ void Locomotor::locoUpdate_moveTowardsPosition(Object* obj, const Coord3D& goalP
 			getLegalSurfaces() == LOCOMOTORSURFACE_AIR && StrafeAreaUpdate::controlsAttackFlight(*obj)))
 	{
 		LocomotorAppearance appearance = authoredAppearance;
-		const Bool retailIndependent = !obj->getContainedBy();
-		const Bool retailHero = retailIndependent && obj->isKindOf(KINDOF_HERO);
 		switch (appearance)
 		{
 			case LOCO_LEGS_TWO:
@@ -1659,9 +1667,6 @@ void Locomotor::locoUpdate_moveTowardsPosition(Object* obj, const Coord3D& goalP
 					usedRetailGroundSteering = TRUE;
 					break;
 				}
-				const Bool mountedHero = retailHero && obj->getAI() &&
-					obj->getAI()->getCurLocomotorSetType() == LOCOMOTORSET_MOUNTED;
-				const Bool independentCavalry = retailIndependent && !retailHero && obj->isKindOf(KINDOF_CAVALRY);
 				if (retailHero && !treatAsAirborne && !m_template->m_canMoveBackward && obj->isKindOf(KINDOF_MONSTER) &&
 					moveFromRestToAttack(obj, physics, desiredSpeed, previousTarget))
 				{
@@ -1671,6 +1676,12 @@ void Locomotor::locoUpdate_moveTowardsPosition(Object* obj, const Coord3D& goalP
 				if (!m_template->m_canMoveBackward && (mountedHero || independentCavalry))
 				{
 					moveRetailGroundTowardsPosition(obj, physics, goalPos, onPathDistToGoal, desiredSpeed, independentCavalry);
+					usedRetailGroundSteering = TRUE;
+					break;
+				}
+				if (!m_template->m_canMoveBackward)
+				{
+					moveRetailGroundTowardsPosition(obj, physics, goalPos, onPathDistToGoal, desiredSpeed, TRUE, retailIndependent);
 					usedRetailGroundSteering = TRUE;
 					break;
 				}
@@ -2694,7 +2705,7 @@ static Bool advanceRetailStepAlongPath(Object* obj, const Locomotor& loco, const
 }
 
 void Locomotor::moveRetailGroundTowardsPosition(Object* obj, PhysicsBehavior* physics, const Coord3D& goalPos,
-	Real onPathDistToGoal, Real desiredSpeed, Bool travelTowardGoal)
+	Real onPathDistToGoal, Real desiredSpeed, Bool travelTowardGoal, Bool useMountedTravelFloor)
 {
 	const Coord3D& position = *obj->getPosition();
 	if (getIsDownhillOnly() && position.z < goalPos.z)
@@ -2712,7 +2723,7 @@ void Locomotor::moveRetailGroundTowardsPosition(Object* obj, PhysicsBehavior* ph
 	const Real acceleration = charging ? std::min(m_maxAccel, m_template->m_acceleration * charge) : getMaxAcceleration(damage);
 	const Bool mounted = m_template->m_appearance == LOCO_WHEELS_FOUR;
 	const Real retailTravelFloor = LogicRate::RETAIL_TRAVEL_FLOOR_PER_STEP;
-	const Real minimumTravelSpeed = mounted ? std::min(desiredSpeed, retailTravelFloor) : 0.0f;
+	const Real minimumTravelSpeed = mounted && useMountedTravelFloor ? std::min(desiredSpeed, retailTravelFloor) : 0.0f;
 	const Bool startingMountedTurn = mounted && speed <= acceleration;
 	const Real facing = obj->getOrientation();
 	const Real goalHeading = distance > 0.0f ? WWMath::Atan2Origin(dy, dx) : facing;
