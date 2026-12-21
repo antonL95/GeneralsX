@@ -111,6 +111,10 @@ public:
 
 	virtual Bool isValidContainerFor(const Object* obj, Bool checkCapacity) const override;
 	virtual void addToContain(Object* obj) override;
+	const Coord3D* getHordeEntryOffset() const override;
+	void takeArrivingHorde(Object* horde) override;
+	Bool isMemberWalkingIn(const Object* member) const override;
+	void takeWalkingMember(Object* member) override;
 	virtual Bool isEnclosingContainerFor(const Object* obj) const override;
 	virtual Bool getContainerPipsToShow(Int& numTotal, Int& numFull) override;
 	virtual Bool isExitBusy() const override;
@@ -169,8 +173,12 @@ private:
 	void unregisterTunnel(Bool died);
 	void updatePassengerBones();
 	void positionPassengerAtBone(Object* passenger);
+	void takeAllWalkingMembers();
+	void releaseHordeMembers(Object* rider);
+	void finishWalkIn();
 	void xferRetailBlocks(Xfer* xfer, Bool present);
 
 	UnsignedInt m_nextExitFrame = 0;
 	std::vector<PassengerBone> m_passengerBones;
+	std::vector<ObjectID> m_walkingMembers;
 };

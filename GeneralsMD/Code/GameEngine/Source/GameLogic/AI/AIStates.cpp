@@ -7270,6 +7270,34 @@ static Bool findHordeWalkGoal(const Object* rider, const Object* goal, Coord3D& 
 	return TRUE;
 }
 
+static void updateEnterGoal(Object* rider, Object* goal, Coord3D& position)
+{
+	Coord3D walkPoint;
+	const Bool walks = findHordeWalkGoal(rider, goal, walkPoint);
+	const auto* tunnel = TunnelContain::find(goal);
+	ContainModuleInterface* contain = goal->getContain();
+	const OpenContain* open = contain ? contain->asOpenContain() : nullptr;
+	switch (HordeEntryRules::enterGoal(rider->getAI()->isEnterStandingBack(), walks,
+		open && open->isMemberWalkingIn(rider), tunnel != nullptr))
+	{
+		case HordeEntryRules::EnterGoal::WalkPoint:
+			position = walkPoint;
+			break;
+		case HordeEntryRules::EnterGoal::Centre:
+			position = *goal->getPosition();
+			break;
+		case HordeEntryRules::EnterGoal::Entrance:
+			position = tunnel->getEntryPosition();
+			break;
+		case HordeEntryRules::EnterGoal::Building:
+			position = *goal->getPosition();
+			SiegeAIUpdate::getClimbEntryPosition(goal, rider, position);
+			break;
+		case HordeEntryRules::EnterGoal::Keep:
+			break;
+	}
+}
+
 //----------------------------------------------------------------------------------------------------------
 StateReturnType AIEnterState::onEnter()
 {
@@ -7285,13 +7313,7 @@ StateReturnType AIEnterState::onEnter()
 			return STATE_FAILURE;
 
 		ContainModuleInterface* contain = goal->getContain();
-		if (const auto* tunnel = TunnelContain::find(goal))
-			m_goalPosition = tunnel->getEntryPosition();
-		else if (!findHordeWalkGoal(obj, goal, m_goalPosition))
-		{
-			m_goalPosition = *goal->getPosition();
-			SiegeAIUpdate::getClimbEntryPosition(goal, obj, m_goalPosition);
-		}
+		updateEnterGoal(obj, goal, m_goalPosition);
 		if (contain)
 		{
 			contain->onObjectWantsToEnterOrExit(obj, WANTS_TO_ENTER);
@@ -7405,17 +7427,9 @@ StateReturnType AIEnterState::update()
 		}
 
 		obj->getAI()->friend_setGoalObject(goal);
-		if (tunnel)
-		{
-			if (obj->getContainedBy() == goal)
-				return STATE_SUCCESS;
-			m_goalPosition = tunnel->getEntryPosition();
-		}
-		else if (!obj->getAI()->isEnterStandingBack() && !findHordeWalkGoal(obj, goal, m_goalPosition))
-		{
-			m_goalPosition = *goal->getPosition();
-			SiegeAIUpdate::getClimbEntryPosition(goal, obj, m_goalPosition);
-		}
+		if (tunnel && obj->getContainedBy() == goal)
+			return STATE_SUCCESS;
+		updateEnterGoal(obj, goal, m_goalPosition);
 		if (!TheActionManager->canEnterObject(obj, goal, obj->getAI()->getLastCommandSource(), CHECK_CAPACITY))
 		{
 			/*

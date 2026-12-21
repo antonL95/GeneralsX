@@ -235,6 +235,94 @@ void TunnelContain::addToContain(Object* obj)
 		OpenContain::addToContain(obj, FALSE);
 }
 
+const Coord3D* TunnelContain::getHordeEntryOffset() const
+{
+	const Coord3D& offset = getTunnelContainModuleData()->m_entryOffset;
+	return offset.x != 0.0f || offset.y != 0.0f ? &offset : nullptr;
+}
+
+void TunnelContain::takeArrivingHorde(Object* horde)
+{
+	const HordeContain* contents = HordeContain::get(horde);
+	const CommandSourceType source = horde->getAI()->getLastCommandSource();
+	addToContain(horde);
+	if (horde->getContainedBy() != getObject())
+		return;
+	const Bool enclosing = isEnclosingContainerFor(horde);
+	for (Object* member : *contents->getContainedItemsList())
+	{
+		if (!member->getAI())
+			continue;
+		if (enclosing)
+			addOrRemoveObjFromWorld(member, TRUE);
+		member->clearDisabled(DISABLED_HELD);
+		m_walkingMembers.push_back(member->getID());
+		member->getAI()->aiEnter(getObject(), source);
+	}
+}
+
+Bool TunnelContain::isMemberWalkingIn(const Object* member) const
+{
+	return std::find(m_walkingMembers.begin(), m_walkingMembers.end(), member->getID()) != m_walkingMembers.end();
+}
+
+void TunnelContain::takeWalkingMember(Object* member)
+{
+	std::erase(m_walkingMembers, member->getID());
+	member->setPosition(getObject()->getPosition());
+	if (PhysicsBehavior* physics = member->getPhysics())
+		physics->resetDynamicPhysics();
+	member->clearModelConditionState(MODELCONDITION_MOVING);
+	if (isEnclosingContainerFor(member->getContainedBy()))
+		addOrRemoveObjFromWorld(member, FALSE);
+	member->setDisabled(DISABLED_HELD);
+	if (m_walkingMembers.empty())
+		finishWalkIn();
+}
+
+void TunnelContain::takeAllWalkingMembers()
+{
+	const std::vector<ObjectID> walking = m_walkingMembers;
+	for (ObjectID id : walking)
+	{
+		Object* member = TheGameLogic->findObjectByID(id);
+		if (!member || member->isEffectivelyDead() || member->isDestroyed())
+			continue;
+		member->getAI()->aiIdle(CMD_FROM_AI);
+		takeWalkingMember(member);
+	}
+	m_walkingMembers.clear();
+}
+
+void TunnelContain::finishWalkIn()
+{
+	const ContainedItemsList* riders = getContainedItemsList();
+	if (!riders)
+		return;
+	for (Object* rider : *riders)
+		if (rider->getContainedBy() == getObject() && HordeContain::get(rider))
+			rider->setPosition(getObject()->getPosition());
+}
+
+void TunnelContain::releaseHordeMembers(Object* rider)
+{
+	const HordeContain* horde = HordeContain::get(rider);
+	if (!horde)
+		return;
+	for (Object* member : *horde->getContainedItemsList())
+	{
+		if (!std::erase(m_walkingMembers, member->getID()))
+			continue;
+		if (AIUpdateInterface* ai = member->getAI())
+			ai->aiIdle(CMD_FROM_AI);
+		if (PhysicsBehavior* physics = member->getPhysics())
+			physics->resetDynamicPhysics();
+		member->clearModelConditionState(MODELCONDITION_MOVING);
+	}
+	for (Object* member : *horde->getContainedItemsList())
+		member->clearDisabled(DISABLED_HELD);
+}
+
 void TunnelContain::addToContainList( Object *obj )
 {
 	Player *owningPlayer = getObject()->getControllingPlayer();
@@ -425,6 +513,8 @@ void TunnelContain::onRemoving( Object *obj )
 		if (source)
 			const_cast<TunnelContain*>(source)->OpenContain::onRemoving(obj);
 		obj->clearDisabled(DISABLED_HELD);
+		if (source)
+			const_cast<TunnelContain*>(source)->releaseHordeMembers(obj);
 		obj->setPosition(getObject()->getPosition());
 		obj->setSafeOcclusionFrame(TheGameLogic->getFrame() + obj->getTemplate()->getOcclusionDelay());
 		if (enclosed)
@@ -464,6 +554,8 @@ void TunnelContain::onSelling()
 		removeAllContained(FALSE);// Can't be order to exit, as I have no time to organize their exits.
 	// If they don't go right now, I will delete them in a moment
 
+	takeAllWalkingMembers();
+
 	// Unregister after the kick out, or else the unregistering will activate a cavein-kill.
 	// We need to do this in case someone sells their last two tunnels at the same time.
 	if( m_isCurrentlyRegistered )
@@ -490,6 +582,8 @@ Bool TunnelContain::isContained( const Object *obj ) const
 //-------------------------------------------------------------------------------------------------
 Bool TunnelContain::isValidContainerFor(const Object* obj, Bool checkCapacity) const
 {
+	if (obj && isMemberWalkingIn(obj))
+		return TRUE;
 	Player *owningPlayer = getObject()->getControllingPlayer();
 	if (!owningPlayer || !owningPlayer->getTunnelSystem())
 		return FALSE;
@@ -658,6 +752,8 @@ void TunnelContain::unregisterTunnel(Bool died)
 	ContainedItemsList passengers;
 	if (tracker->friend_getTunnelCount() == 1)
 		tracker->swapContainedItemsList(passengers);
+	else
+		takeAllWalkingMembers();
 	tracker->onTunnelDestroyed(getObject());
 
 	const auto* data = getTunnelContainModuleData();
@@ -800,6 +896,15 @@ UpdateSleepTime TunnelContain::update()
 	// extending functionality to heal the units within the tunnel system
 	OpenContain::update();
 	updatePassengerBones();
+	if (!m_walkingMembers.empty())
+	{
+		std::erase_if(m_walkingMembers, [](ObjectID id) {
+			const Object* member = TheGameLogic->findObjectByID(id);
+			return !member || member->isEffectivelyDead() || member->isDestroyed();
+		});
+		if (m_walkingMembers.empty())
+			finishWalkIn();
+	}
 
 	Object *obj = getObject();
 	Player *controllingPlayer = nullptr;
@@ -972,6 +1077,7 @@ void TunnelContain::crc( Xfer *xfer )
 {
 	OpenContain::crc(xfer);
 	xferRetailBlocks(xfer, TRUE);
+	xfer->xferSTLObjectIDVector(&m_walkingMembers);
 }
 
 void TunnelContain::xferRetailBlocks(Xfer* xfer, Bool present)
@@ -1021,6 +1127,7 @@ void TunnelContain::xfer( Xfer *xfer )
 	xfer->xferBool( &m_isCurrentlyRegistered );
 
 	xferRetailBlocks(xfer, version >= 2);
+	xfer->xferSTLObjectIDVector(&m_walkingMembers);
 }
 
 // ------------------------------------------------------------------------------------------------

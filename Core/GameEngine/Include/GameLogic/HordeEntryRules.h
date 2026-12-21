@@ -28,6 +28,24 @@ constexpr Id movementObstacle(bool entering, Id ignored, Id none)
 	return entering ? ignored : none;
 }
 
+enum class EnterGoal
+{
+	WalkPoint,
+	Centre,
+	Keep,
+	Entrance,
+	Building
+};
+
+constexpr EnterGoal enterGoal(bool standingBack, bool hordeWalks, bool walkingIn, bool tunnel)
+{
+	if (hordeWalks)
+		return standingBack ? EnterGoal::Keep : EnterGoal::WalkPoint;
+	if (tunnel)
+		return walkingIn ? EnterGoal::Centre : EnterGoal::Entrance;
+	return standingBack ? EnterGoal::Keep : EnterGoal::Building;
+}
+
 template <class Point>
 bool circleOverlapsCircle(const Point& centre, float radius, const Point& other, float otherRadius)
 {

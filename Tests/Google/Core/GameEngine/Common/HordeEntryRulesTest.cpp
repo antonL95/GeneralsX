@@ -105,3 +105,18 @@ TEST(HordeEntryRulesTest, OnlyAnEnteringMemberWalksThroughTheObstacleItIgnores)
 	EXPECT_EQ(HordeEntryRules::movementObstacle(false, 7, 0), 0);
 	EXPECT_EQ(HordeEntryRules::movementObstacle(true, 0, 0), 0);
 }
+
+TEST(HordeEntryRulesTest, AHordeWalksToTheEntryPointAndItsMembersToTheTunnelCentre)
+{
+	using HordeEntryRules::EnterGoal;
+	using HordeEntryRules::enterGoal;
+	EXPECT_EQ(enterGoal(false, true, false, true), EnterGoal::WalkPoint);
+	EXPECT_EQ(enterGoal(false, true, false, false), EnterGoal::WalkPoint);
+	EXPECT_EQ(enterGoal(false, false, true, true), EnterGoal::Centre);
+	EXPECT_EQ(enterGoal(false, false, true, false), EnterGoal::Building);
+	EXPECT_EQ(enterGoal(false, false, false, true), EnterGoal::Entrance);
+	EXPECT_EQ(enterGoal(true, false, false, true), EnterGoal::Entrance);
+	EXPECT_EQ(enterGoal(true, true, false, true), EnterGoal::Keep);
+	EXPECT_EQ(enterGoal(true, false, false, false), EnterGoal::Keep);
+	EXPECT_EQ(enterGoal(false, false, false, false), EnterGoal::Building);
+}
