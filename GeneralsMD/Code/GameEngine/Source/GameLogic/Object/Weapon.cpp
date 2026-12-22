@@ -2755,7 +2755,7 @@ static Bool hasDirectMonsterReach(const Object* source, const Object* target, co
 		if (current && current->hasRearMonsterReach(source, target))
 			return TRUE;
 	}
-	if (!source->isKindOf(KINDOF_MONSTER) || !source->isKindOf(KINDOF_HERO) ||
+	if (!source->isKindOf(KINDOF_MONSTER) || !source->canCrushOrSquish(const_cast<Object*>(target)) ||
 		source->getContainedBy() || source->isAirborneTarget() || source->getLayer() != LAYER_GROUND ||
 		target->getLayer() != LAYER_GROUND || !target->isMobile() || target->isAirborneTarget() ||
 		target->isKindOf(KINDOF_STRUCTURE) || target->isKindOf(KINDOF_HORDE) ||
