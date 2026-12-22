@@ -59,6 +59,28 @@ inline bool usesDiscreteFinalBraking(const DiscreteFinalBrakingState& state)
 		state.finalNodeMatchesGoal && state.linePassable;
 }
 
+struct HordeAnchorDiscreteBrakingState
+{
+	bool isHordeAppearance = false;
+	bool noSlowDown = false;
+	bool backing = false;
+	bool formationSlot = false;
+	bool plainDestination = false;
+	bool finalPathSegment = false;
+	bool normalSet = false;
+	bool charging = false;
+	bool chargeApproach = false;
+	float braking = 0.0f;
+	bool isCavalry = false;
+};
+
+inline bool usesHordeAnchorDiscreteBraking(const HordeAnchorDiscreteBrakingState& state)
+{
+	return state.isHordeAppearance && !state.noSlowDown && !state.backing && !state.formationSlot &&
+		state.plainDestination && state.finalPathSegment && state.normalSet &&
+		!state.charging && !state.chargeApproach && state.braking > 0.0f && state.isCavalry;
+}
+
 inline float swoopApproachMaxSpeed(bool supersonicAvailable, float supersonicMax, float activeMax)
 {
 	return supersonicAvailable ? supersonicMax : activeMax;

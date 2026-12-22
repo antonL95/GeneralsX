@@ -3878,6 +3878,7 @@ void Locomotor::moveTowardsPositionHorde(Object* obj, PhysicsBehavior *physics, 
 		dirToApplyForce.y /= distToGoal;
 		if (fabs(relAngle) > m_template->m_maxTurnWithoutReform && onPathDistToGoal > REFORM_MIN_DISTANCE)
 		{
+			clearFinalBrakingCoast();
 			obj->setOrientation(desiredAngle);
 			physics->setTurning(TURN_NONE);
 			updateRetailTurnConditions(obj, 0.0f);
@@ -3905,7 +3906,14 @@ void Locomotor::moveTowardsPositionHorde(Object* obj, PhysicsBehavior *physics, 
 			updateRetailTurnConditions(obj, 0.0f);
 	}
 
-	steerVelocity(obj, physics, dirToApplyForce, onPathDistToGoal, desiredSpeed);
+	AIUpdateInterface* ai = obj->getAI();
+	const PathNode* last = ai && ai->getPath() ? ai->getPath()->getLastNode() : nullptr;
+	const Bool finalPathSegment = ai && ai->getGoalObject() == nullptr &&
+		ai->isDoingGroundMovement() && obj->getLayer() == LAYER_GROUND &&
+		ai->getPathExtraDistance() == 0.0f &&
+		last && last->getLayer() == LAYER_GROUND &&
+		last->getPosition()->x == goalPos.x && last->getPosition()->y == goalPos.y;
+	steerVelocity(obj, physics, dirToApplyForce, onPathDistToGoal, desiredSpeed, FALSE, FALSE, finalPathSegment);
 }
 
 void Locomotor::locoUpdate_turnInPlace(Object* obj, Real goalAngle)
@@ -4036,7 +4044,7 @@ void Locomotor::locoUpdate_moveTowardsFormationSlot(Object* obj, const Coord3D& 
 }
 
 void Locomotor::steerVelocity(Object* obj, PhysicsBehavior *physics, const Coord3D& dirToApplyForce, Real onPathDistToGoal,
-	Real goalSpeed, Bool backing, Bool formationSlot)
+	Real goalSpeed, Bool backing, Bool formationSlot, Bool finalPathSegment)
 {
 	const BodyDamageType bdt = obj->getBodyModule()->getDamageState();
 	const Coord3D* velocity = physics->getVelocity();
@@ -4044,6 +4052,7 @@ void Locomotor::steerVelocity(Object* obj, PhysicsBehavior *physics, const Coord
 	const Real actualSpeed = backing ? WWMath::SqrtfOrigin(speedSquared) : sqrtf(speedSquared);
 
 	Bool hordeAnchorPlainBrake = FALSE;
+	Bool hordeAnchorDiscreteBrake = FALSE;
 	Bool hordeEntersAtPoint = FALSE;
 	if (!getFlag(NO_SLOW_DOWN_AS_APPROACHING_DEST) && !backing && m_template->m_appearance == LOCO_HORDE)
 	{
@@ -4052,8 +4061,35 @@ void Locomotor::steerVelocity(Object* obj, PhysicsBehavior *physics, const Coord
 			? static_cast<const HordeAIUpdate*>(anchorAI) : nullptr;
 		hordeAnchorPlainBrake = hordeAI && hordeAI->isMovingToPlainDestination();
 		hordeEntersAtPoint = hordeAI && hordeAI->isEnteringAtPoint();
+		const LocomotorSetType set = anchorAI ? anchorAI->getCurLocomotorSetType() : LOCOMOTORSET_WANDER;
+		RotwkLocomotorRules::HordeAnchorDiscreteBrakingState brakeState;
+		brakeState.isHordeAppearance = true;
+		brakeState.noSlowDown = false;
+		brakeState.backing = false;
+		brakeState.formationSlot = formationSlot != FALSE;
+		brakeState.plainDestination = hordeAnchorPlainBrake != FALSE;
+		brakeState.finalPathSegment = finalPathSegment != FALSE;
+		brakeState.normalSet = set == LOCOMOTORSET_NORMAL || set == LOCOMOTORSET_NORMAL_UPGRADED;
+		brakeState.charging = hordeAI && hordeAI->isCharging();
+		brakeState.chargeApproach = isChargeApproach() != FALSE;
+		brakeState.braking = getBraking();
+		brakeState.isCavalry = obj->isKindOf(KINDOF_CAVALRY) != FALSE;
+		hordeAnchorDiscreteBrake = RotwkLocomotorRules::usesHordeAnchorDiscreteBraking(brakeState);
 	}
-	if (hordeAnchorPlainBrake)
+	if (!hordeAnchorDiscreteBrake && m_template->m_appearance == LOCO_HORDE)
+		clearFinalBrakingCoast();
+	if (hordeAnchorDiscreteBrake)
+	{
+		const Real braking = getBraking();
+		const Real steps = WWMath::Ceil(actualSpeed / braking);
+		const Bool slow = RotwkLocomotorRules::shouldBrakeFootMove(onPathDistToGoal, actualSpeed, braking, steps);
+		goalSpeed = MeleeApproachRules::chargeStepSpeed(actualSpeed, goalSpeed, braking, slow,
+			getFlag(FINAL_BRAKING_COAST));
+		if (slow)
+			setFlag(FINAL_BRAKING_COAST, TRUE);
+		goalSpeed = std::min(goalSpeed, std::max(0.0f, onPathDistToGoal));
+	}
+	else if (hordeAnchorPlainBrake)
 	{
 		goalSpeed = std::min(goalSpeed, LogicRate::hordeAnchorBrakeSpeed(onPathDistToGoal, getBraking()));
 		goalSpeed = std::min(goalSpeed, std::max(0.0f, onPathDistToGoal));

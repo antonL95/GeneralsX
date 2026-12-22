@@ -635,3 +635,67 @@ TEST(RotwkLocomotorRulesTest, DiscreteFinalBrakingGuardsMatchSharedRule)
 	for (const auto& c : cases)
 		EXPECT_EQ(usesDiscreteFinalBraking(c.state), c.expected) << c.name;
 }
+
+TEST(RotwkLocomotorRulesTest, CavalryHordePlainMoveUsesDiscreteFinalBraking)
+{
+	auto runStep = [](float& remaining, float& speed, bool& coast, float requested, float accel, float brake) {
+		const float steps = std::ceil(speed / brake);
+		const bool slow = RotwkLocomotorRules::shouldBrakeFootMove(remaining, speed, brake, steps);
+		float goal = MeleeApproachRules::chargeStepSpeed(speed, requested, brake, slow, coast);
+		if (slow)
+			coast = true;
+		goal = std::min(goal, std::max(0.0f, remaining));
+		const float delta = goal - speed;
+		const float limit = goal > speed ? accel : brake;
+		const float step = speed + std::clamp(delta, -limit, limit);
+		speed = step;
+		remaining = std::max(0.0f, remaining - step);
+		return step;
+	};
+
+	float remaining = 72.0031f;
+	float speed = 12.0f;
+	bool coast = false;
+	EXPECT_FLOAT_EQ(runStep(remaining, speed, coast, 20.0f, 5.0f, 2.5f), 17.0f);
+	EXPECT_FALSE(coast);
+	EXPECT_FLOAT_EQ(runStep(remaining, speed, coast, 20.0f, 5.0f, 2.5f), 14.5f);
+	EXPECT_TRUE(coast);
+
+	auto peakAfterPace = [&](float pace, float vMax, float accel, float brake, float dist) {
+		float r = dist - pace;
+		float s = pace;
+		bool c = false;
+		float peak = s;
+		for (int i = 0; i < 12 && r > 0.0f; ++i)
+			peak = std::max(peak, runStep(r, s, c, vMax, accel, brake));
+		return peak;
+	};
+	EXPECT_NEAR(peakAfterPace(2.2f, 22.0f, 5.5f, 2.75f, 100.0f), 18.7f, 1e-4f);
+	EXPECT_NEAR(peakAfterPace(1.8f, 18.0f, 4.5f, 2.25f, 100.0f), 15.3f, 1e-4f);
+	EXPECT_NEAR(peakAfterPace(2.1f, 21.0f, 5.25f, 2.625f, 100.0f), 17.85f, 1e-4f);
+
+	RotwkLocomotorRules::HordeAnchorDiscreteBrakingState base{};
+	base.isHordeAppearance = true;
+	base.plainDestination = true;
+	base.finalPathSegment = true;
+	base.normalSet = true;
+	base.braking = 2.5f;
+	base.isCavalry = true;
+	EXPECT_TRUE(RotwkLocomotorRules::usesHordeAnchorDiscreteBraking(base));
+
+	auto check = [&](auto fn, bool expected, const char* label) {
+		auto s = base;
+		fn(s);
+		EXPECT_EQ(RotwkLocomotorRules::usesHordeAnchorDiscreteBraking(s), expected) << label;
+	};
+	check([](auto& s) { s.isCavalry = false; }, false, "infantry_excluded_in_A");
+	check([](auto& s) { s.finalPathSegment = false; }, false, "intermediate_point");
+	check([](auto& s) { s.plainDestination = false; }, false, "non_plain_order");
+	check([](auto& s) { s.charging = true; }, false, "horde_charging");
+	check([](auto& s) { s.chargeApproach = true; }, false, "charge_approach");
+	check([](auto& s) { s.formationSlot = true; }, false, "formation_slot");
+	check([](auto& s) { s.backing = true; }, false, "backing");
+	check([](auto& s) { s.noSlowDown = true; }, false, "no_slow_down");
+	check([](auto& s) { s.normalSet = false; }, false, "non_normal_set");
+	check([](auto& s) { s.braking = 0.0f; }, false, "zero_braking");
+}
