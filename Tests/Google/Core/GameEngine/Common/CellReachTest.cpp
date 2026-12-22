@@ -201,3 +201,14 @@ TEST(CellReachTest, AHordeMemberEntersReachByCells)
 	EXPECT_FALSE((CellReach::memberMeleeContact(Footprint{32, 244, 1, false}, Footprint{30, 250, 1, false}, 35.0f, 10.0f, &testCeil)));
 	EXPECT_TRUE((CellReach::memberMeleeContact(Footprint{32, 245, 1, false}, Footprint{30, 250, 1, false}, 35.0f, 10.0f, &testCeil)));
 }
+
+TEST(CellReachTest, AVictimLargerThanTheFootprintCapIsNotMeasuredInCells)
+{
+	const auto exceeds = [](float boundingRadius) {
+		return CellReach::exceedsFootprintCap(boundingRadius, 10.0f, &testFloor, 2);
+	};
+	EXPECT_FALSE(exceeds(8.0f));
+	EXPECT_FALSE(exceeds(17.6f));
+	EXPECT_TRUE(exceeds(std::sqrt(48.0f * 48.0f + 24.0f * 24.0f)));
+	EXPECT_TRUE(exceeds(150.0f));
+}

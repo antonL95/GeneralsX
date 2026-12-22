@@ -2862,7 +2862,9 @@ Bool Weapon::isMemberMeleeCellApproach(const Object* source, const Object* targe
 	if (source->isKindOf(KINDOF_HORDE) || source->isAirborneTarget() || source->getLayer() != LAYER_GROUND ||
 		target->isKindOf(KINDOF_STRUCTURE) || target->isKindOf(KINDOF_BRIDGE) || target->isKindOf(KINDOF_HORDE) ||
 		target->isKindOf(KINDOF_IMMOBILE) || target->isAirborneTarget() || target->getLayer() != LAYER_GROUND ||
-		(target->getContainedBy() && !HordeContain::isHordeMember(target)))
+		(target->getContainedBy() && !HordeContain::isHordeMember(target)) ||
+		CellReach::exceedsFootprintCap(target->getGeometryInfo().getBoundingCircleRadius(), PATHFIND_CELL_SIZE_F,
+			&WWMath::Floor, CellReach::kUnitFootprintCap))
 		return FALSE;
 	const AIUpdateInterface* ai = source->getAI();
 	const Locomotor* loco = ai ? ai->getCurLocomotor() : nullptr;

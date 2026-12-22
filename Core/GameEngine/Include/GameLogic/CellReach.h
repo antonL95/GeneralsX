@@ -78,6 +78,15 @@ inline bool meleeUnitContact(const Footprint& attacker, const Footprint& victim,
 	return attacker.within(victim, speed == 0.0f ? standingReach : 0);
 }
 
+inline constexpr int kUnitFootprintCap = 2;
+
+inline bool exceedsFootprintCap(float boundingRadius, float cellSize, float (*floorFn)(float), int maxRadius)
+{
+	if (cellSize <= 0.0f)
+		return false;
+	return static_cast<int>(floorFn(2.0f * boundingRadius / cellSize + 0.3f)) / 2 > maxRadius;
+}
+
 inline bool memberMeleeContact(const Footprint& member, const Footprint& victim, float rawAttackRange, float cellSize,
 	float (*ceilFn)(float))
 {

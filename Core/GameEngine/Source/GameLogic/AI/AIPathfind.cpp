@@ -6875,7 +6875,7 @@ static CellReach::Footprint cellFootprint(const Object* obj, Int maxRadius)
 
 CellReach::Footprint Pathfinder::getCellFootprint(const Object* obj)
 {
-	return cellFootprint(obj, 2);
+	return cellFootprint(obj, CellReach::kUnitFootprintCap);
 }
 
 Bool Pathfinder::isWithinCellReach(const Object* source, const Object* target, Real range)
