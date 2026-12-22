@@ -667,6 +667,7 @@ private:
 	Bool m_retailWasRunning = FALSE;
 	Real m_retailScalarSpeed = 0.0f;
 	ObjectID m_rearApproachTarget = INVALID_ID;
+	ObjectID m_crushApproachTarget = INVALID_ID;
 	Bool m_retailShortTurnSegment = FALSE;
 	Bool m_retailScalingWall = FALSE;
 	PathfindLayerEnum m_retailWallScaleTarget = LAYER_INVALID;

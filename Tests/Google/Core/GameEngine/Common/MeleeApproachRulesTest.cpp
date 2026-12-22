@@ -197,3 +197,56 @@ TEST(MeleeApproachRulesTest, AFastEnoughCrusherWalksOnThroughMeleeRangeUntilTheF
 	light.canCrush = false;
 	EXPECT_FALSE(continuesCrushApproach(light));
 }
+
+TEST(MeleeApproachRulesTest, EnteringCrushApproachHoldsSpeedForOneStepOnly)
+{
+	using MeleeApproachRules::advanceCrushApproachHold;
+
+	int held = 0;
+	EXPECT_FALSE(advanceCrushApproachHold(false, 42, 0, held));
+	EXPECT_EQ(held, 0);
+	EXPECT_TRUE(advanceCrushApproachHold(true, 42, 0, held));
+	EXPECT_EQ(held, 42);
+	EXPECT_FALSE(advanceCrushApproachHold(true, 42, 0, held));
+	EXPECT_FALSE(advanceCrushApproachHold(false, 42, 0, held));
+	EXPECT_EQ(held, 42);
+	EXPECT_FALSE(advanceCrushApproachHold(true, 42, 0, held));
+	EXPECT_TRUE(advanceCrushApproachHold(true, 99, 0, held));
+	EXPECT_EQ(held, 99);
+	EXPECT_FALSE(advanceCrushApproachHold(false, 0, 0, held));
+	EXPECT_EQ(held, 0);
+
+	auto simulate = [](float maxSpeed, float thresholdFraction, float accel, int ticks) {
+		std::vector<float> steps;
+		float speed = 0.0f;
+		int heldVictim = 0;
+		for (int i = 0; i < ticks; ++i)
+		{
+			const bool active = speed >= thresholdFraction * maxSpeed;
+			const bool hold = advanceCrushApproachHold(active, 42, 0, heldVictim);
+			const float desired = hold ? speed : maxSpeed;
+			speed = speed + std::min(desired - speed, accel);
+			steps.push_back(speed);
+		}
+		return steps;
+	};
+
+	const auto gothmog = simulate(18.0f, 0.50f, 2.25f, 8);
+	ASSERT_EQ(gothmog.size(), 8u);
+	EXPECT_FLOAT_EQ(gothmog[0], 2.25f);
+	EXPECT_FLOAT_EQ(gothmog[3], 9.0f);
+	EXPECT_FLOAT_EQ(gothmog[4], 9.0f);
+	EXPECT_FLOAT_EQ(gothmog[5], 11.25f);
+	EXPECT_FLOAT_EQ(gothmog[6], 13.5f);
+	EXPECT_FLOAT_EQ(gothmog[7], 15.75f);
+
+	const auto sharku = simulate(20.0f, 0.60f, 2.5f, 7);
+	EXPECT_FLOAT_EQ(sharku[4], 12.5f);
+	EXPECT_FLOAT_EQ(sharku[5], 12.5f);
+	EXPECT_FLOAT_EQ(sharku[6], 15.0f);
+
+	const auto khamul = simulate(21.0f, 0.56f, 5.25f, 5);
+	EXPECT_FLOAT_EQ(khamul[2], 15.75f);
+	EXPECT_FLOAT_EQ(khamul[3], 15.75f);
+	EXPECT_FLOAT_EQ(khamul[4], 21.0f);
+}

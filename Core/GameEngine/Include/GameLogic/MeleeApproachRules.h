@@ -44,6 +44,17 @@ inline bool continuesCrushApproach(const CrushApproach& approach)
 		approach.meleeWeapon && !approach.hasCrushContact && approach.reachesCrushSpeed;
 }
 
+template<class Id>
+inline bool advanceCrushApproachHold(bool active, Id currentVictim, Id invalidId, Id& heldVictim)
+{
+	if (currentVictim == invalidId || currentVictim != heldVictim)
+		heldVictim = invalidId;
+	if (!active || currentVictim == invalidId || currentVictim == heldVictim)
+		return false;
+	heldVictim = currentVictim;
+	return true;
+}
+
 inline bool facesApproach(float forwardDistance)
 {
 	return forwardDistance > 0.0f;

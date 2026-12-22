@@ -973,6 +973,7 @@ Locomotor::Locomotor(const Locomotor& that)
 	m_offsetIncrement = that.m_offsetIncrement;
 	m_retailScalarSpeed = that.m_retailScalarSpeed;
 	m_rearApproachTarget = that.m_rearApproachTarget;
+	m_crushApproachTarget = that.m_crushApproachTarget;
 	m_retailScalingWall = that.m_retailScalingWall;
 }
 
@@ -998,6 +999,7 @@ Locomotor& Locomotor::operator=(const Locomotor& that)
 		m_preferredHeightDamping = that.m_preferredHeightDamping;
 		m_retailScalarSpeed = that.m_retailScalarSpeed;
 		m_rearApproachTarget = that.m_rearApproachTarget;
+		m_crushApproachTarget = that.m_crushApproachTarget;
 		m_retailScalingWall = that.m_retailScalingWall;
 	}
 	return *this;
@@ -1026,6 +1028,9 @@ void Locomotor::xferRetailBlocks(Xfer* xfer, Bool present)
 		{ "rear-approach-target",
 			[this](Xfer* x) { x->xferObjectID(&m_rearApproachTarget); },
 			[this] { m_rearApproachTarget = INVALID_ID; } },
+		{ "crush-approach-target",
+			[this](Xfer* x) { x->xferObjectID(&m_crushApproachTarget); },
+			[this] { m_crushApproachTarget = INVALID_ID; } },
 	});
 }
 
@@ -1083,6 +1088,7 @@ void Locomotor::loadPostProcess()
 void Locomotor::startMove(const Object* obj)
 {
 	clearFinalBrakingCoast();
+	m_crushApproachTarget = INVALID_ID;
 	m_donutTimer = TheGameLogic->getFrame()+DONUT_TIME_DELAY_SECONDS*static_cast<float>(LOGICFRAMES_PER_SECOND);
 	if (obj)
 		m_retailStartMovePos = *obj->getPosition();
@@ -1322,6 +1328,7 @@ Real Locomotor::getRetailTurnRadius(Real speed, Real maxSpeed) const
 void Locomotor::locoUpdate_moveTowardsAngle(Object* obj, Real goalAngle)
 {
 	m_rearApproachTarget = INVALID_ID;
+	m_crushApproachTarget = INVALID_ID;
 	setFlag(FINISH_REAR_STEP, FALSE);
 	setFlag(MAINTAIN_POS_IS_VALID, false);
 
@@ -2765,6 +2772,14 @@ static Bool advanceRetailStepAlongPath(Object* obj, const Locomotor& loco, const
 	return TRUE;
 }
 
+static Bool continuesCrushApproachForVictim(const Object* obj, const Object* victim)
+{
+	const AIUpdateInterface* ai = obj->getAI();
+	const Weapon* weapon = ai && victim && (ai->isAttackPath() || ai->getGoalObject() == victim)
+		? obj->getCurrentWeapon() : nullptr;
+	return weapon && weapon->continuesCrushApproach(obj, victim);
+}
+
 static Bool riderStepsIntoContact(const Object* obj, Real stepLength)
 {
 	const AIUpdateInterface* ai = obj->getAI();
@@ -2828,6 +2843,13 @@ void Locomotor::moveRetailGroundTowardsPosition(Object* obj, PhysicsBehavior* ph
 	const Bool discreteBrakingMove = isDiscreteFinalBrakingMove(obj, *this, goalPos, getFlag(NO_SLOW_DOWN_AS_APPROACHING_DEST), braking);
 	if (!discreteBrakingMove)
 		clearFinalBrakingCoast();
+	const AIUpdateInterface* ai = obj->getAI();
+	const Object* victim = ai ? ai->getCurrentVictim() : nullptr;
+	const ObjectID currentVictimId = victim ? victim->getID() : INVALID_ID;
+	const Bool crushActive = mounted && !charging && !discreteBrakingMove &&
+		continuesCrushApproachForVictim(obj, victim);
+	const Bool holdCrushEntry = MeleeApproachRules::advanceCrushApproachHold(
+		crushActive != FALSE, currentVictimId, INVALID_ID, m_crushApproachTarget);
 	if (charging)
 	{
 		if (getFlag(CHARGE_CARRY))
@@ -2852,6 +2874,8 @@ void Locomotor::moveRetailGroundTowardsPosition(Object* obj, PhysicsBehavior* ph
 		if (slow)
 			setFlag(FINAL_BRAKING_COAST, TRUE);
 	}
+	else if (holdCrushEntry)
+		desiredSpeed = std::min(desiredSpeed, speed);
 	else if (riderStepsIntoContact(obj, std::min(desiredSpeed, speed + acceleration)))
 		desiredSpeed = std::max(braking, speed - braking);
 	else if (!getFlag(NO_SLOW_DOWN_AS_APPROACHING_DEST) &&
@@ -2860,7 +2884,7 @@ void Locomotor::moveRetailGroundTowardsPosition(Object* obj, PhysicsBehavior* ph
 
 	const Real steeredSpeed = speed + std::clamp(desiredSpeed - speed, -braking, acceleration);
 	const Real scalarBefore = m_retailScalarSpeed;
-	if (charging || discreteBrakingMove)
+	if (charging || discreteBrakingMove || holdCrushEntry)
 		m_retailScalarSpeed = steeredSpeed;
 	else
 		advanceRetailScalarSpeed(obj, desiredSpeed);
@@ -4156,6 +4180,7 @@ Bool Locomotor::locoUpdate_maintainCurrentPosition(Object* obj)
 {
 	if (getAppearance() != LOCO_HUGE_TWO_LEGS)
 		m_rearApproachTarget = INVALID_ID;
+	m_crushApproachTarget = INVALID_ID;
 	const Real scalarBefore = m_retailScalarSpeed;
 	if (!getFlag(MAINTAIN_POS_IS_VALID))
 	{
