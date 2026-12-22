@@ -414,7 +414,19 @@ void HordeAIUpdate::aiDoCommand(const AICommandParms* parms)
 		}
 		m_attackTarget = target->getID();
 		m_attackState = AttackState::None;
-		privateIdle(m_attackSource);
+		const HordeContain* contain = HordeContain::get(getObject());
+		if (!contain || m_updatingAnchor || parms->m_cmdSource == CMD_FROM_AI)
+		{
+			privateIdle(m_attackSource);
+			return;
+		}
+		idleSelf(m_attackSource);
+		for (Object* member : *contain->getContainedItemsList())
+		{
+			AIUpdateInterface* ai = member->getAI();
+			if (ai && !(ai->isAttacking() && ai->getGoalObject() == target))
+				ai->aiIdle(m_attackSource);
+		}
 		return;
 	}
 
