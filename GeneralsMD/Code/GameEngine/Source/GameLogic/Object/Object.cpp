@@ -1281,6 +1281,14 @@ void Object::setScriptStatus( ObjectScriptStatusBit bit, Bool set )
 }
 
 //=============================================================================
+Bool Object::hasCrushLevelOver(const Object* otherObj) const
+{
+	const Real level = getCrusherLevel() + AttributeModifiers::value(this, AttributeModifierRules::CRUSHER_LEVEL);
+	const Real resistance = otherObj->getCrushableLevel() +
+		AttributeModifiers::value(otherObj, AttributeModifierRules::CRUSHABLE_LEVEL);
+	return level > 0.0f && level > resistance;
+}
+
 Bool Object::canCrushOrSquish(Object *otherObj, CrushSquishTestType testType ) const
 {
 	DEBUG_ASSERTCRASH(this, ("null this in canCrushOrSquish"));
@@ -1308,10 +1316,7 @@ Bool Object::canCrushOrSquish(Object *otherObj, CrushSquishTestType testType ) c
 			(!data.crushAllies && getRelationship(otherObj) == ALLIES))
 			return FALSE;
 
-		const Real level = crusherLevel + AttributeModifiers::value(this, AttributeModifierRules::CRUSHER_LEVEL);
-		const Real resistance = otherObj->getCrushableLevel() +
-			AttributeModifiers::value(otherObj, AttributeModifierRules::CRUSHABLE_LEVEL);
-		if (level <= 0.0f || level <= resistance)
+		if (!hasCrushLevelOver(otherObj))
 			return FALSE;
 
 		if (!data.crushOnlyWhileCharging)
