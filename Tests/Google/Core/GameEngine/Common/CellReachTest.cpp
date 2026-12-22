@@ -231,3 +231,20 @@ TEST(CellReachTest, LargeVictimsHaveSeparateMeleeAndMovementCaps)
 	EXPECT_TRUE(touches(2287.5f, 2339.2f, 230, 240));
 	EXPECT_TRUE(touches(2242.4f, 1067.7f, 230, 100));
 }
+
+TEST(CellReachTest, StructureReachAllowsOneCellDiagonalAtReachTwoAndThree)
+{
+	const auto reaches = [](int excessX, int excessY, int reach) {
+		return Footprint{19 - excessX, 107 - excessY, 1, false}.withinCellBounds(20, 24, 108, 112, reach);
+	};
+	EXPECT_FALSE(reaches(1, 1, 1));
+	EXPECT_TRUE(reaches(2, 1, 2));
+	EXPECT_TRUE(reaches(1, 2, 2));
+	EXPECT_FALSE(reaches(2, 2, 2));
+	EXPECT_FALSE(reaches(3, 0, 2));
+	EXPECT_FALSE(reaches(3, 1, 2));
+	EXPECT_TRUE(reaches(3, 1, 3));
+	EXPECT_TRUE(reaches(1, 3, 3));
+	EXPECT_FALSE(reaches(4, 0, 3));
+	EXPECT_FALSE(reaches(4, 1, 3));
+}

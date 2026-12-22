@@ -69,7 +69,8 @@ struct Footprint
 		const int padHigh = radius + 1;
 		const int excessX = std::max({0, minX - x - padLow, x - maxX - padHigh});
 		const int excessY = std::max({0, minY - y - padLow, y - maxY - padHigh});
-		return excessX * excessX + excessY * excessY <= reach * reach;
+		const int limit = reach * reach + (reach >= 2 ? 1 : 0);
+		return excessX * excessX + excessY * excessY <= limit;
 	}
 };
 
