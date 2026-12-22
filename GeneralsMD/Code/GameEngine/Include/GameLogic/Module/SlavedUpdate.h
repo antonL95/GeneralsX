@@ -173,7 +173,7 @@ public:
 
 	void doScoutLogic( const Coord3D *mastersDestination );
 	void doAttackLogic( const Object *target );
-	void doGuardLogic( Coord3D *pinnedPosition );
+	void doGuardLogic( Coord3D *pinnedPosition, Bool attackMove = FALSE );
 	void doRepairLogic();
 	void endRepair();
 	void setRepairState( RepairStates repairState );

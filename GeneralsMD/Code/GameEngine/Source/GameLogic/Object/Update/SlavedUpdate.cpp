@@ -45,6 +45,7 @@
 #include "GameLogic/Locomotor.h"
 #include "GameLogic/Object.h"
 #include "GameLogic/PartitionManager.h"
+#include "GameLogic/SlavedGuardRules.h"
 #include "GameLogic/TerrainLogic.h"
 #include "GameLogic/Module/AIUpdate.h"
 #include "GameLogic/Module/BodyModule.h"
@@ -405,8 +406,9 @@ UpdateSleepTime SlavedUpdate::update()
 		const Real guardRange = data->m_guardMaxRange;
 		const Bool hasOffset = data->m_guardPositionOffset.x != 0.0f ||
 			data->m_guardPositionOffset.y != 0.0f || data->m_guardPositionOffset.z != 0.0f;
-		const Bool outsideGuardRange = guardRange > 0 &&
-			ThePartitionManager->getDistanceSquared(me, master, FROM_CENTER_3D) > sqr(guardRange);
+		const Real distToMasterSqr = guardRange > 0 ?
+			ThePartitionManager->getDistanceSquared(me, master, FROM_CENTER_3D) : 0.0f;
+		const Bool outsideGuardRange = guardRange > 0 && distToMasterSqr > sqr(guardRange);
 		const Coord3D* goal = myAI->getGoalPosition();
 		const Real reach = guardRange + MAX(CLOSE_ENOUGH, data->m_guardWanderRange);
 		const Bool goalAwayFromPost = goal &&
@@ -416,10 +418,11 @@ UpdateSleepTime SlavedUpdate::update()
 				(ThePartitionManager->getDistanceSquared(me, &retailPinned, FROM_CENTER_3D) > CLOSE_ENOUGH_SQR ||
 					outsideGuardRange)
 			: outsideGuardRange && (myAI->getCurrentVictim() || goalAwayFromPost);
-		if (needsGuardOrder)
+		const auto guardOrder = SlavedGuardRules::selectGuardOrder(needsGuardOrder, guardRange, distToMasterSqr);
+		if (guardOrder != SlavedGuardRules::GuardOrderKind::None)
 		{
 			endRepair();
-			doGuardLogic(&retailPinned);
+			doGuardLogic(&retailPinned, guardOrder == SlavedGuardRules::GuardOrderKind::AttackMove);
 		}
 		return UPDATE_SLEEP_NONE;
 	}
@@ -571,7 +574,7 @@ void SlavedUpdate::doScoutLogic( const Coord3D *mastersDestination )
 //-------------------------------------------------------------------------------------------------
 // We are ordered to attempt to get as close as possible to my master's position.
 //-------------------------------------------------------------------------------------------------
-void SlavedUpdate::doGuardLogic( Coord3D *pinnedPosition )
+void SlavedUpdate::doGuardLogic( Coord3D *pinnedPosition, Bool attackMove )
 {
 	const SlavedUpdateModuleData* data = getSlavedUpdateModuleData();
 	Object *me = getObject();
@@ -591,7 +594,10 @@ void SlavedUpdate::doGuardLogic( Coord3D *pinnedPosition )
 	AIUpdateInterface *ai = me->getAIUpdateInterface();
 	if( ai )
 	{
-		ai->aiMoveToPosition( pinnedPosition, CMD_FROM_AI );
+		if( attackMove )
+			ai->aiAttackMoveToPosition( pinnedPosition, NO_MAX_SHOTS_LIMIT, CMD_FROM_AI );
+		else
+			ai->aiMoveToPosition( pinnedPosition, CMD_FROM_AI );
 	}
 }
 
