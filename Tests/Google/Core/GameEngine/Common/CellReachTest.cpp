@@ -166,3 +166,17 @@ TEST(CellReachTest, TheContactGoalAtABuildingLiesOneCellBeyondTheFirstTouch)
 	EXPECT_TRUE(goal.found);
 	EXPECT_EQ(goal.x, 1630.5f);
 }
+
+TEST(CellReachTest, ABuildingCornerIsMeasuredAcrossBothAxesTogether)
+{
+	const auto touches = [](int x, int y, int reach) {
+		return CellReach::Footprint{x, y, 1, false}.withinCellBounds(308, 311, 272, 274, reach);
+	};
+	EXPECT_TRUE(touches(306, 272, 1));
+	EXPECT_TRUE(touches(306, 271, 1));
+	EXPECT_FALSE(touches(306, 270, 1));
+	EXPECT_TRUE(touches(307, 270, 1));
+	EXPECT_TRUE(touches(306, 270, 2));
+	EXPECT_TRUE(touches(307, 271, 0));
+	EXPECT_FALSE(touches(306, 271, 0));
+}

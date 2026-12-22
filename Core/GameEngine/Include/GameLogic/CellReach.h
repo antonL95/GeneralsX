@@ -1,5 +1,7 @@
 #pragma once
 
+#include <algorithm>
+
 namespace CellReach
 {
 inline int standingCellReach(float rawAttackRange, float cellSize, float (*ceilFn)(float))
@@ -63,9 +65,11 @@ struct Footprint
 
 	bool withinCellBounds(int minX, int maxX, int minY, int maxY, int reach) const
 	{
-		const int pad = radius + reach;
-		return minX - x <= pad + centered && x - maxX <= pad + 1 &&
-			minY - y <= pad + centered && y - maxY <= pad + 1;
+		const int padLow = radius + (centered ? 1 : 0);
+		const int padHigh = radius + 1;
+		const int excessX = std::max({0, minX - x - padLow, x - maxX - padHigh});
+		const int excessY = std::max({0, minY - y - padLow, y - maxY - padHigh});
+		return excessX * excessX + excessY * excessY <= reach * reach;
 	}
 };
 
