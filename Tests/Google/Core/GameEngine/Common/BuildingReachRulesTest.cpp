@@ -172,3 +172,34 @@ TEST(BuildingReachRulesTest, AMountedHeroWalkingAtABuildingUsesTheShortApproachR
 	EXPECT_FLOAT_EQ(approachAttackRange(25.0f, true, false, true, false, false), 25.0f);
 	EXPECT_FLOAT_EQ(approachAttackRange(25.0f, true, false, false, false, true), 25.0f);
 }
+
+TEST(BuildingReachRulesTest, AHordeMemberIsAimedWithinHalfOneFrameOfTurning)
+{
+	using BuildingReachRules::hordeMemberAimTolerance;
+	EXPECT_FLOAT_EQ(hordeMemberAimTolerance(0.0f, 45.0f), 22.5f);
+	EXPECT_FLOAT_EQ(hordeMemberAimTolerance(0.0f, 120.0f), 60.0f);
+	EXPECT_FLOAT_EQ(hordeMemberAimTolerance(0.0f, 72.0f), 36.0f);
+	EXPECT_FLOAT_EQ(hordeMemberAimTolerance(30.0f, 45.0f), 30.0f);
+}
+
+TEST(BuildingReachRulesTest, AHordeMemberAimsForOneFrameAndTwoMorePerFrameOfTurning)
+{
+	using BuildingReachRules::hordeMemberAimDuration;
+	const struct { float angle, rate; unsigned int frames; } cases[] = {
+		{0.0f, 45.0f, 1u}, {21.1f, 45.0f, 1u}, {22.4f, 45.0f, 1u}, {23.6f, 45.0f, 3u},
+		{37.7f, 45.0f, 3u}, {64.8f, 45.0f, 3u}, {68.0f, 45.0f, 5u}, {77.5f, 45.0f, 5u},
+		{59.8f, 120.0f, 1u}, {61.9f, 120.0f, 3u}, {175.7f, 120.0f, 3u},
+		{17.8f, 36.0f, 1u}, {19.0f, 36.0f, 3u}, {55.3f, 36.0f, 5u}, {103.9f, 36.0f, 7u},
+		{90.0f, 0.0f, 1u},
+	};
+	for (const auto& c : cases)
+		EXPECT_EQ(hordeMemberAimDuration(c.angle, 0.0f, c.rate), c.frames) << c.angle << " at " << c.rate;
+}
+
+TEST(BuildingReachRulesTest, AHordeMemberStartsItsBlowOnAnEvenFrame)
+{
+	using BuildingReachRules::hordeMemberFireStartFrame;
+	EXPECT_EQ(hordeMemberFireStartFrame(13u), 14u);
+	EXPECT_EQ(hordeMemberFireStartFrame(14u), 14u);
+	EXPECT_EQ(hordeMemberFireStartFrame(15u), 16u);
+}

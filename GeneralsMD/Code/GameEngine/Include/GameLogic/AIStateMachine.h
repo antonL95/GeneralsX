@@ -1003,10 +1003,11 @@ public:
 protected:
 	// snapshot interface STUBBED.
 	virtual void crc( Xfer *xfer ) override {};
-	virtual void xfer( Xfer *xfer ) override {XferVersion cv = 1;	XferVersion v = cv; xfer->xferVersion( &v, cv );}
+	virtual void xfer( Xfer *xfer ) override {XferVersion cv = 1;	XferVersion v = cv; xfer->xferVersion( &v, cv ); xfer->xferBool(&m_preFireDeferred);}
 	virtual void loadPostProcess() override {};
 private:
 	NotifyWeaponFiredInterface *const m_att;		// this is NOT owned by us and should not be freed
+	Bool m_preFireDeferred = FALSE;
 };
 EMPTY_DTOR(AIAttackFireWeaponState)
 

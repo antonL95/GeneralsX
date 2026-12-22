@@ -5742,6 +5742,18 @@ static bool needsRangedMemberAim(Object* source, const Weapon* weapon, const Obj
 		victim && victim->getID() != weapon->getLastShotTarget());
 }
 
+static Bool isMeleeHordeMember(const Object* source, const Weapon* weapon)
+{
+	return weapon && weapon->getTemplate()->isMeleeWeapon() && !source->isKindOf(KINDOF_HORDE) &&
+		HordeContain::isHordeMember(source);
+}
+
+static Real hordeMemberTurnPerFrame(const Object* source)
+{
+	const Locomotor* loco = source->getAI()->getCurLocomotor();
+	return loco ? loco->getMaxTurnRate(source->getBodyModule()->getDamageState()) : 0.0f;
+}
+
 StateReturnType AIAttackAimAtTargetState::onEnter()
 {
 	// contained by AIAttackState, so no separate timer
@@ -5859,7 +5871,8 @@ StateReturnType AIAttackAimAtTargetState::onEnter()
 			const Bool canAim = weapon && weapon->isContactWeapon() && inFiringRange && !preventing && facingArc;
 			Bool skipInitialHold = canAim && isMeleeWeapon && weapon->getStatus() == READY_TO_FIRE &&
 				curLoco && curLoco->hasRearMonsterReach(source, victim);
-			if (canAim && !deferForCondition)
+			const Bool memberAims = m_canTurnInPlace && isMeleeHordeMember(source, weapon);
+			if (canAim && !deferForCondition && !memberAims)
 			{
 				Bool needsTurn = FALSE;
 				if (isMeleeWeapon && arcLoco && !rotatesInPlace)
@@ -5877,7 +5890,14 @@ StateReturnType AIAttackAimAtTargetState::onEnter()
 			const WeaponStatus weaponStatus = weapon ? weapon->getStatus() : OUT_OF_AMMO;
 			const Bool betweenShotsOrReloading =
 				weaponStatus == BETWEEN_FIRING_SHOTS || weaponStatus == RELOADING_CLIP || weaponStatus == PRE_ATTACK;
-			if (!isMeleeWeapon)
+			if (memberAims)
+			{
+				const Real angle = victim ? ThePartitionManager->getRelativeAngle2D(source, victim) :
+					ThePartitionManager->getRelativeAngle2D(source, targetPos);
+				m_aimReadyFrame = TheGameLogic->getFrame() + BuildingReachRules::hordeMemberAimDuration(
+					fabs(angle), weapon->getAimDelta(), hordeMemberTurnPerFrame(source));
+			}
+			else if (!isMeleeWeapon)
 				m_aimReadyFrame = BuildingReachRules::rangedAimReadyFrame(
 					needsRangedMemberAim(source, weapon, victim), weaponStatus == READY_TO_FIRE, TheGameLogic->getFrame());
 			else if (!skipInitialHold)
@@ -5987,6 +6007,9 @@ StateReturnType AIAttackAimAtTargetState::update()
 		{
 			aimDelta = REL_THRESH;
 		}
+
+		if (isMeleeHordeMember(source, weapon))
+			aimDelta = BuildingReachRules::hordeMemberAimTolerance(aimDelta, hordeMemberTurnPerFrame(source));
 
 		//DEBUG_LOG(("AIM: desired %f, actual %f, delta %f, aimDelta %f, goalpos %f %f",rad2deg(obj->getOrientation() + relAngle),rad2deg(obj->getOrientation()),rad2deg(relAngle),rad2deg(aimDelta),victim->getPosition()->x,victim->getPosition()->y));
 		const Bool missesArcs = m_canTurnInPlace && m_isAttackingObject && tur == TURRET_INVALID &&
@@ -6120,7 +6143,11 @@ StateReturnType AIAttackFireWeaponState::onEnter()
 	}
 
 	obj->setStatus( MAKE_OBJECT_STATUS_MASK( OBJECT_STATUS_IS_FIRING_WEAPON ) );
-	obj->preFireCurrentWeapon( getMachineGoalObject() );
+	const UnsignedInt frame = TheGameLogic->getFrame();
+	m_preFireDeferred = isMeleeHordeMember(obj, obj->getCurrentWeapon()) &&
+		BuildingReachRules::hordeMemberFireStartFrame(frame) != frame;
+	if (!m_preFireDeferred)
+		obj->preFireCurrentWeapon( getMachineGoalObject() );
 	if (const Weapon* weapon = obj->getCurrentWeapon(); weapon && weapon->getTemplate()->isAimingWeapon())
 		obj->setStatus(MAKE_OBJECT_STATUS_MASK(OBJECT_STATUS_IS_AIMING_WEAPON));
 	return STATE_CONTINUE;
@@ -6149,6 +6176,12 @@ StateReturnType AIAttackFireWeaponState::update()
 	if (!weapon)
 	{
 		return STATE_FAILURE;
+	}
+
+	if (m_preFireDeferred)
+	{
+		m_preFireDeferred = FALSE;
+		obj->preFireCurrentWeapon(victim);
 	}
 
 	if (!weapon->canFireInCurrentMovement(obj))

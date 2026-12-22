@@ -171,6 +171,28 @@ inline unsigned int meleeAimReadyFrame(bool isMeleeWeapon, bool isBetweenShotsOr
 	return enterFrame + kInitialAimFrames;
 }
 
+inline float hordeMemberAimTolerance(float aimDelta, float turnPerFrame)
+{
+	return std::max(aimDelta, 0.5f * turnPerFrame);
+}
+
+inline constexpr unsigned int kHordeMemberTurnStepFrames = 2u;
+
+inline unsigned int hordeMemberAimDuration(float absAngle, float aimDelta, float turnPerFrame)
+{
+	unsigned int frames = 1u;
+	if (turnPerFrame <= 0.0f)
+		return frames;
+	for (float excess = absAngle - hordeMemberAimTolerance(aimDelta, turnPerFrame); excess > 0.0f; excess -= turnPerFrame)
+		frames += kHordeMemberTurnStepFrames;
+	return frames;
+}
+
+inline unsigned int hordeMemberFireStartFrame(unsigned int enterFrame)
+{
+	return enterFrame + (enterFrame & 1u);
+}
+
 inline bool needsRangedMemberAim(bool melee, bool member, bool container, unsigned int lastShot, bool newTarget = false)
 {
 	return !melee && member && !container && (lastShot == 0 || newTarget);
