@@ -13,6 +13,7 @@
 #include "Common/LogicRate.h"
 #include "GameLogic/Locomotor.h"
 #include "GameLogic/Module/BodyModule.h"
+#include "GameLogic/HordeMelee.h"
 #include "GameLogic/Module/HordeContain.h"
 #include "GameLogic/Module/PhysicsUpdate.h"
 #include "GameLogic/Module/RetailSiegeDocking.h"
@@ -753,6 +754,51 @@ Bool HordeAIUpdate::advanceSiegeDeployment()
 	return TRUE;
 }
 
+void HordeAIUpdate::orderMemberAttack(AIUpdateInterface* ai, Object* victim)
+{
+	if (m_forceAttack)
+		ai->aiForceAttackObject(victim, m_maxShots, m_attackSource);
+	else if (m_plannerOrder && m_order == AICMD_ATTACK_OBJECT)
+		ai->issueRetailPlannerAttack(victim);
+	else
+		ai->aiAttackObject(victim, m_maxShots, m_attackSource);
+}
+
+static void stopMeleeStep(Object* member)
+{
+	member->getAI()->setLocomotorGoalNone();
+	if (PhysicsBehavior* physics = member->getPhysics())
+		physics->scrubVelocity2D(0.0f);
+	member->clearModelConditionState(MODELCONDITION_MOVING);
+	TheAI->pathfinder()->updateGoal(member, member->getPosition(), member->getLayer());
+}
+
+void HordeAIUpdate::finishMeleeStep(Object* member)
+{
+	AIUpdateInterface* ai = member->getAI();
+	if (!ai || !HordeMelee::checkArrival(ai->isIdle(), isFollowingMeleeMembers(), ai->hasLocomotorGoalPosition()) ||
+		member->isEffectivelyDead() || !member->isAbleToAttack())
+		return;
+	Object* target = liveTarget(m_attackTarget);
+	const HordeContain* contain = HordeContain::get(getObject());
+	if (!target || !contain || !contain->rankCanAttack(member) || contain->isPendingMember(member->getID()))
+		return;
+	const auto attackType = m_forceAttack ? ATTACK_NEW_TARGET_FORCED : ATTACK_NEW_TARGET;
+	const HordeContain* enemy = HordeContain::get(target);
+	CanAttackResult result;
+	Object* victim = enemy ? enemy->findAttackTarget(member, attackType, m_attackSource, (WeaponSlotType)-1, &result) : target;
+	const Weapon* weapon = member->getCurrentWeapon();
+	if (!victim || !weapon || !weapon->isWithinAttackRange(member, victim))
+		return;
+	if (!enemy)
+		result = member->getAbleToAttackSpecificObject(attackType, victim, m_attackSource);
+	if (result == ATTACKRESULT_POSSIBLE || result == ATTACKRESULT_POSSIBLE_AFTER_MOVING)
+	{
+		stopMeleeStep(member);
+		orderMemberAttack(ai, victim);
+	}
+}
+
 UpdateSleepTime HordeAIUpdate::update()
 {
 	if (advanceSiegeDeployment())
@@ -1016,14 +1062,6 @@ UpdateSleepTime HordeAIUpdate::update()
 		result = member->getAbleToAttackSpecificObject(attackType, target, m_attackSource);
 		return target;
 	};
-	const auto orderAttack = [&](AIUpdateInterface* ai, Object* victim) {
-		if (m_forceAttack)
-			ai->aiForceAttackObject(victim, m_maxShots, m_attackSource);
-		else if (m_plannerOrder && m_order == AICMD_ATTACK_OBJECT)
-			ai->issueRetailPlannerAttack(victim);
-		else
-			ai->aiAttackObject(victim, m_maxShots, m_attackSource);
-	};
 	const auto attacksTarget = [&](const AIUpdateInterface* ai, const Object* current) {
 		return ai->isAttacking() && current && !current->isEffectivelyDead() &&
 			(enemy ? current->getContainedBy() == target : current == target);
@@ -1078,7 +1116,7 @@ UpdateSleepTime HordeAIUpdate::update()
 				if (victim && weapon && weapon->getTemplate()->isMeleeWeapon() &&
 					weapon->isWithinAttackRange(member, victim) &&
 					(result == ATTACKRESULT_POSSIBLE || result == ATTACKRESULT_POSSIBLE_AFTER_MOVING))
-					orderAttack(ai, victim);
+					orderMemberAttack(ai, victim);
 			}
 			return UPDATE_SLEEP_NONE;
 		}
@@ -1173,15 +1211,8 @@ UpdateSleepTime HordeAIUpdate::update()
 						const Weapon* weapon = member->getCurrentWeapon();
 						const Real outer = victim->isKindOf(KINDOF_STRUCTURE) ? melee->outerRangeBuildings : melee->outerRange;
 						const Bool inContactReach = weapon && weapon->isWithinAttackRange(member, victim);
-						const auto stopStep = [&]() {
-							ai->setLocomotorGoalNone();
-							if (PhysicsBehavior* physics = member->getPhysics())
-								physics->scrubVelocity2D(0.0f);
-							member->clearModelConditionState(MODELCONDITION_MOVING);
-							TheAI->pathfinder()->updateGoal(member, member->getPosition(), member->getLayer());
-						};
 						if (inContactReach && isFollowingMeleeMembers())
-							stopStep();
+							stopMeleeStep(member);
 						if (!inContactReach && ((weapon && weapon->isMemberMeleeCellApproach(member, victim)) ||
 							!canCloseForAmoebaAttack(*horde, *member, *victim, outer)))
 						{
@@ -1190,7 +1221,7 @@ UpdateSleepTime HordeAIUpdate::update()
 							{
 								if (isFollowingMeleeMembers())
 								{
-									stopStep();
+									stopMeleeStep(member);
 									ai->setLocomotorGoalOrientation(WWMath::Atan2Origin(
 										victim->getPosition()->y - member->getPosition()->y,
 										victim->getPosition()->x - member->getPosition()->x));
@@ -1211,7 +1242,7 @@ UpdateSleepTime HordeAIUpdate::update()
 						(!stationaryMelee || (victim && memberWeapon->isWithinAttackRange(member, victim)));
 					if (canStrike || (!stationaryMelee && mayApproach && result == ATTACKRESULT_POSSIBLE_AFTER_MOVING))
 					{
-						orderAttack(ai, victim);
+						orderMemberAttack(ai, victim);
 						continue;
 					}
 				}

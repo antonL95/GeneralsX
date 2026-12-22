@@ -49,6 +49,7 @@
 #include "GameLogic/Module/BodyModule.h"
 #include "GameLogic/Module/ContainModule.h"
 #include "GameLogic/Module/HordeContain.h"
+#include "GameLogic/Module/HordeAIUpdate.h"
 #include "GameLogic/Module/PhysicsUpdate.h"
 #include "GameLogic/Module/RotWKBodyModules.h"
 #include "GameLogic/Object.h"
@@ -1016,6 +1017,9 @@ UpdateSleepTime PhysicsBehavior::update()
 	setFlag(WAS_AIRBORNE_LAST_FRAME, airborneAtEnd);
 
 	setFlag(IS_IN_UPDATE, false);
+	if (Object* anchor = HordeContain::getAnchor(obj))
+		if (auto* horde = dynamic_cast<HordeAIUpdate*>(anchor->getAI()))
+			horde->finishMeleeStep(obj);
 	return calcSleepTime();
 }
 

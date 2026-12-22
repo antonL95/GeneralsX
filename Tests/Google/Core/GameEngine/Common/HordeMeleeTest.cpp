@@ -65,3 +65,19 @@ TEST(HordeMeleeTest, IdleMembersWalkExplicitGoalsAtTheirOwnSpeed)
 	EXPECT_FALSE(HordeMelee::walkMemberGoal(false, true));
 	EXPECT_FALSE(HordeMelee::walkMemberGoal(true, false));
 }
+
+TEST(HordeMeleeTest, RecheckMovingMembersAfterPhysicsOnTheArrivalFrame)
+{
+	const CellReach::Footprint victim{30, 250, 1, false};
+	int attackFrame = -1;
+	for (int frame = 17; frame <= 18; ++frame)
+	{
+		const CellReach::Footprint member{51 - frame, 250, 1, false};
+		if (HordeMelee::checkArrival(true, true, true) && member.within(victim, 1))
+			attackFrame = frame;
+	}
+	EXPECT_EQ(attackFrame, 18);
+	EXPECT_FALSE(HordeMelee::checkArrival(false, true, true));
+	EXPECT_FALSE(HordeMelee::checkArrival(true, false, true));
+	EXPECT_FALSE(HordeMelee::checkArrival(true, true, false));
+}
