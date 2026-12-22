@@ -140,3 +140,19 @@ TEST(BuildingReachRulesTest, RangedMemberAimsOnceAfterItsInitialClipIsReady)
 	EXPECT_TRUE(waitingForInitialClipAim(20u, 20u));
 	EXPECT_FALSE(waitingForInitialClipAim(21u, 20u));
 }
+
+TEST(BuildingReachRulesTest, MinimumRangeIncludesOffsetParts)
+{
+	using namespace BuildingReachRules;
+	const PartSpec parts[] = {
+		{ShapeKind::Cylinder, 0, 0, 0, 8, 8, 0, 1, 0},
+		{ShapeKind::Box, 6.27f, -14.2f, 0, 38.7f, 58, 0, 1, 0},
+		{ShapeKind::Box, -23.3f, 37.6f, 0, 12.25f, 12.25f, 0, 1, 0}
+	};
+	const PartSpec tower{ShapeKind::Cylinder, 0, 0, 0, 30, 30, 0, 1, 0};
+	EXPECT_FLOAT_EQ(compoundBoundingCircleRadius2D(0, 0, &tower, 1, kTestMath), 30);
+	const float radius = compoundBoundingCircleRadius2D(0, 0, parts, 3, kTestMath);
+	EXPECT_NEAR(radius, 85.25f, 0.02f);
+	EXPECT_LT(220.5f - radius - 32.65f, 150);
+	EXPECT_GE(268.0f - radius - 32.65f, 150);
+}

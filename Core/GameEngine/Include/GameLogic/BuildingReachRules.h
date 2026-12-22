@@ -34,6 +34,21 @@ inline float absFloat(float value)
 	return value < 0.0f ? -value : value;
 }
 
+inline float compoundBoundingCircleRadius2D(float x, float y, const PartSpec* parts, unsigned count, const MathOps& math)
+{
+	float radius = 0.0f;
+	for (unsigned i = 0; i < count; ++i)
+	{
+		const auto& part = parts[i];
+		const float dx = part.centerX - x;
+		const float dy = part.centerY - y;
+		const float extent = part.kind == ShapeKind::Box ?
+			math.sqrt(part.majorRadius * part.majorRadius + part.minorRadius * part.minorRadius) : part.majorRadius;
+		radius = std::max(radius, math.sqrt(dx * dx + dy * dy) + extent);
+	}
+	return radius;
+}
+
 inline float surfaceDistance2D(float px, float py, const PartSpec& part, const MathOps& math)
 {
 	const float dx = px - part.centerX;

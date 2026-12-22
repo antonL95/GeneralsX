@@ -59,6 +59,7 @@
 #include "GameClient/ParticleSys.h"
 
 #include "GameLogic/BuildingReachRules.h"
+#include "GameLogic/Module/GeometryUpgrade.h"
 #include "GameLogic/Damage.h"
 #include "GameLogic/ExperienceTracker.h"
 #include "GameLogic/GameLogic.h"
@@ -2524,6 +2525,32 @@ void Weapon::onWeaponBonusChange(const Object *source)
 	}
 }
 
+static Real minimumRangeRadius(const Object* target)
+{
+	if (target->isKindOf(KINDOF_STRUCTURE))
+	{
+		BuildingReachRules::PartSpec parts[16];
+		const UnsignedInt count = GeometryUpgrade::collectStructureReachParts(*target, parts, 16u);
+		if (count)
+		{
+			const Coord3D& pos = *target->getPosition();
+			return BuildingReachRules::compoundBoundingCircleRadius2D(pos.x, pos.y, parts, count, {&WWMath::SqrtfOrigin});
+		}
+	}
+	return target->getGeometryInfo().getBoundingCircleRadius();
+}
+
+static Real minimumRangeDistanceSqr(const Object* source, const Coord3D* from, const Object* target, Real minimum, Real fallback)
+{
+	if (minimum <= 0.0f || !target || !target->isKindOf(KINDOF_STRUCTURE))
+		return fallback;
+	const Real dx = from->x - target->getPosition()->x;
+	const Real dy = from->y - target->getPosition()->y;
+	const Real gap = WWMath::SqrtfOrigin(dx * dx + dy * dy) -
+		source->getGeometryInfo().getBoundingCircleRadius() - minimumRangeRadius(target);
+	return gap > 0.0f ? sqr(gap) : 0.0f;
+}
+
 //-------------------------------------------------------------------------------------------------
 Bool Weapon::computeApproachTarget(const Object *source, const Object *target, const Coord3D *pos, Real angleOffset, Coord3D& approachTargetPos) const
 {
@@ -2556,7 +2583,7 @@ Bool Weapon::computeApproachTarget(const Object *source, const Object *target, c
 
 	Real dist = dir.length();
 	Real minAttackRange = m_template->getMinimumAttackRange();
-	if (minAttackRange > PATHFIND_CELL_SIZE_F && dist < minAttackRange)
+	if (minAttackRange > PATHFIND_CELL_SIZE_F && minimumRangeDistanceSqr(source, source->getPosition(), target, minAttackRange, sqr(dist)) < sqr(minAttackRange))
 	{
 		// We aret too close, so move away from the target.
 		DEBUG_ASSERTCRASH((minAttackRange<0.9f*getAttackRange(source, targetPos)), ("Min attack range is too near attack range."));
@@ -2597,7 +2624,7 @@ Bool Weapon::computeApproachTarget(const Object *source, const Object *target, c
 		Real attackRange = (getAttackRange(source, targetPos) + minAttackRange)/2.0f;
 #ifdef ATTACK_RANGE_IS_2D
 		if (target)
-			attackRange += target->getGeometryInfo().getBoundingCircleRadius();
+			attackRange += minimumRangeRadius(target);
 		attackRange += source->getGeometryInfo().getBoundingCircleRadius();
 #else
 		if (target)
@@ -2678,10 +2705,11 @@ Bool Weapon::isSourceObjectWithGoalPositionWithinAttackRange( const Object *sour
 
 	Real attackRangeSqr = sqr(getAttackRange(source, target ? target->getPosition() : targetPos, goalPos));
 	Real minAttackRangeSqr = sqr(m_template->getMinimumAttackRange());
+const Real minDistanceSqr = minimumRangeDistanceSqr(source, source->getPosition(), target, m_template->getMinimumAttackRange(), distSqr);
 #ifdef RATIONALIZE_ATTACK_RANGE
-	if (distSqr < minAttackRangeSqr)
+	if (minDistanceSqr < minAttackRangeSqr)
 #else
-	if (distSqr < minAttackRangeSqr-0.5f)
+	if (minDistanceSqr < minAttackRangeSqr-0.5f)
 #endif
 	{
 		return false;
@@ -2868,7 +2896,7 @@ Bool Weapon::isTooClose(const Object *source, const Object *target) const
 		return false;
 
 	Real distSqr = ThePartitionManager->getDistanceSquared( source, target, ATTACK_RANGE_CALC_TYPE );
-	if (distSqr < sqr(minAttackRange))
+	if (minimumRangeDistanceSqr(source, source->getPosition(), target, minAttackRange, distSqr) < sqr(minAttackRange))
 	{
 		return true;
 	}
@@ -2933,10 +2961,11 @@ Bool Weapon::isGoalPosWithinAttackRange(const Object *source, const Coord3D* goa
 	// Note 2 - even with RATIONALIZE_ATTACK_RANGE, we still need to add 1/4 of a pathfind cell,
 	// otherwise if it teters on the edge, attacks can fail.  jba.
 	Real minAttackRangeSqr = sqr(m_template->getMinimumAttackRange()+(PATHFIND_CELL_SIZE_F*0.25f));
+const Real minDistanceSqr = minimumRangeDistanceSqr(source, goalPos, target, m_template->getMinimumAttackRange(), distSqr);
 #ifdef RATIONALIZE_ATTACK_RANGE
-	if (distSqr < minAttackRangeSqr)
+	if (minDistanceSqr < minAttackRangeSqr)
 #else
-	if (distSqr < minAttackRangeSqr-0.5f)
+	if (minDistanceSqr < minAttackRangeSqr-0.5f)
 #endif
 	{
 		return false;
