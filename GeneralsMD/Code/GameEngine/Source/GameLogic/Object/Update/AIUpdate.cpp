@@ -2170,13 +2170,14 @@ Bool AIUpdateInterface::computeAttackPath( PathfindServicesInterface *pathServic
 		}
 		Bool ok = computePath(pathServices, &tmp, contactTravel);
 		if (m_path==nullptr) return false;
+		const Coord3D* pathEnd = toContactCell ? &tmp : victimPos;
 		Real dx, dy;
-		dx = victimPos->x - m_path->getLastNode()->getPosition()->x;
-		dy = victimPos->y - m_path->getLastNode()->getPosition()->y;
-		if (!toContactCell && sqr(dx)+sqr(dy) < sqr(PATHFIND_CELL_SIZE_F*3)) {
+		dx = pathEnd->x - m_path->getLastNode()->getPosition()->x;
+		dy = pathEnd->y - m_path->getLastNode()->getPosition()->y;
+		if (sqr(dx)+sqr(dy) < sqr(PATHFIND_CELL_SIZE_F*3)) {
 			if (m_path)
 			{
-				m_path->updateLastNode(victimPos); // jam in the coordinates of the target.
+				m_path->updateLastNode(pathEnd); // jam in the coordinates of the target.
 			}
 		}
 		dx = source->getPosition()->x - m_path->getLastNode()->getPosition()->x;
