@@ -1950,7 +1950,7 @@ Bool Pathfinder::checkForMovement(const Object *obj, TCheckMovementInfo &info)
 				}
 			} else {
 				const Bool canCrush = obj->isKindOf(KINDOF_HORDE)
-					? !unit->isKindOf(KINDOF_HORDE) && !unit->isAirborneTarget() && obj->hasCrushLevelOver(unit)
+					? obj->isKindOf(KINDOF_CAVALRY) && !unit->isKindOf(KINDOF_HORDE) && !unit->isAirborneTarget() && obj->hasCrushLevelOver(unit)
 					: obj->canCrushOrSquish( unit, TEST_CRUSH_OR_SQUISH );
 				if (!canCrush) {
 					info.enemyFixed = true;
