@@ -2398,16 +2398,16 @@ static HordeMelee::Overlap meleeOverlap(const Object* member, const CellReach::F
 		PathfindCell* cell = pathfinder->getCell(member->getLayer(), x, y);
 		if (!cell || !locomotor || ((dx || dy) && !pathfinder->validMovementPosition(
 			member->getCrusherLevel() > 0, locomotor->getLegalSurfaces(), cell)))
-			return HordeMelee::Claim::Blocked;
-		auto claim = HordeMelee::Claim::Free;
+			return HordeMelee::Overlap{0, true};
+		HordeMelee::Overlap claim;
 		cell->forEachGoalUnit([&](ObjectID id) {
-			if (id == member->getID() || claim == HordeMelee::Claim::Blocked)
+			if (id == member->getID())
 				return;
 			const Object* owner = TheGameLogic->findObjectByID(id);
 			if (!owner || owner->isEffectivelyDead())
 				return;
-			claim = owner->isKindOf(KINDOF_IMMOBILE) || !owner->getAI() || owner->getAI()->isBlockedAndStuck()
-				? HordeMelee::Claim::Blocked : HordeMelee::Claim::Mobile;
+			claim.addOwner(HordeContain::get(owner) != nullptr,
+				owner->isKindOf(KINDOF_IMMOBILE) || !owner->getAI() || owner->getAI()->isBlockedAndStuck());
 		});
 		return claim;
 	});

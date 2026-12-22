@@ -13,7 +13,7 @@ TEST(HordeMeleeTest, CountClaimedCellsAcrossTheWholeGoal)
 {
 	const CellReach::Footprint guardian{37, 250, 1, false};
 	const auto claims = [](int x, int y) {
-		return y == 250 && (x == 36 || x == 37) ? HordeMelee::Claim::Mobile : HordeMelee::Claim::Free;
+		return y == 250 && (x == 36 || x == 37) ? HordeMelee::Overlap{1, false} : HordeMelee::Overlap{};
 	};
 	const auto current = HordeMelee::inspect(guardian, 0, 0, claims);
 	EXPECT_EQ(current.count, 2);
@@ -22,7 +22,7 @@ TEST(HordeMeleeTest, CountClaimedCellsAcrossTheWholeGoal)
 	EXPECT_FALSE(HordeMelee::inspect(guardian, -1, 0, claims).allows(0));
 	EXPECT_TRUE(HordeMelee::inspect(guardian, 0, -1, claims).allows(0));
 	EXPECT_FALSE(HordeMelee::inspect(guardian, -1, 0, [](int x, int y) {
-		return x == 36 && y == 250 ? HordeMelee::Claim::Blocked : HordeMelee::Claim::Free;
+		return x == 36 && y == 250 ? HordeMelee::Overlap{1, true} : HordeMelee::Overlap{};
 	}).allows(2));
 }
 
@@ -41,4 +41,24 @@ TEST(HordeMeleeTest, HistoryAndTiesUseTheFootprintCenter)
 	third.consider(-1, 0, 100.0f);
 	EXPECT_NE(third.x, diagonal.x);
 	EXPECT_NE(third.x, second.x);
+}
+
+TEST(HordeMeleeTest, IgnoreContainerReservations)
+{
+	HordeMelee::Overlap overlap;
+	overlap.addOwner(true, true);
+	EXPECT_TRUE(overlap.allows(0));
+	EXPECT_EQ(overlap.count, 0);
+}
+
+TEST(HordeMeleeTest, CountEveryOwnerAndPreserveAnyBlock)
+{
+	for (bool firstBlocked : {false, true})
+	{
+		HordeMelee::Overlap overlap;
+		overlap.addOwner(false, firstBlocked);
+		overlap.addOwner(false, !firstBlocked);
+		EXPECT_EQ(overlap.count, 2);
+		EXPECT_FALSE(overlap.allows(3));
+	}
 }

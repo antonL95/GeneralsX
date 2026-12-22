@@ -9,12 +9,18 @@ inline bool straightTarget(bool horde, bool ground, bool mobile)
 	return horde || (ground && mobile);
 }
 
-enum class Claim { Free, Mobile, Blocked };
-
 struct Overlap
 {
 	int count = 0;
 	bool blocked = false;
+
+	void addOwner(bool container, bool immobile)
+	{
+		if (container)
+			return;
+		++count;
+		blocked |= immobile;
+	}
 
 	bool allows(int current) const
 	{
@@ -30,9 +36,9 @@ Overlap inspect(const CellReach::Footprint& area, int dx, int dy, Lookup lookup)
 	for (int x = -area.radius; x < end; ++x)
 		for (int y = -area.radius; y < end; ++y)
 		{
-			const Claim claim = lookup(area.x + dx + x, area.y + dy + y);
-			result.count += claim != Claim::Free;
-			result.blocked |= claim == Claim::Blocked;
+			const Overlap cell = lookup(area.x + dx + x, area.y + dy + y);
+			result.count += cell.count;
+			result.blocked |= cell.blocked;
 		}
 	return result;
 }
