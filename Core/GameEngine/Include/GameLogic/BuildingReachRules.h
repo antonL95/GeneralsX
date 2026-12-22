@@ -49,6 +49,12 @@ inline float compoundBoundingCircleRadius2D(float x, float y, const PartSpec* pa
 	return radius;
 }
 
+inline float circleGapSquared2D(float dx, float dy, float sourceRadius, float targetRadius, const MathOps& math)
+{
+	const float gap = math.sqrt(dx * dx + dy * dy) - sourceRadius - targetRadius;
+	return gap > 0.0f ? gap * gap : 0.0f;
+}
+
 inline float surfaceDistance2D(float px, float py, const PartSpec& part, const MathOps& math)
 {
 	const float dx = px - part.centerX;

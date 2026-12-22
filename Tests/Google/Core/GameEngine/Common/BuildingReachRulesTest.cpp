@@ -156,3 +156,11 @@ TEST(BuildingReachRulesTest, MinimumRangeIncludesOffsetParts)
 	EXPECT_LT(220.5f - radius - 32.65f, 150);
 	EXPECT_GE(268.0f - radius - 32.65f, 150);
 }
+
+TEST(BuildingReachRulesTest, SiegeBetweenOutlineAndCircleIsTooClose)
+{
+	using namespace BuildingReachRules;
+	EXPECT_LT(circleGapSquared2D(220.5f, 0, 32.65f, 85.06f, kTestMath), 150.0f * 150.0f);
+	EXPECT_GE(circleGapSquared2D(268.0f, 0, 32.65f, 85.06f, kTestMath), 150.0f * 150.0f);
+	EXPECT_FLOAT_EQ(circleGapSquared2D(10.0f, 0, 32.65f, 85.06f, kTestMath), 0.0f);
+}

@@ -2546,9 +2546,8 @@ static Real minimumRangeDistanceSqr(const Object* source, const Coord3D* from, c
 		return fallback;
 	const Real dx = from->x - target->getPosition()->x;
 	const Real dy = from->y - target->getPosition()->y;
-	const Real gap = WWMath::SqrtfOrigin(dx * dx + dy * dy) -
-		source->getGeometryInfo().getBoundingCircleRadius() - minimumRangeRadius(target);
-	return gap > 0.0f ? sqr(gap) : 0.0f;
+	return BuildingReachRules::circleGapSquared2D(dx, dy, source->getGeometryInfo().getBoundingCircleRadius(),
+		minimumRangeRadius(target), {&WWMath::SqrtfOrigin});
 }
 
 //-------------------------------------------------------------------------------------------------
@@ -2824,10 +2823,12 @@ Bool Weapon::isWithinAttackRange(const Object *source, const Object *target) con
 	}
 
 	Real minAttackRangeSqr = sqr(m_template->getMinimumAttackRange());
+	const Real minDistanceSqr = target->isKindOf(KINDOF_BRIDGE) ? distSqr :
+		minimumRangeDistanceSqr(source, source->getPosition(), target, m_template->getMinimumAttackRange(), distSqr);
 #ifdef RATIONALIZE_ATTACK_RANGE
-	if (distSqr < minAttackRangeSqr)
+	if (minDistanceSqr < minAttackRangeSqr)
 #else
-	if (distSqr < minAttackRangeSqr-0.5f)
+	if (minDistanceSqr < minAttackRangeSqr-0.5f)
 #endif
 	{
 		// too close. can't attack.
