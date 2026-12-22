@@ -1179,21 +1179,38 @@ UpdateSleepTime HordeAIUpdate::update()
 						const Weapon* weapon = member->getCurrentWeapon();
 						const Real outer = victim->isKindOf(KINDOF_STRUCTURE) ? melee->outerRangeBuildings : melee->outerRange;
 						const Bool inContactReach = weapon && weapon->isWithinAttackRange(member, victim);
+						const auto stopStep = [&]() {
+							ai->setLocomotorGoalNone();
+							if (PhysicsBehavior* physics = member->getPhysics())
+								physics->scrubVelocity2D(0.0f);
+							member->clearModelConditionState(MODELCONDITION_MOVING);
+							TheAI->pathfinder()->updateGoal(member, member->getPosition(), member->getLayer());
+						};
+						if (inContactReach && isFollowingMeleeMembers())
+							stopStep();
 						if (!inContactReach && ((weapon && weapon->isMemberMeleeCellApproach(member, victim)) ||
 							!canCloseForAmoebaAttack(*horde, *member, *victim, outer)))
 						{
 							Coord3D stepPos;
 							if (!const_cast<HordeContain*>(contain)->chooseAmoebaStep(member, target, *melee, stepPos))
+							{
+								if (isFollowingMeleeMembers())
+								{
+									stopStep();
+									ai->setLocomotorGoalOrientation(WWMath::Atan2Origin(
+										victim->getPosition()->y - member->getPosition()->y,
+										victim->getPosition()->x - member->getPosition()->x));
+									ai->wakeForFormation();
+								}
 								continue;
+							}
 							if (!isFollowingMeleeMembers())
 							{
 								ai->aiMoveToPositionEvenIfSleeping(&stepPos, CMD_FROM_SCRIPT);
 								continue;
 							}
 							contain->takeMeleeStep(member, stepPos);
-							if (victim->isEffectivelyDead() || !weapon || !weapon->isWithinAttackRange(member, victim))
-								continue;
-							result = member->getAbleToAttackSpecificObject(attackType, victim, m_attackSource);
+							continue;
 						}
 					}
 					const Bool canStrike = result == ATTACKRESULT_POSSIBLE &&

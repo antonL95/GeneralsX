@@ -9,6 +9,11 @@ inline bool straightTarget(bool horde, bool ground, bool mobile)
 	return horde || (ground && mobile);
 }
 
+inline bool walkMemberGoal(bool idle, bool followingMembers)
+{
+	return idle && followingMembers;
+}
+
 struct Overlap
 {
 	int count = 0;
