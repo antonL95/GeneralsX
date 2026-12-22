@@ -2675,7 +2675,8 @@ static Bool isDiscreteFinalBrakingMove(Object* obj, const Locomotor& loco, const
 		last->getPosition()->x == goalPos.x && last->getPosition()->y == goalPos.y;
 	const Object* victim = ai && ai->isAttackPath() ? ai->getCurrentVictim() : nullptr;
 	const Weapon* weapon = victim ? obj->getCurrentWeapon() : nullptr;
-	state.meleeAttackApproach = weapon && weapon->isSingleMeleeCellApproach(obj, victim);
+	state.meleeAttackApproach = weapon && !obj->isKindOf(KINDOF_CAVALRY) &&
+		weapon->isSingleMeleeCellApproach(obj, victim);
 	state.linePassable = true;
 	if (!RotwkLocomotorRules::usesDiscreteFinalBraking(state))
 		return FALSE;

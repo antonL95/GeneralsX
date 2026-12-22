@@ -110,3 +110,33 @@ TEST(CellReachTest, WalkingSinglesGetNoStructureCellReach)
 	EXPECT_FALSE(CellReach::structureReachApplies(false, 0.01f));
 	EXPECT_TRUE(CellReach::structureReachApplies(true, 4.0f));
 }
+
+namespace
+{
+CellReach::Footprint singleCellAt(float x, float y)
+{
+	return {static_cast<int>(std::floor(0.5f + x / 10.0f)), static_cast<int>(std::floor(0.5f + y / 10.0f)), 1, false};
+}
+
+bool touches(float ax, float ay, float vx, float vy, float speed)
+{
+	return CellReach::meleeUnitContact(singleCellAt(ax, ay), singleCellAt(vx, vy), speed, 1);
+}
+}
+
+TEST(CellReachTest, AWalkingSingleUnitStopsOnTheFirstFrameItsCellsTouch)
+{
+	EXPECT_FALSE(touches(755.00f, 400.46f, 730.0f, 400.0f, 3.3f));
+	EXPECT_TRUE(touches(751.67f, 400.49f, 730.0f, 400.0f, 3.3f));
+	EXPECT_FALSE(touches(2354.31f, 753.07f, 2380.0f, 730.0f, 3.7f));
+	EXPECT_TRUE(touches(2358.01f, 751.53f, 2380.0f, 730.0f, 3.7f));
+	EXPECT_FALSE(touches(1106.03f, 400.03f, 1082.0f, 400.2f, 5.0f));
+	EXPECT_TRUE(touches(1101.04f, 400.44f, 1082.0f, 400.2f, 5.0f));
+}
+
+TEST(CellReachTest, AStandingSingleUnitReachesOneCellFurther)
+{
+	EXPECT_TRUE(touches(2083.86f, 433.86f, 2050.0f, 400.0f, 0.0f));
+	EXPECT_FALSE(touches(2083.86f, 433.86f, 2050.0f, 400.0f, 1.0f));
+	EXPECT_FALSE(touches(1680.5f, 1020.5f, 1716.0f, 1055.0f, 0.0f));
+}

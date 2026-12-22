@@ -164,3 +164,11 @@ TEST(BuildingReachRulesTest, SiegeBetweenOutlineAndCircleIsTooClose)
 	EXPECT_GE(circleGapSquared2D(268.0f, 0, 32.65f, 85.06f, kTestMath), 150.0f * 150.0f);
 	EXPECT_FLOAT_EQ(circleGapSquared2D(10.0f, 0, 32.65f, 85.06f, kTestMath), 0.0f);
 }
+
+TEST(BuildingReachRulesTest, AMountedHeroWalkingAtABuildingUsesTheShortApproachRange)
+{
+	using BuildingReachRules::approachAttackRange;
+	EXPECT_FLOAT_EQ(approachAttackRange(25.0f, true, false, true, false, true), 11.5f);
+	EXPECT_FLOAT_EQ(approachAttackRange(25.0f, true, false, true, false, false), 25.0f);
+	EXPECT_FLOAT_EQ(approachAttackRange(25.0f, true, false, false, false, true), 25.0f);
+}

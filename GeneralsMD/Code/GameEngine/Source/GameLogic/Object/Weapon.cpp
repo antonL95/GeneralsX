@@ -2782,14 +2782,27 @@ static Bool hasDirectMonsterReach(const Object* source, const Object* target, co
 			*source->getPosition(), *target->getPosition(), FALSE, TRUE);
 }
 
+static Bool isMountedHero(const Object* object)
+{
+	return object->isKindOf(KINDOF_HERO) && object->isKindOf(KINDOF_CAVALRY);
+}
+
+static Real speedOf(const Object* object)
+{
+	return object->getPhysics() ? object->getPhysics()->getVelocityMagnitude() : 0.0f;
+}
+
 Bool Weapon::isSingleMeleeCellApproach(const Object* source, const Object* target) const
 {
 	if (!source || !target || !m_template->isMeleeWeapon() || m_template->hasHeightRangeBonus() ||
 		source->getCurrentWeapon() != this ||
 		m_template->getUnmodifiedAttackRange() < BuildingReachRules::kInfantryMeleeApproachRange)
 		return FALSE;
-	if (!source->isKindOf(KINDOF_INFANTRY) || source->isKindOf(KINDOF_HORDE) || source->isKindOf(KINDOF_MONSTER) ||
-		source->isKindOf(KINDOF_CAVALRY) || HordeContain::isHordeMember(source) || HordeContain::getAnchor(const_cast<Object*>(source)) ||
+	const Bool structure = target->isKindOf(KINDOF_STRUCTURE);
+	const Bool onFoot = source->isKindOf(KINDOF_INFANTRY) && !source->isKindOf(KINDOF_CAVALRY);
+	const Bool mountedHeroAtStructure = structure && isMountedHero(source);
+	if ((!onFoot && !mountedHeroAtStructure) || source->isKindOf(KINDOF_HORDE) || source->isKindOf(KINDOF_MONSTER) ||
+		HordeContain::isHordeMember(source) || HordeContain::getAnchor(const_cast<Object*>(source)) ||
 		source->getContainedBy() || source->isAirborneTarget() || source->getLayer() != LAYER_GROUND ||
 		target->getContainedBy() || target->isAirborneTarget() || target->getLayer() != LAYER_GROUND)
 		return FALSE;
@@ -2798,10 +2811,12 @@ Bool Weapon::isSingleMeleeCellApproach(const Object* source, const Object* targe
 	if (!loco || loco->isChargeApproach() || loco->requestsMonsterContact() ||
 		source->canCrushOrSquish(const_cast<Object*>(target)))
 		return FALSE;
+	if (mountedHeroAtStructure)
+		return TRUE;
 	Pathfinder* pathfinder = TheAI->pathfinder();
 	if (!pathfinder->getCellFootprint(source).isSingleCell())
 		return FALSE;
-	return target->isKindOf(KINDOF_STRUCTURE) ||
+	return structure ||
 		(!target->isKindOf(KINDOF_HORDE) && target->isMobile() && pathfinder->getCellFootprint(target).isSingleCell());
 }
 
@@ -2863,12 +2878,25 @@ Bool Weapon::isWithinAttackRange(const Object *source, const Object *target) con
 		return false;
 	}
 
+	if (isSingleMeleeCellApproach(source, target))
+	{
+		if (!target->isKindOf(KINDOF_STRUCTURE))
+		{
+			Pathfinder* pathfinder = TheAI->pathfinder();
+			return CellReach::meleeUnitContact(pathfinder->getCellFootprint(source), pathfinder->getCellFootprint(target),
+				speedOf(source), CellReach::meleeCellReach(BuildingReachRules::kInfantryMeleeApproachRange,
+					PATHFIND_CELL_SIZE_F, &WWMath::Ceil));
+		}
+		if (distSqr > attackRangeSqr && speedOf(source) > 0.0f)
+			return TheAI->pathfinder()->isWithinStructureCellReach(
+				source, target, BuildingReachRules::kInfantryMeleeApproachRange, FALSE);
+	}
+
 	if (distSqr > attackRangeSqr && isContactWeapon() && m_template->isMeleeWeapon() &&
 		!m_template->hasHeightRangeBonus() && source->getCurrentWeapon() == this)
 	{
 		const Bool member = HordeContain::isHordeMember(source);
-		const Real speed = source->getPhysics() ? source->getPhysics()->getVelocityMagnitude() : 0.0f;
-		if (target->isKindOf(KINDOF_STRUCTURE) && CellReach::structureReachApplies(member, speed) &&
+		if (target->isKindOf(KINDOF_STRUCTURE) && CellReach::structureReachApplies(member, speedOf(source)) &&
 			TheAI && TheAI->pathfinder() &&
 			TheAI->pathfinder()->isWithinStructureCellReach(source, target, m_template->getUnmodifiedAttackRange(), !member))
 			return true;
@@ -2905,10 +2933,13 @@ Bool Weapon::isWithinApproachAttackRange(const Object *source, const Object *tar
 {
 	if (!source || !target)
 		return false;
+	if (target->isKindOf(KINDOF_STRUCTURE) && speedOf(source) > 0.0f && isSingleMeleeCellApproach(source, target))
+		return TheAI->pathfinder()->isWithinStructureCellReach(
+			source, target, BuildingReachRules::kInfantryMeleeApproachRange, FALSE);
 	const Real fullRange = getAttackRange(source);
 	const Real cappedRange = BuildingReachRules::approachAttackRange(
 		fullRange, m_template->isMeleeWeapon() != FALSE, source->isKindOf(KINDOF_INFANTRY),
-		target->isKindOf(KINDOF_STRUCTURE), HordeContain::isHordeMember(source));
+		target->isKindOf(KINDOF_STRUCTURE), HordeContain::isHordeMember(source), isMountedHero(source));
 	if (cappedRange >= fullRange)
 		return isWithinAttackRange(source, target);
 	if (!isWithinAttackRange(source, target))

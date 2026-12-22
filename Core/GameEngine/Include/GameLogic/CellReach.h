@@ -68,4 +68,9 @@ struct Footprint
 			minY - y <= pad + centered && y - maxY <= pad + 1;
 	}
 };
+
+inline bool meleeUnitContact(const Footprint& attacker, const Footprint& victim, float speed, int standingReach)
+{
+	return attacker.within(victim, speed == 0.0f ? standingReach : 0);
+}
 }
