@@ -2792,11 +2792,18 @@ static Real speedOf(const Object* object)
 	return object->getPhysics() ? object->getPhysics()->getVelocityMagnitude() : 0.0f;
 }
 
+static Bool footprintsTouch(const CellReach::Footprint& attacker, const Object* target)
+{
+	Pathfinder* pathfinder = TheAI->pathfinder();
+	if (target->isKindOf(KINDOF_STRUCTURE))
+		return pathfinder->isCellFootprintAtStructure(attacker, target, 0, FALSE);
+	return attacker.within(pathfinder->getCellFootprint(target), 0);
+}
+
 Bool Weapon::isSingleMeleeCellApproach(const Object* source, const Object* target) const
 {
 	if (!source || !target || !m_template->isMeleeWeapon() || m_template->hasHeightRangeBonus() ||
-		source->getCurrentWeapon() != this ||
-		m_template->getUnmodifiedAttackRange() < BuildingReachRules::kInfantryMeleeApproachRange)
+		source->getCurrentWeapon() != this)
 		return FALSE;
 	const Bool structure = target->isKindOf(KINDOF_STRUCTURE);
 	const Bool onFoot = source->isKindOf(KINDOF_INFANTRY) && !source->isKindOf(KINDOF_CAVALRY);
@@ -2887,9 +2894,8 @@ Bool Weapon::isWithinAttackRange(const Object *source, const Object *target) con
 				speedOf(source), CellReach::meleeCellReach(BuildingReachRules::kInfantryMeleeApproachRange,
 					PATHFIND_CELL_SIZE_F, &WWMath::Ceil));
 		}
-		if (distSqr > attackRangeSqr && speedOf(source) > 0.0f)
-			return TheAI->pathfinder()->isWithinStructureCellReach(
-				source, target, BuildingReachRules::kInfantryMeleeApproachRange, FALSE);
+		if (speedOf(source) > 0.0f)
+			return footprintsTouch(TheAI->pathfinder()->getCellFootprint(source), target);
 	}
 
 	if (distSqr > attackRangeSqr && isContactWeapon() && m_template->isMeleeWeapon() &&
@@ -2934,8 +2940,7 @@ Bool Weapon::isWithinApproachAttackRange(const Object *source, const Object *tar
 	if (!source || !target)
 		return false;
 	if (target->isKindOf(KINDOF_STRUCTURE) && speedOf(source) > 0.0f && isSingleMeleeCellApproach(source, target))
-		return TheAI->pathfinder()->isWithinStructureCellReach(
-			source, target, BuildingReachRules::kInfantryMeleeApproachRange, FALSE);
+		return footprintsTouch(TheAI->pathfinder()->getCellFootprint(source), target);
 	const Real fullRange = getAttackRange(source);
 	const Real cappedRange = BuildingReachRules::approachAttackRange(
 		fullRange, m_template->isMeleeWeapon() != FALSE, source->isKindOf(KINDOF_INFANTRY),

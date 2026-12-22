@@ -150,6 +150,7 @@ public:
 	CellReach::Footprint getCellFootprint(const Object* obj);
 	Bool isWithinCellReach(const Object* source, const Object* target, Real range);
 	Bool isWithinStructureCellReach(const Object* source, const Object* target, Real rawAttackRange, Bool standingSingle);
+	Bool isCellFootprintAtStructure(const CellReach::Footprint& attacker, const Object* target, Int reach, Bool interiorOnly);
 	Bool clientSafeQuickDoesPathExistForUI(const LocomotorSet& locomotorSet, const Coord3D* from, const Coord3D* to, const Object* obj = nullptr);
 	Bool quickDoesPathExistToObject( const Object *obj, const Coord3D *from, const Object *target );
 	Bool slowDoesPathExist( Object *obj, const Coord3D *from,

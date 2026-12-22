@@ -6891,9 +6891,15 @@ Bool Pathfinder::isWithinStructureCellReach(const Object* source, const Object* 
 	const Int reach = standingSingle
 		? CellReach::standingCellReach(rawAttackRange, PATHFIND_CELL_SIZE_F, &WWMath::Ceil)
 		: CellReach::meleeCellReach(rawAttackRange, PATHFIND_CELL_SIZE_F, &WWMath::Ceil);
+	return isCellFootprintAtStructure(attacker, target, reach, standingSingle);
+}
+
+Bool Pathfinder::isCellFootprintAtStructure(const CellReach::Footprint& attacker, const Object* target, Int reach,
+	Bool interiorOnly)
+{
 	auto span = [&](Real center, Real half)
 	{
-		return standingSingle
+		return interiorOnly
 			? CellReach::interiorCells(center, half, PATHFIND_CELL_SIZE_F, &WWMath::Floor, &WWMath::Ceil)
 			: CellReach::coveredCells(center, half, PATHFIND_CELL_SIZE_F, &WWMath::Floor);
 	};
