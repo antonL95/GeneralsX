@@ -788,6 +788,7 @@ public:
 	Bool isWithinAttackRange(const Object *source, const Object *target) const;
 	Bool isWithinApproachAttackRange(const Object *source, const Object *target) const;
 	Bool isSingleMeleeCellApproach(const Object *source, const Object *target) const;
+	Bool isMemberMeleeCellApproach(const Object *source, const Object *target) const;
 	Bool brakesIntoContact(const Object *source, const Object *target) const;
 	Bool riderStepEndsInContact(const Object *source, const Object *target, Real stepLength) const;
 	Bool continuesCrushApproach(const Object *source, const Object *target) const;

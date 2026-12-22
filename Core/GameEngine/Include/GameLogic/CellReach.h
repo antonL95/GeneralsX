@@ -78,6 +78,12 @@ inline bool meleeUnitContact(const Footprint& attacker, const Footprint& victim,
 	return attacker.within(victim, speed == 0.0f ? standingReach : 0);
 }
 
+inline bool memberMeleeContact(const Footprint& member, const Footprint& victim, float rawAttackRange, float cellSize,
+	float (*ceilFn)(float))
+{
+	return member.within(victim, meleeCellReach(rawAttackRange, cellSize, ceilFn));
+}
+
 inline bool slowRiderContact(const Footprint& rider, const Footprint& victim)
 {
 	return rider.within(victim, 1);

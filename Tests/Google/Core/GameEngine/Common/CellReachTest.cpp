@@ -187,3 +187,17 @@ TEST(CellReachTest, SlowRiderStopsOneCellBeyondTouching)
 	EXPECT_TRUE((CellReach::slowRiderContact(Footprint{153, 310, 1, false}, victim)));
 	EXPECT_FALSE((CellReach::slowRiderContact(Footprint{154, 310, 1, false}, victim)));
 }
+
+TEST(CellReachTest, AHordeMemberEntersReachByCells)
+{
+	EXPECT_FALSE((CellReach::memberMeleeContact(Footprint{34, 133, 1, false}, Footprint{30, 130, 1, false}, 11.5f, 10.0f, &testCeil)));
+	EXPECT_TRUE((CellReach::memberMeleeContact(Footprint{33, 133, 1, false}, Footprint{30, 130, 1, false}, 11.5f, 10.0f, &testCeil)));
+	EXPECT_FALSE((CellReach::memberMeleeContact(Footprint{274, 316, 1, false}, Footprint{270, 310, 1, false}, 35.0f, 10.0f, &testCeil)));
+	EXPECT_TRUE((CellReach::memberMeleeContact(Footprint{273, 315, 1, false}, Footprint{270, 310, 1, false}, 35.0f, 10.0f, &testCeil)));
+	EXPECT_FALSE((CellReach::memberMeleeContact(Footprint{94, 133, 1, false}, Footprint{90, 130, 1, false}, 11.5f, 10.0f, &testCeil)));
+	EXPECT_TRUE((CellReach::memberMeleeContact(Footprint{93, 133, 1, false}, Footprint{90, 130, 1, false}, 11.5f, 10.0f, &testCeil)));
+	EXPECT_FALSE((CellReach::memberMeleeContact(Footprint{154, 307, 1, false}, Footprint{150, 310, 1, false}, 20.0f, 10.0f, &testCeil)));
+	EXPECT_TRUE((CellReach::memberMeleeContact(Footprint{153, 307, 1, false}, Footprint{150, 310, 1, false}, 20.0f, 10.0f, &testCeil)));
+	EXPECT_FALSE((CellReach::memberMeleeContact(Footprint{32, 244, 1, false}, Footprint{30, 250, 1, false}, 35.0f, 10.0f, &testCeil)));
+	EXPECT_TRUE((CellReach::memberMeleeContact(Footprint{32, 245, 1, false}, Footprint{30, 250, 1, false}, 35.0f, 10.0f, &testCeil)));
+}

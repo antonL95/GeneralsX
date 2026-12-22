@@ -1174,7 +1174,8 @@ UpdateSleepTime HordeAIUpdate::update()
 						const Weapon* weapon = member->getCurrentWeapon();
 						const Real outer = victim->isKindOf(KINDOF_STRUCTURE) ? melee->outerRangeBuildings : melee->outerRange;
 						const Bool inContactReach = weapon && weapon->isWithinAttackRange(member, victim);
-						if (!inContactReach && !canCloseForAmoebaAttack(*horde, *member, *victim, outer))
+						if (!inContactReach && ((weapon && weapon->isMemberMeleeCellApproach(member, victim)) ||
+							!canCloseForAmoebaAttack(*horde, *member, *victim, outer)))
 						{
 							Coord3D stepPos;
 							if (!const_cast<HordeContain*>(contain)->chooseAmoebaStep(member, target, *melee, stepPos))

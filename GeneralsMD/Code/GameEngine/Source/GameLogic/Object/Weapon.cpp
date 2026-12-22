@@ -2854,6 +2854,21 @@ Bool Weapon::isSingleMeleeCellApproach(const Object* source, const Object* targe
 		(!target->isKindOf(KINDOF_HORDE) && target->isMobile() && pathfinder->getCellFootprint(target).isSingleCell());
 }
 
+Bool Weapon::isMemberMeleeCellApproach(const Object* source, const Object* target) const
+{
+	if (!source || !target || !m_template->isMeleeWeapon() || m_template->hasHeightRangeBonus() ||
+		source->getCurrentWeapon() != this || !HordeContain::isHordeMember(source))
+		return FALSE;
+	if (source->isKindOf(KINDOF_HORDE) || source->isAirborneTarget() || source->getLayer() != LAYER_GROUND ||
+		target->isKindOf(KINDOF_STRUCTURE) || target->isKindOf(KINDOF_BRIDGE) || target->isKindOf(KINDOF_HORDE) ||
+		target->isKindOf(KINDOF_IMMOBILE) || target->isAirborneTarget() || target->getLayer() != LAYER_GROUND ||
+		(target->getContainedBy() && !HordeContain::isHordeMember(target)))
+		return FALSE;
+	const AIUpdateInterface* ai = source->getAI();
+	const Locomotor* loco = ai ? ai->getCurLocomotor() : nullptr;
+	return loco && !loco->isChargeApproach() && !loco->requestsMonsterContact();
+}
+
 Bool Weapon::brakesIntoContact(const Object* source, const Object* target) const
 {
 	return source && !source->isKindOf(KINDOF_CAVALRY) && isSingleMeleeCellApproach(source, target) &&
@@ -2969,6 +2984,13 @@ Bool Weapon::isWithinAttackRange(const Object *source, const Object *target) con
 		}
 		else if (speedOf(source) > 0.0f)
 			return footprintsTouch(TheAI->pathfinder()->getCellFootprint(source), target);
+	}
+
+	if (isMemberMeleeCellApproach(source, target))
+	{
+		Pathfinder* pathfinder = TheAI->pathfinder();
+		return CellReach::memberMeleeContact(pathfinder->getCellFootprint(source), pathfinder->getCellFootprint(target),
+			m_template->getUnmodifiedAttackRange(), PATHFIND_CELL_SIZE_F, &WWMath::Ceil);
 	}
 
 	if (distSqr > attackRangeSqr && isContactWeapon() && m_template->isMeleeWeapon() &&
