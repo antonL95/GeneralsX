@@ -2965,7 +2965,8 @@ Bool AIAttackApproachTargetState::computePath()
 			const Bool staged = charging
 				? meleeStaging(tuning, victim->getGeometryInfo().getBoundingCircleRadius()).required(distanceSquared)
 				: stage.required(distanceSquared);
-			if (charging || (staged && (!loco || !loco->requestsMonsterContact())))
+			if (charging || (staged && (!loco || !loco->requestsMonsterContact()) &&
+				!weapon->continuesCrushApproach(source, victim)))
 			{
 				const Real leg = staged ? stage.distance : weapon->getAttackRange(source);
 				if (distanceSquared <= 0.0f)
@@ -3326,15 +3327,16 @@ StateReturnType AIAttackApproachTargetState::updateInternal()
 		const Bool atContact = !charging || sqr(source->getPosition()->x - m_prevVictimPos.x) +
 			sqr(source->getPosition()->y - m_prevVictimPos.y) <=
 			sqr(MeleeApproachRules::chargeContactDistance(weapon->getAttackRange(source), PATHFIND_CELL_SIZE_F));
+		const Bool crushing = weapon && weapon->continuesCrushApproach(source, victim);
 		// Attacking an object.
-		if (atContact && weapon && weapon->isContactWeapon() && weapon->isWithinApproachAttackRange(source, victim))
+		if (!crushing && atContact && weapon && weapon->isContactWeapon() && weapon->isWithinApproachAttackRange(source, victim))
 		{
 			if (charging)
 				static_cast<AttackStateMachine*>(getMachine())->finishCharge(victim->getID());
 			updateMeleeAttacking(source, weapon, TRUE);
 			return STATE_SUCCESS;
 		}
-		if (atContact && m_stopIfInRange && weapon && weapon->isWithinApproachAttackRange(source, victim))
+		if (!crushing && atContact && m_stopIfInRange && weapon && weapon->isWithinApproachAttackRange(source, victim))
 		{
 			Bool viewBlocked = false;
 			if (victim && ai->isDoingGroundMovement() && !victim->isSignificantlyAboveTerrain())
@@ -3375,7 +3377,7 @@ StateReturnType AIAttackApproachTargetState::updateInternal()
 			if (meleeStaging(TheAI->getAiData()).required(sqr(offset.x) + sqr(offset.y)))
 				loco->beginMonsterStage(source, victim);
 		}
-		if (stageReady && loco && loco->requestsMonsterContact())
+		if (stageReady && ((loco && loco->requestsMonsterContact()) || crushing))
 			m_handOverToAttackPath = TRUE;
 		else if (stageReady && !fromEdge)
 		{

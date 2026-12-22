@@ -1405,6 +1405,17 @@ static Bool reachesCrushSpeed(const Object* crusher, const PhysicsBehavior* phys
 		(!ai || speed >= fraction * ai->getCurLocomotorSpeed());
 }
 
+Bool PhysicsBehavior::hasCrushSpeed() const
+{
+	return reachesCrushSpeed(getObject(), this, WWMath::SqrtfOrigin(m_vel.x * m_vel.x + m_vel.y * m_vel.y));
+}
+
+Bool PhysicsBehavior::hasCrushContact(ObjectID victimID) const
+{
+	return std::find(m_crushContacts.begin(), m_crushContacts.end(), victimID) != m_crushContacts.end() ||
+		std::find(m_previousCrushContacts.begin(), m_previousCrushContacts.end(), victimID) != m_previousCrushContacts.end();
+}
+
 //-------------------------------------------------------------------------------------------------
 void PhysicsBehavior::setAngles( Real yaw, Real pitch, Real roll )
 {

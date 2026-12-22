@@ -27,6 +27,23 @@ float snapToCell(float value, float size, Floor floorFn)
 	return floorFn(value / size) * size + 0.5f;
 }
 
+struct CrushApproach
+{
+	bool useCrushAttack;
+	bool hordeOrMember;
+	bool canCrush;
+	bool victimIsStructure;
+	bool meleeWeapon;
+	bool hasCrushContact;
+	bool reachesCrushSpeed;
+};
+
+inline bool continuesCrushApproach(const CrushApproach& approach)
+{
+	return approach.useCrushAttack && !approach.hordeOrMember && approach.canCrush && !approach.victimIsStructure &&
+		approach.meleeWeapon && !approach.hasCrushContact && approach.reachesCrushSpeed;
+}
+
 inline bool facesApproach(float forwardDistance)
 {
 	return forwardDistance > 0.0f;

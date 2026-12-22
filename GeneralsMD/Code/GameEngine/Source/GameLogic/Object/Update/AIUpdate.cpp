@@ -2112,7 +2112,7 @@ Bool AIUpdateInterface::computeAttackPath( PathfindServicesInterface *pathServic
 	// if so, just return TRUE with no path.
 	if (victim != nullptr)
 	{
-		if (weapon->isWithinAttackRange(source, victim))
+		if (!weapon->continuesCrushApproach(source, victim) && weapon->isWithinAttackRange(source, victim))
 		{
 			Bool viewBlocked = FALSE;
 			if (isDoingGroundMovement() && !victim->isSignificantlyAboveTerrain())

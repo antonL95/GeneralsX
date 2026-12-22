@@ -93,6 +93,9 @@ class PhysicsBehavior : public UpdateModule,
 	MAKE_STANDARD_MODULE_MACRO_WITH_MODULE_DATA( PhysicsBehavior, PhysicsBehaviorModuleData )
 
 public:
+	Bool hasCrushSpeed() const;
+	Bool hasCrushContact(ObjectID victimID) const;
+
 	PhysicsBehavior( Thing *thing, const ModuleData* moduleData );
 	// virtual destructor prototype defined by MemoryPoolObject
 

@@ -2792,6 +2792,24 @@ static Real speedOf(const Object* object)
 	return object->getPhysics() ? object->getPhysics()->getVelocityMagnitude() : 0.0f;
 }
 
+Bool Weapon::continuesCrushApproach(const Object* source, const Object* target) const
+{
+	if (!source || !target)
+		return FALSE;
+	const PhysicsBehavior* physics = source->getPhysics();
+	if (!physics)
+		return FALSE;
+	MeleeApproachRules::CrushApproach approach;
+	approach.useCrushAttack = source->getTemplate()->getRotWKObjectData().useCrushAttack != FALSE;
+	approach.hordeOrMember = source->isKindOf(KINDOF_HORDE) || HordeContain::isHordeMember(source);
+	approach.canCrush = source->canCrushOrSquish(const_cast<Object*>(target)) != FALSE;
+	approach.victimIsStructure = target->isKindOf(KINDOF_STRUCTURE) != FALSE;
+	approach.meleeWeapon = m_template->isMeleeWeapon() != FALSE;
+	approach.hasCrushContact = physics->hasCrushContact(target->getID()) != FALSE;
+	approach.reachesCrushSpeed = physics->hasCrushSpeed() != FALSE;
+	return MeleeApproachRules::continuesCrushApproach(approach);
+}
+
 static Bool footprintsTouch(const CellReach::Footprint& attacker, const Object* target)
 {
 	Pathfinder* pathfinder = TheAI->pathfinder();

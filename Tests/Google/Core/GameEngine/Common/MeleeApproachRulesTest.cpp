@@ -168,3 +168,32 @@ TEST(MeleeApproachRulesTest, TheIntermediatePointAgainstAUnitIsMeasuredFromItsEd
 	EXPECT_EQ(point(2089.6f), 2080.5f);
 	EXPECT_EQ(point(2010.4f), 2010.5f);
 }
+
+TEST(MeleeApproachRulesTest, AFastEnoughCrusherWalksOnThroughMeleeRangeUntilTheFirstContact)
+{
+	using MeleeApproachRules::continuesCrushApproach;
+	using MeleeApproachRules::CrushApproach;
+	const CrushApproach fast{true, false, true, false, true, false, true};
+	EXPECT_TRUE(continuesCrushApproach(fast));
+	CrushApproach slow = fast;
+	slow.reachesCrushSpeed = false;
+	EXPECT_FALSE(continuesCrushApproach(slow));
+	CrushApproach disabled = fast;
+	disabled.useCrushAttack = false;
+	EXPECT_FALSE(continuesCrushApproach(disabled));
+	CrushApproach crushed = fast;
+	crushed.hasCrushContact = true;
+	EXPECT_FALSE(continuesCrushApproach(crushed));
+	CrushApproach horde = fast;
+	horde.hordeOrMember = true;
+	EXPECT_FALSE(continuesCrushApproach(horde));
+	CrushApproach structure = fast;
+	structure.victimIsStructure = true;
+	EXPECT_FALSE(continuesCrushApproach(structure));
+	CrushApproach ranged = fast;
+	ranged.meleeWeapon = false;
+	EXPECT_FALSE(continuesCrushApproach(ranged));
+	CrushApproach light = fast;
+	light.canCrush = false;
+	EXPECT_FALSE(continuesCrushApproach(light));
+}

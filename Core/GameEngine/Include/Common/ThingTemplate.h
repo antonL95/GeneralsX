@@ -512,7 +512,7 @@ public:
 		Real crushDecelerationPercent = 0;
 		Real minCrushVelocityPercent = 0;
 		Bool keepSelectableWhenDead = FALSE;
-		Bool useCrushAttack = FALSE;
+		Bool useCrushAttack = TRUE;
 		Bool crushOnlyWhileCharging = FALSE;
 		Bool forceLuaRegistration = FALSE;
 		Bool isAutoBuilt = FALSE;
