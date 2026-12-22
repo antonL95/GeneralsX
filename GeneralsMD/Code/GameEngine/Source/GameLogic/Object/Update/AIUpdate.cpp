@@ -2159,7 +2159,11 @@ Bool AIUpdateInterface::computeAttackPath( PathfindServicesInterface *pathServic
 		const Bool toContactCell = weapon->brakesIntoContact(source, victim) &&
 			weapon->findContactGoal(source, victim, tmp);
 		if (toContactCell)
+		{
+			TheAI->pathfinder()->setIgnoreObstacleID(getIgnoredObstacleID());
 			TheAI->pathfinder()->adjustDestination(source, m_locomotorSet, &tmp);
+			TheAI->pathfinder()->setIgnoreObstacleID(INVALID_ID);
+		}
 		if (this->getCurLocomotor())
 		{
 			getCurLocomotor()->setNoSlowDownAsApproachingDest(!toContactCell);
