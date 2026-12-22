@@ -6883,16 +6883,24 @@ Bool Pathfinder::isWithinCellReach(const Object* source, const Object* target, R
 	return getCellFootprint(source).within(getCellFootprint(target), REAL_TO_INT_FLOOR(range / PATHFIND_CELL_SIZE_F));
 }
 
-Bool Pathfinder::isWithinStructureCellReach(const Object* source, const Object* target, Real rawAttackRange)
+Bool Pathfinder::isWithinStructureCellReach(const Object* source, const Object* target, Real rawAttackRange, Bool standingSingle)
 {
 	if (!source || !target)
 		return FALSE;
-	const CellReach::Footprint attacker = cellFootprint(source, 4);
-	const Int reach = CellReach::meleeCellReach(rawAttackRange, PATHFIND_CELL_SIZE_F, &WWMath::Ceil);
+	const CellReach::Footprint attacker = cellFootprint(source, standingSingle ? 4 : 2);
+	const Int reach = standingSingle
+		? CellReach::standingCellReach(rawAttackRange, PATHFIND_CELL_SIZE_F, &WWMath::Ceil)
+		: CellReach::meleeCellReach(rawAttackRange, PATHFIND_CELL_SIZE_F, &WWMath::Ceil);
+	auto span = [&](Real center, Real half)
+	{
+		return standingSingle
+			? CellReach::interiorCells(center, half, PATHFIND_CELL_SIZE_F, &WWMath::Floor, &WWMath::Ceil)
+			: CellReach::coveredCells(center, half, PATHFIND_CELL_SIZE_F, &WWMath::Floor);
+	};
 	auto within = [&](Real x, Real y, Real halfX, Real halfY)
 	{
-		const auto xs = CellReach::interiorCells(x, halfX, PATHFIND_CELL_SIZE_F, &WWMath::Floor, &WWMath::Ceil);
-		const auto ys = CellReach::interiorCells(y, halfY, PATHFIND_CELL_SIZE_F, &WWMath::Floor, &WWMath::Ceil);
+		const auto xs = span(x, halfX);
+		const auto ys = span(y, halfY);
 		return xs.first <= xs.last && ys.first <= ys.last &&
 			attacker.withinCellBounds(xs.first, xs.last, ys.first, ys.last, reach);
 	};

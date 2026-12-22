@@ -2808,9 +2808,11 @@ Bool Weapon::isWithinAttackRange(const Object *source, const Object *target) con
 	if (distSqr > attackRangeSqr && isContactWeapon() && m_template->isMeleeWeapon() &&
 		!m_template->hasHeightRangeBonus() && source->getCurrentWeapon() == this)
 	{
-		if (target->isKindOf(KINDOF_STRUCTURE) &&
+		const Bool member = HordeContain::isHordeMember(source);
+		const Real speed = source->getPhysics() ? source->getPhysics()->getVelocityMagnitude() : 0.0f;
+		if (target->isKindOf(KINDOF_STRUCTURE) && CellReach::structureReachApplies(member, speed) &&
 			TheAI && TheAI->pathfinder() &&
-			TheAI->pathfinder()->isWithinStructureCellReach(source, target, m_template->getUnmodifiedAttackRange()))
+			TheAI->pathfinder()->isWithinStructureCellReach(source, target, m_template->getUnmodifiedAttackRange(), !member))
 			return true;
 		return hasDirectMonsterReach(source, target, *this);
 	}

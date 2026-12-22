@@ -10,21 +10,21 @@ namespace
 float testCeil(float v) { return std::ceil(v); }
 }
 
-TEST(CellReachTest, MeleeCellReachUsesCeiling)
+TEST(CellReachTest, StandingCellReachUsesCeiling)
 {
-	EXPECT_EQ(CellReach::meleeCellReach(0.0f, 10.0f, &testCeil), 0);
-	EXPECT_EQ(CellReach::meleeCellReach(9.0f, 10.0f, &testCeil), 1);
-	EXPECT_EQ(CellReach::meleeCellReach(10.0f, 10.0f, &testCeil), 1);
-	EXPECT_EQ(CellReach::meleeCellReach(11.5f, 10.0f, &testCeil), 2);
-	EXPECT_EQ(CellReach::meleeCellReach(20.0f, 10.0f, &testCeil), 2);
-	EXPECT_EQ(CellReach::meleeCellReach(25.0f, 10.0f, &testCeil), 3);
-	EXPECT_EQ(CellReach::meleeCellReach(35.0f, 10.0f, &testCeil), 4);
-	EXPECT_EQ(CellReach::meleeCellReach(36.0f, 10.0f, &testCeil), 4);
+	EXPECT_EQ(CellReach::standingCellReach(0.0f, 10.0f, &testCeil), 0);
+	EXPECT_EQ(CellReach::standingCellReach(9.0f, 10.0f, &testCeil), 1);
+	EXPECT_EQ(CellReach::standingCellReach(10.0f, 10.0f, &testCeil), 1);
+	EXPECT_EQ(CellReach::standingCellReach(11.5f, 10.0f, &testCeil), 2);
+	EXPECT_EQ(CellReach::standingCellReach(20.0f, 10.0f, &testCeil), 2);
+	EXPECT_EQ(CellReach::standingCellReach(25.0f, 10.0f, &testCeil), 3);
+	EXPECT_EQ(CellReach::standingCellReach(35.0f, 10.0f, &testCeil), 4);
+	EXPECT_EQ(CellReach::standingCellReach(36.0f, 10.0f, &testCeil), 4);
 }
 
 TEST(CellReachTest, StructureCellBoundsMatchSymmetricTowerReach)
 {
-	const int reach = CellReach::meleeCellReach(11.5f, 10.0f, &testCeil);
+	const int reach = CellReach::standingCellReach(11.5f, 10.0f, &testCeil);
 	EXPECT_TRUE((Footprint{17, 110, 1, false}).withinCellBounds(20, 24, 108, 112, reach));
 	EXPECT_FALSE((Footprint{16, 110, 1, false}).withinCellBounds(20, 24, 108, 112, reach));
 	EXPECT_TRUE((Footprint{28, 110, 1, false}).withinCellBounds(20, 24, 108, 112, reach));
@@ -77,7 +77,7 @@ TEST(CellReachTest, StrictInteriorSeparatesTwoStructureEdges)
 	EXPECT_EQ(tower.last, 24);
 	auto reaches = [](Footprint unit, CellReach::CellSpan span, float range)
 	{
-		return unit.withinCellBounds(span.first, span.last, 107, 113, CellReach::meleeCellReach(range, 10.0f, testCeil));
+		return unit.withinCellBounds(span.first, span.last, 107, 113, CellReach::standingCellReach(range, 10.0f, testCeil));
 	};
 	for (auto span : {barracks, tower})
 	{
@@ -89,4 +89,24 @@ TEST(CellReachTest, StrictInteriorSeparatesTwoStructureEdges)
 		EXPECT_EQ(reaches({15, 110, 3, true}, span, 0), span.first == 19);
 	}
 	EXPECT_TRUE(reaches({18, 110, 1, false}, tower, 11.5f));
+}
+
+TEST(CellReachTest, HordeMembersReachOneCellLessOverCoveredCells)
+{
+	EXPECT_EQ(CellReach::meleeCellReach(9.0f, 10.0f, &testCeil), 0);
+	EXPECT_EQ(CellReach::meleeCellReach(11.5f, 10.0f, &testCeil), 1);
+	EXPECT_EQ(CellReach::meleeCellReach(25.0f, 10.0f, &testCeil), 2);
+	const auto barracks = CellReach::coveredCells(231.27f, 38.7f, 10.0f, std::floor);
+	EXPECT_EQ(barracks.first, 19);
+	EXPECT_EQ(barracks.last, 26);
+	const auto tower = CellReach::coveredCells(225.0f, 30.0f, 10.0f, std::floor);
+	EXPECT_EQ(tower.first, 19);
+	EXPECT_EQ(tower.last, 25);
+}
+
+TEST(CellReachTest, WalkingSinglesGetNoStructureCellReach)
+{
+	EXPECT_TRUE(CellReach::structureReachApplies(false, 0.0f));
+	EXPECT_FALSE(CellReach::structureReachApplies(false, 0.01f));
+	EXPECT_TRUE(CellReach::structureReachApplies(true, 4.0f));
 }
