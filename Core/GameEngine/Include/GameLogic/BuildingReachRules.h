@@ -136,7 +136,7 @@ inline float approachAttackRange(float attackRange, bool isMeleeWeapon, bool isI
 	return attackRange;
 }
 
-inline constexpr unsigned int kMeleeInitialAimFrames = 2u;
+inline constexpr unsigned int kInitialAimFrames = 2u;
 
 inline bool skipsContactAimOnEnter(bool isMeleeWeapon, bool rotatesInPlace, bool needsTurn)
 {
@@ -147,6 +147,21 @@ inline unsigned int meleeAimReadyFrame(bool isMeleeWeapon, bool isBetweenShotsOr
 {
 	if (!isMeleeWeapon || isBetweenShotsOrReloading)
 		return 0u;
-	return enterFrame + kMeleeInitialAimFrames;
+	return enterFrame + kInitialAimFrames;
+}
+
+inline bool needsRangedMemberAim(bool melee, bool member, bool container, unsigned int lastShot)
+{
+	return !melee && member && !container && lastShot == 0;
+}
+
+inline unsigned int rangedAimReadyFrame(bool eligible, bool ready, unsigned int enterFrame)
+{
+	return eligible && ready ? enterFrame + kInitialAimFrames : 0u;
+}
+
+inline bool waitingForInitialClipAim(unsigned int frame, unsigned int clipReadyFrame)
+{
+	return frame <= clipReadyFrame;
 }
 }

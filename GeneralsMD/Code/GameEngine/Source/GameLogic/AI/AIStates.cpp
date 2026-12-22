@@ -5701,6 +5701,12 @@ void AIAttackAimAtTargetState::loadPostProcess()
 }
 
 //----------------------------------------------------------------------------------------------------------
+static bool needsRangedMemberAim(Object* source, const Weapon* weapon)
+{
+	return weapon && BuildingReachRules::needsRangedMemberAim(weapon->getTemplate()->isMeleeWeapon(),
+		HordeContain::getAnchor(source) != nullptr, source->isKindOf(KINDOF_HORDE), weapon->getLastShotFrame());
+}
+
 StateReturnType AIAttackAimAtTargetState::onEnter()
 {
 	// contained by AIAttackState, so no separate timer
@@ -5836,7 +5842,10 @@ StateReturnType AIAttackAimAtTargetState::onEnter()
 			const WeaponStatus weaponStatus = weapon ? weapon->getStatus() : OUT_OF_AMMO;
 			const Bool betweenShotsOrReloading =
 				weaponStatus == BETWEEN_FIRING_SHOTS || weaponStatus == RELOADING_CLIP || weaponStatus == PRE_ATTACK;
-			if (!skipInitialHold)
+			if (!isMeleeWeapon)
+				m_aimReadyFrame = BuildingReachRules::rangedAimReadyFrame(
+					needsRangedMemberAim(source, weapon), weaponStatus == READY_TO_FIRE, TheGameLogic->getFrame());
+			else if (!skipInitialHold)
 				m_aimReadyFrame = BuildingReachRules::meleeAimReadyFrame(
 					isMeleeWeapon, betweenShotsOrReloading, TheGameLogic->getFrame());
 		}
@@ -5957,7 +5966,10 @@ StateReturnType AIAttackAimAtTargetState::update()
 
 		if (fabs(relAngle) < aimDelta /*&& !m_preAttackFrames*/ )
 		{
-			if (missesArcs || (m_aimReadyFrame != 0 && TheGameLogic->getFrame() < m_aimReadyFrame))
+			const UnsignedInt frame = TheGameLogic->getFrame();
+			if (missesArcs || (m_aimReadyFrame != 0 && frame < m_aimReadyFrame) ||
+				(m_aimReadyFrame == 0 && needsRangedMemberAim(source, weapon) &&
+					BuildingReachRules::waitingForInitialClipAim(frame, weapon->getPossibleNextShotFrame())))
 			{
 				return STATE_CONTINUE;
 			}
