@@ -187,6 +187,11 @@ TEST(HordeFormation, RangedHordeApproachesToItsOwnWeaponRange)
 	EXPECT_FALSE(HordeLayout::withinMeleeReleaseRange(75.0f * 75.0f, 50.0f, 8.0f, 12.0f, 10.0f));
 	EXPECT_TRUE(HordeLayout::withinMeleeReleaseRange(75.0f * 75.0f, 50.0f, 10.0f, 12.0f, 10.0f));
 	EXPECT_TRUE(HordeLayout::withinMeleeReleaseRange(75.0f * 75.0f, 50.99f, 8.0f, 12.0f, 10.0f));
+	EXPECT_FLOAT_EQ(HordeLayout::scaledRange(12.0f, 1.0f, 1.0f), 12.0f);
+	EXPECT_NEAR(HordeLayout::scaledRange(12.0f, 1.2f, 1.0f), 14.4f, 1e-4f);
+	EXPECT_NEAR(HordeLayout::scaledRange(12.0f, 1.0f, 0.5f), 6.0f, 1e-4f);
+	EXPECT_TRUE(HordeLayout::withinMeleeReleaseRange(75.0f * 75.0f, 50.0f, 8.0f,
+		HordeLayout::scaledRange(12.0f, 1.0f, 1.2f), 10.0f));
 }
 
 TEST(HordeFormation, StandOffPointLiesOnTheLineToTheTarget)

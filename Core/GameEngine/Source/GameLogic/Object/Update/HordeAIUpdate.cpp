@@ -981,7 +981,7 @@ UpdateSleepTime HordeAIUpdate::update()
 		const Bool rangedHorde = hordeWeapon && !meleeMembers &&
 			hordeWeapon->getAttackRange(horde) > contactDistance;
 		const Real meleeRange = hordeWeapon && hordeWeapon->getTemplate()->isMeleeWeapon()
-			? hordeWeapon->getTemplate()->getUnmodifiedAttackRange() : approachRange;
+			? hordeWeapon->getBonusAttackRange(horde) : approachRange;
 		const Bool useMeleeRelease = !rangedHorde && meleeMembers && target;
 		const Real range = useMeleeRelease
 			? HordeLayout::meleeReleaseRange(

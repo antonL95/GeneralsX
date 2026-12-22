@@ -42,6 +42,7 @@
 #include "Common/CRCDebug.h"
 #include "Common/GameAudio.h"
 #include "Common/GameState.h"
+#include "Common/HordeFormation.h"
 #include "Common/INI.h"
 #include "Common/INIAudit.h"
 #include "Common/PerfTimer.h"
@@ -610,6 +611,22 @@ static Real rangeMultiplierForSource(const Object* source, Bool& garrisoned)
 	if (garrisoned)
 		multiplier *= garrisonedRange;
 	return multiplier;
+}
+
+Real WeaponTemplate::getBonusAttackRange(const WeaponBonus& bonus, const Object* source) const
+{
+	Bool garrisoned = FALSE;
+	const Real multiplier = source ? rangeMultiplierForSource(source, garrisoned) : 1.0f;
+	Real range = HordeLayout::scaledRange(m_attackRange, bonus.getField(WeaponBonus::RANGE), multiplier);
+	if (source && garrisoned && multiplier > 1.0f)
+	{
+		const Real vision = source->getAI()
+			? AI::getAdjustedVisionRangeForObject(source, AI_VISIONFACTOR_MOOD | AI_VISIONFACTOR_OWNVISION)
+			: source->getVisionRange();
+		if (range > vision)
+			range = vision;
+	}
+	return range;
 }
 
 Real WeaponTemplate::getAttackRange(const WeaponBonus& bonus, Real heightAdvantage, const Object* source) const
@@ -3215,6 +3232,13 @@ Real Weapon::getPercentReadyToFire() const
 }
 
 //-------------------------------------------------------------------------------------------------
+Real Weapon::getBonusAttackRange(const Object* source) const
+{
+	WeaponBonus bonus;
+	computeBonus(source, 0, bonus);
+	return m_template->getBonusAttackRange(bonus, source);
+}
+
 Real Weapon::getAttackRange(const Object* source, const Coord3D* target, const Coord3D* origin) const
 {
 	WeaponBonus bonus;

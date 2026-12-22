@@ -327,6 +327,11 @@ float HordeLayout::approachRange(float hordeRange, bool rangedHorde, float membe
 	return rangedHorde ? hordeRange : std::max(memberRange, contactDistance);
 }
 
+float HordeLayout::scaledRange(float baseRange, float weaponBonus, float modifierMultiplier)
+{
+	return baseRange * weaponBonus * modifierMultiplier;
+}
+
 float HordeLayout::meleeReleaseRange(float hordeRadius, float targetRadius, float rangefinderRange, float cellSize)
 {
 	return hordeRadius + targetRadius + rangefinderRange + 0.5f * cellSize;

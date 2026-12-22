@@ -423,6 +423,7 @@ public:
 	) const;
 
 	Real getAttackRange(const WeaponBonus& bonus, Real heightAdvantage = 0.0f, const Object* source = nullptr) const;
+	Real getBonusAttackRange(const WeaponBonus& bonus, const Object* source = nullptr) const;
 	Bool hasHeightRangeBonus() const { return m_rangeBonus != 0.0f || m_rangeBonusPerFoot != 0.0f; }
 	struct TargetReach
 	{
@@ -864,6 +865,7 @@ public:
 	// Also note: you should RARELY need to call getAttackRange. If what you want is to
 	// determine if you are within attack range, please call isWithinAttackRange instead.
 	Real getAttackRange(const Object* source, const Coord3D* target = nullptr, const Coord3D* origin = nullptr) const;
+	Real getBonusAttackRange(const Object* source) const;
 	void crcLinearTarget(Xfer* xfer) const;
 	void xferRetailBlocks(Xfer* xfer, Bool present);
 
