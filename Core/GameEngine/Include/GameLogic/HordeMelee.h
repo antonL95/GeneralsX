@@ -9,11 +9,6 @@ inline bool walkMemberGoal(bool idle, bool followingMembers)
 	return idle && followingMembers;
 }
 
-inline bool checkArrival(bool idle, bool followingMembers, bool moving)
-{
-	return moving && walkMemberGoal(idle, followingMembers);
-}
-
 struct Overlap
 {
 	int count = 0;

@@ -52,7 +52,6 @@ public:
 		return issuedFrame == m_plannerOrderFrame ? m_blockedPlannerRevision : 0;
 	}
 	Bool isCharging() const { return m_attackState == AttackState::Charge; }
-	void finishMeleeStep(Object* member);
 	Bool isFollowingMeleeMembers() const { return m_attackState == AttackState::FollowingMembers; }
 	Bool isOpeningAmoebaAttack() const { return m_attackState == AttackState::Opening; }
 	Bool isEngaging() const { return m_attackState == AttackState::Engaged || m_attackState == AttackState::MixedRanged || isOpeningAmoebaAttack() || m_attackState == AttackState::FollowingMembers; }
@@ -81,7 +80,6 @@ private:
 	enum class AttackState : UnsignedByte { None, Approach, Charge, Engaged, Opening, FollowingMembers, MixedRanged };
 	void approach(const Coord3D& position, Bool inRange, AttackState moving);
 	void advance(const Coord3D& position);
-	void orderMemberAttack(AIUpdateInterface* ai, Object* victim);
 	Bool isFootAttack() const;
 	void xferOrder(Xfer* xfer);
 	void xferRestOrder(Xfer* xfer);
