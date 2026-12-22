@@ -837,6 +837,7 @@ UpdateSleepTime HordeAIUpdate::update()
 	if (comboEnabled)
 		setRetailComboLocomotor(useComboForTarget(target));
 	const Real facingBefore = horde->getOrientation();
+	const Coord3D posBefore = *horde->getPosition();
 	const Bool facingOrder = getCurrentStateID() == AI_FACE_POSITION || getCurrentStateID() == AI_FACE_OBJECT;
 	Path* path = getPath();
 	const PathNode* end = path ? path->getLastNode() : nullptr;
@@ -915,10 +916,10 @@ UpdateSleepTime HordeAIUpdate::update()
 		if (!isMoving())
 			m_cavalryReforming = FALSE;
 	}
-	else if (faceReform || (!contain->isAodFormation() &&
-		fabs(turn) > (locomotor ? locomotor->getMaxTurnWithoutReform() : FORMATION_REFORM_ANGLE)))
+	else if (HordeLayout::needsFootReform(faceReform, contain->isAodFormation(), fabs(turn),
+		locomotor ? locomotor->getMaxTurnWithoutReform() : FORMATION_REFORM_ANGLE))
 	{
-		const_cast<HordeContain*>(contain)->reassignSlotsByPosition(fabs(turn));
+		const_cast<HordeContain*>(contain)->reassignSlotsByPosition(fabs(turn), &posBefore);
 	}
 
 	target = liveTarget(m_attackTarget);

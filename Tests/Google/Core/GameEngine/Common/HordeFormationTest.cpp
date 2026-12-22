@@ -347,12 +347,18 @@ TEST(HordeFormation, FarthestFirstSlotsKeepsUniformDistancesOnNinetyDegreeTurn)
 	EXPECT_LE(maxDistSq, 36.0f * 36.0f);
 }
 
-TEST(HordeFormation, FarthestFirstSlotsBreaksSymmetricGridTiesWithSwapPopAndReleasedOrder)
+static HordeLayout minerBlock()
 {
 	HordeLayout layout;
 	layout.addRank(rank("RankNumber:1 UnitType:Miner Position:X:17.5 Y:0 Position:X:17.5 Y:20 Position:X:17.5 Y:-20 Position:X:17.5 Y:40 Position:X:17.5 Y:-40"));
 	layout.addRank(rank("RankNumber:2 UnitType:Miner Position:X:-2.5 Y:0 Position:X:-2.5 Y:20 Position:X:-2.5 Y:-20 Position:X:-2.5 Y:40 Position:X:-2.5 Y:-40"));
 	layout.addRank(rank("RankNumber:3 UnitType:Miner Position:X:-22.5 Y:0 Position:X:-22.5 Y:20 Position:X:-22.5 Y:-20 Position:X:-22.5 Y:40 Position:X:-22.5 Y:-40"));
+	return layout;
+}
+
+TEST(HordeFormation, FarthestFirstSlotsBreaksSymmetricGridTiesWithSwapPopAndReleasedOrder)
+{
+	const HordeLayout layout = minerBlock();
 	std::vector<int> current;
 	std::vector<HordePoint> rotated;
 	for (int i = 0; i < 15; ++i)
@@ -363,6 +369,47 @@ TEST(HordeFormation, FarthestFirstSlotsBreaksSymmetricGridTiesWithSwapPopAndRele
 	}
 	const std::vector<int> expected = {9, 4, 14, 2, 12, 7, 5, 13, 0, 10, 8, 3, 6, 1, 11};
 	EXPECT_EQ(layout.farthestFirstSlots(current, rotated), expected);
+}
+
+static std::vector<int> minerTurnSlots(const HordePoint* before = nullptr)
+{
+	const HordeLayout layout = minerBlock();
+	const HordePoint after{435.0f, 1105.0f + 10.0f / 3.0f};
+	std::vector<int> current;
+	std::vector<HordePoint> positions;
+	for (int i = 0; i < 15; ++i)
+	{
+		current.push_back(i);
+		const HordePoint p = layout.slots()[i].position;
+		const HordePoint member{435.0f + p.x, 1105.0f + p.y};
+		const HordePoint offset = HordeLayout::reformOffset(member, after, before);
+		positions.push_back(HordeLayout::rotate(offset, 0.0f, -1.0f));
+	}
+	return layout.farthestFirstSlots(current, positions);
+}
+
+TEST(HordeFormation, FootReformUsesTheLocomotorTurnLimit)
+{
+	EXPECT_FALSE(HordeLayout::needsFootReform(false, false, 1.5f, 1.5f));
+	EXPECT_TRUE(HordeLayout::needsFootReform(false, false, 1.51f, 1.5f));
+	EXPECT_FALSE(HordeLayout::needsFootReform(false, false, 1.51f, 1.6f));
+	EXPECT_TRUE(HordeLayout::needsFootReform(true, false, 0.1f, 1.5f));
+	EXPECT_FALSE(HordeLayout::needsFootReform(false, true, 1.51f, 1.5f));
+}
+
+TEST(HordeFormation, FootTurnRanksMembersBeforeTheAnchorStep)
+{
+	const HordePoint before{435.0f, 1105.0f};
+	const auto slots = minerTurnSlots(&before);
+	EXPECT_EQ(slots, (std::vector<int>{9, 4, 14, 2, 12, 7, 5, 13, 0, 10, 8, 3, 6, 1, 11}));
+	const auto layout = minerBlock();
+	for (int i = 0; i < 15; ++i)
+		EXPECT_LE(layout.slots().at(slots.at(i)).position.x - layout.slots()[i].position.y, 20.0f);
+}
+
+TEST(HordeFormation, ReformWithoutAnEarlierPositionUsesCurrentAnchor)
+{
+	EXPECT_EQ(minerTurnSlots(), (std::vector<int>{2, 4, 7, 0, 12, 8, 6, 5, 1, 10, 9, 13, 14, 3, 11}));
 }
 
 TEST(HordeFormation, RiderHeadingAlignedRequiresWithinFortyFiveDegrees)

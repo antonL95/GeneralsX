@@ -122,6 +122,16 @@ public:
 
 	static constexpr float RIDER_HEADING_ALIGN_TOLERANCE = 3.14159265358979323846f / 4.0f;
 	static HordePoint rotate(HordePoint offset, float cosAngle, float sinAngle);
+	static bool needsFootReform(bool facingOrder, bool armyOfTheDead, float turnMagnitude, float maxTurnWithoutReform)
+	{
+		return !armyOfTheDead && (facingOrder || turnMagnitude > maxTurnWithoutReform);
+	}
+	template<class Point>
+	static HordePoint reformOffset(const Point& member, const Point& current, const Point* before)
+	{
+		const Point& anchor = before ? *before : current;
+		return {member.x - anchor.x, member.y - anchor.y};
+	}
 	static float memberFollowSpeed(float hordeSpeed, float behind, float catchUpPerFrame);
 	static FootFormationStep footFormationStep(bool hordeStopped, bool hasPreviousPose, bool previousAnchorMoving);
 	static float footDirectSlotStep(float distance, float maxSpeed);

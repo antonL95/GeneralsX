@@ -2445,7 +2445,7 @@ void HordeContain::constrainGroundMovement(const Object* member, Coord3D& moveme
 	pathfinder->setIgnoreObstacleID(INVALID_ID);
 }
 
-void HordeContain::reassignSlotsByPosition(Real turnMagnitude)
+void HordeContain::reassignSlotsByPosition(Real turnMagnitude, const Coord3D* anchorPos)
 {
 	const Object* horde = getObject();
 	const HordeLayout& layout = getActiveFormation()->m_layout;
@@ -2464,9 +2464,7 @@ void HordeContain::reassignSlotsByPosition(Real turnMagnitude)
 		const Int slot = getMemberSlot(member->getID());
 		if (member->isEffectivelyDead() || slot < 0)
 			continue;
-		HordePoint offset;
-		offset.x = member->getPosition()->x - horde->getPosition()->x;
-		offset.y = member->getPosition()->y - horde->getPosition()->y;
+		const HordePoint offset = HordeLayout::reformOffset(*member->getPosition(), *horde->getPosition(), anchorPos);
 		HordePoint local = HordeLayout::rotate(offset, cosAngle, sinAngle);
 		local.x += center.x - m_slotOffsets[slot].x;
 		local.y += center.y - m_slotOffsets[slot].y;
