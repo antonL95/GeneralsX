@@ -1035,7 +1035,7 @@ void Locomotor::crc( Xfer *xfer )
 		(1u << MONSTER_CONTACT) | (1u << MONSTER_ARRIVED) | (1u << MONSTER_SWING));
 	if (stage)
 		xfer->xferUnsignedInt(&stage);
-	Bool coasting = getFlag(FOOT_MOVE_COAST);
+	Bool coasting = getFlag(FINAL_BRAKING_COAST);
 	if (coasting)
 		xfer->xferBool(&coasting);
 	xfer->xferBool(&m_retailWasRunning);
@@ -1082,7 +1082,7 @@ void Locomotor::loadPostProcess()
 
 void Locomotor::startMove(const Object* obj)
 {
-	clearFootMoveCoast();
+	clearFinalBrakingCoast();
 	m_donutTimer = TheGameLogic->getFrame()+DONUT_TIME_DELAY_SECONDS*static_cast<float>(LOGICFRAMES_PER_SECOND);
 	if (obj)
 		m_retailStartMovePos = *obj->getPosition();
@@ -1452,7 +1452,7 @@ void Locomotor::advanceRetailScalarSpeed(Object* object, Real goalSpeed)
 
 void Locomotor::clearRetailGait(Object* object)
 {
-	clearFootMoveCoast();
+	clearFinalBrakingCoast();
 	m_retailWasRunning = FALSE;
 	object->clearModelConditionState(MODELCONDITION_WALKING);
 	object->clearModelConditionState(MODELCONDITION_ACCELERATE);
@@ -1624,7 +1624,7 @@ void Locomotor::locoUpdate_moveTowardsPosition(Object* obj, const Coord3D& goalP
 
 	if (*blocked)
 	{
-		clearFootMoveCoast();
+		clearFinalBrakingCoast();
 		advanceRetailScalarSpeed(obj, 0.0f);
 		updateRetailGait(obj, onPathDistToGoal, TRUE, scalarBefore);
 		physics->scrubVelocity2D(desiredSpeed); // stop if we are about to run into the blocking object.
@@ -2643,7 +2643,7 @@ Bool Locomotor::moveFromRestToAttack(Object* obj, PhysicsBehavior* physics, Real
 	return TRUE;
 }
 
-static Bool isFinalFootMove(Object* obj, const Locomotor& loco, const Coord3D& goalPos, Bool noSlowDown, Real braking)
+static Bool isDiscreteFinalBrakingMove(Object* obj, const Locomotor& loco, const Coord3D& goalPos, Bool noSlowDown, Real braking)
 {
 	AIUpdateInterface* ai = obj->getAI();
 	const LocomotorSetType set = ai ? ai->getCurLocomotorSetType() : LOCOMOTORSET_WANDER;
@@ -2800,9 +2800,9 @@ void Locomotor::moveRetailGroundTowardsPosition(Object* obj, PhysicsBehavior* ph
 		updateRetailTurnConditions(obj, 0.0f);
 
 	const Real braking = charging ? std::min(m_maxBraking, m_template->m_braking * charge) : getBraking();
-	const Bool footMove = isFinalFootMove(obj, *this, goalPos, getFlag(NO_SLOW_DOWN_AS_APPROACHING_DEST), braking);
-	if (!footMove)
-		clearFootMoveCoast();
+	const Bool discreteBrakingMove = isDiscreteFinalBrakingMove(obj, *this, goalPos, getFlag(NO_SLOW_DOWN_AS_APPROACHING_DEST), braking);
+	if (!discreteBrakingMove)
+		clearFinalBrakingCoast();
 	if (charging)
 	{
 		if (getFlag(CHARGE_CARRY))
@@ -2819,13 +2819,13 @@ void Locomotor::moveRetailGroundTowardsPosition(Object* obj, PhysicsBehavior* ph
 				setFlag(CHARGE_COAST, TRUE);
 		}
 	}
-	else if (footMove)
+	else if (discreteBrakingMove)
 	{
 		const Real steps = WWMath::Ceil(speed / braking);
 		const Bool slow = RotwkLocomotorRules::shouldBrakeFootMove(onPathDistToGoal, speed, braking, steps);
-		desiredSpeed = MeleeApproachRules::chargeStepSpeed(speed, desiredSpeed, braking, slow, getFlag(FOOT_MOVE_COAST));
+		desiredSpeed = MeleeApproachRules::chargeStepSpeed(speed, desiredSpeed, braking, slow, getFlag(FINAL_BRAKING_COAST));
 		if (slow)
-			setFlag(FOOT_MOVE_COAST, TRUE);
+			setFlag(FINAL_BRAKING_COAST, TRUE);
 	}
 	else if (!getFlag(NO_SLOW_DOWN_AS_APPROACHING_DEST) &&
 		onPathDistToGoal < calcSlowDownDist(speed, getMinSpeed(), braking))
@@ -2833,7 +2833,7 @@ void Locomotor::moveRetailGroundTowardsPosition(Object* obj, PhysicsBehavior* ph
 
 	const Real steeredSpeed = speed + std::clamp(desiredSpeed - speed, -braking, acceleration);
 	const Real scalarBefore = m_retailScalarSpeed;
-	if (charging || footMove)
+	if (charging || discreteBrakingMove)
 		m_retailScalarSpeed = steeredSpeed;
 	else
 		advanceRetailScalarSpeed(obj, desiredSpeed);
@@ -2957,16 +2957,16 @@ void Locomotor::moveRetailBackwardsCapableWheels(Object* obj, PhysicsBehavior* p
 Real Locomotor::footApproachSpeed(Real goalSpeed, Real actualSpeed, Real distance)
 {
 	if (getFlag(NO_SLOW_DOWN_AS_APPROACHING_DEST) || actualSpeed <= 0.0f)
-		clearFootMoveCoast();
+		clearFinalBrakingCoast();
 	else
 	{
 		const Real braking = getBraking();
 		if (actualSpeed > braking && slowDownTestDistance(distance, actualSpeed) < calcSlowDownDist(actualSpeed, getMinSpeed(), braking))
 		{
-			setFlag(FOOT_MOVE_COAST, true);
+			setFlag(FINAL_BRAKING_COAST, true);
 			goalSpeed = std::min(goalSpeed, std::max(getMinSpeed(), braking));
 		}
-		else if (getFlag(FOOT_MOVE_COAST))
+		else if (getFlag(FINAL_BRAKING_COAST))
 			goalSpeed = std::min(goalSpeed, actualSpeed);
 	}
 	return clampStepToGoal(goalSpeed, distance);
