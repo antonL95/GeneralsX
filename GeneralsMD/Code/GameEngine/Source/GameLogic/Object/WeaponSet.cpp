@@ -56,6 +56,7 @@
 
 #include "GameLogic/Weapon.h"
 #include "GameLogic/WeaponSlotSelectionRules.h"
+#include "GameLogic/Module/HordeContain.h"
 #include "WWMath/wwmath.h"
 
 
@@ -1129,6 +1130,8 @@ Bool WeaponSet::chooseBestWeaponForTarget(const Object* obj, const Object* victi
 		return weapon && weapon->getTemplate()->hasHeightRangeBonus();
 	});
 	const auto targetReach = useTargetReach ? WeaponTemplate::getTargetReach(obj, victim) : WeaponTemplate::TargetReach{};
+	const auto selectionSource = WeaponSlotSelectionRules::automaticSelectionSource(
+		HordeContain::isHordeMember(obj), cmdSource, CMD_FROM_AI);
 
 	// go backwards, so that in the event of ties, the primary weapon is preferred
 	for (Int i = WEAPONSLOT_COUNT - 1; i >= PRIMARY_WEAPON ; --i)
@@ -1143,7 +1146,7 @@ Bool WeaponSet::chooseBestWeaponForTarget(const Object* obj, const Object* victi
 
 		// weapon not allowed to be specified via this command source.
 		CommandSourceMask okSrcs = m_curWeaponTemplateSet->getNthCommandSourceMask((WeaponSlotType)i);
-		if ((okSrcs & (1u << cmdSource)) == 0)
+		if ((okSrcs & (1u << selectionSource)) == 0)
 			continue;
 
 		Weapon* weapon = m_weapons[i];

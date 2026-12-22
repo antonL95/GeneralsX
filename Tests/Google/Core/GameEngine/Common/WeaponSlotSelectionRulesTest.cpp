@@ -6,6 +6,15 @@ namespace
 {
 using namespace WeaponSlotSelectionRules;
 
+TEST(WeaponSlotSelectionRulesTest, MembersUseAISourceOnlyForAutomaticSelection)
+{
+	enum Source { Player, Script, AI };
+	EXPECT_EQ(automaticSelectionSource(true, Player, AI), AI);
+	EXPECT_EQ(automaticSelectionSource(true, Script, AI), AI);
+	EXPECT_EQ(automaticSelectionSource(false, Player, AI), Player);
+	EXPECT_EQ(automaticSelectionSource(false, Script, AI), Script);
+}
+
 TEST(WeaponSlotSelectionRulesTest, PreservesExplicitBowSelectionPolicies)
 {
 	constexpr auto defaultSources = std::numeric_limits<std::uint32_t>::max();

@@ -7,6 +7,12 @@
 
 namespace WeaponSlotSelectionRules
 {
+template <class Source>
+constexpr Source automaticSelectionSource(bool member, Source orderSource, Source aiSource)
+{
+	return member ? aiSource : orderSource;
+}
+
 enum class Criteria : int
 {
 	PreferMostDamage = 0,
