@@ -1010,8 +1010,9 @@ UpdateSleepTime HordeAIUpdate::update()
 	const auto attackType = m_forceAttack ? ATTACK_NEW_TARGET_FORCED : ATTACK_NEW_TARGET;
 	Bool groundAttackInProgress = FALSE;
 	Bool amoebaMelee = FALSE;
-	const Bool footMelee = contain->getModuleNameKey() == NAMEKEY("HordeContain") &&
-		horde->getLayer() == LAYER_GROUND && hasMeleeWeapon(horde);
+	const auto module = contain->getModuleNameKey();
+	const Bool useMeleeSteps = HordeEntryRules::usesMeleeSteps(module == NAMEKEY("HordeContain"),
+		module == NAMEKEY("HorseHordeContain"), horde->getLayer() == LAYER_GROUND, hasMeleeWeapon(horde));
 	if (isEngaging() && !mixedRanged && target && !attackGround && !hold &&
 		melee->name.compareNoCase("Amoeba") == 0)
 	{
@@ -1019,7 +1020,7 @@ UpdateSleepTime HordeAIUpdate::update()
 		{
 			if (const Weapon* weapon = member->getCurrentWeapon();
 				weapon && !member->isEffectivelyDead() && contain->rankCanAttack(member) &&
-				(weapon->isContactWeapon() || (footMelee && weapon->getTemplate()->isMeleeWeapon())))
+				(weapon->isContactWeapon() || (useMeleeSteps && weapon->getTemplate()->isMeleeWeapon())))
 			{
 				amoebaMelee = TRUE;
 				break;
@@ -1029,7 +1030,7 @@ UpdateSleepTime HordeAIUpdate::update()
 	if (amoebaMelee)
 	{
 		HordeContain* group = const_cast<HordeContain*>(contain);
-		if (footMelee)
+		if (useMeleeSteps)
 		{
 			if (PhysicsBehavior* physics = horde->getPhysics())
 				physics->scrubVelocity2D(0.0f);

@@ -4,6 +4,11 @@ namespace HordeEntryRules
 {
 inline constexpr float ARRIVAL_DISTANCE = 1.0f;
 
+inline constexpr bool usesMeleeSteps(bool foot, bool mounted, bool ground, bool melee)
+{
+	return (foot || mounted) && ground && melee;
+}
+
 template <class Point>
 Point walkGoal(const Point& building, float cosine, float sine, const Point& offset)
 {

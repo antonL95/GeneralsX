@@ -120,3 +120,13 @@ TEST(HordeEntryRulesTest, AHordeWalksToTheEntryPointAndItsMembersToTheTunnelCent
 	EXPECT_EQ(enterGoal(true, false, false, false), EnterGoal::Keep);
 	EXPECT_EQ(enterGoal(false, false, false, false), EnterGoal::Building);
 }
+
+TEST(HordeEntryRulesTest, GroundMeleeStepsIncludeMountedMembers)
+{
+	using HordeEntryRules::usesMeleeSteps;
+	EXPECT_TRUE(usesMeleeSteps(true, false, true, true));
+	EXPECT_TRUE(usesMeleeSteps(false, true, true, true));
+	EXPECT_FALSE(usesMeleeSteps(false, false, true, true));
+	EXPECT_FALSE(usesMeleeSteps(false, true, false, true));
+	EXPECT_FALSE(usesMeleeSteps(false, true, true, false));
+}
