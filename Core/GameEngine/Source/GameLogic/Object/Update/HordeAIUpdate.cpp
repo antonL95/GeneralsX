@@ -65,6 +65,13 @@ Bool hasMeleeWeapon(const Object* horde)
 	return weaponTemplate && weaponTemplate->isMeleeWeapon();
 }
 
+Bool hasPrimaryMeleeWeapon(const Object* horde)
+{
+	const Weapon* weapon = horde ? horde->getWeaponInWeaponSlot(PRIMARY_WEAPON) : nullptr;
+	const WeaponTemplate* weaponTemplate = weapon ? weapon->getTemplate() : nullptr;
+	return weaponTemplate && weaponTemplate->isMeleeWeapon();
+}
+
 HordeAttackRanks attackRanks(const HordeContain& contain)
 {
 	HordeAttackRanks ranks;
@@ -429,7 +436,7 @@ void HordeAIUpdate::aiDoCommand(const AICommandParms* parms)
 			if (ai && !(ai->isAttacking() && ai->getGoalObject() == target))
 				ai->aiIdle(m_attackSource);
 		}
-		if (!contain->isPayloadCreated())
+		if (!contain->isPayloadCreated() && hasPrimaryMeleeWeapon(getObject()))
 		{
 			const_cast<HordeContain*>(contain)->createDuePayload();
 			setWakeFrame(getObject(), UPDATE_SLEEP(0));
