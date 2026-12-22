@@ -71,7 +71,6 @@ struct HordeAnchorDiscreteBrakingState
 	bool charging = false;
 	bool chargeApproach = false;
 	float braking = 0.0f;
-	bool isCavalry = false;
 };
 
 inline bool usesHordeAnchorDiscreteBraking(const HordeAnchorDiscreteBrakingState& state)

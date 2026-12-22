@@ -680,7 +680,6 @@ TEST(RotwkLocomotorRulesTest, CavalryHordePlainMoveUsesDiscreteFinalBraking)
 	base.finalPathSegment = true;
 	base.normalSet = true;
 	base.braking = 2.5f;
-	base.isCavalry = true;
 	EXPECT_TRUE(RotwkLocomotorRules::usesHordeAnchorDiscreteBraking(base));
 
 	auto check = [&](auto fn, bool expected, const char* label) {
@@ -688,7 +687,6 @@ TEST(RotwkLocomotorRulesTest, CavalryHordePlainMoveUsesDiscreteFinalBraking)
 		fn(s);
 		EXPECT_EQ(RotwkLocomotorRules::usesHordeAnchorDiscreteBraking(s), expected) << label;
 	};
-	check([](auto& s) { s.isCavalry = false; }, true, "foot_horde_included_in_B");
 	check([](auto& s) { s.finalPathSegment = false; }, false, "intermediate_point");
 	check([](auto& s) { s.plainDestination = false; }, false, "non_plain_order");
 	check([](auto& s) { s.charging = true; }, false, "horde_charging");

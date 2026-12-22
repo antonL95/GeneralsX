@@ -4073,7 +4073,6 @@ void Locomotor::steerVelocity(Object* obj, PhysicsBehavior *physics, const Coord
 		brakeState.charging = hordeAI && hordeAI->isCharging();
 		brakeState.chargeApproach = isChargeApproach() != FALSE;
 		brakeState.braking = getBraking();
-		brakeState.isCavalry = obj->isKindOf(KINDOF_CAVALRY) != FALSE;
 		hordeAnchorDiscreteBrake = RotwkLocomotorRules::usesHordeAnchorDiscreteBraking(brakeState);
 	}
 	if (!hordeAnchorDiscreteBrake && m_template->m_appearance == LOCO_HORDE)
