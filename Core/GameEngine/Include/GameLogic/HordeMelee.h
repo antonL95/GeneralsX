@@ -106,4 +106,12 @@ struct PauseSlot
 		return false;
 	}
 };
+
+template<class Draw>
+bool stepWithoutPause(bool openingFrame, PauseSlot& slot, unsigned int delayUntilIdle, Draw draw)
+{
+	if (openingFrame)
+		return true;
+	return slot.step(delayUntilIdle, draw);
+}
 }

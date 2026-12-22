@@ -2642,7 +2642,8 @@ Bool HordeContain::chooseAmoebaStep(Object* member, const Object* target,
 	const HordeContain* enemyHorde = HordeContain::get(target);
 	const auto* ai = horde->getAI();
 	const Bool stepping = ai && ai->getModuleNameKey() == NAMEKEY("HordeAIUpdate") &&
-		static_cast<const HordeAIUpdate*>(ai)->isFollowingMeleeMembers();
+		(static_cast<const HordeAIUpdate*>(ai)->isOpeningAmoebaAttack() ||
+		 static_cast<const HordeAIUpdate*>(ai)->isFollowingMeleeMembers());
 
 	const Int current = stepping ? meleeOverlap(member, area, 0, 0).count : 0;
 	HordeMelee::Choice choice(area);

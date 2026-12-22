@@ -1083,15 +1083,24 @@ UpdateSleepTime HordeAIUpdate::update()
 		if (isOpeningAmoebaAttack())
 		{
 			for (Object* member : members)
-				if (!member->isEffectivelyDead() && member->getAI() && member->getAI()->isIdle())
+				if (!member->isEffectivelyDead())
 				{
-					if (target && target->isKindOf(KINDOF_STRUCTURE))
-						TheAI->pathfinder()->updateGoal(member, member->getPosition(), member->getLayer());
-					else
-						TheAI->pathfinder()->removeGoal(member);
-					member->clearModelConditionState(MODELCONDITION_MOVING);
+					TheAI->pathfinder()->updateGoal(member, member->getPosition(), member->getLayer());
+					if (member->getAI() && member->getAI()->isIdle())
+						member->clearModelConditionState(MODELCONDITION_MOVING);
 				}
-			for (Object* member : members)
+			ContainedItemsList openingOrder = members;
+			const auto separation = [target](const Object* member) {
+				return distanceSquared(*member->getPosition(), *target->getPosition());
+			};
+			openingOrder.sort([&separation](const Object* left, const Object* right) {
+				const Real a = separation(left);
+				const Real b = separation(right);
+				return a == b ? left->getID() < right->getID() : a < b;
+			});
+			std::vector<Object*> steppers;
+			steppers.reserve(openingOrder.size());
+			for (Object* member : openingOrder)
 			{
 				AIUpdateInterface* ai = member->getAI();
 				if (!ai || member->isEffectivelyDead() || contain->isPendingMember(member->getID()) ||
@@ -1109,7 +1118,21 @@ UpdateSleepTime HordeAIUpdate::update()
 						group->resetAmoebaPause(member, *melee);
 					orderAttack(ai, victim);
 				}
+				else if (victim && weapon && (weapon->isMemberMeleeCellApproach(member, victim) ||
+					!canCloseForAmoebaAttack(*horde, *member, *victim,
+						victim->isKindOf(KINDOF_STRUCTURE) ? melee->outerRangeBuildings : melee->outerRange)))
+				{
+					steppers.push_back(member);
+				}
 			}
+			for (Object* member : steppers)
+			{
+				Coord3D stepPos;
+				if (group->chooseAmoebaStep(member, target, *melee, stepPos))
+					contain->takeMeleeStep(member, stepPos);
+			}
+			if (!steppers.empty())
+				group->followMemberAtCenter();
 			return UPDATE_SLEEP_NONE;
 		}
 	}

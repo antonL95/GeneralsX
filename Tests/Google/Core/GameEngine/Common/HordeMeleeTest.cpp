@@ -121,3 +121,21 @@ TEST(HordeMeleeTest, PauseSlotHoldsBackFreshSpawnAndCyclesAfterDelayUntilIdle)
 	EXPECT_FALSE(approached.idle);
 	EXPECT_EQ(approached.countdown, 10u);
 }
+
+TEST(HordeMeleeTest, OpeningFrameStepsBeforePauseBeginsOnNextFrame)
+{
+	HordeMelee::PauseSlot fresh;
+	int draws = 0;
+	auto drawTen = [&]() -> unsigned int {
+		++draws;
+		return 10;
+	};
+	EXPECT_TRUE(HordeMelee::stepWithoutPause(true, fresh, 10, drawTen));
+	EXPECT_FALSE(fresh.idle);
+	EXPECT_EQ(fresh.countdown, 0u);
+	EXPECT_EQ(draws, 0);
+
+	EXPECT_FALSE(HordeMelee::stepWithoutPause(false, fresh, 10, drawTen));
+	EXPECT_TRUE(fresh.idle);
+	EXPECT_EQ(draws, 1);
+}
