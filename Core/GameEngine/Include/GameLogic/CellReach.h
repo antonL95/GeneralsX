@@ -36,12 +36,12 @@ inline CellSpan interiorCells(float center, float extent, float size, float (*fl
 		static_cast<int>(ceilFn((center + extent) / size - 0.5f)) - 1};
 }
 
-inline CellSpan coveredCells(float center, float extent, float size, float (*floorFn)(float))
+inline CellSpan coveredCells(float center, float extent, float size, float (*floorFn)(float), float (*ceilFn)(float))
 {
 	if (size <= 0.0f)
 		return {0, -1};
 	return {static_cast<int>(floorFn((center - extent) / size)),
-		static_cast<int>(floorFn((center + extent) / size))};
+		static_cast<int>(ceilFn((center + extent) / size)) - 1};
 }
 
 struct Footprint

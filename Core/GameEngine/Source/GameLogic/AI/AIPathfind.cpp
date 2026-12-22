@@ -6906,7 +6906,7 @@ Bool Pathfinder::isCellFootprintAtStructure(const CellReach::Footprint& attacker
 	{
 		return interiorOnly
 			? CellReach::interiorCells(center, half, PATHFIND_CELL_SIZE_F, &WWMath::Floor, &WWMath::Ceil)
-			: CellReach::coveredCells(center, half, PATHFIND_CELL_SIZE_F, &WWMath::Floor);
+			: CellReach::coveredCells(center, half, PATHFIND_CELL_SIZE_F, &WWMath::Floor, &WWMath::Ceil);
 	};
 	auto within = [&](Real x, Real y, Real halfX, Real halfY)
 	{

@@ -96,10 +96,10 @@ TEST(CellReachTest, HordeMembersReachOneCellLessOverCoveredCells)
 	EXPECT_EQ(CellReach::meleeCellReach(9.0f, 10.0f, &testCeil), 0);
 	EXPECT_EQ(CellReach::meleeCellReach(11.5f, 10.0f, &testCeil), 1);
 	EXPECT_EQ(CellReach::meleeCellReach(25.0f, 10.0f, &testCeil), 2);
-	const auto barracks = CellReach::coveredCells(231.27f, 38.7f, 10.0f, std::floor);
+	const auto barracks = CellReach::coveredCells(231.27f, 38.7f, 10.0f, std::floor, &testCeil);
 	EXPECT_EQ(barracks.first, 19);
 	EXPECT_EQ(barracks.last, 26);
-	const auto tower = CellReach::coveredCells(225.0f, 30.0f, 10.0f, std::floor);
+	const auto tower = CellReach::coveredCells(225.0f, 30.0f, 10.0f, std::floor, &testCeil);
 	EXPECT_EQ(tower.first, 19);
 	EXPECT_EQ(tower.last, 25);
 }
@@ -247,4 +247,16 @@ TEST(CellReachTest, StructureReachAllowsOneCellDiagonalAtReachTwoAndThree)
 	EXPECT_TRUE(reaches(1, 3, 3));
 	EXPECT_FALSE(reaches(4, 0, 3));
 	EXPECT_FALSE(reaches(4, 1, 3));
+}
+
+TEST(CellReachTest, CoveredCellsExcludesUpperEdgeOnGridLine)
+{
+	const auto gridAligned = CellReach::coveredCells(220.0f, 30.0f, 10.0f, std::floor, &testCeil);
+	EXPECT_EQ(gridAligned.first, 19);
+	EXPECT_EQ(gridAligned.last, 24);
+
+	const auto xs = CellReach::coveredCells(225.0f, 30.0f, 10.0f, std::floor, &testCeil);
+	const auto ys = CellReach::coveredCells(200.0f, 30.0f, 10.0f, std::floor, &testCeil);
+	EXPECT_FALSE(singleCellAt(225.0f - 65.0f, 200.0f + 60.0f).withinCellBounds(xs.first, xs.last, ys.first, ys.last, 2));
+	EXPECT_TRUE(singleCellAt(225.0f - 55.0f, 200.0f + 60.0f).withinCellBounds(xs.first, xs.last, ys.first, ys.last, 2));
 }
