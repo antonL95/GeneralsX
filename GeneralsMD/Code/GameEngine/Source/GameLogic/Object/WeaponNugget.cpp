@@ -82,13 +82,9 @@ ProjectileUpdateInterface* projectileInterface(const Object* obj)
 ObjectID launcherOf(const Object* source)
 {
 	const ProjectileUpdateInterface* projectile = projectileInterface(source);
-	if (source && !source->isKindOf(KINDOF_PROJECTILE))
-	{
-		const auto* flight = dynamic_cast<const DumbProjectileBehavior*>(projectile);
-		if (!flight || !flight->isPassengerFlight())
-			return INVALID_ID;
-	}
-	return projectile ? projectile->projectileGetLauncherID() : INVALID_ID;
+	if (!projectile || !WeaponNuggetRules::creditsLauncher(source->isKindOf(KINDOF_PROJECTILE), projectile->projectileIsFlying()))
+		return INVALID_ID;
+	return projectile->projectileGetLauncherID();
 }
 
 void parseUpgradeNames(INI* ini, void*, void* store, const void*)

@@ -82,6 +82,11 @@ inline bool upgradeGateOpen(bool hasRequiredNames, bool anyRequiredPresent, bool
 	return !hasRequiredNames || anyRequiredPresent;
 }
 
+inline bool creditsLauncher(bool projectileKind, bool flying)
+{
+	return projectileKind || flying;
+}
+
 inline bool isFullArc(float arcDegrees)
 {
 	return arcDegrees <= 0.0f || arcDegrees >= 360.0f;

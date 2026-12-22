@@ -1694,14 +1694,15 @@ void WeaponTemplate::dealDamageInternal(ObjectID sourceID, ObjectID victimID, co
 
 			// if the damage-dealer is a projectile, designate the damage as done by its launcher, not the projectile.
 			// this is much more useful for the AI...
-			if (source && source->isKindOf(KINDOF_PROJECTILE))
+			if (source)
 			{
 				for (BehaviorModule** u = source->getBehaviorModules(); *u; ++u)
 				{
 					ProjectileUpdateInterface* pui = (*u)->getProjectileUpdateInterface();
 					if (pui != nullptr)
 					{
-						damageInfo.in.m_sourceID = pui->projectileGetLauncherID();
+						if (WeaponNuggetRules::creditsLauncher(source->isKindOf(KINDOF_PROJECTILE), pui->projectileIsFlying()))
+							damageInfo.in.m_sourceID = pui->projectileGetLauncherID();
 						break;
 					}
 				}

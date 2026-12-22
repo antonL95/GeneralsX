@@ -318,3 +318,11 @@ TEST(WeaponNuggetRulesTest, TargetlessSelfPositionPulseDoesNotOrderSlavesToAttac
 	EXPECT_TRUE(WeaponNuggetRules::shouldOrderNuggetSlaves(true, false, false));
 	EXPECT_TRUE(WeaponNuggetRules::shouldOrderNuggetSlaves(false, true, false));
 }
+
+TEST(WeaponNuggetRulesTest, FlyingObjectsCreditTheirLauncherWithoutTheProjectileKind)
+{
+	EXPECT_TRUE(WeaponNuggetRules::creditsLauncher(false, true));
+	EXPECT_TRUE(WeaponNuggetRules::creditsLauncher(true, false));
+	EXPECT_TRUE(WeaponNuggetRules::creditsLauncher(true, true));
+	EXPECT_FALSE(WeaponNuggetRules::creditsLauncher(false, false));
+}
