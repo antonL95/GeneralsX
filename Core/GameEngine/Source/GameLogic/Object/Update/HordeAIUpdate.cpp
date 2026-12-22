@@ -1010,6 +1010,24 @@ UpdateSleepTime HordeAIUpdate::update()
 	const auto attackType = m_forceAttack ? ATTACK_NEW_TARGET_FORCED : ATTACK_NEW_TARGET;
 	Bool groundAttackInProgress = FALSE;
 	Bool amoebaMelee = FALSE;
+	const auto chooseVictim = [&](Object* member, CanAttackResult& result) {
+		if (enemy)
+			return enemy->findAttackTarget(member, attackType, m_attackSource, (WeaponSlotType)-1, &result);
+		result = member->getAbleToAttackSpecificObject(attackType, target, m_attackSource);
+		return target;
+	};
+	const auto orderAttack = [&](AIUpdateInterface* ai, Object* victim) {
+		if (m_forceAttack)
+			ai->aiForceAttackObject(victim, m_maxShots, m_attackSource);
+		else if (m_plannerOrder && m_order == AICMD_ATTACK_OBJECT)
+			ai->issueRetailPlannerAttack(victim);
+		else
+			ai->aiAttackObject(victim, m_maxShots, m_attackSource);
+	};
+	const auto attacksTarget = [&](const AIUpdateInterface* ai, const Object* current) {
+		return ai->isAttacking() && current && !current->isEffectivelyDead() &&
+			(enemy ? current->getContainedBy() == target : current == target);
+	};
 	const auto module = contain->getModuleNameKey();
 	const Bool useMeleeSteps = HordeEntryRules::usesMeleeSteps(module == NAMEKEY("HordeContain"),
 		module == NAMEKEY("HorseHordeContain"), horde->getLayer() == LAYER_GROUND, hasMeleeWeapon(horde));
@@ -1047,6 +1065,21 @@ UpdateSleepTime HordeAIUpdate::update()
 					TheAI->pathfinder()->removeGoal(member);
 					member->clearModelConditionState(MODELCONDITION_MOVING);
 				}
+			for (Object* member : members)
+			{
+				AIUpdateInterface* ai = member->getAI();
+				if (!ai || member->isEffectivelyDead() || contain->isPendingMember(member->getID()) ||
+					!contain->rankCanAttack(member) || !member->isAbleToAttack() || attacksTarget(ai, ai->getGoalObject()) ||
+					group->updateBacking(member) == HordeContain::BackingPhase::Backing)
+					continue;
+				CanAttackResult result;
+				Object* victim = chooseVictim(member, result);
+				const Weapon* weapon = member->getCurrentWeapon();
+				if (victim && weapon && weapon->getTemplate()->isMeleeWeapon() &&
+					weapon->isWithinAttackRange(member, victim) &&
+					(result == ATTACKRESULT_POSSIBLE || result == ATTACKRESULT_POSSIBLE_AFTER_MOVING))
+					orderAttack(ai, victim);
+			}
 			return UPDATE_SLEEP_NONE;
 		}
 	}
@@ -1114,8 +1147,7 @@ UpdateSleepTime HordeAIUpdate::update()
 						ai->aiIdle(CMD_FROM_SCRIPT);
 					continue;
 				}
-				const Bool attackingLiveVictim = ai->isAttacking() && current && !current->isEffectivelyDead() &&
-					(enemy ? current->getContainedBy() == target : current == target);
+				const Bool attackingLiveVictim = attacksTarget(ai, current);
 				if (attackingLiveVictim && (!stationaryMelee || memberWeapon->isWithinAttackRange(member, current)))
 				{
 					if (!amoebaMelee)
@@ -1133,11 +1165,7 @@ UpdateSleepTime HordeAIUpdate::update()
 				if ((refresh || !wasEngaging || needsRetarget || recovered || (amoebaMelee && ai->isIdle())) && member->isAbleToAttack())
 				{
 					CanAttackResult result;
-					Object* victim = target;
-					if (enemy)
-						victim = enemy->findAttackTarget(member, attackType, m_attackSource, (WeaponSlotType)-1, &result);
-					else
-						result = member->getAbleToAttackSpecificObject(attackType, target, m_attackSource);
+					Object* victim = chooseVictim(member, result);
 					Bool mayApproach = !hold;
 					if (!mayApproach && !formation->m_isPorcupineFormation && victim)
 						mayApproach = ai->isWithinHoldGroundCloseRange(victim);
@@ -1166,12 +1194,7 @@ UpdateSleepTime HordeAIUpdate::update()
 						(!stationaryMelee || (victim && memberWeapon->isWithinAttackRange(member, victim)));
 					if (canStrike || (!stationaryMelee && mayApproach && result == ATTACKRESULT_POSSIBLE_AFTER_MOVING))
 					{
-						if (m_forceAttack)
-							ai->aiForceAttackObject(victim, m_maxShots, m_attackSource);
-						else if (m_plannerOrder && m_order == AICMD_ATTACK_OBJECT)
-							ai->issueRetailPlannerAttack(victim);
-						else
-							ai->aiAttackObject(victim, m_maxShots, m_attackSource);
+						orderAttack(ai, victim);
 						continue;
 					}
 				}
