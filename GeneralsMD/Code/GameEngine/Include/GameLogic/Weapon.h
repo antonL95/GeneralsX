@@ -858,6 +858,7 @@ public:
 	const WeaponTemplate* getTemplate() const { return m_template; }
 	WeaponSlotType getWeaponSlot() const { return m_wslot; }
 	AsciiString getName() const { return m_template->getName(); }
+	ObjectID getLastShotTarget() const { return m_lastShotTarget; }
 	UnsignedInt getLastShotFrame() const { return m_lastFireFrame; }						///< frame a shot was last fired on
 	Int getCurBarrel() const { return m_curBarrel; }
 	// If we are "reloading", then m_ammoInClip is a lie.  It will say full.
@@ -975,6 +976,7 @@ private:
 	UnsignedInt								m_whenPreAttackFinished;		///< the frame the pre attack will complete.
 	UnsignedInt								m_whenFollowThroughFinished = 0;
 	UnsignedInt								m_whenLastReloadStarted;		///< the frame the current reload/between-shots began. (only valid if status is RELOADING_CLIP or BETWEEN_FIRING_SHOTS)
+	ObjectID m_lastShotTarget = INVALID_ID;
 	UnsignedInt								m_lastFireFrame;						///< frame a shot was last fired on
 	Bool										m_hasLastFirePosition = FALSE;
 	Coord3D										m_lastFireSourcePos{};

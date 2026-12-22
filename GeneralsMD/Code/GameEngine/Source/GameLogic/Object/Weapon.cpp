@@ -2245,6 +2245,7 @@ Weapon& Weapon::operator=(const Weapon& that)
 		this->m_maxShotCount = NO_MAX_SHOTS_LIMIT;
 		this->m_curBarrel = 0;
 		this->m_lastFireFrame = 0;
+		this->m_lastShotTarget = INVALID_ID;
 		this->m_hasLastFirePosition = FALSE;
 		this->m_lastFireSourcePos.zero();
 		this->m_lastFireTargetPos.zero();
@@ -3213,6 +3214,7 @@ Bool Weapon::privateFireWeapon(
 	Bool reloaded = false;
 	if (m_ammoInClip > 0)
 	{
+		const ObjectID shotTarget = victimObj ? victimObj->getID() : INVALID_ID;
 		Int linearDelay = -1;
 		Int barrelCount = sourceObj->getBarrelCount(m_wslot);
 		if (m_curBarrel >= barrelCount)
@@ -3290,6 +3292,7 @@ Bool Weapon::privateFireWeapon(
 				*sourceObj->getPosition(),
 				victimObj && victimObj->getPosition() ? victimObj->getPosition() : victimPos);
 		}
+		firing.current()->m_lastShotTarget = shotTarget;
 		reloaded = firing.current()->finishShot(sourceObj, bonus, now, linearDelay);
 	}
 
@@ -3935,6 +3938,7 @@ void Weapon::crc( Xfer *xfer )
 	// when last reload started
 	xfer->xferUnsignedInt( &m_whenLastReloadStarted );
 	xfer->xferBool(&m_hasLastFirePosition);
+	xfer->xferObjectID(&m_lastShotTarget);
 	xfer->xferCoord3D(&m_lastFireSourcePos);
 	xfer->xferCoord3D(&m_lastFireTargetPos);
 #ifdef DEBUG_CRC
@@ -4191,12 +4195,14 @@ void Weapon::xfer( Xfer *xfer )
 void Weapon::xferRetailBlocks(Xfer* xfer, Bool present)
 {
 	const Bool loading = xfer->getXferMode() == XFER_LOAD;
-	if (!loading && !m_whenFollowThroughFinished && !m_hasLastFirePosition)
+	if (!loading && !m_whenFollowThroughFinished && !m_hasLastFirePosition && m_lastShotTarget == INVALID_ID)
 	{
 		RetailSaveBlocks::transferSection<Xfer>(xfer, FALSE, present, {});
 		return;
 	}
 	RetailSaveBlocks::transferSection<Xfer>(xfer, loading, present, {
+		{"last-shot-target", [this](Xfer* x) { x->xferObjectID(&m_lastShotTarget); },
+			[this] { m_lastShotTarget = INVALID_ID; }},
 		{"follow-through", [this](Xfer* x) { x->xferUnsignedInt(&m_whenFollowThroughFinished); },
 			[this] { m_whenFollowThroughFinished = 0; }},
 		{"last-fire-position", [this](Xfer* x) {

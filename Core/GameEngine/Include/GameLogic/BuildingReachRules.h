@@ -150,9 +150,9 @@ inline unsigned int meleeAimReadyFrame(bool isMeleeWeapon, bool isBetweenShotsOr
 	return enterFrame + kInitialAimFrames;
 }
 
-inline bool needsRangedMemberAim(bool melee, bool member, bool container, unsigned int lastShot)
+inline bool needsRangedMemberAim(bool melee, bool member, bool container, unsigned int lastShot, bool newTarget = false)
 {
-	return !melee && member && !container && lastShot == 0;
+	return !melee && member && !container && (lastShot == 0 || newTarget);
 }
 
 inline unsigned int rangedAimReadyFrame(bool eligible, bool ready, unsigned int enterFrame)

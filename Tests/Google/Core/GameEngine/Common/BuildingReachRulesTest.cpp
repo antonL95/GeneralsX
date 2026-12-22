@@ -115,6 +115,16 @@ TEST(BuildingReachRulesTest, MeleeInitialAimDefersTwoFramesWithoutSlowingRepeatS
 	EXPECT_EQ(BuildingReachRules::meleeAimReadyFrame(false, false, 18u), 0u);
 }
 
+TEST(BuildingReachRulesTest, ReadyRangedMemberAimsAgainOnlyForANewTarget)
+{
+	using namespace BuildingReachRules;
+	EXPECT_EQ(rangedAimReadyFrame(needsRangedMemberAim(false, true, false, 19u, true), true, 50u), 52u);
+	EXPECT_EQ(rangedAimReadyFrame(needsRangedMemberAim(false, true, false, 19u, false), true, 50u), 0u);
+	EXPECT_EQ(rangedAimReadyFrame(needsRangedMemberAim(false, true, false, 19u, true), false, 50u), 0u);
+	EXPECT_FALSE(needsRangedMemberAim(false, false, false, 19u, true));
+	EXPECT_FALSE(needsRangedMemberAim(true, true, false, 19u, true));
+}
+
 TEST(BuildingReachRulesTest, RangedMemberAimsOnceAfterItsInitialClipIsReady)
 {
 	using namespace BuildingReachRules;

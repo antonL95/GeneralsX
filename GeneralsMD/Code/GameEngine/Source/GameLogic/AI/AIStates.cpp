@@ -5701,10 +5701,11 @@ void AIAttackAimAtTargetState::loadPostProcess()
 }
 
 //----------------------------------------------------------------------------------------------------------
-static bool needsRangedMemberAim(Object* source, const Weapon* weapon)
+static bool needsRangedMemberAim(Object* source, const Weapon* weapon, const Object* victim = nullptr)
 {
 	return weapon && BuildingReachRules::needsRangedMemberAim(weapon->getTemplate()->isMeleeWeapon(),
-		HordeContain::getAnchor(source) != nullptr, source->isKindOf(KINDOF_HORDE), weapon->getLastShotFrame());
+		HordeContain::getAnchor(source) != nullptr, source->isKindOf(KINDOF_HORDE), weapon->getLastShotFrame(),
+		victim && victim->getID() != weapon->getLastShotTarget());
 }
 
 StateReturnType AIAttackAimAtTargetState::onEnter()
@@ -5844,7 +5845,7 @@ StateReturnType AIAttackAimAtTargetState::onEnter()
 				weaponStatus == BETWEEN_FIRING_SHOTS || weaponStatus == RELOADING_CLIP || weaponStatus == PRE_ATTACK;
 			if (!isMeleeWeapon)
 				m_aimReadyFrame = BuildingReachRules::rangedAimReadyFrame(
-					needsRangedMemberAim(source, weapon), weaponStatus == READY_TO_FIRE, TheGameLogic->getFrame());
+					needsRangedMemberAim(source, weapon, victim), weaponStatus == READY_TO_FIRE, TheGameLogic->getFrame());
 			else if (!skipInitialHold)
 				m_aimReadyFrame = BuildingReachRules::meleeAimReadyFrame(
 					isMeleeWeapon, betweenShotsOrReloading, TheGameLogic->getFrame());
