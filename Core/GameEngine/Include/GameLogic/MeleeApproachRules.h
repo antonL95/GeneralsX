@@ -21,6 +21,12 @@ inline Staging staging(float approach, float tolerance, float radius)
 	return {distance, distance + (tolerance > 0.0f ? tolerance : 0.0f)};
 }
 
+template<class Floor>
+float snapToCell(float value, float size, Floor floorFn)
+{
+	return floorFn(value / size) * size + 0.5f;
+}
+
 inline bool facesApproach(float forwardDistance)
 {
 	return forwardDistance > 0.0f;

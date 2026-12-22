@@ -2716,6 +2716,18 @@ static Real orderedStructureRadius(const Object* source, const Object* victim, c
 	return named || player ? victim->getGeometryInfo().getBoundingCircleRadius() : 0.0f;
 }
 
+static Bool stagesFromVictimEdge(const Object* source, const Object* victim, const Weapon* weapon)
+{
+	return !victim->isKindOf(KINDOF_STRUCTURE) && weapon->brakesIntoContact(source, victim);
+}
+
+static Real stagingRadius(const Object* source, const Object* victim, const Weapon* weapon)
+{
+	return stagesFromVictimEdge(source, victim, weapon)
+		? victim->getGeometryInfo().getBoundingCircleRadius()
+		: orderedStructureRadius(source, victim, weapon);
+}
+
 static constexpr Real approachReachRadius = 150.0f;
 static UnsignedInt approachEntryWaitFrames() { return static_cast<UnsignedInt>(2 * LOGICFRAMES_PER_SECOND); }
 static UnsignedInt approachWaitFrames() { return static_cast<UnsignedInt>(10 * LOGICFRAMES_PER_SECOND); }
@@ -2945,7 +2957,8 @@ Bool AIAttackApproachTargetState::computePath()
 			const Real dx = from.x - m_prevVictimPos.x;
 			const Real dy = from.y - m_prevVictimPos.y;
 			const Real distanceSquared = dx * dx + dy * dy;
-			const Real radius = orderedStructureRadius(source, victim, weapon);
+			const Bool fromEdge = stagesFromVictimEdge(source, victim, weapon);
+			const Real radius = stagingRadius(source, victim, weapon);
 			const auto stage = meleeStaging(tuning, radius);
 			Locomotor* loco = ai->getCurLocomotor();
 			const Bool charging = loco && loco->isChargeApproach();
@@ -2961,7 +2974,15 @@ Bool AIAttackApproachTargetState::computePath()
 				m_goalPosition = m_prevVictimPos;
 				m_goalPosition.x += dx * scale;
 				m_goalPosition.y += dy * scale;
-				if (radius > 0.0f)
+				if (fromEdge)
+				{
+					const auto floorOf = [](Real value) { return WWMath::Floor(value); };
+					m_goalPosition.x = MeleeApproachRules::snapToCell(m_goalPosition.x, PATHFIND_CELL_SIZE_F, floorOf);
+					m_goalPosition.y = MeleeApproachRules::snapToCell(m_goalPosition.y, PATHFIND_CELL_SIZE_F, floorOf);
+					if (loco)
+						loco->setNoSlowDownAsApproachingDest(FALSE);
+				}
+				else if (radius > 0.0f)
 				{
 					ICoord2D cell;
 					Pathfinder* pathfinder = TheAI->pathfinder();
@@ -3338,6 +3359,15 @@ StateReturnType AIAttackApproachTargetState::updateInternal()
 			!ai->isAttackPath() &&
 			(m_goalPosition.x != m_prevVictimPos.x || m_goalPosition.y != m_prevVictimPos.y);
 		const Bool stageReady = onMeleeStagingPath && !charging && !m_waitingForPath && !ai->isWaitingForPath();
+		const Bool fromEdge = onMeleeStagingPath && stagesFromVictimEdge(source, victim, weapon);
+		if (fromEdge && stageReady && source->getPhysics() && source->getPhysics()->getVelocityMagnitude() > 0.0f &&
+			TheAI->pathfinder()->isWithinCellReach(source, victim, PATHFIND_CELL_SIZE_F))
+		{
+			ai->destroyPath();
+			source->getPhysics()->scrubVelocity2D(0.0f);
+			updateMeleeAttacking(source, weapon, TRUE);
+			return STATE_SUCCESS;
+		}
 		if (onMeleeStagingPath && !charging && loco && loco->getAppearance() == LOCO_HUGE_TWO_LEGS &&
 			!loco->isStagedMonsterMoving())
 		{
@@ -3347,7 +3377,7 @@ StateReturnType AIAttackApproachTargetState::updateInternal()
 		}
 		if (stageReady && loco && loco->requestsMonsterContact())
 			m_handOverToAttackPath = TRUE;
-		else if (stageReady)
+		else if (stageReady && !fromEdge)
 		{
 			const Real threshold = meleeStaging(TheAI->getAiData()).threshold;
 			if (threshold > 0.0f)
@@ -3373,7 +3403,7 @@ StateReturnType AIAttackApproachTargetState::updateInternal()
 
 		if (code == STATE_SUCCESS && onMeleeStagingPath)
 		{
-			const Real threshold = meleeStaging(TheAI->getAiData(), orderedStructureRadius(source, victim, weapon)).threshold;
+			const Real threshold = meleeStaging(TheAI->getAiData(), stagingRadius(source, victim, weapon)).threshold;
 			const Coord3D& from = *source->getPosition();
 			const Coord3D& targetPos = *victim->getPosition();
 			const Real dx = from.x - targetPos.x;

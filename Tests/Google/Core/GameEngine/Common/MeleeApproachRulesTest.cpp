@@ -1,5 +1,7 @@
 #include <gtest/gtest.h>
 
+#include <cmath>
+
 #include "GameLogic/MeleeApproachRules.h"
 
 TEST(MeleeApproachRulesTest, StagedMonsterMustStartAtRestWithOneStepRates)
@@ -150,4 +152,19 @@ TEST(MeleeApproachRulesTest, FootChargeCoastsAfterBrakingUntilTheNextLeg)
 	EXPECT_FLOAT_EQ(rate, chargeStepSpeed(rate, 13, rate, true, true));
 	EXPECT_FLOAT_EQ(13, chargeStepSpeed(rate, 13, rate, false, false));
 	EXPECT_FLOAT_EQ(2, chargeStepSpeed(rate, 2, rate, true, true));
+}
+
+TEST(MeleeApproachRulesTest, TheIntermediatePointAgainstAUnitIsMeasuredFromItsEdge)
+{
+	const auto stage = MeleeApproachRules::staging(48.0f, 20.0f, 8.0f);
+	EXPECT_EQ(stage.distance, 56.0f);
+	EXPECT_FALSE(stage.required(75.0f * 75.0f));
+	EXPECT_TRUE(stage.required(115.0f * 115.0f));
+	const auto point = [](float value) {
+		return MeleeApproachRules::snapToCell(value, 10.0f, [](float v) { return std::floor(v); });
+	};
+	EXPECT_EQ(point(2050.0f + stage.distance), 2100.5f);
+	EXPECT_EQ(point(2050.0f - stage.distance), 1990.5f);
+	EXPECT_EQ(point(2089.6f), 2080.5f);
+	EXPECT_EQ(point(2010.4f), 2010.5f);
 }
