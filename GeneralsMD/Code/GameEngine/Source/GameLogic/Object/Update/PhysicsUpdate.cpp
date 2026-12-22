@@ -1540,6 +1540,14 @@ void PhysicsBehavior::onCollide( Object *other, const Coord3D *loc, const Coord3
 		return;
 	}
 
+	const Weapon* weapon = obj->getCurrentWeapon();
+	if (weapon && obj->getAIUpdateInterface() && obj->getAIUpdateInterface()->getCurrentVictim() == other &&
+		weapon->continuesCrushApproach(obj, other))
+	{
+		checkRetailCrushCollision(other);
+		return;
+	}
+
 	// ignore collisions with our "ignore" thingy, if any (and vice versa)
 	AIUpdateInterface* ai = obj->getAIUpdateInterface();
 	if (ai != nullptr  && ai->getIgnoredObstacleID() == other->getID())
