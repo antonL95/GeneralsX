@@ -2818,6 +2818,12 @@ static Bool footprintsTouch(const CellReach::Footprint& attacker, const Object* 
 	return attacker.within(pathfinder->getCellFootprint(target), 0);
 }
 
+static Bool ridesToTrample(const Object* source, const Object* target)
+{
+	const PhysicsBehavior* physics = source->getPhysics();
+	return physics && physics->hasCrushSpeed() && source->canCrushOrSquish(const_cast<Object*>(target));
+}
+
 Bool Weapon::isSingleMeleeCellApproach(const Object* source, const Object* target) const
 {
 	if (!source || !target || !m_template->isMeleeWeapon() || m_template->hasHeightRangeBonus() ||
@@ -2826,8 +2832,8 @@ Bool Weapon::isSingleMeleeCellApproach(const Object* source, const Object* targe
 	const Bool structure = target->isKindOf(KINDOF_STRUCTURE);
 	const Bool onFoot = (source->isKindOf(KINDOF_INFANTRY) || source->isKindOf(KINDOF_HERO)) &&
 		!source->isKindOf(KINDOF_CAVALRY);
-	const Bool mountedHeroAtStructure = structure && isMountedHero(source);
-	if ((!onFoot && !mountedHeroAtStructure) || source->isKindOf(KINDOF_HORDE) || source->isKindOf(KINDOF_MONSTER) ||
+	const Bool mountedHero = isMountedHero(source);
+	if ((!onFoot && !mountedHero) || source->isKindOf(KINDOF_HORDE) || source->isKindOf(KINDOF_MONSTER) ||
 		HordeContain::isHordeMember(source) || HordeContain::getAnchor(const_cast<Object*>(source)) ||
 		source->getContainedBy() || source->isAirborneTarget() || source->getLayer() != LAYER_GROUND ||
 		target->getContainedBy() || target->isAirborneTarget() || target->getLayer() != LAYER_GROUND)
@@ -2835,11 +2841,11 @@ Bool Weapon::isSingleMeleeCellApproach(const Object* source, const Object* targe
 	const AIUpdateInterface* ai = source->getAI();
 	const Locomotor* loco = ai ? ai->getCurLocomotor() : nullptr;
 	if (!loco || loco->isChargeApproach() || loco->requestsMonsterContact() ||
-		source->canCrushOrSquish(const_cast<Object*>(target)))
+		ridesToTrample(source, target))
 		return FALSE;
 	if (onFoot && !source->isKindOf(KINDOF_INFANTRY) && loco->getAppearance() != LOCO_LEGS_TWO)
 		return FALSE;
-	if (mountedHeroAtStructure)
+	if (mountedHero && structure)
 		return TRUE;
 	Pathfinder* pathfinder = TheAI->pathfinder();
 	if (!pathfinder->getCellFootprint(source).isSingleCell())
@@ -2850,7 +2856,25 @@ Bool Weapon::isSingleMeleeCellApproach(const Object* source, const Object* targe
 
 Bool Weapon::brakesIntoContact(const Object* source, const Object* target) const
 {
-	return source && !source->isKindOf(KINDOF_CAVALRY) && isSingleMeleeCellApproach(source, target);
+	return source && !source->isKindOf(KINDOF_CAVALRY) && isSingleMeleeCellApproach(source, target) &&
+		!source->canCrushOrSquish(const_cast<Object*>(target));
+}
+
+Bool Weapon::riderStepEndsInContact(const Object* source, const Object* target, Real stepLength) const
+{
+	if (!source || !target || target->isKindOf(KINDOF_STRUCTURE) ||
+		!source->canCrushOrSquish(const_cast<Object*>(target)) || !isSingleMeleeCellApproach(source, target))
+		return FALSE;
+	const Coord3D& from = *source->getPosition();
+	const Real dx = target->getPosition()->x - from.x;
+	const Real dy = target->getPosition()->y - from.y;
+	const Real length = WWMath::SqrtfOrigin(dx * dx + dy * dy);
+	if (length <= 0.0f)
+		return FALSE;
+	CellReach::Footprint probe = TheAI->pathfinder()->getCellFootprint(source);
+	probe.x = REAL_TO_INT_FLOOR((from.x + dx / length * stepLength) / PATHFIND_CELL_SIZE_F + 0.5f);
+	probe.y = REAL_TO_INT_FLOOR((from.y + dy / length * stepLength) / PATHFIND_CELL_SIZE_F + 0.5f);
+	return footprintsTouch(probe, target);
 }
 
 Bool Weapon::findContactGoal(const Object* source, const Object* target, Coord3D& goal) const
@@ -2935,11 +2959,15 @@ Bool Weapon::isWithinAttackRange(const Object *source, const Object *target) con
 		if (!target->isKindOf(KINDOF_STRUCTURE))
 		{
 			Pathfinder* pathfinder = TheAI->pathfinder();
-			return CellReach::meleeUnitContact(pathfinder->getCellFootprint(source), pathfinder->getCellFootprint(target),
-				speedOf(source), CellReach::meleeCellReach(BuildingReachRules::kInfantryMeleeApproachRange,
-					PATHFIND_CELL_SIZE_F, &WWMath::Ceil));
+			const CellReach::Footprint attacker = pathfinder->getCellFootprint(source);
+			const CellReach::Footprint victim = pathfinder->getCellFootprint(target);
+			if (!source->canCrushOrSquish(const_cast<Object*>(target)))
+				return CellReach::meleeUnitContact(attacker, victim, speedOf(source), CellReach::meleeCellReach(
+					BuildingReachRules::kInfantryMeleeApproachRange, PATHFIND_CELL_SIZE_F, &WWMath::Ceil));
+			if (CellReach::slowRiderContact(attacker, victim))
+				return TRUE;
 		}
-		if (speedOf(source) > 0.0f)
+		else if (speedOf(source) > 0.0f)
 			return footprintsTouch(TheAI->pathfinder()->getCellFootprint(source), target);
 	}
 

@@ -180,3 +180,10 @@ TEST(CellReachTest, ABuildingCornerIsMeasuredAcrossBothAxesTogether)
 	EXPECT_TRUE(touches(307, 271, 0));
 	EXPECT_FALSE(touches(306, 271, 0));
 }
+
+TEST(CellReachTest, SlowRiderStopsOneCellBeyondTouching)
+{
+	const Footprint victim{150, 310, 1, false};
+	EXPECT_TRUE((CellReach::slowRiderContact(Footprint{153, 310, 1, false}, victim)));
+	EXPECT_FALSE((CellReach::slowRiderContact(Footprint{154, 310, 1, false}, victim)));
+}

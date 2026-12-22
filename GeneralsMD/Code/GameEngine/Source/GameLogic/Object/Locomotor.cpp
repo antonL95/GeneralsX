@@ -2755,6 +2755,15 @@ static Bool advanceRetailStepAlongPath(Object* obj, const Locomotor& loco, const
 	return TRUE;
 }
 
+static Bool riderStepsIntoContact(const Object* obj, Real stepLength)
+{
+	const AIUpdateInterface* ai = obj->getAI();
+	const Object* victim = ai ? ai->getCurrentVictim() : nullptr;
+	const Weapon* weapon = victim && (ai->isAttackPath() || ai->getGoalObject() == victim)
+		? obj->getCurrentWeapon() : nullptr;
+	return weapon && weapon->riderStepEndsInContact(obj, victim, stepLength);
+}
+
 void Locomotor::moveRetailGroundTowardsPosition(Object* obj, PhysicsBehavior* physics, const Coord3D& goalPos,
 	Real onPathDistToGoal, Real desiredSpeed, Bool travelTowardGoal, Bool useMountedTravelFloor)
 {
@@ -2833,6 +2842,8 @@ void Locomotor::moveRetailGroundTowardsPosition(Object* obj, PhysicsBehavior* ph
 		if (slow)
 			setFlag(FINAL_BRAKING_COAST, TRUE);
 	}
+	else if (riderStepsIntoContact(obj, std::min(desiredSpeed, speed + acceleration)))
+		desiredSpeed = std::max(braking, speed - braking);
 	else if (!getFlag(NO_SLOW_DOWN_AS_APPROACHING_DEST) &&
 		onPathDistToGoal < calcSlowDownDist(speed, getMinSpeed(), braking))
 		desiredSpeed = getMinSpeed();
