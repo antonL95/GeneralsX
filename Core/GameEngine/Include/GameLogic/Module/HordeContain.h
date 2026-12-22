@@ -182,6 +182,7 @@ public:
 	static Bool allowsBannerSpawn(const Object* anchor);
 	static const HordeContain* get(const Object* object);
 	Bool isPayloadCreated() const { return m_payloadCreated; }
+	void createDuePayload();
 	void suppressInitialPayload();
 	void finishInitialPayload();
 	Int getInitialPayloadCount() const;

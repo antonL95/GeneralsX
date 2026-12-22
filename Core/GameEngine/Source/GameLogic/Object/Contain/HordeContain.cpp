@@ -1028,6 +1028,12 @@ void HordeContain::createPayload()
 				TheGameLogic->inheritDrawableOclFadeIn(member->getID(), horde->getID());
 }
 
+void HordeContain::createDuePayload()
+{
+	if (!m_payloadCreated && !getObject()->isDestroyed())
+		createPayload();
+}
+
 void HordeContain::suppressInitialPayload()
 {
 	RotwkModifierModules::applyHordeFormationModifiers(getObject());

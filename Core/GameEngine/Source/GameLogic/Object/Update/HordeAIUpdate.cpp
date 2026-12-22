@@ -429,6 +429,11 @@ void HordeAIUpdate::aiDoCommand(const AICommandParms* parms)
 			if (ai && !(ai->isAttacking() && ai->getGoalObject() == target))
 				ai->aiIdle(m_attackSource);
 		}
+		if (!contain->isPayloadCreated())
+		{
+			const_cast<HordeContain*>(contain)->createDuePayload();
+			setWakeFrame(getObject(), UPDATE_SLEEP(0));
+		}
 		return;
 	}
 
