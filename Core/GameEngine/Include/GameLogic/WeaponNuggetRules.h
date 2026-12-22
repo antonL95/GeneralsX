@@ -62,6 +62,19 @@ struct FilterRules
 	bool hasIncludedNames;
 };
 
+inline bool damageScalarRequiresAllIncludedKinds(bool ruleNone, bool ruleAny)
+{
+	return ruleNone && !ruleAny;
+}
+
+inline bool damageScalarMatchesIncludedKinds(bool ruleNone, bool ruleAny, bool hasIncludedKinds,
+	bool matchesAllKinds, bool matchesAnyKind)
+{
+	if (!hasIncludedKinds)
+		return false;
+	return damageScalarRequiresAllIncludedKinds(ruleNone, ruleAny) ? matchesAllKinds : matchesAnyKind;
+}
+
 template <typename Relationship, typename IncludedByName, typename IncludedByKind, typename Excluded>
 inline bool filterMatchesLazily(const FilterRules& rules, Relationship relationship, IncludedByName includedByName,
 	IncludedByKind includedByKind, Excluded excluded)

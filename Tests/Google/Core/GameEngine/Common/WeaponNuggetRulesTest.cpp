@@ -326,3 +326,39 @@ TEST(WeaponNuggetRulesTest, FlyingObjectsCreditTheirLauncherWithoutTheProjectile
 	EXPECT_TRUE(WeaponNuggetRules::creditsLauncher(true, true));
 	EXPECT_FALSE(WeaponNuggetRules::creditsLauncher(false, false));
 }
+
+TEST(WeaponNuggetRulesTest, DamageScalarNoneRequiresAllIncludedKinds)
+{
+	const auto matches = [](bool ruleNone, bool ruleAny, unsigned targetKinds, unsigned includeKinds, bool hasIncludeNames,
+		bool includedByName) {
+		const bool hasIncludeKinds = includeKinds != 0;
+		const WeaponNuggetRules::FilterRules rules{ false, false, ruleNone, hasIncludeKinds, hasIncludeNames };
+		const auto byKind = [&]() {
+			return WeaponNuggetRules::damageScalarMatchesIncludedKinds(ruleNone, ruleAny, hasIncludeKinds,
+				(targetKinds & includeKinds) == includeKinds, (targetKinds & includeKinds) != 0);
+		};
+		return WeaponNuggetRules::filterMatchesLazily(rules, [] { return true; },
+			[includedByName] { return includedByName; }, byKind, [] { return false; });
+	};
+
+	constexpr unsigned infantry = 1u << 0;
+	constexpr unsigned hero = 1u << 1;
+	constexpr unsigned monster = 1u << 2;
+	constexpr unsigned structure = 1u << 3;
+	constexpr unsigned cavalry = 1u << 4;
+
+	EXPECT_FALSE(matches(true, false, infantry, infantry | hero, false, false));
+	EXPECT_TRUE(matches(true, false, infantry | hero, infantry | hero, false, false));
+	EXPECT_FALSE(matches(true, false, hero, infantry | hero, false, false));
+
+	EXPECT_FALSE(matches(true, false, infantry | hero, hero | monster, false, false));
+	EXPECT_TRUE(matches(true, false, hero | monster, hero | monster, false, false));
+
+	EXPECT_TRUE(matches(false, true, infantry | hero, hero | structure, false, false));
+	EXPECT_TRUE(matches(false, true, structure, hero | structure, false, false));
+	EXPECT_FALSE(matches(false, true, infantry, hero | structure, false, false));
+
+	EXPECT_TRUE(matches(true, false, cavalry, cavalry, false, false));
+	EXPECT_TRUE(matches(true, false, infantry, 0, true, true));
+	EXPECT_FALSE(matches(true, false, infantry, 0, true, false));
+}

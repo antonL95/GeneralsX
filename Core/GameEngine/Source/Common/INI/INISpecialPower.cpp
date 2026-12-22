@@ -49,29 +49,26 @@ constexpr UnsignedInt FILTER_ALLIES = 1u << 1;
 constexpr UnsignedInt FILTER_ENEMIES = 1u << 2;
 constexpr UnsignedInt FILTER_NEUTRALS = 1u << 3;
 constexpr UnsignedInt FILTER_SAME_PLAYER = 1u << 13;
-}
 
-Bool SpecialPowerObjectFilter::isActive() const
-{
-	return (m_rules & (RULE_ALL | RULE_ANY)) != 0 || m_includeKinds.any() || !m_includeObjects.empty();
-}
-
-Bool SpecialPowerObjectFilter::matchesObject(const Object* source, const Object* target, const Player* sourcePlayer) const
+Bool matchesObjectWithKindPolicy(const SpecialPowerObjectFilter& filter, const Object* source, const Object* target,
+	const Player* sourcePlayer, Bool requireAllOnNone)
 {
 	constexpr UnsignedInt relationshipRules = FILTER_SELF | FILTER_ALLIES | FILTER_ENEMIES | FILTER_NEUTRALS | FILTER_SAME_PLAYER;
-	const WeaponNuggetRules::FilterRules rules{ (m_rules & relationshipRules) != 0, (m_rules & RULE_ALL) != 0,
-		(m_rules & RULE_NONE) != 0, m_includeKinds.any(), !m_includeObjects.empty() };
+	const WeaponNuggetRules::FilterRules rules{ (filter.m_rules & relationshipRules) != 0,
+		(filter.m_rules & SpecialPowerObjectFilter::RULE_ALL) != 0,
+		(filter.m_rules & SpecialPowerObjectFilter::RULE_NONE) != 0,
+		filter.m_includeKinds.any(), !filter.m_includeObjects.empty() };
 	const auto relationship = [&]()
 	{
 		const Relationship relation = sourcePlayer ? sourcePlayer->getRelationship(target->getTeam())
 			: source ? source->getRelationship(target) : NEUTRAL;
 		const Player* player = sourcePlayer || !source ? sourcePlayer : source->getControllingPlayer();
 		WeaponNuggetRules::FilterFacts facts{};
-		facts.wantsSelf = (m_rules & FILTER_SELF) != 0;
-		facts.wantsAllies = (m_rules & FILTER_ALLIES) != 0;
-		facts.wantsEnemies = (m_rules & FILTER_ENEMIES) != 0;
-		facts.wantsNeutrals = (m_rules & FILTER_NEUTRALS) != 0;
-		facts.wantsSamePlayer = (m_rules & FILTER_SAME_PLAYER) != 0;
+		facts.wantsSelf = (filter.m_rules & FILTER_SELF) != 0;
+		facts.wantsAllies = (filter.m_rules & FILTER_ALLIES) != 0;
+		facts.wantsEnemies = (filter.m_rules & FILTER_ENEMIES) != 0;
+		facts.wantsNeutrals = (filter.m_rules & FILTER_NEUTRALS) != 0;
+		facts.wantsSamePlayer = (filter.m_rules & FILTER_SAME_PLAYER) != 0;
 		facts.isSelf = source == target;
 		facts.isAlly = relation == ALLIES;
 		facts.isEnemy = relation == ENEMIES;
@@ -84,13 +81,39 @@ Bool SpecialPowerObjectFilter::matchesObject(const Object* source, const Object*
 	{
 		return stricmp(name.str(), other.str()) == 0;
 	};
-	const auto includedByName = [&]() { return std::any_of(m_includeObjects.begin(), m_includeObjects.end(), named); };
-	const auto includedByKind = [&]() { return target->isAnyKindOf(m_includeKinds); };
+	const auto includedByName = [&]() { return std::any_of(filter.m_includeObjects.begin(), filter.m_includeObjects.end(), named); };
+	const Bool requireAllKinds = requireAllOnNone && WeaponNuggetRules::damageScalarRequiresAllIncludedKinds(
+		(filter.m_rules & SpecialPowerObjectFilter::RULE_NONE) != 0,
+		(filter.m_rules & SpecialPowerObjectFilter::RULE_ANY) != 0);
+	const auto includedByKind = [&]() -> Bool
+	{
+		if (!filter.m_includeKinds.any())
+			return FALSE;
+		return requireAllKinds ? target->isKindOfMulti(filter.m_includeKinds, KindOfMaskType())
+			: target->isAnyKindOf(filter.m_includeKinds);
+	};
 	const auto excluded = [&]()
 	{
-		return target->isAnyKindOf(m_excludeKinds) || std::any_of(m_excludeObjects.begin(), m_excludeObjects.end(), named);
+		return target->isAnyKindOf(filter.m_excludeKinds) ||
+			std::any_of(filter.m_excludeObjects.begin(), filter.m_excludeObjects.end(), named);
 	};
 	return WeaponNuggetRules::filterMatchesLazily(rules, relationship, includedByName, includedByKind, excluded);
+}
+}
+
+Bool SpecialPowerObjectFilter::isActive() const
+{
+	return (m_rules & (RULE_ALL | RULE_ANY)) != 0 || m_includeKinds.any() || !m_includeObjects.empty();
+}
+
+Bool SpecialPowerObjectFilter::matchesObject(const Object* source, const Object* target, const Player* sourcePlayer) const
+{
+	return matchesObjectWithKindPolicy(*this, source, target, sourcePlayer, FALSE);
+}
+
+Bool SpecialPowerObjectFilter::matchesDamageScalarObject(const Object* source, const Object* target) const
+{
+	return matchesObjectWithKindPolicy(*this, source, target, nullptr, TRUE);
 }
 
 Bool SpecialPowerObjectFilter::sharesResultsWith(const SpecialPowerObjectFilter& other) const

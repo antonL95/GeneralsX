@@ -602,7 +602,7 @@ Real WeaponNugget::scalarFor(const Object* attacker, const Object* victim) const
 	std::vector<WeaponNuggetRules::Scalar> scalars;
 	scalars.reserve(m_damageScalars.size());
 	for (const WeaponNuggetScalar& scalar : m_damageScalars)
-		scalars.push_back({scalar.m_scalar, scalar.m_filter.matchesObject(attacker, victim)});
+		scalars.push_back({scalar.m_scalar, scalar.m_filter.matchesDamageScalarObject(attacker, victim)});
 	return WeaponNuggetRules::scalarProduct(scalars);
 }
 

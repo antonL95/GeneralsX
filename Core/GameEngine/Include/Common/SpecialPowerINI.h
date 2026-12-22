@@ -25,6 +25,7 @@ struct SpecialPowerObjectFilter
 	Bool isActive() const;
 	Bool matchesTemplate(const ThingTemplate& thing) const;
 	Bool matchesObject(const Object* source, const Object* target, const Player* sourcePlayer = nullptr) const;
+	Bool matchesDamageScalarObject(const Object* source, const Object* target) const;
 	Bool sharesResultsWith(const SpecialPowerObjectFilter& other) const;
 	static void parse(INI* ini, void* instance, void* store, const void* userData);
 	void addTokens(INI* ini, const char* token);
