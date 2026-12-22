@@ -13,6 +13,7 @@
 #include "Common/LogicRate.h"
 #include "GameLogic/Locomotor.h"
 #include "GameLogic/Module/BodyModule.h"
+#include "GameLogic/HordeMelee.h"
 #include "GameLogic/Module/HordeContain.h"
 #include "GameLogic/Module/PhysicsUpdate.h"
 #include "GameLogic/Module/RetailSiegeDocking.h"
@@ -668,7 +669,12 @@ Bool HordeAIUpdate::isFootAttack() const
 	const Object* horde = getObject();
 	const HordeContain* contain = HordeContain::get(horde);
 	if ((m_order != AICMD_ATTACK_OBJECT && m_order != AICMD_FORCE_ATTACK_OBJECT) || horde->isKindOf(KINDOF_CAVALRY) ||
-		!contain || contain->isAodFormation() || !HordeContain::get(liveTarget(m_attackTarget)))
+		!contain || contain->isAodFormation())
+		return FALSE;
+	const Object* target = liveTarget(m_attackTarget);
+	if (!target || !HordeMelee::straightTarget(HordeContain::get(target) != nullptr,
+		target->getLayer() == LAYER_GROUND && !target->isAirborneTarget(),
+		!target->isKindOf(KINDOF_STRUCTURE) && !target->isKindOf(KINDOF_BRIDGE) && !target->isKindOf(KINDOF_IMMOBILE)))
 		return FALSE;
 	const auto& members = *contain->getContainedItemsList();
 	return std::any_of(members.begin(), members.end(), [contain](const Object* member) {
