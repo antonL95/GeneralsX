@@ -1149,14 +1149,17 @@ UpdateSleepTime HordeAIUpdate::update()
 						if (!inContactReach && !canCloseForAmoebaAttack(*horde, *member, *victim, outer))
 						{
 							Coord3D stepPos;
-							if (const_cast<HordeContain*>(contain)->chooseAmoebaStep(member, target, *melee, stepPos))
+							if (!const_cast<HordeContain*>(contain)->chooseAmoebaStep(member, target, *melee, stepPos))
+								continue;
+							if (!isFollowingMeleeMembers())
 							{
-								if (isFollowingMeleeMembers())
-									contain->takeMeleeStep(member, stepPos);
-								else
-									ai->aiMoveToPositionEvenIfSleeping(&stepPos, CMD_FROM_SCRIPT);
+								ai->aiMoveToPositionEvenIfSleeping(&stepPos, CMD_FROM_SCRIPT);
+								continue;
 							}
-							continue;
+							contain->takeMeleeStep(member, stepPos);
+							if (victim->isEffectivelyDead() || !weapon || !weapon->isWithinAttackRange(member, victim))
+								continue;
+							result = member->getAbleToAttackSpecificObject(attackType, victim, m_attackSource);
 						}
 					}
 					const Bool canStrike = result == ATTACKRESULT_POSSIBLE &&
