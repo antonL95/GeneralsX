@@ -79,6 +79,7 @@
 #include "Common/RandomValue.h"
 #include "Common/Recorder.h"
 #include "Common/RetailSaveBlocks.h"
+#include "GameLogic/MapObjectLoadRules.h"
 #include "GameLogic/RetailSkirmishSpending.h"
 #include "GameLogic/RetailLogicBenchmark.h"
 #include "GameLogic/RetailStepCrcLog.h"
@@ -1972,6 +1973,16 @@ void GameLogic::tryStartNewGame( Bool loadingSaveGame )
 			continue;
 
 		Team *team = ThePlayerList->getNeutralPlayer()->getDefaultTeam();
+		Bool hasOriginalOwner = FALSE;
+		AsciiString originalOwner = pMapObj->getProperties()->getAsciiString(TheKey_originalOwner, &hasOriginalOwner);
+		if (MapObjectLoadRules::usesOriginalOwnerInFirstPass(
+			thingTemplate->isBridge(),
+			thingTemplate->isKindOf(KINDOF_WALK_ON_TOP_OF_WALL),
+			hasOriginalOwner,
+			originalOwner.str()))
+		{
+			team = ThePlayerList->validateTeam(originalOwner);
+		}
 		// create new object in the world
 		Object *obj = TheThingFactory->newObject( thingTemplate, team ); //, OBJECT_STATUS_LOADING_FROM_MAP );
 		if( obj )
