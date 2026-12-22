@@ -30,6 +30,7 @@ struct DiscreteFinalBrakingState
 	float braking = 0.0f;
 	bool contained = false;
 	bool moveToState = false;
+	bool exitProductionPathState = false;
 	bool hasGoalObject = false;
 	bool hasPath = false;
 	bool waitingForPath = false;
@@ -50,7 +51,7 @@ inline bool usesDiscreteFinalBraking(const DiscreteFinalBrakingState& state)
 	if (!eligibleLegs && !eligibleWheels)
 		return false;
 	return !state.chargeApproach && !state.noSlowDown && state.minSpeed == 0.0f && state.braking > 0.0f &&
-		!state.contained && state.moveToState && !state.hasGoalObject && state.hasPath &&
+		!state.contained && (state.moveToState || state.exitProductionPathState) && !state.hasGoalObject && state.hasPath &&
 		!state.waitingForPath && !state.blockedAndStuck && state.groundMovement && state.groundLayer &&
 		!state.inFormation && !state.isHorde && !state.hasHordeAnchor &&
 		state.finalNodeMatchesGoal && state.linePassable;

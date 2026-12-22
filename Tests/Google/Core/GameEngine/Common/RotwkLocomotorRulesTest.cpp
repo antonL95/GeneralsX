@@ -562,6 +562,14 @@ TEST(RotwkLocomotorRulesTest, DiscreteFinalBrakingGuardsMatchSharedRule)
 	wheelsMounted.normalSet = false;
 	wheelsMounted.mountedSet = true;
 
+	DiscreteFinalBrakingState legsExitPath = legsNormal;
+	legsExitPath.moveToState = false;
+	legsExitPath.exitProductionPathState = true;
+
+	DiscreteFinalBrakingState wheelsExitPath = baseWheels();
+	wheelsExitPath.moveToState = false;
+	wheelsExitPath.exitProductionPathState = true;
+
 	auto mutated = [&](auto fn) {
 		DiscreteFinalBrakingState s = baseWheels();
 		fn(s);
@@ -572,6 +580,8 @@ TEST(RotwkLocomotorRulesTest, DiscreteFinalBrakingGuardsMatchSharedRule)
 		{"legs_normal", legsNormal, true},
 		{"wheels_normal", baseWheels(), true},
 		{"wheels_mounted", wheelsMounted, true},
+		{"legs_exit_production_path", legsExitPath, true},
+		{"wheels_exit_production_path", wheelsExitPath, true},
 		{"legs_mounted_rejected", legsMounted, false},
 		{"reverse_wheels", mutated([](auto& s) { s.canMoveBackward = true; }), false},
 		{"other_appearance", mutated([](auto& s) { s.isFourWheels = false; }), false},

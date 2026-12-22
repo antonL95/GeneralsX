@@ -1494,8 +1494,9 @@ static Bool usesRetailFootSteering(Object* obj)
 	if (obj->isKindOf(KINDOF_HERO))
 		return TRUE;
 	AIUpdateInterface* ai = obj->getAI();
-	return ai && ai->getCurrentStateID() == AI_MOVE_TO && !ai->getGoalObject() &&
-		obj->getFormationID() == NO_FORMATION_ID && !obj->isKindOf(KINDOF_HORDE) && !HordeContain::getAnchor(obj);
+	return ai && (ai->getCurrentStateID() == AI_MOVE_TO || ai->getCurrentStateID() == AI_FOLLOW_EXITPRODUCTION_PATH) &&
+		!ai->getGoalObject() && obj->getFormationID() == NO_FORMATION_ID &&
+		!obj->isKindOf(KINDOF_HORDE) && !HordeContain::getAnchor(obj);
 }
 
 void Locomotor::locoUpdate_moveTowardsPosition(Object* obj, const Coord3D& goalPos,
@@ -2660,6 +2661,7 @@ static Bool isDiscreteFinalBrakingMove(Object* obj, const Locomotor& loco, const
 	state.braking = braking;
 	state.contained = obj->getContainedBy() != nullptr;
 	state.moveToState = ai && ai->getCurrentStateID() == AI_MOVE_TO;
+	state.exitProductionPathState = ai && ai->getCurrentStateID() == AI_FOLLOW_EXITPRODUCTION_PATH;
 	state.hasGoalObject = ai && ai->getGoalObject() != nullptr;
 	state.hasPath = ai && ai->getPath() != nullptr;
 	state.waitingForPath = ai && ai->isWaitingForPath();
