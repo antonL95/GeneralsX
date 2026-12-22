@@ -6859,16 +6859,23 @@ void Pathfinder::changeBridgeState( PathfindLayerEnum layer, Bool repaired)
 	}
 }
 
-CellReach::Footprint Pathfinder::getCellFootprint(const Object* obj)
+static void footprintRadius(const Object* obj, Int& iRadius, Bool& center, Int maxRadius);
+
+static CellReach::Footprint cellFootprint(const Object* obj, Int maxRadius)
 {
 	Int radius;
 	Bool centered;
-	getRadiusAndCenter(obj, radius, centered);
+	footprintRadius(obj, radius, centered, maxRadius);
 	const Real offset = centered ? 0.0f : 0.5f;
 	const Coord3D& pos = *obj->getPosition();
 	const Int x = REAL_TO_INT_FLOOR(offset + pos.x / PATHFIND_CELL_SIZE_F);
 	const Int y = REAL_TO_INT_FLOOR(offset + pos.y / PATHFIND_CELL_SIZE_F);
 	return {x, y, radius, centered != FALSE};
+}
+
+CellReach::Footprint Pathfinder::getCellFootprint(const Object* obj)
+{
+	return cellFootprint(obj, 2);
 }
 
 Bool Pathfinder::isWithinCellReach(const Object* source, const Object* target, Real range)
@@ -6880,8 +6887,15 @@ Bool Pathfinder::isWithinStructureCellReach(const Object* source, const Object* 
 {
 	if (!source || !target)
 		return FALSE;
-	const CellReach::Footprint attacker = getCellFootprint(source);
+	const CellReach::Footprint attacker = cellFootprint(source, 4);
 	const Int reach = CellReach::meleeCellReach(rawAttackRange, PATHFIND_CELL_SIZE_F, &WWMath::Ceil);
+	auto within = [&](Real x, Real y, Real halfX, Real halfY)
+	{
+		const auto xs = CellReach::interiorCells(x, halfX, PATHFIND_CELL_SIZE_F, &WWMath::Floor, &WWMath::Ceil);
+		const auto ys = CellReach::interiorCells(y, halfY, PATHFIND_CELL_SIZE_F, &WWMath::Floor, &WWMath::Ceil);
+		return xs.first <= xs.last && ys.first <= ys.last &&
+			attacker.withinCellBounds(xs.first, xs.last, ys.first, ys.last, reach);
+	};
 	BuildingReachRules::PartSpec parts[16];
 	const UnsignedInt count = GeometryUpgrade::collectStructureReachParts(*target, parts, 16u);
 	if (count == 0u)
@@ -6890,11 +6904,7 @@ Bool Pathfinder::isWithinStructureCellReach(const Object* source, const Object* 
 		if (!pos)
 			return FALSE;
 		const Real radius = target->getGeometryInfo().getBoundingCircleRadius();
-		const Int minX = static_cast<Int>(WWMath::Floor((pos->x - radius) / PATHFIND_CELL_SIZE_F));
-		const Int maxX = static_cast<Int>(WWMath::Floor((pos->x + radius) / PATHFIND_CELL_SIZE_F));
-		const Int minY = static_cast<Int>(WWMath::Floor((pos->y - radius) / PATHFIND_CELL_SIZE_F));
-		const Int maxY = static_cast<Int>(WWMath::Floor((pos->y + radius) / PATHFIND_CELL_SIZE_F));
-		return attacker.withinCellBounds(minX, maxX, minY, maxY, reach);
+		return within(pos->x, pos->y, radius, radius);
 	}
 	for (UnsignedInt i = 0u; i < count; ++i)
 	{
@@ -6908,11 +6918,7 @@ Bool Pathfinder::isWithinStructureCellReach(const Object* source, const Object* 
 			halfY = BuildingReachRules::absFloat(part.majorRadius * part.sinAngle) +
 				BuildingReachRules::absFloat(part.minorRadius * part.cosAngle);
 		}
-		const Int minX = static_cast<Int>(WWMath::Floor((part.centerX - halfX) / PATHFIND_CELL_SIZE_F));
-		const Int maxX = static_cast<Int>(WWMath::Floor((part.centerX + halfX) / PATHFIND_CELL_SIZE_F));
-		const Int minY = static_cast<Int>(WWMath::Floor((part.centerY - halfY) / PATHFIND_CELL_SIZE_F));
-		const Int maxY = static_cast<Int>(WWMath::Floor((part.centerY + halfY) / PATHFIND_CELL_SIZE_F));
-		if (attacker.withinCellBounds(minX, maxX, minY, maxY, reach))
+		if (within(part.centerX, part.centerY, halfX, halfY))
 			return TRUE;
 	}
 	return FALSE;
@@ -6920,7 +6926,11 @@ Bool Pathfinder::isWithinStructureCellReach(const Object* source, const Object* 
 
 void Pathfinder::getRadiusAndCenter(const Object *obj, Int &iRadius, Bool &center)
 {
-	enum {MAX_RADIUS = 2};
+	footprintRadius(obj, iRadius, center, 2);
+}
+
+static void footprintRadius(const Object* obj, Int& iRadius, Bool& center, Int maxRadius)
+{
 	if (!obj)
 	{
 		center = true;
@@ -6939,9 +6949,9 @@ void Pathfinder::getRadiusAndCenter(const Object *obj, Int &iRadius, Bool &cente
 		center = true;
 	}
 	iRadius /= 2;
-	if (iRadius > MAX_RADIUS)
+	if (iRadius > maxRadius)
 	{
-		iRadius = MAX_RADIUS;
+		iRadius = maxRadius;
 		center = true;
 	}
 }

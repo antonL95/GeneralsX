@@ -6,8 +6,21 @@ inline int meleeCellReach(float rawAttackRange, float cellSize, float (*ceilFn)(
 {
 	if (rawAttackRange <= 0.0f || cellSize <= 0.0f)
 		return 0;
-	const int cells = static_cast<int>(ceilFn(rawAttackRange / cellSize));
-	return cells > 1 ? cells - 1 : 0;
+	return static_cast<int>(ceilFn(rawAttackRange / cellSize));
+}
+
+struct CellSpan
+{
+	int first;
+	int last;
+};
+
+inline CellSpan interiorCells(float center, float extent, float size, float (*floorFn)(float), float (*ceilFn)(float))
+{
+	if (size <= 0.0f)
+		return {0, -1};
+	return {static_cast<int>(floorFn((center - extent) / size - 0.5f)) + 1,
+		static_cast<int>(ceilFn((center + extent) / size - 0.5f)) - 1};
 }
 
 struct Footprint

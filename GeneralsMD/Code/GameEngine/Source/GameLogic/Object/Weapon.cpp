@@ -2808,7 +2808,7 @@ Bool Weapon::isWithinAttackRange(const Object *source, const Object *target) con
 	if (distSqr > attackRangeSqr && isContactWeapon() && m_template->isMeleeWeapon() &&
 		!m_template->hasHeightRangeBonus() && source->getCurrentWeapon() == this)
 	{
-		if (target->isKindOf(KINDOF_STRUCTURE) && HordeContain::isHordeMember(source) &&
+		if (target->isKindOf(KINDOF_STRUCTURE) &&
 			TheAI && TheAI->pathfinder() &&
 			TheAI->pathfinder()->isWithinStructureCellReach(source, target, m_template->getUnmodifiedAttackRange()))
 			return true;
