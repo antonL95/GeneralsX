@@ -109,11 +109,14 @@ TEST(RotwkDurationTest, DurationsRoundUpToRetailLogicFrames)
 	EXPECT_EQ(RotwkDuration::retailFrames(1600), 8u);
 }
 
-TEST(RotwkDurationTest, EachEliteBowReloadRollSnapsInRetailFrames)
+TEST(RotwkDurationTest, OnlySubsequentEliteBowReloadsSnapInRetailFrames)
 {
 	const auto minimum = RotwkDuration::retailFrames(1500);
 	const auto maximum = RotwkDuration::retailFrames(2000);
 	ASSERT_EQ(maximum - minimum, 2u);
+	EXPECT_EQ(RotwkDuration::clipReloadFrames(minimum, true), 8u);
+	EXPECT_EQ(RotwkDuration::clipReloadFrames(minimum + 1, true), 9u);
+	EXPECT_EQ(RotwkDuration::clipReloadFrames(maximum, true), 10u);
 	EXPECT_EQ(RotwkDuration::clipReloadFrames(minimum), 6u);
 	EXPECT_EQ(RotwkDuration::clipReloadFrames(minimum + 1), 9u);
 	EXPECT_EQ(RotwkDuration::clipReloadFrames(maximum), 9u);

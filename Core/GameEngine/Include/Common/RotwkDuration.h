@@ -12,8 +12,8 @@ inline constexpr unsigned int retailFrames(unsigned int msecs)
 	return msecs / MSECS_PER_FRAME + (msecs % MSECS_PER_FRAME != 0);
 }
 
-inline constexpr unsigned int clipReloadFrames(unsigned int frames)
+inline constexpr unsigned int clipReloadFrames(unsigned int frames, bool initial = false)
 {
-	return frames - frames % 3;
+	return initial ? frames : frames - frames % 3;
 }
 }
