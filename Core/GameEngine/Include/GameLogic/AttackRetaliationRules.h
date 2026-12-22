@@ -26,4 +26,12 @@ inline constexpr bool allowsIdleBuildingAcquire(bool hasAttackBuildingsFlag, boo
 		return false;
 	return !(isHorde && (isArcherKind || isArcherAIKind));
 }
+
+inline constexpr bool rejectsIdleSiegeBuildingInsideMinRange(bool calledDuringIdle, bool isMobile,
+	bool isStructure, bool isSiegeEngine, bool targetIsStructure, bool hasUsableWeaponNotTooClose)
+{
+	if (!calledDuringIdle || !isMobile || isStructure || !isSiegeEngine || !targetIsStructure)
+		return false;
+	return !hasUsableWeaponNotTooClose;
+}
 }

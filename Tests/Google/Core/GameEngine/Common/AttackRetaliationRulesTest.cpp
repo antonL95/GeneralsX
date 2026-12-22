@@ -35,3 +35,14 @@ TEST(AttackRetaliationRulesTest, StancesUnitsAndNonArcherHordesAutoAcquireBuildi
 	EXPECT_FALSE(AttackRetaliationRules::allowsIdleBuildingAcquire(false, true, true, false, true));
 	EXPECT_TRUE(AttackRetaliationRules::allowsIdleBuildingAcquire(true, true, true, false, true));
 }
+
+TEST(AttackRetaliationRulesTest, IdleMobileSiegeWithholdsBuildingInsideMinimumRange)
+{
+	EXPECT_TRUE(AttackRetaliationRules::rejectsIdleSiegeBuildingInsideMinRange(true, true, false, true, true, false));
+	EXPECT_FALSE(AttackRetaliationRules::rejectsIdleSiegeBuildingInsideMinRange(true, true, false, true, true, true));
+	EXPECT_FALSE(AttackRetaliationRules::rejectsIdleSiegeBuildingInsideMinRange(false, true, false, true, true, false));
+	EXPECT_FALSE(AttackRetaliationRules::rejectsIdleSiegeBuildingInsideMinRange(true, true, false, true, false, false));
+	EXPECT_FALSE(AttackRetaliationRules::rejectsIdleSiegeBuildingInsideMinRange(true, true, false, false, true, false));
+	EXPECT_FALSE(AttackRetaliationRules::rejectsIdleSiegeBuildingInsideMinRange(true, false, false, true, true, false));
+	EXPECT_FALSE(AttackRetaliationRules::rejectsIdleSiegeBuildingInsideMinRange(true, true, true, true, true, false));
+}

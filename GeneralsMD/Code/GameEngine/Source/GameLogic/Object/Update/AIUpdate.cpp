@@ -5416,10 +5416,60 @@ Object* AIUpdateInterface::getNextMoodTarget( Bool calledByAI, Bool calledDuring
 		flags |= AI::UNFOGGED;
 	}
 
+	class IdleSiegeMinRangeFilter final : public PartitionFilter
+	{
+	public:
+		IdleSiegeMinRangeFilter(Object* attacker, PartitionFilter* inner) :
+			m_attacker(attacker), m_inner(inner) {}
+
+		Bool allow(Object* candidate) override
+		{
+			if (m_inner && !m_inner->allow(candidate))
+				return FALSE;
+			if (!candidate || !candidate->isStructure())
+				return TRUE;
+			if (m_attacker->isCurWeaponLocked())
+			{
+				const Weapon* weapon = m_attacker->getCurrentWeapon();
+				return weapon && !weapon->isTooClose(m_attacker, candidate);
+			}
+			for (Int slot = PRIMARY_WEAPON; slot < WEAPONSLOT_COUNT; ++slot)
+			{
+				const WeaponSlotType weaponSlot = static_cast<WeaponSlotType>(slot);
+				Weapon* weapon = m_attacker->getWeaponInWeaponSlot(weaponSlot);
+				if (!weapon)
+					continue;
+				if ((m_attacker->getWeaponInWeaponSlotCommandSourceMask(weaponSlot) & (1u << CMD_FROM_AI)) == 0)
+					continue;
+				if (weapon->estimateWeaponDamage(m_attacker, candidate) <= 0.0f)
+					continue;
+				if (!weapon->isTooClose(m_attacker, candidate))
+					return TRUE;
+			}
+			return FALSE;
+		}
+#if defined(RTS_DEBUG)
+		const char* debugGetName() override { return "IdleSiegeMinRangeFilter"; }
+#endif
+	private:
+		Object* m_attacker;
+		PartitionFilter* m_inner;
+	};
+
 	if (holdsGround)
 		flags |= AI::HOLD_GROUND_CLOSE_RANGE;
+	const Bool filterIdleSiegeMinRange = AttackRetaliationRules::rejectsIdleSiegeBuildingInsideMinRange(
+		calledDuringIdle != FALSE, obj->isMobile() != FALSE, obj->isStructure() != FALSE,
+		obj->isKindOf(KINDOF_SIEGEENGINE) != FALSE, true, false);
+	std::optional<IdleSiegeMinRangeFilter> idleSiegeFilter;
+	PartitionFilter* optionalFilter = retaliation ? &*retaliation : nullptr;
+	if (filterIdleSiegeMinRange)
+	{
+		idleSiegeFilter.emplace(obj, optionalFilter);
+		optionalFilter = &*idleSiegeFilter;
+	}
 	Object *newVictim = TheAI->findClosestEnemy(obj, rangeToFindWithin, flags, getAttackInfo(),
-		retaliation ? &*retaliation : nullptr, attackMoveRadius);
+		optionalFilter, attackMoveRadius);
 
 /*
 DEBUG_LOG(("GNMT frame %d: %s %08lx (con %s %08lx) uses range %f, flags %08lx, %s finds %s %08lx",
