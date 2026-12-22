@@ -688,7 +688,7 @@ TEST(RotwkLocomotorRulesTest, CavalryHordePlainMoveUsesDiscreteFinalBraking)
 		fn(s);
 		EXPECT_EQ(RotwkLocomotorRules::usesHordeAnchorDiscreteBraking(s), expected) << label;
 	};
-	check([](auto& s) { s.isCavalry = false; }, false, "infantry_excluded_in_A");
+	check([](auto& s) { s.isCavalry = false; }, true, "foot_horde_included_in_B");
 	check([](auto& s) { s.finalPathSegment = false; }, false, "intermediate_point");
 	check([](auto& s) { s.plainDestination = false; }, false, "non_plain_order");
 	check([](auto& s) { s.charging = true; }, false, "horde_charging");
@@ -698,4 +698,36 @@ TEST(RotwkLocomotorRulesTest, CavalryHordePlainMoveUsesDiscreteFinalBraking)
 	check([](auto& s) { s.noSlowDown = true; }, false, "no_slow_down");
 	check([](auto& s) { s.normalSet = false; }, false, "non_normal_set");
 	check([](auto& s) { s.braking = 0.0f; }, false, "zero_braking");
+
+	const float b55 = 11.0f / 3.0f;
+	float r55 = 33.0002f;
+	float s55 = 11.0f;
+	bool c55 = false;
+	EXPECT_NEAR(runStep(r55, s55, c55, 11.0f, b55, b55), 22.0f / 3.0f, 1e-4f);
+	EXPECT_TRUE(c55);
+
+	r55 = 19.333f;
+	s55 = 22.0f / 3.0f;
+	c55 = true;
+	EXPECT_NEAR(runStep(r55, s55, c55, 11.0f, b55, b55), 22.0f / 3.0f, 1e-4f);
+	EXPECT_NEAR(runStep(r55, s55, c55, 11.0f, b55, b55), 11.0f / 3.0f, 1e-4f);
+
+	float rPartial = 1.0f;
+	float sPartial = b55;
+	bool cPartial = true;
+	EXPECT_FLOAT_EQ(runStep(rPartial, sPartial, cPartial, 11.0f, b55, b55), 1.0f);
+
+	const float b65 = 13.0f / 3.0f;
+	float r65 = 40.0f;
+	float s65 = 13.0f;
+	bool c65 = false;
+	EXPECT_NEAR(runStep(r65, s65, c65, 13.0f, b65, b65), 26.0f / 3.0f, 1e-4f);
+	EXPECT_TRUE(c65);
+
+	float rInf = 100.0f;
+	float sInf = 0.0f;
+	bool cInf = false;
+	EXPECT_FLOAT_EQ(runStep(rInf, sInf, cInf, 15.0f, 5.0f, 5.0f), 5.0f);
+	EXPECT_FLOAT_EQ(runStep(rInf, sInf, cInf, 15.0f, 5.0f, 5.0f), 10.0f);
+	EXPECT_FLOAT_EQ(runStep(rInf, sInf, cInf, 15.0f, 5.0f, 5.0f), 15.0f);
 }

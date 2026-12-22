@@ -78,7 +78,7 @@ inline bool usesHordeAnchorDiscreteBraking(const HordeAnchorDiscreteBrakingState
 {
 	return state.isHordeAppearance && !state.noSlowDown && !state.backing && !state.formationSlot &&
 		state.plainDestination && state.finalPathSegment && state.normalSet &&
-		!state.charging && !state.chargeApproach && state.braking > 0.0f && state.isCavalry;
+		!state.charging && !state.chargeApproach && state.braking > 0.0f;
 }
 
 inline float swoopApproachMaxSpeed(bool supersonicAvailable, float supersonicMax, float activeMax)
