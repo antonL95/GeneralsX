@@ -80,6 +80,36 @@ inline bool usesHordeAnchorDiscreteBraking(const HordeAnchorDiscreteBrakingState
 		!state.charging && !state.chargeApproach && state.braking > 0.0f;
 }
 
+struct RetailFootSteeringState
+{
+	bool contained = false;
+	bool isHero = false;
+	bool isInfantry = false;
+	bool isHorde = false;
+	bool hasHordeAnchor = false;
+	bool inFormation = false;
+	bool hasGoalObject = false;
+	bool plainMoveState = false;
+	bool attackObjectState = false;
+	bool groundLayer = false;
+	bool groundMovement = false;
+	bool liveMeleeVictim = false;
+};
+
+inline bool usesRetailFootSteering(const RetailFootSteeringState& state)
+{
+	if (state.contained)
+		return false;
+	if (state.isHero)
+		return true;
+	if (state.inFormation || state.isHorde || state.hasHordeAnchor)
+		return false;
+	if (state.plainMoveState && !state.hasGoalObject)
+		return true;
+	return state.isInfantry && state.attackObjectState && state.groundLayer && state.groundMovement &&
+		state.liveMeleeVictim;
+}
+
 inline float swoopApproachMaxSpeed(bool supersonicAvailable, float supersonicMax, float activeMax)
 {
 	return supersonicAvailable ? supersonicMax : activeMax;

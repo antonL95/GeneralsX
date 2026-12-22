@@ -729,3 +729,43 @@ TEST(RotwkLocomotorRulesTest, CavalryHordePlainMoveUsesDiscreteFinalBraking)
 	EXPECT_FLOAT_EQ(runStep(rInf, sInf, cInf, 15.0f, 5.0f, 5.0f), 10.0f);
 	EXPECT_FLOAT_EQ(runStep(rInf, sInf, cInf, 15.0f, 5.0f, 5.0f), 15.0f);
 }
+
+TEST(RotwkLocomotorRulesTest, IndependentInfantryMeleeAttackUsesRetailFootSteering)
+{
+	using RotwkLocomotorRules::RetailFootSteeringState;
+	using RotwkLocomotorRules::usesRetailFootSteering;
+
+	RetailFootSteeringState infantryAttack{};
+	infantryAttack.isInfantry = true;
+	infantryAttack.hasGoalObject = true;
+	infantryAttack.attackObjectState = true;
+	infantryAttack.groundLayer = true;
+	infantryAttack.groundMovement = true;
+	infantryAttack.liveMeleeVictim = true;
+	EXPECT_TRUE(usesRetailFootSteering(infantryAttack));
+
+	auto check = [&](auto fn, bool expected, const char* label) {
+		auto s = infantryAttack;
+		fn(s);
+		EXPECT_EQ(usesRetailFootSteering(s), expected) << label;
+	};
+	check([](auto& s) { s.contained = true; }, false, "contained");
+	check([](auto& s) { s.isInfantry = false; }, false, "non_infantry");
+	check([](auto& s) { s.isHorde = true; }, false, "horde_anchor");
+	check([](auto& s) { s.hasHordeAnchor = true; }, false, "horde_member");
+	check([](auto& s) { s.inFormation = true; }, false, "in_formation");
+	check([](auto& s) { s.attackObjectState = false; }, false, "non_attack_state");
+	check([](auto& s) { s.groundLayer = false; }, false, "non_ground_layer");
+	check([](auto& s) { s.groundMovement = false; }, false, "non_ground_movement");
+	check([](auto& s) { s.liveMeleeVictim = false; }, false, "no_live_melee_victim");
+
+	RetailFootSteeringState hero{};
+	hero.isHero = true;
+	EXPECT_TRUE(usesRetailFootSteering(hero));
+
+	RetailFootSteeringState plainMove{};
+	plainMove.plainMoveState = true;
+	EXPECT_TRUE(usesRetailFootSteering(plainMove));
+	plainMove.hasGoalObject = true;
+	EXPECT_FALSE(usesRetailFootSteering(plainMove));
+}

@@ -1489,14 +1489,24 @@ void Locomotor::updateRetailGait(Object* object, Real distance, Bool braking, Re
 
 static Bool usesRetailFootSteering(Object* obj)
 {
-	if (obj->getContainedBy())
-		return FALSE;
-	if (obj->isKindOf(KINDOF_HERO))
-		return TRUE;
 	AIUpdateInterface* ai = obj->getAI();
-	return ai && (ai->getCurrentStateID() == AI_MOVE_TO || ai->getCurrentStateID() == AI_FOLLOW_EXITPRODUCTION_PATH) &&
-		!ai->getGoalObject() && obj->getFormationID() == NO_FORMATION_ID &&
-		!obj->isKindOf(KINDOF_HORDE) && !HordeContain::getAnchor(obj);
+	const StateID stateId = ai ? ai->getCurrentStateID() : INVALID_STATE_ID;
+	const Object* victim = ai ? ai->getCurrentVictim() : nullptr;
+	const Weapon* weapon = victim ? obj->getCurrentWeapon() : nullptr;
+	RotwkLocomotorRules::RetailFootSteeringState state;
+	state.contained = obj->getContainedBy() != nullptr;
+	state.isHero = obj->isKindOf(KINDOF_HERO) != FALSE;
+	state.isInfantry = obj->isKindOf(KINDOF_INFANTRY) != FALSE;
+	state.isHorde = obj->isKindOf(KINDOF_HORDE) != FALSE;
+	state.hasHordeAnchor = HordeContain::getAnchor(obj) != nullptr;
+	state.inFormation = obj->getFormationID() != NO_FORMATION_ID;
+	state.hasGoalObject = ai && ai->getGoalObject() != nullptr;
+	state.plainMoveState = stateId == AI_MOVE_TO || stateId == AI_FOLLOW_EXITPRODUCTION_PATH;
+	state.attackObjectState = stateId == AI_ATTACK_OBJECT || stateId == AI_FORCE_ATTACK_OBJECT;
+	state.groundLayer = obj->getLayer() == LAYER_GROUND;
+	state.groundMovement = ai && ai->isDoingGroundMovement();
+	state.liveMeleeVictim = victim && !victim->isEffectivelyDead() && weapon && weapon->getTemplate()->isMeleeWeapon();
+	return RotwkLocomotorRules::usesRetailFootSteering(state);
 }
 
 void Locomotor::locoUpdate_moveTowardsPosition(Object* obj, const Coord3D& goalPos,
