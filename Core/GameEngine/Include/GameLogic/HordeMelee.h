@@ -42,6 +42,12 @@ struct Choice
 {
 	explicit Choice(const CellReach::Footprint& origin) : x(origin.x), y(origin.y), start(origin) {}
 
+	template<class Position>
+	const Position& goal(const Position& current, const Position& selected) const
+	{
+		return score > 0.0f ? selected : current;
+	}
+
 	bool consider(int dx, int dy, float candidate)
 	{
 		if (!(candidate > score))

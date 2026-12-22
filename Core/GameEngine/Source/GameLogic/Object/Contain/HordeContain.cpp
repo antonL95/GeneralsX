@@ -2597,6 +2597,8 @@ Bool HordeContain::chooseAmoebaStep(Object* member, const Object* target,
 	if (list.size() >= 4)
 		list.pop_front();
 	list.push_back({choice.x, choice.y});
+	if (stepping)
+		TheAI->pathfinder()->updateGoal(member, &choice.goal(memberPos, bestPos), member->getLayer());
 	if (choice.score <= 0.0f)
 		return FALSE;
 	outPos = bestPos;

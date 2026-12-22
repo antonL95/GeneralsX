@@ -54,3 +54,21 @@ TEST(HordeMeleeTest, CountEveryOwnerAndPreserveAnyBlock)
 		EXPECT_FALSE(overlap.allows(3));
 	}
 }
+
+TEST(HordeMeleeTest, FrontMemberFreesItsOldGoalForTheNextMember)
+{
+	const CellReach::Footprint rear{87, 190, 1, false};
+	int frontGoal = 89;
+	const auto forward = [&] {
+		return HordeMelee::inspect(rear, 1, 0, [&](int x, int) {
+			return HordeMelee::Overlap{int(x >= frontGoal - 1 && x <= frontGoal), false};
+		});
+	};
+	EXPECT_EQ(forward().count, 2);
+	HordeMelee::Choice front({89, 190, 1, false});
+	front.consider(1, 0, 100.0f);
+	frontGoal = front.goal(89, 90);
+	EXPECT_TRUE(forward().allows(0));
+	HordeMelee::Choice stopped(rear);
+	EXPECT_EQ(stopped.goal(87, 88), 87);
+}
