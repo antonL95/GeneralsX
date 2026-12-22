@@ -1101,9 +1101,8 @@ UpdateSleepTime HordeAIUpdate::update()
 	if (isFollowingMeleeMembers() && target)
 	{
 		attackOrder = members;
-		const auto separation = [enemy, target](const Object* member) {
-			const Object* nearest = enemy ? enemy->findNearestLivingMember(*member->getPosition()) : nullptr;
-			return distanceSquared(*member->getPosition(), *(nearest ? nearest : target)->getPosition());
+		const auto separation = [target](const Object* member) {
+			return distanceSquared(*member->getPosition(), *target->getPosition());
 		};
 		attackOrder.sort([&separation](const Object* left, const Object* right) {
 			const Real a = separation(left);

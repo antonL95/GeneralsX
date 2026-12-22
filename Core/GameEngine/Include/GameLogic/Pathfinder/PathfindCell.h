@@ -155,6 +155,15 @@ public:
 	void setGoalAircraft(ObjectID unit, const ICoord2D &pos );
 	void setPosUnit(ObjectID unit, const ICoord2D &pos );
 	ObjectID getGoalUnit() const {ObjectID id = m_info?m_info->m_goalUnitID:INVALID_ID; return id;}
+	template<class Visit>
+	void forEachGoalUnit(Visit visit) const
+	{
+		if (!m_info || m_info->m_goalUnitID == INVALID_ID)
+			return;
+		visit(m_info->m_goalUnitID);
+		for (ObjectID id : m_info->m_sharedGoalUnits)
+			visit(id);
+	}
 	ObjectID getGoalAircraft() const {ObjectID id = m_info?m_info->m_goalAircraftID:INVALID_ID; return id;}
 	ObjectID getPosUnit() const {ObjectID id = m_info?m_info->m_posUnitID:INVALID_ID; return id;}
 

@@ -23,6 +23,7 @@
 #include "GameLogic/Module/DozerAIUpdate.h"
 #include "GameLogic/Module/PhysicsUpdate.h"
 #include "GameLogic/Module/HordeAIUpdate.h"
+#include "GameLogic/HordeMelee.h"
 #include "GameLogic/Module/HordeContain.h"
 #include "GameLogic/Object.h"
 #include "GameLogic/PartitionManager.h"
@@ -2389,29 +2390,27 @@ void HordeContain::followMemberAtCenter()
 		horde->setPosition(nearest->getPosition());
 }
 
-static Bool meleeCellOpen(const HordeContain& group, const Object* anchor, const Object* member, const Coord3D& next)
+static HordeMelee::Overlap meleeOverlap(const Object* member, const CellReach::Footprint& area, Int dx, Int dy)
 {
-	const Real spacing = 1.5f * PATHFIND_CELL_SIZE_F;
-	for (const Object* other : *group.getContainedItemsList())
-	{
-		if (other == member || other->isEffectivelyDead())
-			continue;
-		const Coord3D& position = *other->getPosition();
-		if (fabs(position.x - next.x) < spacing && fabs(position.y - next.y) < spacing)
-			return FALSE;
-	}
 	Pathfinder* pathfinder = TheAI->pathfinder();
-	const PathfindCell* cell = pathfinder->getCell(member->getLayer(), &next);
-	const auto claimed = [anchor, member](ObjectID id) {
-		if (id == INVALID_ID || id == member->getID() || id == anchor->getID())
-			return false;
-		const Object* other = TheGameLogic->findObjectByID(id);
-		return !other || other->getContainedBy() != anchor || !other->getAI() || !other->getAI()->isIdle();
-	};
-	return cell && !claimed(cell->getPosUnit()) && !claimed(cell->getGoalUnit()) &&
-		HordeContain::isFormationLineOpen(member, next) &&
-		pathfinder->isMovementSegmentPassable(member, member->getAI()->getCurLocomotor()->getLegalSurfaces(),
-			member->getLayer(), *member->getPosition(), next, FALSE);
+	const Locomotor* locomotor = member->getAI()->getCurLocomotor();
+	return HordeMelee::inspect(area, dx, dy, [&](Int x, Int y) {
+		PathfindCell* cell = pathfinder->getCell(member->getLayer(), x, y);
+		if (!cell || !locomotor || ((dx || dy) && !pathfinder->validMovementPosition(
+			member->getCrusherLevel() > 0, locomotor->getLegalSurfaces(), cell)))
+			return HordeMelee::Claim::Blocked;
+		auto claim = HordeMelee::Claim::Free;
+		cell->forEachGoalUnit([&](ObjectID id) {
+			if (id == member->getID() || claim == HordeMelee::Claim::Blocked)
+				return;
+			const Object* owner = TheGameLogic->findObjectByID(id);
+			if (!owner || owner->isEffectivelyDead())
+				return;
+			claim = owner->isKindOf(KINDOF_IMMOBILE) || !owner->getAI() || owner->getAI()->isBlockedAndStuck()
+				? HordeMelee::Claim::Blocked : HordeMelee::Claim::Mobile;
+		});
+		return claim;
+	});
 }
 
 void HordeContain::takeMeleeStep(Object* member, const Coord3D& next) const
@@ -2465,19 +2464,17 @@ Bool HordeContain::chooseAmoebaStep(Object* member, const Object* target,
 
 	const Coord3D& anchorPos = *horde->getPosition();
 	const Coord3D& memberPos = *member->getPosition();
-	const Int cellX = static_cast<Int>(WWMath::Floor(memberPos.x / 10.0f));
-	const Int cellY = static_cast<Int>(WWMath::Floor(memberPos.y / 10.0f));
+	const auto area = TheAI->pathfinder()->getCellFootprint(member);
 	const auto historyIt = m_amoebaHistory.find(member->getID());
 	const HordeContain* enemyHorde = HordeContain::get(target);
 	const auto* ai = horde->getAI();
 	const Bool stepping = ai && ai->getModuleNameKey() == NAMEKEY("HordeAIUpdate") &&
 		static_cast<const HordeAIUpdate*>(ai)->isFollowingMeleeMembers();
 
-	Real bestScore = 0.0f;
-	Bool found = FALSE;
+	const Int current = stepping ? meleeOverlap(member, area, 0, 0).count : 0;
+	HordeMelee::Choice choice(area);
 	Bool sawOutsideOuter = FALSE;
 	Coord3D bestPos = memberPos;
-	ICoord2D bestCell{ cellX, cellY };
 	Bool validCell[3][3] = {};
 
 	for (Int ix = -1; ix <= 1; ++ix)
@@ -2486,7 +2483,7 @@ Bool HordeContain::chooseAmoebaStep(Object* member, const Object* target,
 		{
 			if (ix == 0 && iy == 0)
 				continue;
-			const ICoord2D candCell{ cellX + ix, cellY + iy };
+			const ICoord2D candCell{ area.x + ix, area.y + iy };
 			if (historyIt != m_amoebaHistory.end())
 			{
 				Bool visited = FALSE;
@@ -2509,7 +2506,7 @@ Bool HordeContain::chooseAmoebaStep(Object* member, const Object* target,
 			};
 			if (TheTerrainLogic)
 				candPos.z = TheTerrainLogic->getLayerHeight(candPos.x, candPos.y, member->getLayer());
-			if (stepping && !meleeCellOpen(*this, horde, member, candPos))
+			if (stepping && !meleeOverlap(member, area, ix, iy).allows(current))
 				continue;
 			validCell[ix + 1][iy + 1] = TRUE;
 
@@ -2567,17 +2564,12 @@ Bool HordeContain::chooseAmoebaStep(Object* member, const Object* target,
 			if (melee.innerRange > 0.0f && anchorDistSq > melee.innerRange * melee.innerRange)
 				score -= WWMath::SqrtfOrigin(anchorDistSq);
 
-			if (score > bestScore)
-			{
-				bestScore = score;
+			if (choice.consider(ix, iy, score))
 				bestPos = candPos;
-				bestCell = candCell;
-				found = TRUE;
-			}
 		}
 	}
 
-	if (bestScore < 1.0f && sawOutsideOuter)
+	if (choice.score < 1.0f && sawOutsideOuter)
 	{
 		for (Int ix = -1; ix <= 1; ++ix)
 		{
@@ -2595,24 +2587,18 @@ Bool HordeContain::chooseAmoebaStep(Object* member, const Object* target,
 				const Real adx = anchorPos.x - candPos.x;
 				const Real ady = anchorPos.y - candPos.y;
 				const Real score = 1000000.0f - (adx * adx + ady * ady);
-				if (score > bestScore)
-				{
-					bestScore = score;
+				if (choice.consider(ix, iy, score))
 					bestPos = candPos;
-					bestCell = ICoord2D{ cellX + ix, cellY + iy };
-					found = TRUE;
-				}
 			}
 		}
 	}
 
-	if (!found || bestScore <= 0.0f)
-		return FALSE;
-
 	auto& list = m_amoebaHistory[member->getID()];
 	if (list.size() >= 4)
 		list.pop_front();
-	list.push_back(bestCell);
+	list.push_back({choice.x, choice.y});
+	if (choice.score <= 0.0f)
+		return FALSE;
 	outPos = bestPos;
 	return TRUE;
 }
