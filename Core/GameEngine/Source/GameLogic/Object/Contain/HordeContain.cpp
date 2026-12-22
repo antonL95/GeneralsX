@@ -2415,11 +2415,12 @@ static HordeMelee::Overlap meleeOverlap(const Object* member, const CellReach::F
 
 void HordeContain::takeMeleeStep(Object* member, const Coord3D& next) const
 {
-	AIUpdateInterface* ai = member->getAI();
-	TheAI->pathfinder()->updateGoal(member, &next, member->getLayer());
-	ai->setLocomotorGoalPositionExplicit(next);
-	ai->wakeForFormation();
+	const Coord3D previous = *member->getPosition();
+	member->setOrientation(WWMath::Atan2Origin(next.y - previous.y, next.x - previous.x));
+	member->setPosition(&next);
+	TheAI->pathfinder()->updatePos(member, &next);
 	member->setModelConditionState(MODELCONDITION_MOVING);
+	TheGameLogic->interpolateDrawablePosition(member->getID(), previous, next, 1);
 }
 
 void HordeContain::updateAmoebaMelee(Object* target, const HordeContainModuleData::MeleeBehavior&)

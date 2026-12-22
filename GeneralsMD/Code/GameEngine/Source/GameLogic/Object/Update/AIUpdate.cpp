@@ -71,7 +71,6 @@
 #include "GameLogic/Module/RetailGate.h"
 #include "GameLogic/Module/HordeContain.h"
 #include "GameLogic/Module/HordeAIUpdate.h"
-#include "GameLogic/HordeMelee.h"
 #include "GameLogic/Module/RotwkModifierModules.h"
 #include "Common/AttributeModifierRules.h"
 #include "GameLogic/Module/RotwkParseOnlyModules.h"
@@ -2571,15 +2570,6 @@ UpdateSleepTime AIUpdateInterface::doLocomotor()
 			{
 				case POSITION_EXPLICIT:
 					{
-						Object* anchor = HordeContain::getAnchor(getObject());
-						const auto* horde = anchor ? dynamic_cast<const HordeAIUpdate*>(anchor->getAI()) : nullptr;
-						if (HordeMelee::walkMemberGoal(isIdle(), horde && horde->isFollowingMeleeMembers()))
-						{
-							m_curLocomotor->locoUpdate_moveTowardsFormationSlot(getObject(), m_locomotorGoalData,
-								0.0f, FAST_AS_POSSIBLE, FALSE, INVALID_ID, FALSE, TRUE);
-							m_doFinalPosition = FALSE;
-							break;
-						}
 						Real speed = m_desiredSpeed;
 						Real myMaxSpeed = m_curLocomotor->getMaxSpeedForCondition(getObject()->getBodyModule()->getDamageState(), getObject());
 						if( speed == FAST_AS_POSSIBLE || speed > myMaxSpeed )

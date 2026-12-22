@@ -4,11 +4,6 @@
 
 namespace HordeMelee
 {
-inline bool walkMemberGoal(bool idle, bool followingMembers)
-{
-	return idle && followingMembers;
-}
-
 struct Overlap
 {
 	int count = 0;

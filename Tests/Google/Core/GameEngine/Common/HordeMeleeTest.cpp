@@ -1,5 +1,4 @@
 #include <gtest/gtest.h>
-#include "Common/HordeFormation.h"
 #include "GameLogic/HordeMelee.h"
 
 TEST(HordeMeleeTest, CountClaimedCellsAcrossTheWholeGoal)
@@ -54,14 +53,4 @@ TEST(HordeMeleeTest, CountEveryOwnerAndPreserveAnyBlock)
 		EXPECT_EQ(overlap.count, 2);
 		EXPECT_FALSE(overlap.allows(3));
 	}
-}
-
-TEST(HordeMeleeTest, IdleMembersWalkExplicitGoalsAtTheirOwnSpeed)
-{
-	const float diagonal = 14.1421356f;
-	const float first = HordeMelee::walkMemberGoal(true, true) ? HordeLayout::footDirectSlotStep(diagonal, 9.0f) : diagonal;
-	EXPECT_FLOAT_EQ(first, 9.0f);
-	EXPECT_FLOAT_EQ(HordeLayout::footDirectSlotStep(diagonal - first, 9.0f), diagonal - 9.0f);
-	EXPECT_FALSE(HordeMelee::walkMemberGoal(false, true));
-	EXPECT_FALSE(HordeMelee::walkMemberGoal(true, false));
 }
