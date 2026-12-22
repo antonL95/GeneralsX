@@ -2806,7 +2806,8 @@ Bool Weapon::isSingleMeleeCellApproach(const Object* source, const Object* targe
 		source->getCurrentWeapon() != this)
 		return FALSE;
 	const Bool structure = target->isKindOf(KINDOF_STRUCTURE);
-	const Bool onFoot = source->isKindOf(KINDOF_INFANTRY) && !source->isKindOf(KINDOF_CAVALRY);
+	const Bool onFoot = (source->isKindOf(KINDOF_INFANTRY) || source->isKindOf(KINDOF_HERO)) &&
+		!source->isKindOf(KINDOF_CAVALRY);
 	const Bool mountedHeroAtStructure = structure && isMountedHero(source);
 	if ((!onFoot && !mountedHeroAtStructure) || source->isKindOf(KINDOF_HORDE) || source->isKindOf(KINDOF_MONSTER) ||
 		HordeContain::isHordeMember(source) || HordeContain::getAnchor(const_cast<Object*>(source)) ||
@@ -2817,6 +2818,8 @@ Bool Weapon::isSingleMeleeCellApproach(const Object* source, const Object* targe
 	const Locomotor* loco = ai ? ai->getCurLocomotor() : nullptr;
 	if (!loco || loco->isChargeApproach() || loco->requestsMonsterContact() ||
 		source->canCrushOrSquish(const_cast<Object*>(target)))
+		return FALSE;
+	if (onFoot && !source->isKindOf(KINDOF_INFANTRY) && loco->getAppearance() != LOCO_LEGS_TWO)
 		return FALSE;
 	if (mountedHeroAtStructure)
 		return TRUE;
