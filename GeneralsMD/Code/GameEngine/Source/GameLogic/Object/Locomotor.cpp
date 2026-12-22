@@ -2643,22 +2643,40 @@ Bool Locomotor::moveFromRestToAttack(Object* obj, PhysicsBehavior* physics, Real
 	return TRUE;
 }
 
-static Bool isFinalFootMove(Object* obj, const Locomotor& loco, const Coord3D& goalPos)
+static Bool isFinalFootMove(Object* obj, const Locomotor& loco, const Coord3D& goalPos, Bool noSlowDown, Real braking)
 {
-	if (obj->getContainedBy())
-		return FALSE;
 	AIUpdateInterface* ai = obj->getAI();
 	const LocomotorSetType set = ai ? ai->getCurLocomotorSetType() : LOCOMOTORSET_WANDER;
-	if (!ai || ai->getCurrentStateID() != AI_MOVE_TO ||
-		ai->getGoalObject() || !ai->getPath() || ai->isWaitingForPath() || ai->isBlockedAndStuck() ||
-		(set != LOCOMOTORSET_NORMAL && set != LOCOMOTORSET_NORMAL_UPGRADED) || !ai->isDoingGroundMovement() ||
-		obj->getLayer() != LAYER_GROUND || obj->getFormationID() != NO_FORMATION_ID ||
-		obj->isKindOf(KINDOF_HORDE) || HordeContain::getAnchor(obj))
+	const PathNode* last = ai && ai->getPath() ? ai->getPath()->getLastNode() : nullptr;
+	RotwkLocomotorRules::DiscreteFinalBrakingState state;
+	state.isTwoLegs = loco.getAppearance() == LOCO_LEGS_TWO;
+	state.isFourWheels = loco.getAppearance() == LOCO_WHEELS_FOUR;
+	state.canMoveBackward = loco.canMoveBackwards();
+	state.normalSet = set == LOCOMOTORSET_NORMAL || set == LOCOMOTORSET_NORMAL_UPGRADED;
+	state.mountedSet = set == LOCOMOTORSET_MOUNTED;
+	state.chargeApproach = loco.isChargeApproach();
+	state.noSlowDown = noSlowDown;
+	state.minSpeed = loco.getMinSpeed();
+	state.braking = braking;
+	state.contained = obj->getContainedBy() != nullptr;
+	state.moveToState = ai && ai->getCurrentStateID() == AI_MOVE_TO;
+	state.hasGoalObject = ai && ai->getGoalObject() != nullptr;
+	state.hasPath = ai && ai->getPath() != nullptr;
+	state.waitingForPath = ai && ai->isWaitingForPath();
+	state.blockedAndStuck = ai && ai->isBlockedAndStuck();
+	state.groundMovement = ai && ai->isDoingGroundMovement();
+	state.groundLayer = obj->getLayer() == LAYER_GROUND;
+	state.inFormation = obj->getFormationID() != NO_FORMATION_ID;
+	state.isHorde = obj->isKindOf(KINDOF_HORDE);
+	state.hasHordeAnchor = HordeContain::getAnchor(obj) != nullptr;
+	state.finalNodeMatchesGoal = last && last->getLayer() == LAYER_GROUND &&
+		last->getPosition()->x == goalPos.x && last->getPosition()->y == goalPos.y;
+	state.linePassable = true;
+	if (!RotwkLocomotorRules::usesDiscreteFinalBraking(state))
 		return FALSE;
-	const PathNode* last = ai->getPath()->getLastNode();
-	return last && last->getLayer() == LAYER_GROUND && last->getPosition()->x == goalPos.x &&
-		last->getPosition()->y == goalPos.y && TheAI->pathfinder()->isLinePassable(obj, loco.getLegalSurfaces(),
-			obj->getLayer(), *obj->getPosition(), goalPos, TRUE, TRUE);
+	state.linePassable = TheAI->pathfinder()->isLinePassable(obj, loco.getLegalSurfaces(),
+		obj->getLayer(), *obj->getPosition(), goalPos, TRUE, TRUE);
+	return RotwkLocomotorRules::usesDiscreteFinalBraking(state);
 }
 
 static const PathNode* nextOptimizedNodeAfter(Path* path, const Coord3D& target)
@@ -2782,8 +2800,7 @@ void Locomotor::moveRetailGroundTowardsPosition(Object* obj, PhysicsBehavior* ph
 		updateRetailTurnConditions(obj, 0.0f);
 
 	const Real braking = charging ? std::min(m_maxBraking, m_template->m_braking * charge) : getBraking();
-	const Bool footMove = !isChargeApproach() && !getFlag(NO_SLOW_DOWN_AS_APPROACHING_DEST) &&
-		getMinSpeed() == 0.0f && braking > 0.0f && getAppearance() == LOCO_LEGS_TWO && isFinalFootMove(obj, *this, goalPos);
+	const Bool footMove = isFinalFootMove(obj, *this, goalPos, getFlag(NO_SLOW_DOWN_AS_APPROACHING_DEST), braking);
 	if (!footMove)
 		clearFootMoveCoast();
 	if (charging)

@@ -17,6 +17,45 @@ inline bool shouldBrakeFootMove(float remaining, float speed, float braking, flo
 	return remaining - speed < stoppingDistance * SLOW_DOWN_FACTOR;
 }
 
+struct DiscreteFinalBrakingState
+{
+	bool isTwoLegs = false;
+	bool isFourWheels = false;
+	bool canMoveBackward = false;
+	bool normalSet = false;
+	bool mountedSet = false;
+	bool chargeApproach = false;
+	bool noSlowDown = false;
+	float minSpeed = 0.0f;
+	float braking = 0.0f;
+	bool contained = false;
+	bool moveToState = false;
+	bool hasGoalObject = false;
+	bool hasPath = false;
+	bool waitingForPath = false;
+	bool blockedAndStuck = false;
+	bool groundMovement = false;
+	bool groundLayer = false;
+	bool inFormation = false;
+	bool isHorde = false;
+	bool hasHordeAnchor = false;
+	bool finalNodeMatchesGoal = false;
+	bool linePassable = false;
+};
+
+inline bool usesDiscreteFinalBraking(const DiscreteFinalBrakingState& state)
+{
+	const bool eligibleLegs = state.isTwoLegs && state.normalSet;
+	const bool eligibleWheels = state.isFourWheels && !state.canMoveBackward && (state.normalSet || state.mountedSet);
+	if (!eligibleLegs && !eligibleWheels)
+		return false;
+	return !state.chargeApproach && !state.noSlowDown && state.minSpeed == 0.0f && state.braking > 0.0f &&
+		!state.contained && state.moveToState && !state.hasGoalObject && state.hasPath &&
+		!state.waitingForPath && !state.blockedAndStuck && state.groundMovement && state.groundLayer &&
+		!state.inFormation && !state.isHorde && !state.hasHordeAnchor &&
+		state.finalNodeMatchesGoal && state.linePassable;
+}
+
 inline float swoopApproachMaxSpeed(bool supersonicAvailable, float supersonicMax, float activeMax)
 {
 	return supersonicAvailable ? supersonicMax : activeMax;

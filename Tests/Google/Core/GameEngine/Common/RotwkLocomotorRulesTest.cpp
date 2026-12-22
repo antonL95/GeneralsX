@@ -1,7 +1,10 @@
+#include <algorithm>
 #include <cmath>
+#include <vector>
 #include <gtest/gtest.h>
 
 #include "Common/RotwkDuration.h"
+#include "GameLogic/MeleeApproachRules.h"
 #include "GameLogic/RotwkLocomotorRules.h"
 
 namespace
@@ -439,4 +442,159 @@ TEST(RotwkLocomotorRulesTest, StepAlongArcPassesMultiplePointsAndStopsAtPathEnd)
 	EXPECT_FLOAT_EQ(endStep.x, 5.75f);
 	EXPECT_FLOAT_EQ(endStep.y, 0.0f);
 	EXPECT_NEAR(endStep.remaining, 8.625f, 1e-4f);
+}
+
+TEST(RotwkLocomotorRulesTest, WheeledDiscreteBrakingMatchesGolfimbulAndRamSteps)
+{
+	auto runStep = [](float& remaining, float& speed, bool& coast, float cruise, float accel, float brake) {
+		const float steps = std::ceil(speed / brake);
+		const bool slow = RotwkLocomotorRules::shouldBrakeFootMove(remaining, speed, brake, steps);
+		const float desired = MeleeApproachRules::chargeStepSpeed(speed, cruise, brake, slow, coast);
+		if (slow)
+			coast = true;
+		const float steered = speed + std::clamp(desired - speed, -brake, accel);
+		const float advance = std::min(remaining, steered);
+		remaining -= advance;
+		speed = advance;
+		return advance;
+	};
+
+	float remaining = 90.0f;
+	float speed = 20.0f;
+	bool coast = false;
+	EXPECT_FLOAT_EQ(runStep(remaining, speed, coast, 20.0f, 2.5f, 4.0f), 20.0f);
+	EXPECT_FLOAT_EQ(remaining, 70.0f);
+	EXPECT_FALSE(coast);
+
+	const std::vector<float> golfimbulExpected = {16.0f, 12.0f, 12.0f, 8.0f, 8.0f, 4.0f, 4.0f, 4.0f, 2.0f};
+	std::vector<float> golfimbulActual;
+	while (remaining > 0.0f && golfimbulActual.size() < 20)
+		golfimbulActual.push_back(runStep(remaining, speed, coast, 20.0f, 2.5f, 4.0f));
+	ASSERT_EQ(golfimbulActual.size(), golfimbulExpected.size());
+	for (size_t i = 0; i < golfimbulExpected.size(); ++i)
+		EXPECT_FLOAT_EQ(golfimbulActual[i], golfimbulExpected[i]);
+	EXPECT_FLOAT_EQ(remaining, 0.0f);
+
+	remaining = 30.0f;
+	speed = 9.0f;
+	coast = false;
+	EXPECT_FLOAT_EQ(runStep(remaining, speed, coast, 9.0f, 3.0f, 3.0f), 9.0f);
+	EXPECT_FLOAT_EQ(remaining, 21.0f);
+	EXPECT_FALSE(coast);
+
+	const std::vector<float> ramLeg1Expected = {6.0f, 3.0f, 3.0f, 3.0f, 3.0f, 3.0f};
+	std::vector<float> ramLeg1Actual;
+	while (remaining > 0.0f && ramLeg1Actual.size() < 20)
+		ramLeg1Actual.push_back(runStep(remaining, speed, coast, 9.0f, 3.0f, 3.0f));
+	ASSERT_EQ(ramLeg1Actual.size(), ramLeg1Expected.size());
+	for (size_t i = 0; i < ramLeg1Expected.size(); ++i)
+		EXPECT_FLOAT_EQ(ramLeg1Actual[i], ramLeg1Expected[i]);
+	EXPECT_FLOAT_EQ(remaining, 0.0f);
+
+	remaining = 20.0f;
+	speed = 9.0f;
+	coast = false;
+	const std::vector<float> ramLeg2Expected = {6.0f, 3.0f, 3.0f, 3.0f, 3.0f, 2.0f};
+	std::vector<float> ramLeg2Actual;
+	while (remaining > 0.0f && ramLeg2Actual.size() < 20)
+		ramLeg2Actual.push_back(runStep(remaining, speed, coast, 9.0f, 3.0f, 3.0f));
+	ASSERT_EQ(ramLeg2Actual.size(), ramLeg2Expected.size());
+	for (size_t i = 0; i < ramLeg2Expected.size(); ++i)
+		EXPECT_FLOAT_EQ(ramLeg2Actual[i], ramLeg2Expected[i]);
+	EXPECT_FLOAT_EQ(remaining, 0.0f);
+}
+
+TEST(RotwkLocomotorRulesTest, CoastBitHoldsSpeedAt42And12UntilClearedByFreshOrder)
+{
+	const float remaining = 42.0f;
+	const float speed = 12.0f;
+	const float cruise = 20.0f;
+	const float accel = 2.5f;
+	const float brake = 4.0f;
+	const float steps = std::ceil(speed / brake);
+	const bool slow = RotwkLocomotorRules::shouldBrakeFootMove(remaining, speed, brake, steps);
+	EXPECT_FALSE(slow);
+
+	const float coastDesired = MeleeApproachRules::chargeStepSpeed(speed, cruise, brake, slow, true);
+	const float coastSteered = speed + std::clamp(coastDesired - speed, -brake, accel);
+	EXPECT_FLOAT_EQ(coastSteered, 12.0f);
+
+	const float freshOrderDesired = MeleeApproachRules::chargeStepSpeed(speed, cruise, brake, slow, false);
+	const float freshOrderSteered = speed + std::clamp(freshOrderDesired - speed, -brake, accel);
+	EXPECT_FLOAT_EQ(freshOrderSteered, 14.5f);
+}
+
+TEST(RotwkLocomotorRulesTest, DiscreteFinalBrakingGuardsMatchSharedRule)
+{
+	using RotwkLocomotorRules::DiscreteFinalBrakingState;
+	using RotwkLocomotorRules::usesDiscreteFinalBraking;
+
+	auto baseWheels = []() {
+		DiscreteFinalBrakingState s;
+		s.isFourWheels = true;
+		s.normalSet = true;
+		s.braking = 4.0f;
+		s.moveToState = true;
+		s.hasPath = true;
+		s.groundMovement = true;
+		s.groundLayer = true;
+		s.finalNodeMatchesGoal = true;
+		s.linePassable = true;
+		return s;
+	};
+
+	struct GuardCase
+	{
+		const char* name;
+		DiscreteFinalBrakingState state;
+		bool expected;
+	};
+
+	DiscreteFinalBrakingState legsNormal = baseWheels();
+	legsNormal.isFourWheels = false;
+	legsNormal.isTwoLegs = true;
+
+	DiscreteFinalBrakingState legsMounted = legsNormal;
+	legsMounted.normalSet = false;
+	legsMounted.mountedSet = true;
+
+	DiscreteFinalBrakingState wheelsMounted = baseWheels();
+	wheelsMounted.normalSet = false;
+	wheelsMounted.mountedSet = true;
+
+	auto mutated = [&](auto fn) {
+		DiscreteFinalBrakingState s = baseWheels();
+		fn(s);
+		return s;
+	};
+
+	const GuardCase cases[] = {
+		{"legs_normal", legsNormal, true},
+		{"wheels_normal", baseWheels(), true},
+		{"wheels_mounted", wheelsMounted, true},
+		{"legs_mounted_rejected", legsMounted, false},
+		{"reverse_wheels", mutated([](auto& s) { s.canMoveBackward = true; }), false},
+		{"other_appearance", mutated([](auto& s) { s.isFourWheels = false; }), false},
+		{"other_set", mutated([](auto& s) { s.normalSet = false; }), false},
+		{"charge", mutated([](auto& s) { s.chargeApproach = true; }), false},
+		{"no_slow_down", mutated([](auto& s) { s.noSlowDown = true; }), false},
+		{"positive_min_speed", mutated([](auto& s) { s.minSpeed = 1.0f; }), false},
+		{"zero_braking", mutated([](auto& s) { s.braking = 0.0f; }), false},
+		{"contained", mutated([](auto& s) { s.contained = true; }), false},
+		{"non_move_state", mutated([](auto& s) { s.moveToState = false; }), false},
+		{"goal_object", mutated([](auto& s) { s.hasGoalObject = true; }), false},
+		{"no_path", mutated([](auto& s) { s.hasPath = false; }), false},
+		{"waiting_for_path", mutated([](auto& s) { s.waitingForPath = true; }), false},
+		{"blocked_and_stuck", mutated([](auto& s) { s.blockedAndStuck = true; }), false},
+		{"non_ground_movement", mutated([](auto& s) { s.groundMovement = false; }), false},
+		{"non_ground_layer", mutated([](auto& s) { s.groundLayer = false; }), false},
+		{"in_formation", mutated([](auto& s) { s.inFormation = true; }), false},
+		{"horde_anchor", mutated([](auto& s) { s.isHorde = true; }), false},
+		{"horde_member", mutated([](auto& s) { s.hasHordeAnchor = true; }), false},
+		{"passing_point", mutated([](auto& s) { s.finalNodeMatchesGoal = false; }), false},
+		{"impassable_line", mutated([](auto& s) { s.linePassable = false; }), false},
+	};
+
+	for (const auto& c : cases)
+		EXPECT_EQ(usesDiscreteFinalBraking(c.state), c.expected) << c.name;
 }
