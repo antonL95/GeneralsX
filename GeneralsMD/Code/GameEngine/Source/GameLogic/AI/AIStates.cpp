@@ -2723,7 +2723,7 @@ static Bool stagesFromVictimEdge(const Object* source, const Object* victim, con
 
 static Real stagingRadius(const Object* source, const Object* victim, const Weapon* weapon)
 {
-	return stagesFromVictimEdge(source, victim, weapon)
+	return weapon->brakesIntoContact(source, victim)
 		? victim->getGeometryInfo().getBoundingCircleRadius()
 		: orderedStructureRadius(source, victim, weapon);
 }
