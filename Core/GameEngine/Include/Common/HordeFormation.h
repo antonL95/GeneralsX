@@ -91,6 +91,7 @@ public:
 	const std::vector<HordePayload>& payloads() const { return m_payloads; }
 
 	int leaderSlot(int slot) const;
+	static bool bannerCarrierCanAttack(bool archerHorde, bool rangedRangefinder) { return !archerHorde && !rangedRangefinder; }
 	static bool rankCanAttack(int rank, const std::vector<int>& released, const std::vector<int>& free);
 	static float approachRange(float hordeRange, bool rangedHorde, float memberRange, float contactDistance);
 	static float meleeReleaseRange(float hordeRadius, float targetRadius, float rangefinderRange, float cellSize);

@@ -482,3 +482,10 @@ TEST(HordeFormation, MeleeAndMixedRanksKeepNormalAttackMoveSearch)
 	ranks.addWeapon(false);
 	EXPECT_EQ(ranks.attackMoveRadius(250.0f, 50.0f), 0.0f);
 }
+
+TEST(HordeFormation, ABannerCarrierStrikesInAMeleeHordeOnly)
+{
+	EXPECT_TRUE(HordeLayout::bannerCarrierCanAttack(false, false));
+	EXPECT_FALSE(HordeLayout::bannerCarrierCanAttack(true, false));
+	EXPECT_FALSE(HordeLayout::bannerCarrierCanAttack(false, true));
+}
