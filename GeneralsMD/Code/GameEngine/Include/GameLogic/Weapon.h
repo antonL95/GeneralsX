@@ -482,6 +482,7 @@ public:
 	WeaponPrefireType getPrefireType() const { return m_prefireType; }
 	Bool getAutoReloadsClip() const { return m_reloadType == AUTO_RELOAD; }
 	Int getClipSize() const { return m_clipSize; }
+	Bool usesPerShotCooldown() const;
 	UnsignedInt getFiringDuration() const { return m_firingDuration; }
 	Bool usesFixedPerPositionReloadCadence(const Object* source) const;
 	UnsignedInt getIdleAfterFiringDelay() const { return m_idleAfterFiringDelay; }

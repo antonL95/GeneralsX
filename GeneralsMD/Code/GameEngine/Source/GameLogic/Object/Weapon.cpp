@@ -706,12 +706,18 @@ static Int retailWeaponDelayInEngineFrames(Int frames, Real rateOfFire)
 }
 
 //-------------------------------------------------------------------------------------------------
+Bool WeaponTemplate::usesPerShotCooldown() const
+{
+	return WeaponCadenceRules::appliesTo(m_prefireType == PREFIRE_PER_SHOT, m_clipSize, m_delayBetweenShotsMsecs);
+}
+
+//-------------------------------------------------------------------------------------------------
 Int WeaponTemplate::getDelayBetweenShots(const WeaponBonus& bonus) const
 {
 	// yes, divide, not multiply; the larger the rate-of-fire bonus, the shorter
 	// we want the delay time to be.
 	Int delayToUse;
-	if (WeaponCadenceRules::appliesTo(m_prefireType == PREFIRE_PER_SHOT, m_clipSize, m_delayBetweenShotsMsecs))
+	if (usesPerShotCooldown())
 		delayToUse = WeaponCadenceRules::shotCooldownFrames(m_delayBetweenShotsMsecs, m_firingDuration * WeaponCadenceRules::MSECS_PER_FRAME);
 	else if( m_minDelayBetweenShots == m_maxDelayBetweenShots )
 		delayToUse = m_minDelayBetweenShots; // Random number thing doesn't like this case

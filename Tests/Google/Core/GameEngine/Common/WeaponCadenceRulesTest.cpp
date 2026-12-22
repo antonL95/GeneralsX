@@ -17,6 +17,56 @@ unsigned intervalOf(const Hero& hero)
 	return WeaponCadenceRules::shotCooldownFrames(hero.delay, hero.firing) +
 		WeaponCadenceRules::preAttackFrames(hero.preAttack) - WeaponCadenceRules::PRE_ATTACK_HEAD_START;
 }
+
+unsigned simulatedInterval(const Hero& hero, bool singleUnit)
+{
+	const unsigned nextShot = WeaponCadenceRules::shotCooldownFrames(hero.delay, hero.firing);
+	unsigned frame = 1;
+	while (frame <= nextShot + 2)
+	{
+		if (WeaponCadenceRules::holdsAimForShotCooldown(true, true, singleUnit, frame, nextShot))
+			++frame;
+		else if (frame + 1 >= nextShot)
+			return frame + WeaponCadenceRules::preAttackFrames(hero.preAttack);
+		else
+			frame += 2;
+	}
+	return 0;
+}
+}
+
+TEST(WeaponCadenceRulesTest, ASingleUnitHoldsItsAimUntilTheFrameBeforeTheNextShot)
+{
+	EXPECT_TRUE(WeaponCadenceRules::holdsAimForShotCooldown(true, true, true, 5, 7));
+	EXPECT_FALSE(WeaponCadenceRules::holdsAimForShotCooldown(true, true, true, 6, 7));
+	EXPECT_FALSE(WeaponCadenceRules::holdsAimForShotCooldown(true, true, true, 7, 7));
+	EXPECT_FALSE(WeaponCadenceRules::holdsAimForShotCooldown(false, true, true, 5, 7));
+	EXPECT_FALSE(WeaponCadenceRules::holdsAimForShotCooldown(true, false, true, 5, 7));
+	EXPECT_FALSE(WeaponCadenceRules::holdsAimForShotCooldown(true, true, false, 5, 7));
+}
+
+TEST(WeaponCadenceRulesTest, OddAndEvenCooldownsBothSwingAtTheExactInterval)
+{
+	const Hero heroes[] = {
+		{700, 600, 600, 7},
+		{1000, 600, 600, 9},
+		{600, 600, 433, 7},
+		{1000, 1000, 600, 9},
+		{997, 900, 633, 10},
+		{800, 600, 600, 8},
+		{1800, 2000, 800, 15},
+	};
+	for (const Hero& hero : heroes)
+	{
+		EXPECT_EQ(intervalOf(hero), hero.interval);
+		EXPECT_EQ(simulatedInterval(hero, true), hero.interval) << hero.delay << " " << hero.firing;
+	}
+}
+
+TEST(WeaponCadenceRulesTest, UnitsWithoutTheHoldKeepTheLateSwingOnOddCooldowns)
+{
+	EXPECT_EQ(simulatedInterval({700, 600, 600, 7}, false), 8u);
+	EXPECT_EQ(simulatedInterval({800, 600, 600, 8}, false), 8u);
 }
 
 TEST(WeaponCadenceRulesTest, FiveMeasuredHeroesSwingAtTheirMeasuredIntervals)

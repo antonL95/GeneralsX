@@ -30,6 +30,12 @@ inline constexpr bool appliesTo(bool preAttackPerShot, int clipSize, unsigned de
 	return preAttackPerShot && clipSize == 0 && delayMsecs > 0;
 }
 
+inline constexpr bool holdsAimForShotCooldown(
+	bool betweenShots, bool perShotCooldown, bool singleNonMonsterUnit, unsigned frame, unsigned possibleNextShotFrame)
+{
+	return betweenShots && perShotCooldown && singleNonMonsterUnit && frame + 1 < possibleNextShotFrame;
+}
+
 inline constexpr bool usesFixedPerPositionReloadCadence(
 	bool preAttackPerPosition, int clipSize, unsigned delayBetweenShots, unsigned firingDuration, unsigned preAttackRandomAmount,
 	bool hordeMember)

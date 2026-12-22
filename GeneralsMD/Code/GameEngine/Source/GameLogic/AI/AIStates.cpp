@@ -76,6 +76,7 @@
 #include "GameLogic/BuildingReachRules.h"
 #include "GameLogic/MeleeApproachRules.h"
 #include "GameLogic/WeaponSlotSelectionRules.h"
+#include "GameLogic/WeaponCadenceRules.h"
 
 #include "GameLogic/Module/AIUpdate.h"
 #include "GameLogic/Module/RetailGate.h"
@@ -5876,6 +5877,16 @@ static Bool needsContactArcTurn(Object* source, Object* victim, Weapon* weapon)
 	return WeaponNuggetRules::missesEveryForwardArc(facing.X, facing.Y, delta.x, delta.y, weapon->getTemplate()->getNuggets());
 }
 
+static Bool holdsAimUntilNextShot(const Object* source, const Weapon* weapon, UnsignedInt frame)
+{
+	if (!weapon || !weapon->getTemplate()->isMeleeWeapon())
+		return FALSE;
+	const Bool singleNonMonsterUnit = !HordeContain::isHordeMember(source) && !source->isKindOf(KINDOF_HORDE) &&
+		!source->isKindOf(KINDOF_MONSTER) && !source->isKindOf(KINDOF_STRUCTURE);
+	return WeaponCadenceRules::holdsAimForShotCooldown(weapon->getStatus() == BETWEEN_FIRING_SHOTS,
+		weapon->getTemplate()->usesPerShotCooldown(), singleNonMonsterUnit, frame, weapon->getPossibleNextShotFrame());
+}
+
 //----------------------------------------------------------------------------------------------------------
 /**
  * Orient the machine's owner to face towards the given target
@@ -5970,7 +5981,8 @@ StateReturnType AIAttackAimAtTargetState::update()
 			const UnsignedInt frame = TheGameLogic->getFrame();
 			if (missesArcs || (m_aimReadyFrame != 0 && frame < m_aimReadyFrame) ||
 				(m_aimReadyFrame == 0 && needsRangedMemberAim(source, weapon) &&
-					BuildingReachRules::waitingForInitialClipAim(frame, weapon->getPossibleNextShotFrame())))
+					BuildingReachRules::waitingForInitialClipAim(frame, weapon->getPossibleNextShotFrame())) ||
+				holdsAimUntilNextShot(source, weapon, frame))
 			{
 				return STATE_CONTINUE;
 			}
