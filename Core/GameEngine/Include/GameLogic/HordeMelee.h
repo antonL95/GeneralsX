@@ -63,4 +63,47 @@ struct Choice
 	float score = 0.0f;
 	CellReach::Footprint start;
 };
+
+inline constexpr bool usesPause(bool primaryMeleeWeapon, bool containHasAmoeba)
+{
+	return primaryMeleeWeapon && containHasAmoeba;
+}
+
+struct PauseSlot
+{
+	bool idle = false;
+	unsigned int countdown = 0;
+
+	void reset(unsigned int delayUntilIdle)
+	{
+		idle = false;
+		countdown = delayUntilIdle;
+	}
+
+	template<class Draw>
+	bool step(unsigned int delayUntilIdle, Draw draw)
+	{
+		if (!idle)
+		{
+			if (countdown == 0)
+			{
+				idle = true;
+				countdown = draw();
+			}
+			else
+			{
+				--countdown;
+				return true;
+			}
+		}
+		if (countdown == 0)
+		{
+			idle = false;
+			countdown = delayUntilIdle;
+			return true;
+		}
+		--countdown;
+		return false;
+	}
+};
 }

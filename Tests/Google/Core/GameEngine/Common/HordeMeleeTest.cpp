@@ -72,3 +72,52 @@ TEST(HordeMeleeTest, FrontMemberFreesItsOldGoalForTheNextMember)
 	HordeMelee::Choice stopped(rear);
 	EXPECT_EQ(stopped.goal(87, 88), 87);
 }
+
+TEST(HordeMeleeTest, PauseRequiresPrimaryMeleeWeaponAndAmoebaContain)
+{
+	EXPECT_TRUE(HordeMelee::usesPause(true, true));
+	EXPECT_FALSE(HordeMelee::usesPause(false, true));
+	EXPECT_FALSE(HordeMelee::usesPause(true, false));
+	EXPECT_FALSE(HordeMelee::usesPause(false, false));
+}
+
+TEST(HordeMeleeTest, PauseSlotHoldsBackFreshSpawnAndCyclesAfterDelayUntilIdle)
+{
+	HordeMelee::PauseSlot fresh;
+	int draws = 0;
+	auto drawTwelve = [&]() -> unsigned int {
+		++draws;
+		return 12;
+	};
+	for (int frame = 0; frame < 12; ++frame)
+	{
+		EXPECT_FALSE(fresh.step(10, drawTwelve));
+		EXPECT_TRUE(fresh.idle);
+	}
+	EXPECT_EQ(draws, 1);
+	EXPECT_TRUE(fresh.step(10, drawTwelve));
+	EXPECT_FALSE(fresh.idle);
+	EXPECT_EQ(fresh.countdown, 10u);
+	for (int frame = 0; frame < 10; ++frame)
+	{
+		EXPECT_TRUE(fresh.step(10, drawTwelve));
+		EXPECT_FALSE(fresh.idle);
+	}
+	EXPECT_FALSE(fresh.step(10, drawTwelve));
+	EXPECT_TRUE(fresh.idle);
+	EXPECT_EQ(draws, 2);
+
+	HordeMelee::PauseSlot approached;
+	approached.reset(10);
+	for (int frame = 0; frame < 10; ++frame)
+	{
+		EXPECT_TRUE(approached.step(10, drawTwelve));
+		EXPECT_FALSE(approached.idle);
+	}
+	EXPECT_FALSE(approached.step(10, drawTwelve));
+	EXPECT_TRUE(approached.idle);
+
+	approached.reset(10);
+	EXPECT_FALSE(approached.idle);
+	EXPECT_EQ(approached.countdown, 10u);
+}

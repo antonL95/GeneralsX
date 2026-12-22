@@ -10,6 +10,7 @@
 #include "GameLogic/AIPathfind.h"
 #include "GameLogic/GameLogic.h"
 #include "GameLogic/HordeEntryRules.h"
+#include "GameLogic/HordeMelee.h"
 #include "Common/LogicRate.h"
 #include "GameLogic/Locomotor.h"
 #include "GameLogic/Module/BodyModule.h"
@@ -357,6 +358,7 @@ void HordeAIUpdate::respondToAttack(Object* attacker, Int maxShots, CommandSourc
 		m_forceAttack = FALSE;
 	}
 	m_attackState = AttackState::None;
+	m_freshAttackOrder = FALSE;
 	privateIdle(m_attackSource);
 	if (RetailTestCommands::tracesCombat())
 	{
@@ -424,6 +426,8 @@ void HordeAIUpdate::aiDoCommand(const AICommandParms* parms)
 		m_attackTarget = target->getID();
 		m_attackState = AttackState::None;
 		const HordeContain* contain = HordeContain::get(getObject());
+		m_freshAttackOrder = !m_updatingAnchor && contain &&
+			(!contain->isPayloadCreated() || contain->getPayloadFrame() == TheGameLogic->getFrame());
 		if (!contain || m_updatingAnchor || parms->m_cmdSource == CMD_FROM_AI)
 		{
 			privateIdle(m_attackSource);
@@ -457,6 +461,7 @@ void HordeAIUpdate::aiDoCommand(const AICommandParms* parms)
 	m_attackTarget = INVALID_ID;
 	m_chaseGiveUpFrame = 0;
 	m_attackState = AttackState::None;
+	m_freshAttackOrder = FALSE;
 	if (isGuardOrder(command) || command == AICMD_ATTACKMOVE_TO_POSITION ||
 		command == AICMD_ATTACK_POSITION || command == AICMD_HUNT)
 	{
@@ -671,6 +676,8 @@ void HordeAIUpdate::advance(const Coord3D& position)
 void HordeAIUpdate::approach(const Coord3D& position, Bool inRange, AttackState moving)
 {
 	m_attackState = inRange ? AttackState::Engaged : moving;
+	if (!inRange)
+		m_freshAttackOrder = FALSE;
 	if (inRange && isMoving())
 		privateIdle(m_attackSource);
 	else if (!inRange && (isIdle() || distanceSquared(*getGoalPosition(), position) > 100.0f))
@@ -870,6 +877,7 @@ UpdateSleepTime HordeAIUpdate::update()
 			m_order = NO_ORDER;
 		m_chaseGiveUpFrame = 0;
 		m_attackState = AttackState::None;
+		m_freshAttackOrder = FALSE;
 		privateIdle(m_attackSource);
 	}
 	if (isEngaging() && target && hasMeleeWeapon(horde))
@@ -1056,6 +1064,9 @@ UpdateSleepTime HordeAIUpdate::update()
 			}
 		}
 	}
+	const Bool useAmoebaPause = amoebaMelee &&
+		HordeMelee::usesPause(hasPrimaryMeleeWeapon(horde),
+			formation->m_meleeBehavior.name.compareNoCase("Amoeba") == 0);
 	if (amoebaMelee)
 	{
 		HordeContain* group = const_cast<HordeContain*>(contain);
@@ -1067,7 +1078,8 @@ UpdateSleepTime HordeAIUpdate::update()
 			if (!wasEngaging)
 				group->followMemberAtCenter();
 		}
-		group->updateAmoebaMelee(target, *melee);
+		group->updateAmoebaMelee(target, *melee, useAmoebaPause, m_freshAttackOrder);
+		m_freshAttackOrder = FALSE;
 		if (isOpeningAmoebaAttack())
 		{
 			for (Object* member : members)
@@ -1092,7 +1104,11 @@ UpdateSleepTime HordeAIUpdate::update()
 				if (victim && weapon && weapon->getTemplate()->isMeleeWeapon() &&
 					weapon->isWithinAttackRange(member, victim, TRUE) &&
 					(result == ATTACKRESULT_POSSIBLE || result == ATTACKRESULT_POSSIBLE_AFTER_MOVING))
+				{
+					if (useAmoebaPause)
+						group->resetAmoebaPause(member, *melee);
 					orderAttack(ai, victim);
+				}
 			}
 			return UPDATE_SLEEP_NONE;
 		}
@@ -1169,13 +1185,20 @@ UpdateSleepTime HordeAIUpdate::update()
 					const Real outer = current->isKindOf(KINDOF_STRUCTURE) ? melee->outerRangeBuildings : melee->outerRange;
 					if ((weapon && weapon->isWithinAttackRange(member, current)) ||
 						outer <= 0.0f || distanceSquared(*horde->getPosition(), *member->getPosition()) <= outer * outer)
+					{
+						if (useAmoebaPause)
+							const_cast<HordeContain*>(contain)->resetAmoebaPause(member, *melee);
 						continue;
+					}
 					ai->aiIdle(CMD_FROM_SCRIPT);
 				}
 				const Bool needsRetarget = ai->isAttacking() && ((enemy && current == target) || stationaryMelee);
 				if (needsRetarget)
 					ai->aiIdle(CMD_FROM_SCRIPT);
-				if ((refresh || !wasEngaging || needsRetarget || recovered || (amoebaMelee && ai->isIdle())) && member->isAbleToAttack())
+				Bool amoebaPaused = FALSE;
+				if ((refresh || !wasEngaging || needsRetarget || recovered ||
+					(amoebaMelee && (ai->isIdle() || (useAmoebaPause && contain->isAmoebaMemberIdle(member->getID()))))) &&
+					member->isAbleToAttack())
 				{
 					CanAttackResult result;
 					Object* victim = chooseVictim(member, result);
@@ -1187,7 +1210,20 @@ UpdateSleepTime HordeAIUpdate::update()
 						const Weapon* weapon = member->getCurrentWeapon();
 						const Real outer = victim->isKindOf(KINDOF_STRUCTURE) ? melee->outerRangeBuildings : melee->outerRange;
 						const Bool inContactReach = weapon && weapon->isWithinAttackRange(member, victim, TRUE);
-						if (!inContactReach && ((weapon && weapon->isMemberMeleeCellApproach(member, victim)) ||
+						if (inContactReach)
+						{
+							if (useAmoebaPause)
+								const_cast<HordeContain*>(contain)->resetAmoebaPause(member, *melee);
+						}
+						else if (useAmoebaPause)
+						{
+							const Bool wasPaused = contain->isAmoebaMemberIdle(member->getID());
+							if (!const_cast<HordeContain*>(contain)->tickAmoebaPause(member, *melee))
+								amoebaPaused = TRUE;
+							else if (wasPaused && !ai->isIdle())
+								ai->aiIdle(CMD_FROM_SCRIPT);
+						}
+						if (!amoebaPaused && !inContactReach && ((weapon && weapon->isMemberMeleeCellApproach(member, victim)) ||
 							!canCloseForAmoebaAttack(*horde, *member, *victim, outer)))
 						{
 							Coord3D stepPos;
@@ -1204,15 +1240,20 @@ UpdateSleepTime HordeAIUpdate::update()
 							result = member->getAbleToAttackSpecificObject(attackType, victim, m_attackSource);
 						}
 					}
-					const Bool canStrike = result == ATTACKRESULT_POSSIBLE &&
-						(!stationaryMelee || (victim && memberWeapon->isWithinAttackRange(member, victim)));
-					if (canStrike || (!stationaryMelee && mayApproach && result == ATTACKRESULT_POSSIBLE_AFTER_MOVING))
+					if (!amoebaPaused)
 					{
-						orderAttack(ai, victim);
-						continue;
+						const Bool canStrike = result == ATTACKRESULT_POSSIBLE &&
+							(!stationaryMelee || (victim && memberWeapon->isWithinAttackRange(member, victim)));
+						if (canStrike || (!stationaryMelee && mayApproach && result == ATTACKRESULT_POSSIBLE_AFTER_MOVING))
+						{
+							if (useAmoebaPause)
+								const_cast<HordeContain*>(contain)->resetAmoebaPause(member, *melee);
+							orderAttack(ai, victim);
+							continue;
+						}
 					}
 				}
-				if (!stationaryMelee)
+				if (!stationaryMelee && !amoebaPaused)
 					continue;
 			}
 			if (attackGround)
@@ -1399,7 +1440,9 @@ void HordeAIUpdate::xferRetailBlocks(Xfer* xfer, Bool present)
 			block->xferUser(&m_siegeDeployment.phase, sizeof(m_siegeDeployment.phase));
 		}, [this] { m_siegeDeployment = {}; } },
 		{"battle-chase-give-up", [this](Xfer* block) { block->xferUnsignedInt(&m_chaseGiveUpFrame); },
-			[this] { m_chaseGiveUpFrame = 0; }}
+			[this] { m_chaseGiveUpFrame = 0; }},
+		{"fresh-attack-order", [this](Xfer* block) { block->xferBool(&m_freshAttackOrder); },
+			[this] { m_freshAttackOrder = FALSE; }}
 	});
 }
 

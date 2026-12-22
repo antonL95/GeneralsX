@@ -1021,6 +1021,7 @@ void HordeContain::createPayload()
 	enableLoadSounds( TRUE );
 
 	m_payloadCreated = TRUE;
+	m_payloadFrame = TheGameLogic ? TheGameLogic->getFrame() : 0;
 	onRankAdvanced(horde->getExperienceTracker()->getRank());
 	if (horde->getDrawable())
 		for (Object* member : getContainList())
@@ -1044,6 +1045,7 @@ void HordeContain::suppressInitialPayload()
 void HordeContain::finishInitialPayload()
 {
 	m_initialPayloadPending = FALSE;
+	m_payloadFrame = TheGameLogic ? TheGameLogic->getFrame() : 0;
 	onRankAdvanced(getObject()->getExperienceTracker()->getRank());
 }
 
@@ -1229,6 +1231,16 @@ void HordeContain::onRemoving( Object *rider )
 			m_backingSource = INVALID_ID;
 	}
 	m_amoebaHistory.erase(rider->getID());
+	if (const auto pauseIt = m_amoebaIdle.find(rider->getID()); pauseIt != m_amoebaIdle.end())
+	{
+		if (pauseIt->second.idle)
+		{
+			const auto& flags = getActiveFormation()->m_meleeBehavior.idleModelConditions;
+			if (flags.any())
+				rider->clearModelConditionFlags(flags);
+		}
+		m_amoebaIdle.erase(pauseIt);
+	}
 	updateRankWeaponConditions(rider);
 	if (rider->isKindOf(KINDOF_MACHINE) || rider->isKindOf(KINDOF_HERO) || rider->isKindOf(KINDOF_SIEGE_TOWER))
 		rider->clearStatus(MAKE_OBJECT_STATUS_MASK(OBJECT_STATUS_HORDE_MEMBER));
@@ -1337,6 +1349,38 @@ void HordeContain::xferRetailBlocks(Xfer* xfer, Bool present)
 				}
 			}
 		}, [this] { m_amoebaHistory.clear(); }},
+		{"amoeba-idle-state", [this, loading](Xfer* x) {
+			UnsignedInt count = static_cast<UnsignedInt>(m_amoebaIdle.size());
+			x->xferUnsignedInt(&count);
+			if (loading)
+			{
+				m_amoebaIdle.clear();
+				for (UnsignedInt i = 0; i < count; ++i)
+				{
+					ObjectID id = INVALID_ID;
+					Bool idle = FALSE;
+					UnsignedInt countdown = 0;
+					x->xferObjectID(&id);
+					x->xferBool(&idle);
+					x->xferUnsignedInt(&countdown);
+					m_amoebaIdle.emplace(id, HordeMelee::PauseSlot{idle != FALSE, countdown});
+				}
+			}
+			else
+			{
+				for (auto& [id, slot] : m_amoebaIdle)
+				{
+					ObjectID memberID = id;
+					Bool idle = slot.idle ? TRUE : FALSE;
+					UnsignedInt countdown = slot.countdown;
+					x->xferObjectID(&memberID);
+					x->xferBool(&idle);
+					x->xferUnsignedInt(&countdown);
+				}
+			}
+		}, [this] { m_amoebaIdle.clear(); }},
+		{"payload-frame", [this](Xfer* x) { x->xferUnsignedInt(&m_payloadFrame); },
+			[this] { m_payloadFrame = 0; }},
 		{"prev-anchor-pose", [this](Xfer* x) {
 			x->xferCoord3D(&m_prevAnchorPos);
 			x->xferReal(&m_prevAnchorOrientation);
@@ -2167,7 +2211,8 @@ Bool HordeContain::getFormationGoal(const Object* member, FormationGoal& goal) c
 	const AIUpdateInterface* hordeAI = horde->getAI();
 	if (hordeAI && hordeAI->getModuleNameKey() == NAMEKEY("HordeAIUpdate") &&
 		(static_cast<const HordeAIUpdate*>(hordeAI)->isOpeningAmoebaAttack() ||
-		 static_cast<const HordeAIUpdate*>(hordeAI)->isFollowingMeleeMembers()))
+		 (static_cast<const HordeAIUpdate*>(hordeAI)->isFollowingMeleeMembers() &&
+		  !isAmoebaMemberIdle(member->getID()))))
 		return FALSE;
 	goal.slot = getMemberPosition(member->getID(), FALSE);
 	const Real dx = goal.slot.x - position.x;
@@ -2489,7 +2534,8 @@ void HordeContain::takeMeleeStep(Object* member, const Coord3D& next) const
 	TheGameLogic->interpolateDrawablePosition(member->getID(), previous, next, 1);
 }
 
-void HordeContain::updateAmoebaMelee(Object* target, const HordeContainModuleData::MeleeBehavior&)
+void HordeContain::updateAmoebaMelee(Object* target, const HordeContainModuleData::MeleeBehavior& melee,
+	Bool usePause, Bool freshStart)
 {
 	Object* horde = getObject();
 	if (!horde || !target)
@@ -2503,6 +2549,20 @@ void HordeContain::updateAmoebaMelee(Object* target, const HordeContainModuleDat
 	{
 		m_meleeTargetID = target->getID();
 		m_amoebaHistory.clear();
+		if (melee.idleModelConditions.any())
+		{
+			for (const auto& [id, slot] : m_amoebaIdle)
+				if (slot.idle)
+					if (Object* member = TheGameLogic->findObjectByID(id))
+						member->clearModelConditionFlags(melee.idleModelConditions);
+		}
+		m_amoebaIdle.clear();
+		if (usePause && !freshStart)
+		{
+			for (Object* member : getContainList())
+				if (member && !member->isEffectivelyDead())
+					m_amoebaIdle[member->getID()].reset(melee.delayUntilIdle);
+		}
 		horde->setOrientation(horde->getOrientation() + turn);
 		if (fabs(turn) > 0.5235f)
 			reassignSlotsByPosition();
@@ -2519,6 +2579,53 @@ void HordeContain::stopAmoebaMelee()
 		return;
 	m_meleeTargetID = INVALID_ID;
 	m_amoebaHistory.clear();
+	const auto& flags = getActiveFormation()->m_meleeBehavior.idleModelConditions;
+	if (flags.any())
+	{
+		for (const auto& [id, slot] : m_amoebaIdle)
+			if (slot.idle)
+				if (Object* member = TheGameLogic->findObjectByID(id))
+					member->clearModelConditionFlags(flags);
+	}
+	m_amoebaIdle.clear();
+}
+
+Bool HordeContain::isAmoebaMemberIdle(ObjectID id) const
+{
+	const auto it = m_amoebaIdle.find(id);
+	return it != m_amoebaIdle.end() && it->second.idle;
+}
+
+void HordeContain::resetAmoebaPause(Object* member, const HordeContainModuleData::MeleeBehavior& melee)
+{
+	if (!member)
+		return;
+	auto& slot = m_amoebaIdle[member->getID()];
+	if (slot.idle && melee.idleModelConditions.any())
+		member->clearModelConditionFlags(melee.idleModelConditions);
+	slot.reset(melee.delayUntilIdle);
+}
+
+Bool HordeContain::tickAmoebaPause(Object* member, const HordeContainModuleData::MeleeBehavior& melee)
+{
+	if (!member)
+		return TRUE;
+	auto& slot = m_amoebaIdle[member->getID()];
+	const bool wasIdle = slot.idle;
+	const UnsignedInt minDelay = melee.delayRandomActivateMin;
+	const UnsignedInt maxDelay = std::max(minDelay, melee.delayRandomActivateMax);
+	const bool active = slot.step(melee.delayUntilIdle, [&]() -> unsigned int {
+		return static_cast<unsigned int>(
+			GameLogicRandomValue(static_cast<Int>(minDelay), static_cast<Int>(maxDelay)));
+	});
+	if (slot.idle != wasIdle && melee.idleModelConditions.any())
+	{
+		if (slot.idle)
+			member->setModelConditionFlags(melee.idleModelConditions);
+		else
+			member->clearModelConditionFlags(melee.idleModelConditions);
+	}
+	return active ? TRUE : FALSE;
 }
 
 Bool HordeContain::chooseAmoebaStep(Object* member, const Object* target,

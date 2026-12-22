@@ -5,6 +5,7 @@
 #include "Common/ObjectStatusTypes.h"
 #include "Common/SpecialPowerINI.h"
 #include "GameLogic/Damage.h"
+#include "GameLogic/HordeMelee.h"
 #include "GameLogic/Module/TransportContain.h"
 #include "GameLogic/WeaponSetFlags.h"
 
@@ -170,8 +171,12 @@ public:
 	void reassignSlotsByPosition(Real turnMagnitude = 0.0f);
 	void followMemberAtCenter();
 	void takeMeleeStep(Object* member, const Coord3D& next) const;
-	void updateAmoebaMelee(Object* target, const HordeContainModuleData::MeleeBehavior& melee);
+	void updateAmoebaMelee(Object* target, const HordeContainModuleData::MeleeBehavior& melee,
+		Bool usePause = FALSE, Bool freshStart = FALSE);
 	void stopAmoebaMelee();
+	Bool tickAmoebaPause(Object* member, const HordeContainModuleData::MeleeBehavior& melee);
+	void resetAmoebaPause(Object* member, const HordeContainModuleData::MeleeBehavior& melee);
+	Bool isAmoebaMemberIdle(ObjectID id) const;
 	Bool chooseAmoebaStep(Object* member, const Object* target, const HordeContainModuleData::MeleeBehavior& melee,
 		Coord3D& outPos);
 	Bool canSetAlternateFormation(Bool alternate) const;
@@ -183,6 +188,7 @@ public:
 	static const HordeContain* get(const Object* object);
 	Bool isPayloadCreated() const { return m_payloadCreated; }
 	void createDuePayload();
+	UnsignedInt getPayloadFrame() const { return m_payloadFrame; }
 	void suppressInitialPayload();
 	void finishInitialPayload();
 	Int getInitialPayloadCount() const;
@@ -256,6 +262,8 @@ private:
 	ObjectID m_backingSource = INVALID_ID;
 	ObjectID m_meleeTargetID = INVALID_ID;
 	std::map<ObjectID, std::deque<ICoord2D>> m_amoebaHistory;
+	std::map<ObjectID, HordeMelee::PauseSlot> m_amoebaIdle;
+	UnsignedInt m_payloadFrame = 0;
 	Coord3D m_prevAnchorPos{0.0f, 0.0f, 0.0f};
 	Real m_prevAnchorOrientation = 0.0f;
 	Bool m_hasPrevAnchorPose = FALSE;

@@ -96,6 +96,7 @@ private:
 	CommandSourceType m_attackSource = CMD_FROM_AI;
 	Int m_maxShots = 0;
 	Bool m_forceAttack = FALSE;
+	Bool m_freshAttackOrder = FALSE;
 	AttackState m_attackState = AttackState::None;
 	HordeEngagement m_engagement;
 	Coord3D m_chargeOrigin = {0.0f, 0.0f, 0.0f};
