@@ -2992,7 +2992,8 @@ Bool AIAttackApproachTargetState::computePath()
 			// Weapon is basically a contact weapon, so let the attacker pathfind into the target.
 			ai->ignoreObstacle(victim);
 			setAdjustsDestination(false); // We want to run into the target.
-			ai->setPathExtraDistance(10*PATHFIND_CELL_SIZE_F); // We don't want it to slow down.
+			const Bool brakes = weapon->isSingleMeleeCellApproach(source, victim);
+			ai->setPathExtraDistance(brakes ? 0.0f : 10*PATHFIND_CELL_SIZE_F); // We don't want it to slow down.
 		}
 
 		m_goalPosition = m_prevVictimPos;

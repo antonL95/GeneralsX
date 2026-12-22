@@ -42,6 +42,7 @@ struct DiscreteFinalBrakingState
 	bool hasHordeAnchor = false;
 	bool finalNodeMatchesGoal = false;
 	bool linePassable = false;
+	bool meleeAttackApproach = false;
 };
 
 inline bool usesDiscreteFinalBraking(const DiscreteFinalBrakingState& state)
@@ -51,7 +52,8 @@ inline bool usesDiscreteFinalBraking(const DiscreteFinalBrakingState& state)
 	if (!eligibleLegs && !eligibleWheels)
 		return false;
 	return !state.chargeApproach && !state.noSlowDown && state.minSpeed == 0.0f && state.braking > 0.0f &&
-		!state.contained && (state.moveToState || state.exitProductionPathState) && !state.hasGoalObject && state.hasPath &&
+		!state.contained && (state.moveToState || state.exitProductionPathState || state.meleeAttackApproach) &&
+		(!state.hasGoalObject || state.meleeAttackApproach) && state.hasPath &&
 		!state.waitingForPath && !state.blockedAndStuck && state.groundMovement && state.groundLayer &&
 		!state.inFormation && !state.isHorde && !state.hasHordeAnchor &&
 		state.finalNodeMatchesGoal && state.linePassable;

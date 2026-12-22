@@ -49,6 +49,11 @@ struct Footprint
 	int radius;
 	bool centered;
 
+	bool isSingleCell() const
+	{
+		return radius == 1 && !centered;
+	}
+
 	bool within(const Footprint& other, int reach) const
 	{
 		const int span = radius + other.radius + reach;

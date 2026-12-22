@@ -527,6 +527,30 @@ TEST(RotwkLocomotorRulesTest, CoastBitHoldsSpeedAt42And12UntilClearedByFreshOrde
 	EXPECT_FLOAT_EQ(freshOrderSteered, 14.5f);
 }
 
+TEST(RotwkLocomotorRulesTest, AMeleeAttackApproachOnFootBrakesTowardItsGoalCell)
+{
+	using RotwkLocomotorRules::DiscreteFinalBrakingState;
+	using RotwkLocomotorRules::usesDiscreteFinalBraking;
+
+	DiscreteFinalBrakingState state;
+	state.isTwoLegs = true;
+	state.normalSet = true;
+	state.braking = 4.0f;
+	state.hasGoalObject = true;
+	state.hasPath = true;
+	state.groundMovement = true;
+	state.groundLayer = true;
+	state.finalNodeMatchesGoal = true;
+	state.linePassable = true;
+	EXPECT_FALSE(usesDiscreteFinalBraking(state));
+
+	state.meleeAttackApproach = true;
+	EXPECT_TRUE(usesDiscreteFinalBraking(state));
+
+	state.chargeApproach = true;
+	EXPECT_FALSE(usesDiscreteFinalBraking(state));
+}
+
 TEST(RotwkLocomotorRulesTest, DiscreteFinalBrakingGuardsMatchSharedRule)
 {
 	using RotwkLocomotorRules::DiscreteFinalBrakingState;

@@ -705,7 +705,6 @@ static Int retailWeaponDelayInEngineFrames(Int frames, Real rateOfFire)
 	return adjustedFrames;
 }
 
-//-------------------------------------------------------------------------------------------------
 Bool WeaponTemplate::usesPerShotCooldown() const
 {
 	return WeaponCadenceRules::appliesTo(m_prefireType == PREFIRE_PER_SHOT, m_clipSize, m_delayBetweenShotsMsecs);
@@ -2781,6 +2780,29 @@ static Bool hasDirectMonsterReach(const Object* source, const Object* target, co
 	return MeleeApproachRules::isDirectApproach(stdAngleDiff(bearing, source->getOrientation()), travelError, weapon.getAimDelta()) &&
 		pathfinder->isLinePassable(source, loco->getLegalSurfaces(), source->getLayer(),
 			*source->getPosition(), *target->getPosition(), FALSE, TRUE);
+}
+
+Bool Weapon::isSingleMeleeCellApproach(const Object* source, const Object* target) const
+{
+	if (!source || !target || !m_template->isMeleeWeapon() || m_template->hasHeightRangeBonus() ||
+		source->getCurrentWeapon() != this ||
+		m_template->getUnmodifiedAttackRange() < BuildingReachRules::kInfantryMeleeApproachRange)
+		return FALSE;
+	if (!source->isKindOf(KINDOF_INFANTRY) || source->isKindOf(KINDOF_HORDE) || source->isKindOf(KINDOF_MONSTER) ||
+		source->isKindOf(KINDOF_CAVALRY) || HordeContain::isHordeMember(source) || HordeContain::getAnchor(const_cast<Object*>(source)) ||
+		source->getContainedBy() || source->isAirborneTarget() || source->getLayer() != LAYER_GROUND ||
+		target->getContainedBy() || target->isAirborneTarget() || target->getLayer() != LAYER_GROUND)
+		return FALSE;
+	const AIUpdateInterface* ai = source->getAI();
+	const Locomotor* loco = ai ? ai->getCurLocomotor() : nullptr;
+	if (!loco || loco->isChargeApproach() || loco->requestsMonsterContact() ||
+		source->canCrushOrSquish(const_cast<Object*>(target)))
+		return FALSE;
+	Pathfinder* pathfinder = TheAI->pathfinder();
+	if (!pathfinder->getCellFootprint(source).isSingleCell())
+		return FALSE;
+	return target->isKindOf(KINDOF_STRUCTURE) ||
+		(!target->isKindOf(KINDOF_HORDE) && target->isMobile() && pathfinder->getCellFootprint(target).isSingleCell());
 }
 
 Bool Weapon::isWithinAttackRange(const Object *source, const Object *target) const
