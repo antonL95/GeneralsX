@@ -857,6 +857,7 @@ UpdateSleepTime HordeAIUpdate::update()
 
 	const UnsignedInt refreshInterval = std::max(1u, LogicRate::HORDE_REFRESH_STEPS);
 	const Bool refresh = (TheGameLogic->getFrame() + horde->getID()) % refreshInterval == 0;
+	const Object* previousEngagement = isEngaging() && m_attackState != AttackState::MixedRanged ? target : nullptr;
 	target = updateOrder(horde, target, refresh);
 	if (m_order == NO_ORDER)
 		m_plannerOrder = FALSE;
@@ -1105,6 +1106,13 @@ UpdateSleepTime HordeAIUpdate::update()
 				const Weapon* memberWeapon = mixedRanged ? member->getCurrentWeapon() : nullptr;
 				const Bool stationaryMelee = memberWeapon && memberWeapon->getTemplate()->isMeleeWeapon();
 				const Object* current = ai->getGoalObject();
+				if (!HordeAttackRanks::assignTarget(mixedRanged, stationaryMelee, target->isKindOf(KINDOF_STRUCTURE)))
+				{
+					if (previousEngagement == target && current == target && ai->isAttacking() &&
+						ai->getLastCommandSource() == m_attackSource)
+						ai->aiIdle(CMD_FROM_SCRIPT);
+					continue;
+				}
 				const Bool attackingLiveVictim = ai->isAttacking() && current && !current->isEffectivelyDead() &&
 					(enemy ? current->getContainedBy() == target : current == target);
 				if (attackingLiveVictim && (!stationaryMelee || memberWeapon->isWithinAttackRange(member, current)))

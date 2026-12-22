@@ -37,6 +37,11 @@ struct HordeAttackRanks
 	{
 		return melee && ranged && rangedFinder && inRange;
 	}
+
+	static bool assignTarget(bool mixedRanged, bool memberMelee, bool structure)
+	{
+		return !(mixedRanged && memberMelee && structure);
+	}
 };
 
 template<typename Unit>

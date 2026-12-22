@@ -414,6 +414,14 @@ TEST(HordeFormation, MixedAttackNeedsBothWeaponTypesAndRangedReach)
 	EXPECT_FALSE(bows.engageAtRange(true, true));
 }
 
+TEST(HordeFormation, MixedVolleyAssignsStructuresOnlyToRangedMembers)
+{
+	EXPECT_FALSE(HordeAttackRanks::assignTarget(true, true, true));
+	EXPECT_TRUE(HordeAttackRanks::assignTarget(true, false, true));
+	EXPECT_TRUE(HordeAttackRanks::assignTarget(true, true, false));
+	EXPECT_TRUE(HordeAttackRanks::assignTarget(false, true, true));
+}
+
 TEST(HordeFormation, BowAttackMoveChoosesNearestCentreDespiteFartherCandidates)
 {
 	HordeAttackRanks ranks;
