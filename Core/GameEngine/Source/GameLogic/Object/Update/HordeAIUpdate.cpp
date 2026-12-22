@@ -1076,7 +1076,7 @@ UpdateSleepTime HordeAIUpdate::update()
 				Object* victim = chooseVictim(member, result);
 				const Weapon* weapon = member->getCurrentWeapon();
 				if (victim && weapon && weapon->getTemplate()->isMeleeWeapon() &&
-					weapon->isWithinAttackRange(member, victim) &&
+					weapon->isWithinAttackRange(member, victim, TRUE) &&
 					(result == ATTACKRESULT_POSSIBLE || result == ATTACKRESULT_POSSIBLE_AFTER_MOVING))
 					orderAttack(ai, victim);
 			}
@@ -1172,7 +1172,7 @@ UpdateSleepTime HordeAIUpdate::update()
 					{
 						const Weapon* weapon = member->getCurrentWeapon();
 						const Real outer = victim->isKindOf(KINDOF_STRUCTURE) ? melee->outerRangeBuildings : melee->outerRange;
-						const Bool inContactReach = weapon && weapon->isWithinAttackRange(member, victim);
+						const Bool inContactReach = weapon && weapon->isWithinAttackRange(member, victim, TRUE);
 						if (!inContactReach && ((weapon && weapon->isMemberMeleeCellApproach(member, victim)) ||
 							!canCloseForAmoebaAttack(*horde, *member, *victim, outer)))
 						{
@@ -1185,7 +1185,7 @@ UpdateSleepTime HordeAIUpdate::update()
 								continue;
 							}
 							contain->takeMeleeStep(member, stepPos);
-							if (victim->isEffectivelyDead() || !weapon || !weapon->isWithinAttackRange(member, victim))
+							if (victim->isEffectivelyDead() || !weapon || !weapon->isWithinAttackRange(member, victim, TRUE))
 								continue;
 							result = member->getAbleToAttackSpecificObject(attackType, victim, m_attackSource);
 						}

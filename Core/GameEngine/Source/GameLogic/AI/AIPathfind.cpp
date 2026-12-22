@@ -6873,6 +6873,11 @@ static CellReach::Footprint cellFootprint(const Object* obj, Int maxRadius)
 	return {x, y, radius, centered != FALSE};
 }
 
+CellReach::Footprint Pathfinder::getMemberVictimFootprint(const Object* obj)
+{
+	return cellFootprint(obj, CellReach::kMemberVictimCap);
+}
+
 CellReach::Footprint Pathfinder::getCellFootprint(const Object* obj)
 {
 	return cellFootprint(obj, CellReach::kUnitFootprintCap);

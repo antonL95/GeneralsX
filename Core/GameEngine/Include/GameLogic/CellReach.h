@@ -79,6 +79,7 @@ inline bool meleeUnitContact(const Footprint& attacker, const Footprint& victim,
 }
 
 inline constexpr int kUnitFootprintCap = 2;
+inline constexpr int kMemberVictimCap = 4;
 
 inline bool exceedsFootprintCap(float boundingRadius, float cellSize, float (*floorFn)(float), int maxRadius)
 {

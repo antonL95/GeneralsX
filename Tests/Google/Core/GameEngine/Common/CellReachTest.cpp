@@ -202,7 +202,7 @@ TEST(CellReachTest, AHordeMemberEntersReachByCells)
 	EXPECT_TRUE((CellReach::memberMeleeContact(Footprint{32, 245, 1, false}, Footprint{30, 250, 1, false}, 35.0f, 10.0f, &testCeil)));
 }
 
-TEST(CellReachTest, AVictimLargerThanTheFootprintCapIsNotMeasuredInCells)
+TEST(CellReachTest, LargeVictimsStillAllowGeometricWeaponReach)
 {
 	const auto exceeds = [](float boundingRadius) {
 		return CellReach::exceedsFootprintCap(boundingRadius, 10.0f, &testFloor, 2);
@@ -211,4 +211,23 @@ TEST(CellReachTest, AVictimLargerThanTheFootprintCapIsNotMeasuredInCells)
 	EXPECT_FALSE(exceeds(17.6f));
 	EXPECT_TRUE(exceeds(std::sqrt(48.0f * 48.0f + 24.0f * 24.0f)));
 	EXPECT_TRUE(exceeds(150.0f));
+}
+
+TEST(CellReachTest, LargeVictimsHaveSeparateMeleeAndMovementCaps)
+{
+	const auto touches = [](float x, float y, int vx, int vy) {
+		const Footprint member{int(testFloor(x / 10 + 0.5f)), int(testFloor(y / 10 + 0.5f)), 1, false};
+		return CellReach::memberMeleeContact(member, {vx, vy, CellReach::kMemberVictimCap, true},
+			11.5f, 10.0f, &testCeil);
+	};
+	EXPECT_EQ(CellReach::kUnitFootprintCap, 2);
+	EXPECT_FALSE(touches(920.82f, 1900.26f, 99, 190));
+	EXPECT_TRUE(touches(930.82f, 1900.26f, 99, 190));
+	EXPECT_TRUE(touches(930.82f, 1960.26f, 99, 190));
+	EXPECT_TRUE(touches(930.82f, 1840.26f, 99, 190));
+	EXPECT_FALSE(touches(2233, 2405.8f, 230, 240));
+	EXPECT_TRUE(touches(2243, 2405.8f, 230, 240));
+	EXPECT_FALSE(touches(2287.5f, 2329.2f, 230, 240));
+	EXPECT_TRUE(touches(2287.5f, 2339.2f, 230, 240));
+	EXPECT_TRUE(touches(2242.4f, 1067.7f, 230, 100));
 }

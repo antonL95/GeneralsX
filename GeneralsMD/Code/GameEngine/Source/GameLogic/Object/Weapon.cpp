@@ -2862,9 +2862,7 @@ Bool Weapon::isMemberMeleeCellApproach(const Object* source, const Object* targe
 	if (source->isKindOf(KINDOF_HORDE) || source->isAirborneTarget() || source->getLayer() != LAYER_GROUND ||
 		target->isKindOf(KINDOF_STRUCTURE) || target->isKindOf(KINDOF_BRIDGE) || target->isKindOf(KINDOF_HORDE) ||
 		target->isKindOf(KINDOF_IMMOBILE) || target->isAirborneTarget() || target->getLayer() != LAYER_GROUND ||
-		(target->getContainedBy() && !HordeContain::isHordeMember(target)) ||
-		CellReach::exceedsFootprintCap(target->getGeometryInfo().getBoundingCircleRadius(), PATHFIND_CELL_SIZE_F,
-			&WWMath::Floor, CellReach::kUnitFootprintCap))
+		(target->getContainedBy() && !HordeContain::isHordeMember(target)))
 		return FALSE;
 	const AIUpdateInterface* ai = source->getAI();
 	const Locomotor* loco = ai ? ai->getCurLocomotor() : nullptr;
@@ -2913,7 +2911,7 @@ Bool Weapon::findContactGoal(const Object* source, const Object* target, Coord3D
 	return TRUE;
 }
 
-Bool Weapon::isWithinAttackRange(const Object *source, const Object *target) const
+Bool Weapon::isWithinAttackRange(const Object *source, const Object *target, Bool memberStep) const
 {
 	if (isContactWeapon() && source && target)
 	{
@@ -2991,8 +2989,11 @@ Bool Weapon::isWithinAttackRange(const Object *source, const Object *target) con
 	if (isMemberMeleeCellApproach(source, target))
 	{
 		Pathfinder* pathfinder = TheAI->pathfinder();
-		return CellReach::memberMeleeContact(pathfinder->getCellFootprint(source), pathfinder->getCellFootprint(target),
+		const Bool contact = CellReach::memberMeleeContact(pathfinder->getCellFootprint(source), pathfinder->getMemberVictimFootprint(target),
 			m_template->getUnmodifiedAttackRange(), PATHFIND_CELL_SIZE_F, &WWMath::Ceil);
+		if (contact || memberStep || !CellReach::exceedsFootprintCap(target->getGeometryInfo().getBoundingCircleRadius(),
+			PATHFIND_CELL_SIZE_F, &WWMath::Floor, CellReach::kUnitFootprintCap))
+			return contact;
 	}
 
 	if (distSqr > attackRangeSqr && isContactWeapon() && m_template->isMeleeWeapon() &&
