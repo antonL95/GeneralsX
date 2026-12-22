@@ -1896,8 +1896,10 @@ Bool PhysicsBehavior::checkRetailCrushCollision(Object* victim)
 		damage.in.m_amount = HUGE_DAMAGE_AMOUNT;
 		victim->attemptDamage(&damage);
 	}
-	TheWeaponStore->createAndFireTempWeapon(porcupine && porcupine->m_crushDamageWeaponTemplate ?
-		porcupine->m_crushDamageWeaponTemplate : revenge, victim, crusher, TRUE);
+	if (porcupine && porcupine->m_crushDamageWeaponTemplate)
+		TheWeaponStore->createAndFireTempWeapon(porcupine->m_crushDamageWeaponTemplate, victim, crusher, TRUE);
+	else
+		TheWeaponStore->createAndFireCrushRevengeWeapon(revenge, victim, crusher);
 	return TRUE;
 }
 

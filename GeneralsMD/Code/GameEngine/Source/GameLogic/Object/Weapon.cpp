@@ -1620,6 +1620,7 @@ void WeaponTemplate::dealDamageInternal(ObjectID sourceID, ObjectID victimID, co
 			DamageInfo damageInfo;
 			damageInfo.shouldPlayUnderAttackEvaEvent = m_shouldPlayUnderAttackEvaEvent;
 			damageInfo.retailWeaponName = m_name;
+			damageInfo.ignoreFlanking = TheWeaponStore->isFiringCrushRevenge();
 			damageInfo.in.m_damageType = damageType;
 			damageInfo.in.m_deathType = deathType;
 			damageInfo.in.m_sourceID = sourceID;
@@ -1779,6 +1780,14 @@ void WeaponStore::createAndFireTempWeapon(const WeaponTemplate* wt, const Object
 	w->loadAmmoNow(source);
 	w->privateFireWeapon(source, target, nullptr, FALSE, ignoreRanges, 0, nullptr, TRUE);
 	deleteInstance(w);
+}
+
+//-------------------------------------------------------------------------------------------------
+void WeaponStore::createAndFireCrushRevengeWeapon(const WeaponTemplate* wt, const Object *victim, Object *crusher)
+{
+	m_firingCrushRevenge = TRUE;
+	createAndFireTempWeapon(wt, victim, crusher, TRUE);
+	m_firingCrushRevenge = FALSE;
 }
 
 //-------------------------------------------------------------------------------------------------

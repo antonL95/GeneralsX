@@ -1309,6 +1309,7 @@ void WeaponTemplate::dealNuggetDamage(Int nuggetIndex, ObjectID sourceID, Object
 		damageInfo.in.m_kill = hit.forceKill;
 		damageInfo.retailFXTrigger = trigger;
 		damageInfo.retailWeaponName = launchWeapon ? launchWeapon->m_name : m_name;
+		damageInfo.ignoreFlanking = TheWeaponStore->isFiringCrushRevenge();
 		damageInfo.retailDamageSubType = nugget.m_damageSubType;
 		damageInfo.shouldPlayUnderAttackEvaEvent = m_shouldPlayUnderAttackEvaEvent;
 		if (impactVelocity)

@@ -1057,6 +1057,8 @@ public:
 
 	void createAndFireTempWeapon(const WeaponTemplate* w, const Object *source, const Coord3D* pos, Bool ignoreRanges = FALSE);
 	void createAndFireTempWeapon(const WeaponTemplate* w, const Object *source, Object *target, Bool ignoreRanges = FALSE);
+	void createAndFireCrushRevengeWeapon(const WeaponTemplate* w, const Object *victim, Object *crusher);
+	Bool isFiringCrushRevenge() const { return m_firingCrushRevenge; }
 
 	void handleProjectileDetonation( const WeaponTemplate* w, const Object *source, const Coord3D* pos, WeaponBonusConditionFlags extraBonusFlags, Bool inflictDamage = TRUE, ObjectID detonationVictimID = INVALID_ID );
 
@@ -1117,6 +1119,7 @@ private:
 	WeaponTemplateMap m_weaponTemplateHashMap;
 
 	std::list<WeaponDelayedDamageInfo> m_weaponDDI;
+	Bool m_firingCrushRevenge = FALSE;
 };
 
 // EXTERNALS //////////////////////////////////////////////////////////////////////////////////////

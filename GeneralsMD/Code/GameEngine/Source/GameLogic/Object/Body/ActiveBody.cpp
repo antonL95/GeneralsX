@@ -556,7 +556,7 @@ void ActiveBody::attemptDamage( DamageInfo *damageInfo )
 
 	Bool alreadyHandled = FALSE;
 	Bool allowModifier = TRUE;
-	const Bool flanked = damageInfo->in.m_damageType != DAMAGE_HEALING &&
+	const Bool flanked = !damageInfo->ignoreFlanking && damageInfo->in.m_damageType != DAMAGE_HEALING &&
 		damageInfo->in.m_damageType != DAMAGE_UNRESISTABLE && HordeContain::isFlanked(obj, damager);
 	Real amount = m_curArmor.adjustDamage(damageInfo->in.m_damageType, damageInfo->in.m_amount, flanked);
 	amount *= applyArmorAttributeModifier(obj, m_curArmor, damageInfo->in.m_damageType, flanked);
