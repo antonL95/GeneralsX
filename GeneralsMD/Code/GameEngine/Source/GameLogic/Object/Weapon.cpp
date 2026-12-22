@@ -2827,6 +2827,30 @@ Bool Weapon::isSingleMeleeCellApproach(const Object* source, const Object* targe
 		(!target->isKindOf(KINDOF_HORDE) && target->isMobile() && pathfinder->getCellFootprint(target).isSingleCell());
 }
 
+Bool Weapon::brakesIntoContact(const Object* source, const Object* target) const
+{
+	return source && !source->isKindOf(KINDOF_CAVALRY) && isSingleMeleeCellApproach(source, target);
+}
+
+Bool Weapon::findContactGoal(const Object* source, const Object* target, Coord3D& goal) const
+{
+	CellReach::Footprint probe = TheAI->pathfinder()->getCellFootprint(source);
+	const Coord3D& from = *source->getPosition();
+	const Coord3D& to = *target->getPosition();
+	const CellReach::ContactGoal contact = CellReach::firstContactCell(from.x, from.y, to.x, to.y,
+		PATHFIND_CELL_SIZE_F, &WWMath::Floor, &WWMath::SqrtfOrigin, [&](Int x, Int y)
+		{
+			probe.x = x;
+			probe.y = y;
+			return footprintsTouch(probe, target);
+		});
+	if (!contact.found)
+		return FALSE;
+	goal.x = contact.x;
+	goal.y = contact.y;
+	return TRUE;
+}
+
 Bool Weapon::isWithinAttackRange(const Object *source, const Object *target) const
 {
 	if (isContactWeapon() && source && target)

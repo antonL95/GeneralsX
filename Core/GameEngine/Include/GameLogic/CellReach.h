@@ -73,4 +73,32 @@ inline bool meleeUnitContact(const Footprint& attacker, const Footprint& victim,
 {
 	return attacker.within(victim, speed == 0.0f ? standingReach : 0);
 }
+
+struct ContactGoal
+{
+	bool found;
+	float x;
+	float y;
+};
+
+template<class Touches>
+ContactGoal firstContactCell(float fromX, float fromY, float toX, float toY, float size,
+	float (*floorFn)(float), float (*sqrtFn)(float), Touches touches)
+{
+	const float dx = toX - fromX;
+	const float dy = toY - fromY;
+	const float length = sqrtFn(dx * dx + dy * dy);
+	if (size <= 0.0f || length <= 0.0f)
+		return {false, 0.0f, 0.0f};
+	const int steps = static_cast<int>(length);
+	for (int step = 0; step <= steps; ++step)
+	{
+		const float along = static_cast<float>(step) / length;
+		const int x = static_cast<int>(floorFn((fromX + dx * along) / size + 0.5f));
+		const int y = static_cast<int>(floorFn((fromY + dy * along) / size + 0.5f));
+		if (touches(x, y))
+			return {true, x * size + 0.5f, y * size + 0.5f};
+	}
+	return {false, 0.0f, 0.0f};
+}
 }

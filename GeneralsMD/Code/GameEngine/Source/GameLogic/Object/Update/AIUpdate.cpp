@@ -2156,16 +2156,20 @@ Bool AIUpdateInterface::computeAttackPath( PathfindServicesInterface *pathServic
 		Coord3D tmp = *victimPos;
 		const Coord3D* contactTravel = canContinueContactTravel(victim) ? source->getPhysics()->getVelocity() : nullptr;
 		destroyPath();
+		const Bool toContactCell = weapon->brakesIntoContact(source, victim) &&
+			weapon->findContactGoal(source, victim, tmp);
+		if (toContactCell)
+			TheAI->pathfinder()->adjustDestination(source, m_locomotorSet, &tmp);
 		if (this->getCurLocomotor())
 		{
-			getCurLocomotor()->setNoSlowDownAsApproachingDest(TRUE);
+			getCurLocomotor()->setNoSlowDownAsApproachingDest(!toContactCell);
 		}
 		Bool ok = computePath(pathServices, &tmp, contactTravel);
 		if (m_path==nullptr) return false;
 		Real dx, dy;
 		dx = victimPos->x - m_path->getLastNode()->getPosition()->x;
 		dy = victimPos->y - m_path->getLastNode()->getPosition()->y;
-		if (sqr(dx)+sqr(dy) < sqr(PATHFIND_CELL_SIZE_F*3)) {
+		if (!toContactCell && sqr(dx)+sqr(dy) < sqr(PATHFIND_CELL_SIZE_F*3)) {
 			if (m_path)
 			{
 				m_path->updateLastNode(victimPos); // jam in the coordinates of the target.
@@ -2173,7 +2177,7 @@ Bool AIUpdateInterface::computeAttackPath( PathfindServicesInterface *pathServic
 		}
 		dx = source->getPosition()->x - m_path->getLastNode()->getPosition()->x;
 		dy = source->getPosition()->y - m_path->getLastNode()->getPosition()->y;
-		if (sqr(dx)+sqr(dy) < sqr(PATHFIND_CELL_SIZE_F)) {
+		if (!toContactCell && sqr(dx)+sqr(dy) < sqr(PATHFIND_CELL_SIZE_F)) {
 			// Very short path - we can't get to the goal.
 			destroyPath();
 			return false;

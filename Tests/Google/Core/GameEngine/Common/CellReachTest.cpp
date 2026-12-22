@@ -113,6 +113,9 @@ TEST(CellReachTest, WalkingSinglesGetNoStructureCellReach)
 
 namespace
 {
+float testFloor(float value) { return std::floor(value); }
+float testSqrt(float value) { return std::sqrt(value); }
+
 CellReach::Footprint singleCellAt(float x, float y)
 {
 	return {static_cast<int>(std::floor(0.5f + x / 10.0f)), static_cast<int>(std::floor(0.5f + y / 10.0f)), 1, false};
@@ -139,4 +142,27 @@ TEST(CellReachTest, AStandingSingleUnitReachesOneCellFurther)
 	EXPECT_TRUE(touches(2083.86f, 433.86f, 2050.0f, 400.0f, 0.0f));
 	EXPECT_FALSE(touches(2083.86f, 433.86f, 2050.0f, 400.0f, 1.0f));
 	EXPECT_FALSE(touches(1680.5f, 1020.5f, 1716.0f, 1055.0f, 0.0f));
+}
+
+TEST(CellReachTest, TheContactGoalIsTheFirstTouchingCellOnTheLineToTheTarget)
+{
+	const auto goal = [](float fromX, float fromY) {
+		const auto victim = singleCellAt(2100.0f, 1300.0f);
+		return CellReach::firstContactCell(fromX, fromY, 2100.0f, 1300.0f, 10.0f, &testFloor, &testSqrt,
+			[&](int x, int y) { return CellReach::Footprint{x, y, 1, false}.within(victim, 0); });
+	};
+	EXPECT_TRUE(goal(2175.0f, 1300.0f).found);
+	EXPECT_EQ(goal(2175.0f, 1300.0f).x, 2120.5f);
+	EXPECT_EQ(goal(2175.0f, 1300.0f).y, 1300.5f);
+	EXPECT_EQ(goal(2025.0f, 1300.0f).x, 2080.5f);
+	EXPECT_EQ(goal(2156.0f, 1356.0f).x, 2120.5f);
+	EXPECT_EQ(goal(2156.0f, 1356.0f).y, 1320.5f);
+}
+
+TEST(CellReachTest, TheContactGoalAtABuildingLiesOneCellBeyondTheFirstTouch)
+{
+	const auto goal = CellReach::firstContactCell(1600.0f, 2000.0f, 1675.0f, 2000.0f, 10.0f, &testFloor, &testSqrt,
+		[](int x, int y) { return CellReach::Footprint{x, y, 1, false}.withinCellBounds(164, 171, 196, 203, 0); });
+	EXPECT_TRUE(goal.found);
+	EXPECT_EQ(goal.x, 1630.5f);
 }

@@ -2673,10 +2673,10 @@ static Bool isDiscreteFinalBrakingMove(Object* obj, const Locomotor& loco, const
 	state.hasHordeAnchor = HordeContain::getAnchor(obj) != nullptr;
 	state.finalNodeMatchesGoal = last && last->getLayer() == LAYER_GROUND &&
 		last->getPosition()->x == goalPos.x && last->getPosition()->y == goalPos.y;
-	const Object* victim = ai && ai->isAttackPath() ? ai->getCurrentVictim() : nullptr;
-	const Weapon* weapon = victim ? obj->getCurrentWeapon() : nullptr;
-	state.meleeAttackApproach = weapon && !obj->isKindOf(KINDOF_CAVALRY) &&
-		weapon->isSingleMeleeCellApproach(obj, victim);
+	const Object* victim = ai ? ai->getCurrentVictim() : nullptr;
+	const Weapon* weapon = victim && (ai->isAttackPath() || ai->getGoalObject() == victim)
+		? obj->getCurrentWeapon() : nullptr;
+	state.meleeAttackApproach = weapon && weapon->brakesIntoContact(obj, victim);
 	state.linePassable = true;
 	if (!RotwkLocomotorRules::usesDiscreteFinalBraking(state))
 		return FALSE;
