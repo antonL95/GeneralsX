@@ -17,3 +17,21 @@ TEST(AttackRetaliationRulesTest, ApproachAndChaseRequireAbilityToAttackExceptFor
 	EXPECT_TRUE(AttackRetaliationRules::canAdvanceTowardTarget(false, true));
 	EXPECT_TRUE(AttackRetaliationRules::canAdvanceTowardTarget(true, true));
 }
+
+TEST(AttackRetaliationRulesTest, StancesUnitsAndNonArcherHordesAutoAcquireBuildingsWhenIdle)
+{
+	EXPECT_TRUE(AttackRetaliationRules::allowsIdleAutoAcquire(true, false));
+	EXPECT_TRUE(AttackRetaliationRules::allowsIdleAutoAcquire(false, true));
+	EXPECT_TRUE(AttackRetaliationRules::allowsIdleAutoAcquire(true, true));
+	EXPECT_FALSE(AttackRetaliationRules::allowsIdleAutoAcquire(false, false));
+
+	EXPECT_TRUE(AttackRetaliationRules::allowsIdleBuildingAcquire(false, true, false, false, false));
+	EXPECT_TRUE(AttackRetaliationRules::allowsIdleBuildingAcquire(false, true, false, true, false));
+	EXPECT_FALSE(AttackRetaliationRules::allowsIdleBuildingAcquire(false, false, false, false, false));
+	EXPECT_TRUE(AttackRetaliationRules::allowsIdleBuildingAcquire(true, false, false, false, false));
+
+	EXPECT_TRUE(AttackRetaliationRules::allowsIdleBuildingAcquire(false, true, true, false, false));
+	EXPECT_FALSE(AttackRetaliationRules::allowsIdleBuildingAcquire(false, true, true, true, false));
+	EXPECT_FALSE(AttackRetaliationRules::allowsIdleBuildingAcquire(false, true, true, false, true));
+	EXPECT_TRUE(AttackRetaliationRules::allowsIdleBuildingAcquire(true, true, true, false, true));
+}

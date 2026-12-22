@@ -59,8 +59,10 @@
 #include "GameClient/Drawable.h"
 #include "GameClient/InGameUI.h"  // useful for printing quick debug strings when we need to
 
+#include "Common/RetailAIKindOf.h"
 #include "GameLogic/AI.h"
 #include "GameLogic/AIPathfind.h"
+#include "GameLogic/AttackRetaliationRules.h"
 #include "GameLogic/RetailSkirmishProbe.h"
 #include "GameLogic/Locomotor.h"
 #include "GameLogic/Module/AIUpdate.h"
@@ -5257,10 +5259,12 @@ Object* AIUpdateInterface::getNextMoodTarget( Bool calledByAI, Bool calledDuring
 	}
 
 	const AIUpdateModuleData* d = getAIUpdateModuleData();
+	const auto* stances = StancesBehavior::findForUnit(obj);
 
 	if (calledDuringIdle)
 	{
-		if ((d->m_autoAcquireEnemiesWhenIdle & AAS_Idle) == 0)
+		if (!AttackRetaliationRules::allowsIdleAutoAcquire(
+			(d->m_autoAcquireEnemiesWhenIdle & AAS_Idle) != 0, stances != nullptr))
 		{
 			return nullptr;
 		}
@@ -5380,7 +5384,14 @@ Object* AIUpdateInterface::getNextMoodTarget( Bool calledByAI, Bool calledDuring
 		flags |= AI::IGNORE_INSIGNIFICANT_BUILDINGS;
 	}
 
-	if( d->m_autoAcquireEnemiesWhenIdle & AAS_Idle_Attack_Buildings )
+	const auto& threats = obj->getTemplate()->getRotWKObjectData().threatBreakdowns;
+	const Bool isArcherAIKind = !threats.empty() && threats.back().aiKindOf == RetailAIKindOf::ARCHER;
+	if (AttackRetaliationRules::allowsIdleBuildingAcquire(
+		(d->m_autoAcquireEnemiesWhenIdle & AAS_Idle_Attack_Buildings) != 0,
+		stances != nullptr,
+		obj->isKindOf(KINDOF_HORDE) != FALSE,
+		obj->isKindOf(KINDOF_ARCHER) != FALSE,
+		isArcherAIKind != FALSE))
 	{
 		flags |= AI::ATTACK_BUILDINGS;
 	}
@@ -5388,7 +5399,6 @@ Object* AIUpdateInterface::getNextMoodTarget( Bool calledByAI, Bool calledDuring
 	// if we're called by AI, and are human controlled, then our AI will not
 	// allow us to pursue the target. therefore, we should ensure that we only
 	// look for targets that are already within attack range (as opposed to vision range).
-	const auto* stances = StancesBehavior::findForUnit(obj);
 	const Bool holdsGround = stances && StancesBehavior::holdsGround(stances->getStance());
 	if (holdsGround ||
 		(!stances && calledByAI && !pursueBeyondWeaponRange && obj->getControllingPlayer()->getPlayerType() == PLAYER_HUMAN))

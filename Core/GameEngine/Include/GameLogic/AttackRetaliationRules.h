@@ -11,4 +11,19 @@ inline constexpr bool canAdvanceTowardTarget(bool ableToAttack, bool isProjectil
 {
 	return isProjectile || ableToAttack;
 }
+
+inline constexpr bool allowsIdleAutoAcquire(bool hasIdleFlag, bool hasStances)
+{
+	return hasIdleFlag || hasStances;
+}
+
+inline constexpr bool allowsIdleBuildingAcquire(bool hasAttackBuildingsFlag, bool hasStances,
+	bool isHorde, bool isArcherKind, bool isArcherAIKind)
+{
+	if (hasAttackBuildingsFlag)
+		return true;
+	if (!hasStances)
+		return false;
+	return !(isHorde && (isArcherKind || isArcherAIKind));
+}
 }

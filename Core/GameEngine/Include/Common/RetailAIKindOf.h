@@ -1,5 +1,7 @@
 #pragma once
 
+#include <string_view>
+
 namespace RetailAIKindOf
 {
 inline constexpr const char* names[] = {
@@ -7,4 +9,6 @@ inline constexpr const char* names[] = {
 	"SLAYER", "WALL", "HERO", "BATTLE_TOWER", "SHIP_BATTLESHIP", "SHIP_BOMBARD", "MONSTER", "FLYERS",
 	"PATROL", "SPAM", nullptr
 };
+inline constexpr int ARCHER = 1;
+static_assert(std::string_view(names[ARCHER]) == "ARCHER");
 }
