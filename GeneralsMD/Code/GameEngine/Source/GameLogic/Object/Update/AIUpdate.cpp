@@ -80,6 +80,7 @@
 #include "GameLogic/Module/BehaviorModule.h"
 #include "GameLogic/Object.h"
 #include "GameLogic/Pathfinder/PathfindCell.h"
+#include "GameLogic/PatrolExitYieldRules.h"
 
 #include "GameLogic/PartitionManager.h"
 #include "GameLogic/LuaScriptEngine.h"
@@ -3789,10 +3790,28 @@ void AIUpdateInterface::privateMoveAwayFromUnit( Object *unit, CommandSourceType
 	}
 
 	if (newPath) {
+		const Object* self = getObject();
+		const ObjectID selfProducerId = self->getProducerID();
+		const ObjectID reqProducerId = unit->getProducerID();
+		const Object* producer = selfProducerId != INVALID_ID ? TheGameLogic->findObjectByID(selfProducerId) : nullptr;
+		const Bool dropExit = PatrolExitYieldRules::shouldDropProductionExitOnYield(
+			m_stateMachine->getCurrentStateID() == AI_FOLLOW_EXITPRODUCTION_PATH,
+			static_cast<unsigned int>(selfProducerId),
+			static_cast<unsigned int>(reqProducerId),
+			producer && producer->getSpawnBehaviorInterface() != nullptr,
+			self->isKindOf(KINDOF_HORDE) || HordeContain::isHordeMember(self),
+			unit->isKindOf(KINDOF_HORDE) || HordeContain::isHordeMember(unit));
 		destroyPath();
 		m_path = newPath;
 		wakeUpNow();
 		m_stateMachine->setTemporaryState(AI_MOVE_OUT_OF_THE_WAY, 10*LOGICFRAMES_PER_SECOND);
+		if (dropExit)
+		{
+			if (m_stateMachine->getTemporaryState() == AI_MOVE_OUT_OF_THE_WAY)
+				m_stateMachine->setDropExitAfterYield(TRUE);
+			else if (m_stateMachine->getCurrentStateID() == AI_FOLLOW_EXITPRODUCTION_PATH)
+				m_stateMachine->dropExitProductionToIdle();
+		}
 		askAlliesToMove(m_path);
 	}
 

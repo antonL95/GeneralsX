@@ -164,6 +164,9 @@ public:
 	void endTemporaryState();
 	void forceEndTemporaryState();
 	Bool isTemporaryStateHeld() const;
+	void setDropExitAfterYield(Bool drop) { m_dropExitAfterYield = drop; }
+	Bool dropsExitAfterYield() const { return m_dropExitAfterYield; }
+	void dropExitProductionToIdle();
 private:
 	void reenterTemporaryStateWithoutHold();
 	void endReleasedEmotionHold();
@@ -190,6 +193,7 @@ private:
 	State									*m_temporaryState;
 	UnsignedInt						m_temporaryStateFramEnd;
 	Bool									m_temporaryStateLocked;
+	Bool									m_dropExitAfterYield = FALSE;
 	UnsignedInt						m_temporaryStateHeldUntil = 0;
 	Bool									m_primaryGoalSaved = FALSE;
 	ObjectID							m_primaryGoalObjectID = INVALID_ID;

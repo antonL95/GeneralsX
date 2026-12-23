@@ -44,6 +44,7 @@ set(COREI_GOOGLETEST_SRC
     GameEngine/Common/TerrainNormalCacheTest.cpp
     GameEngine/Common/PosePrepassTest.cpp
     GameEngine/Common/PathfindCycleGuardTest.cpp
+    GameEngine/Common/PatrolExitYieldRulesTest.cpp
     GameEngine/Common/RetailEconomyRulesTest.cpp
     GameEngine/Common/CommandButtonRulesTest.cpp
     GameEngine/Common/HeroRulesTest.cpp

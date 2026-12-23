@@ -78,6 +78,7 @@
 #include "GameLogic/MeleeApproachRules.h"
 #include "GameLogic/WeaponSlotSelectionRules.h"
 #include "GameLogic/WeaponCadenceRules.h"
+#include "GameLogic/PatrolExitYieldRules.h"
 
 #include "GameLogic/Module/AIUpdate.h"
 #include "GameLogic/Module/RetailGate.h"
@@ -701,6 +702,7 @@ AIStateMachine::AIStateMachine( Object *obj, AsciiString name ) : StateMachine( 
 	m_goalPath.clear();
 	m_goalWaypoint = nullptr;
 	m_goalSquad = nullptr;
+	m_dropExitAfterYield = FALSE;
 
 	m_temporaryState = nullptr;
 	m_temporaryStateFramEnd = 0;
@@ -850,7 +852,9 @@ void AIStateMachine::xfer( Xfer *xfer )
 			},
 			[this] { m_primaryGoalSaved = FALSE; m_primaryGoalObjectID = INVALID_ID; m_primaryGoalPosition.zero(); } },
 		{ "temp-state-held", [this](Xfer* block) { block->xferUnsignedInt(&m_temporaryStateHeldUntil); },
-			[this] { m_temporaryStateHeldUntil = 0; } }
+			[this] { m_temporaryStateHeldUntil = 0; } },
+		{ "drop-exit-after-yield", [this](Xfer* block) { block->xferBool(&m_dropExitAfterYield); },
+			[this] { m_dropExitAfterYield = FALSE; } }
 	});
 }
 
@@ -942,8 +946,16 @@ StateReturnType AIStateMachine::updateStateMachine()
 			m_temporaryStateLocked = FALSE;
 			m_temporaryStateHeldUntil = 0;
 			resumePrimaryAfter(temporaryState->getID());
-			if (temporaryState->getID() == AI_MOVE_OUT_OF_THE_WAY &&
-				getCurrentStateID() == AI_MOVE_TO)
+			const auto completion = PatrolExitYieldRules::afterYieldCompletion(
+				temporaryState->getID() == AI_MOVE_OUT_OF_THE_WAY,
+				m_dropExitAfterYield != FALSE,
+				getCurrentStateID() == AI_FOLLOW_EXITPRODUCTION_PATH,
+				getCurrentStateID() == AI_MOVE_TO);
+			if (completion == PatrolExitYieldRules::YieldCompletion::DropExitToIdle)
+			{
+				dropExitProductionToIdle();
+			}
+			else if (completion == PatrolExitYieldRules::YieldCompletion::ResumeMoveTo)
 			{
 				static_cast<AIMoveToState*>(internalGetState(AI_MOVE_TO))->resumeAfterYield();
 			}
@@ -1095,8 +1107,16 @@ void AIStateMachine::forceEndTemporaryState()
 	m_temporaryState->onExit(EXIT_RESET);
 	m_temporaryState = nullptr;
 	m_temporaryStateLocked = FALSE;
+	m_dropExitAfterYield = FALSE;
 	m_temporaryStateHeldUntil = 0;
 	resumePrimaryAfter(finished);
+}
+
+void AIStateMachine::dropExitProductionToIdle()
+{
+	m_dropExitAfterYield = FALSE;
+	m_goalPath.clear();
+	StateMachine::setState(AI_IDLE);
 }
 
 void AIStateMachine::endTemporaryState()
@@ -1110,6 +1130,7 @@ void AIStateMachine::endTemporaryState()
 		m_temporaryState = nullptr;
 		m_temporaryStateLocked = FALSE;
 	}
+	m_dropExitAfterYield = FALSE;
 	m_temporaryStateHeldUntil = 0;
 	resumePrimaryAfter(finished);
 }
@@ -1190,6 +1211,7 @@ void AIStateMachine::clear()
 	m_goalPath.clear();
 	m_goalWaypoint = nullptr;
 	m_goalSquad = nullptr;
+	m_dropExitAfterYield = FALSE;
 
 	if (m_temporaryState &&
 		(!m_temporaryStateLocked || m_temporaryStateFramEnd < TheGameLogic->getFrame()))
