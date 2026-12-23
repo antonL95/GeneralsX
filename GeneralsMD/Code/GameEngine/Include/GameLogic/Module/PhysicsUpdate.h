@@ -127,6 +127,7 @@ public:
 	void launchFromContainment(const Coord3D& velocity);
 	void setFlightPathVelocity(const Coord3D& velocity);
 	Bool isInRetailImpact() const { return m_impactFlightFrames != 0 || m_impactEndFrame != 0; }
+	Bool isInImpactFlight() const { return m_impactFlightFrames != 0; }
 	void applyRandomRotation();											  ///< apply a random rotation at the object's CG
 	void addVelocityTo(const Coord3D* vel) ;
 

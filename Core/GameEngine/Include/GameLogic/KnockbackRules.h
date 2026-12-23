@@ -56,6 +56,17 @@ inline bool passesStunnedVictim(bool braced, bool victimStunned)
 	return !braced && victimStunned;
 }
 
+inline bool endsAttackAfterTrampleThrow(bool inHorde, bool launchedVictim, bool victimDead,
+	bool isAttacking, bool victimIsTarget)
+{
+	return !inHorde && launchedVictim && !victimDead && isAttacking && victimIsTarget;
+}
+
+inline bool skipsAutoAcquireInFlight(bool fromAI, bool newTarget, bool victimInImpactFlight)
+{
+	return fromAI && newTarget && victimInImpactFlight;
+}
+
 inline CrushLaunchKind selectCrushLaunch(float crushKnockback, float ramPower, bool victimStunned)
 {
 	if (victimStunned)

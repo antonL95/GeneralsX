@@ -46,11 +46,13 @@
 #include "Common/RetailFileLayers.h"
 
 #include "GameLogic/AI.h"
+#include "GameLogic/KnockbackRules.h"
 #include "GameLogic/LogicRandomValue.h"
 #include "GameLogic/Object.h"
 #include "GameLogic/Module/AIUpdate.h"
 #include "GameLogic/Module/HordeAIUpdate.h"
 #include "GameLogic/Module/ContainModule.h"
+#include "GameLogic/Module/PhysicsUpdate.h"
 #include "GameLogic/Module/StealthUpdate.h"
 #include "GameLogic/Module/SpawnBehavior.h"
 
@@ -720,6 +722,11 @@ CanAttackResult WeaponSet::getAbleToAttackSpecificObject( AbleToAttackType attac
 
 	// this object is not currently auto-acquireable
 	if (victim->testStatus(OBJECT_STATUS_NO_ATTACK_FROM_AI) && commandSource == CMD_FROM_AI)
+		return ATTACKRESULT_NOT_POSSIBLE;
+
+	if (const PhysicsBehavior* victimPhysics = victim->getPhysics();
+		victimPhysics && KnockbackRules::skipsAutoAcquireInFlight(
+			commandSource == CMD_FROM_AI, attackType == ATTACK_NEW_TARGET, victimPhysics->isInImpactFlight() != FALSE))
 		return ATTACKRESULT_NOT_POSSIBLE;
 
   Bool allowStealthToPreventAttacks = TRUE;

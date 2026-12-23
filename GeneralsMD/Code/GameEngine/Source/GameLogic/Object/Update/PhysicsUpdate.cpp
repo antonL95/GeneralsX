@@ -1852,6 +1852,7 @@ Bool PhysicsBehavior::checkRetailCrushCollision(Object* victim)
 		return FALSE;
 	}
 
+	Bool launchedVictim = FALSE;
 	if (auto* physics = victim->getPhysics())
 	{
 		const auto launchKind = KnockbackRules::selectCrushLaunch(knockback.amount, data.ramPower, physics->getIsStunned());
@@ -1867,7 +1868,7 @@ Bool PhysicsBehavior::checkRetailCrushCollision(Object* victim)
 				const auto velocity = KnockbackRules::crushKnockbackVelocity(knockbackSource->getOrientation(),
 					to.x - sourcePos.x, to.y - sourcePos.y, knockback.amount, knockback.zFactor,
 					Real(RotwkDuration::FRAMES_PER_SECOND), kRetailKnockbackMath);
-				physics->launchWithRetailVelocity({ velocity.x, velocity.y, velocity.z });
+				launchedVictim = physics->launchWithRetailVelocity({ velocity.x, velocity.y, velocity.z });
 			}
 		}
 		else if (launchKind == KnockbackRules::CrushLaunchKind::RamPower)
@@ -1883,6 +1884,7 @@ Bool PhysicsBehavior::checkRetailCrushCollision(Object* victim)
 			else
 				direction = { m_vel.x / speed, m_vel.y / speed, 0.0f };
 			physics->launchFromWeaponImpact(direction, data.ramPower, data.ramZMult, RETAIL_DAMAGE_FX_NONE);
+			launchedVictim = physics->isInImpactFlight();
 		}
 	}
 
@@ -1904,6 +1906,16 @@ Bool PhysicsBehavior::checkRetailCrushCollision(Object* victim)
 		TheWeaponStore->createAndFireTempWeapon(porcupine->m_crushDamageWeaponTemplate, victim, crusher, TRUE);
 	else
 		TheWeaponStore->createAndFireCrushRevengeWeapon(revenge, victim, crusher);
+	if (AIUpdateInterface* crusherAI = crusher->getAI())
+	{
+		const Bool victimIsTarget = crusherAI->getGoalObject() == victim || crusherAI->getCurrentVictim() == victim;
+		if (KnockbackRules::endsAttackAfterTrampleThrow(inHorde != FALSE, launchedVictim != FALSE,
+			victim->isEffectivelyDead() != FALSE, crusherAI->isAttacking() != FALSE, victimIsTarget != FALSE))
+		{
+			scrubVelocity2D(0.0f);
+			crusherAI->aiIdle(CMD_FROM_AI);
+		}
+	}
 	return TRUE;
 }
 

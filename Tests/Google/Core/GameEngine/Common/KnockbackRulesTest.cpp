@@ -104,3 +104,21 @@ TEST(KnockbackRulesTest, AnUnbracedStunnedVictimIsNotCrushedAgain)
 	EXPECT_FALSE(KnockbackRules::passesStunnedVictim(true, true));
 	EXPECT_FALSE(KnockbackRules::passesStunnedVictim(true, false));
 }
+
+TEST(KnockbackRulesTest, SingleRiderEndsAttackOnlyAfterTrampleThrowOfLivingTarget)
+{
+	EXPECT_TRUE(KnockbackRules::endsAttackAfterTrampleThrow(false, true, false, true, true));
+	EXPECT_FALSE(KnockbackRules::endsAttackAfterTrampleThrow(true, true, false, true, true));
+	EXPECT_FALSE(KnockbackRules::endsAttackAfterTrampleThrow(false, false, false, true, true));
+	EXPECT_FALSE(KnockbackRules::endsAttackAfterTrampleThrow(false, true, true, true, true));
+	EXPECT_FALSE(KnockbackRules::endsAttackAfterTrampleThrow(false, true, false, false, true));
+	EXPECT_FALSE(KnockbackRules::endsAttackAfterTrampleThrow(false, true, false, true, false));
+}
+
+TEST(KnockbackRulesTest, IdleAutoAcquireSkipsVictimInImpactFlightOnly)
+{
+	EXPECT_TRUE(KnockbackRules::skipsAutoAcquireInFlight(true, true, true));
+	EXPECT_FALSE(KnockbackRules::skipsAutoAcquireInFlight(false, true, true));
+	EXPECT_FALSE(KnockbackRules::skipsAutoAcquireInFlight(true, false, true));
+	EXPECT_FALSE(KnockbackRules::skipsAutoAcquireInFlight(true, true, false));
+}
