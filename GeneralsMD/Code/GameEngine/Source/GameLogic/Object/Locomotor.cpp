@@ -4047,6 +4047,7 @@ void Locomotor::locoUpdate_turnInPlace(Object* obj, Real goalAngle)
 void Locomotor::locoUpdate_moveTowardsFormationSlot(Object* obj, const Coord3D& goalPos, Real onPathDistToGoal,
 	Real desiredSpeed, Bool backing, ObjectID backingSource, Bool settling, Bool directStep, Bool directRider)
 {
+	const Bool exactArrival = settling && directStep && !directRider;
 	const Real SLIDE_IN_PLACE_DISTANCE = directRider ? 0.00001f : 0.1f;
 	PhysicsBehavior* physics = obj->getPhysics();
 	if (!physics)
@@ -4064,7 +4065,8 @@ void Locomotor::locoUpdate_moveTowardsFormationSlot(Object* obj, const Coord3D& 
 	dir.y = goalPos.y - obj->getPosition()->y;
 	dir.z = 0.0f;
 	const Real distToGoal = backing ? WWMath::SqrtfOrigin(dir.x * dir.x + dir.y * dir.y) : dir.length();
-	if (distToGoal < SLIDE_IN_PLACE_DISTANCE)
+	const Bool inPlace = exactArrival ? distToGoal == 0.0f : distToGoal < SLIDE_IN_PLACE_DISTANCE;
+	if (inPlace)
 	{
 		dir = *obj->getUnitDirectionVector2D();
 		physics->setTurning(TURN_NONE);
@@ -4123,7 +4125,7 @@ void Locomotor::locoUpdate_moveTowardsFormationSlot(Object* obj, const Coord3D& 
 	}
 	if (directStep)
 	{
-		const Real stepSpeed = distToGoal < SLIDE_IN_PLACE_DISTANCE ? 0.0f : HordeLayout::footDirectSlotStep(distToGoal, desiredSpeed);
+		const Real stepSpeed = inPlace ? 0.0f : HordeLayout::footDirectSlotStep(distToGoal, desiredSpeed);
 		const Real scalarBefore = m_retailScalarSpeed;
 		advanceRetailScalarSpeed(obj, stepSpeed);
 		physics->scrubVelocity2D(0.0f);
@@ -4131,6 +4133,11 @@ void Locomotor::locoUpdate_moveTowardsFormationSlot(Object* obj, const Coord3D& 
 		{
 			const Real scale = physics->getMass() * stepSpeed;
 			Coord3D force{dir.x * scale, dir.y * scale, 0.0f};
+			if (exactArrival && stepSpeed == distToGoal)
+			{
+				force.x = (goalPos.x - obj->getPosition()->x) * physics->getMass();
+				force.y = (goalPos.y - obj->getPosition()->y) * physics->getMass();
+			}
 			physics->applyMotiveForce(&force);
 		}
 		if (stepSpeed <= MIN_GAIT_SPEED && m_retailScalarSpeed <= MIN_GAIT_SPEED)

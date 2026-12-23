@@ -2485,7 +2485,7 @@ Bool AIUpdateInterface::steerInFormation()
 	const Bool hordeStopped = !goal.hordeMoving || goal.anchorStoppedAtDestination;
 	if (goal.directRider && goal.turnInPlace && obj->getPhysics())
 		obj->getPhysics()->scrubVelocity2D(0.0f);
-	if (goal.turnInPlace || (!goal.directRider && hordeStopped && goal.error < arrivedDistance))
+	if (goal.turnInPlace || (!goal.directRider && hordeStopped && (goal.error == 0.0f || goal.error < arrivedDistance)))
 	{
 		obj->clearModelConditionState(MODELCONDITION_MOVING);
 		if (goal.turnInPlace || fabs(stdAngleDiff(goal.facing, obj->getOrientation())) > FACING_TOLERANCE)

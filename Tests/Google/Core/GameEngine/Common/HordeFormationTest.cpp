@@ -447,8 +447,50 @@ TEST(HordeFormation, FootRanksFinishTheLastStepAfterBothQuarterTurns)
 		ASSERT_GE(error, HordeLayout::slotArrivalDistance(direct));
 		EXPECT_FLOAT_EQ(error - HordeLayout::footDirectSlotStep(error, 11.0f), 0.0f);
 	}
-	EXPECT_FLOAT_EQ(HordeLayout::slotWakeDistance(direct), 0.1f);
-	EXPECT_FLOAT_EQ(HordeLayout::slotArrivalDistance(direct), 0.1f);
+	EXPECT_FLOAT_EQ(HordeLayout::slotWakeDistance(direct), 0.0f);
+	EXPECT_FLOAT_EQ(HordeLayout::slotArrivalDistance(direct), 0.0f);
+}
+
+TEST(HordeFormation, PlainFootDestinationClosesSmallGapsAfterWalkingAndTurning)
+{
+	const bool direct = HordeLayout::directFootArrival(false, false, true, false, false);
+	for (float distance : {0.0015f, 0.0044f, 0.09f, 9.0f})
+	{
+		EXPECT_GT(distance, HordeLayout::slotWakeDistance(direct));
+		EXPECT_GE(distance, HordeLayout::slotArrivalDistance(direct));
+		EXPECT_EQ(HordeLayout::footDirectSlotStep(distance, 9.0f), distance);
+	}
+}
+
+static std::vector<int> quarterTurnFromRest(const std::vector<HordePoint>& slots, HordePoint center, HordePoint anchor)
+{
+	HordeLayout layout;
+	HordeRankInfo rankInfo;
+	rankInfo.unitType = "Soldier";
+	std::vector<int> current;
+	std::vector<HordePoint> positions;
+	for (const auto& slot : slots)
+	{
+		current.push_back(static_cast<int>(current.size()));
+		rankInfo.positions.push_back({slot});
+		const float x = anchor.x - (slot.y - center.y);
+		const float y = anchor.y + (slot.x - center.x);
+		float start = x + 0.0015f;
+		if (start - x > HordeLayout::slotWakeDistance(true))
+			start -= HordeLayout::footDirectSlotStep(start - x, 9.0f);
+		EXPECT_EQ(start, x);
+		positions.push_back({anchor.x - start + center.x, anchor.y - y + center.y});
+	}
+	layout.addRank(rankInfo);
+	return layout.farthestFirstSlots(current, positions);
+}
+
+TEST(HordeFormation, TowerGuardQuarterTurnFromRest)
+{
+	const std::vector<HordePoint> slots{{30,-40},{50,-40},{10,-40},{50,-20},{10,-20},
+		{30,-20},{30,0},{10,40},{50,0},{10,0},{30,40},{50,40},{30,20},{50,20},{10,20}};
+	EXPECT_EQ(quarterTurnFromRest(slots, {32.5f, 0}, {2835, 1304.9999f}),
+		(std::vector<int>{9, 4, 14, 2, 7, 12, 5, 13, 0, 10, 8, 3, 6, 1, 11}));
 }
 
 TEST(HordeFormation, FootArrivalLeavesRidersBannersAndContactAlone)

@@ -162,11 +162,11 @@ public:
 	}
 	static float slotArrivalDistance(bool directFoot)
 	{
-		return directFoot ? 0.1f : 2.0f;
+		return directFoot ? 0.0f : 2.0f;
 	}
 	static float slotWakeDistance(bool directFoot)
 	{
-		return directFoot ? 0.1f : 1.0f;
+		return directFoot ? 0.0f : 1.0f;
 	}
 	static bool isRiderHeadingAligned(float angleDiffRadians);
 	struct RiderRanks
