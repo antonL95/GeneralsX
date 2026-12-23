@@ -380,9 +380,9 @@ float HordeLayout::distancePast(HordePoint position, HordePoint target, HordePoi
 	return ((position.x - target.x) * (target.x - from.x) + (position.y - target.y) * (target.y - from.y)) / separation;
 }
 
-bool HordeLayout::useOrderedBowReach(bool ordered, bool pureBowBox, bool stationaryGroundUnit)
+bool HordeLayout::useOrderedBowReach(bool ordered, bool pureBowBox, bool eligibleGroundUnit)
 {
-	return ordered && pureBowBox && stationaryGroundUnit;
+	return ordered && pureBowBox && eligibleGroundUnit;
 }
 
 float HordeLayout::bowReach(float finder, float forwardRadius, float targetRadius)
@@ -395,20 +395,42 @@ bool HordeLayout::idleBowInRange(float distanceSquared, float reach, bool finder
 	return finderInRange && distanceSquared <= reach * reach;
 }
 
-HordePoint HordeLayout::orderedBowPoint(HordePoint target, HordePoint from, float reach, float separation, float cellSize)
+bool HordeBowBox::contains(HordePoint delta, HordePoint heading) const
 {
-	if (separation <= reach)
+	const float length = std::sqrt(heading.x * heading.x + heading.y * heading.y);
+	if (length == 0)
+		return delta.x == 0 && delta.y == 0;
+	const float u = std::max(0.f, std::abs(delta.x * heading.x + delta.y * heading.y) / length - forward);
+	const float v = std::max(0.f, std::abs(delta.x * heading.y - delta.y * heading.x) / length - side);
+	return u * u + v * v <= range * range;
+}
+
+HordePoint HordeBowBox::destination(HordePoint target, HordePoint from, float cellSize) const
+{
+	const HordePoint delta{target.x - from.x, target.y - from.y};
+	if (contains(delta, delta))
 		return from;
-	HordePoint point = standOffPoint(target, from, reach, separation);
-	const auto insideCenter = [cellSize](float edge, float destination) {
-		const float index = edge / cellSize - 0.5f;
-		return ((edge < destination ? std::ceil(index) : std::floor(index)) + 0.5f) * cellSize;
-	};
-	if (std::abs(from.x - target.x) >= std::abs(from.y - target.y))
-		point.x = insideCenter(point.x, target.x);
-	else
-		point.y = insideCenter(point.y, target.y);
-	return point;
+	const auto centre = [cellSize](float p) { return (std::floor(p / cellSize) + 0.5f) * cellSize; };
+	const float stepX = std::copysign(cellSize, delta.x);
+	const float stepY = std::copysign(cellSize, delta.y);
+	HordePoint cell{delta.x == 0 ? from.x : centre(from.x), delta.y == 0 ? from.y : centre(from.y)};
+	for (;;)
+	{
+		const HordePoint remaining{target.x - cell.x, target.y - cell.y};
+		const HordePoint heading{cell.x - from.x, cell.y - from.y};
+		if (heading.x * delta.x + heading.y * delta.y > 0 && contains(remaining, heading))
+			return cell;
+		const float x = std::abs(cell.x + stepX * 0.5f - from.x);
+		const float y = std::abs(cell.y + stepY * 0.5f - from.y);
+		const bool crossX = x * std::abs(delta.y) <= y * std::abs(delta.x);
+		const bool crossY = y * std::abs(delta.x) <= x * std::abs(delta.y);
+		if ((crossX && x > std::abs(delta.x)) || (crossY && y > std::abs(delta.y)))
+			return target;
+		if (crossX)
+			cell.x += stepX;
+		if (crossY)
+			cell.y += stepY;
+	}
 }
 
 HordePoint HordeLayout::standOffPoint(HordePoint target, HordePoint from, float distance, float separation)

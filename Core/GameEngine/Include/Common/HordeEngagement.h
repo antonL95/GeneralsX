@@ -19,6 +19,33 @@ struct HordeEngagement
 
 enum class IdleBowAction { Normal, Wait, Fire, Approach };
 
+struct HordeBowOrder
+{
+	bool eligible = false;
+	float x = 0;
+	float y = 0;
+
+	void accept(bool moving, unsigned start, unsigned frame, float targetX, float targetY)
+	{
+		eligible = !moving || start == frame;
+		x = targetX;
+		y = targetY;
+	}
+
+	bool keepLeg(bool walking, bool moving) const
+	{
+		return eligible && walking && moving;
+	}
+
+	template<typename Transfer>
+	void xfer(Transfer* transfer)
+	{
+		transfer->xferBool(&eligible);
+		transfer->xferReal(&x);
+		transfer->xferReal(&y);
+	}
+};
+
 struct HordeOrderHistory
 {
 	bool ordered = false;

@@ -53,8 +53,7 @@ TEST(HordeFormation, CompletedMoveAllowsOrderedApproachAfterLoad)
 	const auto action = bows.idleBowAction(true, true, true, true, false, restored.ordered);
 	EXPECT_EQ(IdleBowAction::Approach, action);
 	EXPECT_TRUE(HordeLayout::useOrderedBowReach(action == IdleBowAction::Approach, true, true));
-	const auto point = HordeLayout::orderedBowPoint({1900, 1300}, {1600, 1300},
-		HordeLayout::bowReach(250, 30, 8), 300, 10);
+	const auto point = HordeBowBox{30, 50, 258}.destination({1900, 1300}, {1600, 1300}, 10);
 	EXPECT_FLOAT_EQ(1615.f, point.x);
 }
 
@@ -280,8 +279,7 @@ TEST(HordeFormation, OrderedBowApproachChoosesTheOutermostCellInsideReach)
 	const auto gap = [](float range, float major, float radius, float direction) {
 		const HordePoint target{1900.f, 1300.f};
 		const HordePoint from{1900.f + direction * 400.f, 1300.f};
-		const float reach = HordeLayout::bowReach(range, major, radius);
-		const auto point = HordeLayout::orderedBowPoint(target, from, reach, 400.f, 10.f);
+		const auto point = HordeBowBox{major, 50, range + radius}.destination(target, from, 10.f);
 		EXPECT_FLOAT_EQ(point.y, target.y);
 		return direction * (point.x - target.x);
 	};
@@ -306,9 +304,65 @@ TEST(HordeFormation, OrderedBowApproachPreservesNearbyAndUnorderedPositions)
 	EXPECT_FALSE(HordeLayout::useOrderedBowReach(true, true, false));
 	const float reach = HordeLayout::bowReach(250, 30, 8);
 	EXPECT_FLOAT_EQ(288.f, reach);
-	const auto point = HordeLayout::orderedBowPoint({1900, 1300}, {1612, 1300}, reach, 288, 10);
+	const auto point = HordeBowBox{30, 50, 258}.destination({1900, 1300}, {1612, 1300}, 10);
 	EXPECT_FLOAT_EQ(1612.f, point.x);
 	EXPECT_FLOAT_EQ(1300.f, point.y);
+}
+
+TEST(HordeFormation, BowApproachUsesAReachableCellOnBothDiagonalHeadings)
+{
+	for (float sign : {-1.f, 1.f})
+	{
+		const HordePoint target{1000.f + sign * 346.41016f, 1000.f + sign * 200.f};
+		const auto point = HordeBowBox{30, 50, 258}.destination(target, {1000, 1000}, 10.f);
+		EXPECT_FLOAT_EQ(105.f, sign * (point.x - 1000.f));
+		EXPECT_FLOAT_EQ(55.f, sign * (point.y - 1000.f));
+	}
+}
+
+TEST(HordeFormation, BowOrderCapturesMovementStartAndKeepsTheLegUntilArrival)
+{
+	HordeBowOrder order;
+	order.accept(false, 10, 21, 1900, 1300);
+	EXPECT_TRUE(order.eligible);
+	order.accept(true, 20, 21, 1900, 1300);
+	EXPECT_FALSE(order.eligible);
+	order.accept(true, 21, 21, 1900, 1300);
+	struct Snapshot
+	{
+		std::stringstream data;
+		bool loading = false;
+		void xferReal(float* value) { if (loading) data >> *value; else data << *value << ' '; }
+		void xferBool(bool* value) { if (loading) data >> *value; else data << *value << ' '; }
+	} snapshot;
+	order.xfer(&snapshot);
+	HordeBowOrder restored;
+	snapshot.loading = true;
+	restored.xfer(&snapshot);
+	EXPECT_TRUE(restored.eligible);
+	EXPECT_FLOAT_EQ(1900, restored.x);
+	EXPECT_FLOAT_EQ(1300, restored.y);
+	EXPECT_TRUE(restored.keepLeg(true, true));
+	EXPECT_FALSE(restored.keepLeg(true, false));
+	EXPECT_FALSE(restored.keepLeg(false, true));
+}
+
+TEST(HordeFormation, BowArrivalChecksTheTurnedBoxAgainstTheLiveTarget)
+{
+	const HordeBowBox box{30, 50, 258};
+	for (float sign : {-1.f, 1.f})
+	{
+		const HordePoint forward{0.8660254f * sign, 0.5f * sign};
+		const auto inside = [&](float u, float v) {
+			return box.contains({u * forward.x - v * forward.y, u * forward.y + v * forward.x}, forward);
+		};
+		EXPECT_TRUE(inside(285, 0));
+		EXPECT_FALSE(inside(300, 0));
+		EXPECT_TRUE(inside(285, 80));
+		EXPECT_FALSE(inside(285, 100));
+	}
+	EXPECT_TRUE((HordeBowBox{30, 50, 267.6f}.contains({297, 0}, {1, 0})));
+	EXPECT_TRUE((HordeBowBox{30, 50, 323.6656f}.contains({353, 0}, {1, 0})));
 }
 
 TEST(HordeFormation, ChargeAimsPastTheTarget)

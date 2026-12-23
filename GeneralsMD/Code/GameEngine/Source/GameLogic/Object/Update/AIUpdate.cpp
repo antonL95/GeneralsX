@@ -2354,6 +2354,8 @@ void AIUpdateInterface::destroyPath()
 void AIUpdateInterface::friend_startingMove()
 {
 	m_movementComplete = FALSE; // we aren't finished moving.
+	if (!m_isMoving)
+		m_moveStartFrame = TheGameLogic->getFrame();
 	m_isMoving = TRUE;
 	m_blockedFrames = 0;
 	m_isBlockedAndStuck = FALSE;
@@ -6034,6 +6036,7 @@ void AIUpdateInterface::xfer( Xfer *xfer )
 		xfer->xferReal(&m_curMaxBlockedSpeed);
 		xfer->xferReal(&m_bumpSpeedLimit);
 		xfer->xferBool(&m_isMoving);
+		xfer->xferUnsignedInt(&m_moveStartFrame);
 		xfer->xferBool(&m_isBlocked);
 		xfer->xferBool(&m_isBlockedAndStuck);
 		xfer->xferBool(&m_retryPath);

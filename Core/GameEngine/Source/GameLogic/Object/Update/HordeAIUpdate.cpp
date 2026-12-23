@@ -464,6 +464,10 @@ void HordeAIUpdate::aiDoCommand(const AICommandParms* parms)
 		m_attackTarget = target->getID();
 		m_freshOrderAdvance = FALSE;
 		m_orderHistory.accept(external, true);
+		m_bowOrder = {};
+		if (const auto* ai = target->getAI(); ai && (external || bowAction == IdleBowAction::Approach))
+			m_bowOrder.accept(ai->isMoving(), ai->getMoveStartFrame(), TheGameLogic->getFrame(),
+				target->getPosition()->x, target->getPosition()->y);
 		m_attackState = bowAction == IdleBowAction::Fire ? AttackState::IdleBow :
 			bowAction == IdleBowAction::Approach ? AttackState::BowApproach : AttackState::None;
 		const HordeContain* contain = HordeContain::get(getObject());
@@ -1118,26 +1122,40 @@ UpdateSleepTime HordeAIUpdate::update()
 		if (rangedHorde)
 		{
 			const auto& shape = horde->getGeometryInfo();
-			const Bool reacquired = m_attackState == AttackState::BowApproach || m_attackState == AttackState::BowEngaged;
+			const Bool walking = isWalkingToBowRange();
+			const Bool reacquired = m_attackState == AttackState::BowApproach || m_attackState == AttackState::BowEngaged ||
+				(walking && m_order == NO_ORDER);
 			const Bool ordered = HordeLayout::useOrderedBowReach(
 				reacquired || ((m_order == AICMD_ATTACK_OBJECT || m_order == AICMD_FORCE_ATTACK_OBJECT) && m_attackSource != CMD_FROM_AI),
 				shape.getGeomType() == GEOMETRY_BOX && !hordeWeapon->getTemplate()->isMeleeWeapon() &&
 					!horde->isKindOf(KINDOF_SIEGEENGINE) && !horde->isKindOf(KINDOF_COMBO_HORDE) &&
 					!contain->isAodFormation() && approachRange > 0.0f,
 				target && !target->isStructure() && !target->isKindOf(KINDOF_HORDE) && !target->getContainedBy() &&
-					!target->isAirborneTarget() && target->getAI() && !target->getAI()->isMoving());
-			const Real reach = ordered
-				? HordeLayout::bowReach(hordeWeapon->getBonusAttackRange(horde), shape.getMajorRadius(), targetRadius)
-				: range + PATHFIND_CELL_SIZE_F;
+					!target->isAirborneTarget() && target->getAI() && m_bowOrder.eligible);
 			const HordePoint to{destination.x, destination.y};
 			const HordePoint from{horde->getPosition()->x, horde->getPosition()->y};
-			const Real separation = WWMath::SqrtfOrigin(distanceSquared(*horde->getPosition(), destination));
-			const HordePoint standOff = ordered
-				? HordeLayout::orderedBowPoint(to, from, reach, separation, PATHFIND_CELL_SIZE_F)
-				: HordeLayout::standOffPoint(to, from, range - RANGED_STAND_OFF_SLACK, separation);
-			const Coord3D stop{standOff.x, standOff.y, destination.z};
-			approach(stop, !isMoving() && distanceSquared(*horde->getPosition(), destination) <= reach * reach,
-				reacquired ? AttackState::BowApproach : AttackState::Approach);
+			if (!ordered)
+			{
+				const Real reach = range + PATHFIND_CELL_SIZE_F;
+				const Real separation = WWMath::SqrtfOrigin(distanceSquared(*horde->getPosition(), destination));
+				const HordePoint point = HordeLayout::standOffPoint(to, from, range - RANGED_STAND_OFF_SLACK, separation);
+				approach({point.x, point.y, destination.z}, !isMoving() &&
+					distanceSquared(*horde->getPosition(), destination) <= reach * reach,
+					reacquired ? AttackState::BowApproach : AttackState::Approach);
+			}
+			else if (!m_bowOrder.keepLeg(walking, isMoving() || isWaitingForPath()))
+			{
+				const HordeBowBox box{shape.getMajorRadius(), shape.getMinorRadius(),
+					hordeWeapon->getBonusAttackRange(horde) + targetRadius};
+				const HordePoint delta{to.x - from.x, to.y - from.y};
+				const Coord3D& facing = *horde->getUnitDirectionVector2D();
+				const Bool inside = box.contains(delta, delta) || (walking && box.contains(delta, {facing.x, facing.y}));
+				const HordePoint aim = walking ? to : HordePoint{m_bowOrder.x, m_bowOrder.y};
+				HordePoint point = inside ? from : box.destination(aim, from, PATHFIND_CELL_SIZE_F);
+				if (!inside && point.x == from.x && point.y == from.y)
+					point = box.destination(to, from, PATHFIND_CELL_SIZE_F);
+				approach({point.x, point.y, destination.z}, inside, AttackState::BowWalk);
+			}
 			if (reacquired && m_attackState == AttackState::Engaged)
 				m_attackState = AttackState::BowEngaged;
 		}
@@ -1509,6 +1527,7 @@ UpdateSleepTime HordeAIUpdate::update()
 void HordeAIUpdate::xferOrder(Xfer* xfer)
 {
 	m_orderHistory.xfer(xfer);
+	m_bowOrder.xfer(xfer);
 	xfer->xferUser(&m_order, sizeof(m_order));
 	xfer->xferCoord3D(&m_orderPosition);
 	xfer->xferObjectID(&m_guardObject);

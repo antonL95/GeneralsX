@@ -10,6 +10,16 @@ struct HordePoint
 	float y = 0.0f;
 };
 
+struct HordeBowBox
+{
+	float forward;
+	float side;
+	float range;
+
+	bool contains(HordePoint delta, HordePoint heading) const;
+	HordePoint destination(HordePoint target, HordePoint from, float cellSize) const;
+};
+
 struct HordeRankPosition
 {
 	HordePoint point;
@@ -106,10 +116,10 @@ public:
 	static HordePoint pointBeyond(HordePoint target, HordePoint from, float distance, float separation);
 	static float distancePast(HordePoint position, HordePoint target, HordePoint from, float separation);
 	static HordePoint standOffPoint(HordePoint target, HordePoint from, float distance, float separation);
-	static bool useOrderedBowReach(bool ordered, bool pureBowBox, bool stationaryGroundUnit);
+	static bool useOrderedBowReach(bool ordered, bool pureBowBox, bool eligibleGroundUnit);
 	static float bowReach(float finder, float forwardRadius, float targetRadius);
 	static bool idleBowInRange(float distanceSquared, float reach, bool finderInRange);
-	static HordePoint orderedBowPoint(HordePoint target, HordePoint from, float reach, float separation, float cellSize);
+
 	int findSlot(const std::string& unitType, const std::vector<bool>& occupied) const;
 	std::vector<HordeMemberSlot> initialMembers(int capacity) const;
 	std::vector<int> nearestSlots(const std::vector<int>& currentSlots, const std::vector<HordePoint>& positions,

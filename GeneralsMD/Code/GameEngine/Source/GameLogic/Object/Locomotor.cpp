@@ -4175,6 +4175,7 @@ void Locomotor::steerVelocity(Object* obj, PhysicsBehavior *physics, const Coord
 		brakeState.backing = false;
 		brakeState.formationSlot = formationSlot != FALSE;
 		brakeState.plainDestination = hordeAnchorPlainBrake != FALSE;
+		brakeState.bowApproach = hordeAI && hordeAI->isWalkingToBowRange();
 		brakeState.finalPathSegment = finalPathSegment != FALSE;
 		brakeState.normalSet = set == LOCOMOTORSET_NORMAL || set == LOCOMOTORSET_NORMAL_UPGRADED;
 		brakeState.charging = hordeAI && hordeAI->isCharging();

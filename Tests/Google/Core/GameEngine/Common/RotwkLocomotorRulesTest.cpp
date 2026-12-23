@@ -953,6 +953,38 @@ TEST(RotwkLocomotorRulesTest, MountedDestinationBrakingCompletesBeforeTheGoalEnd
 	EXPECT_FLOAT_EQ(mountedPauseSpeed(speed, false, false), 0.0f);
 }
 
+TEST(RotwkLocomotorRules, BowWalkBrakesOnlyOnTheFinalSegment)
+{
+	RotwkLocomotorRules::HordeAnchorDiscreteBrakingState state{};
+	state.isHordeAppearance = state.normalSet = state.finalPathSegment = true;
+	state.braking = 10.f / 3.f;
+	EXPECT_FALSE(RotwkLocomotorRules::usesHordeAnchorDiscreteBraking(state));
+	state.bowApproach = true;
+	ASSERT_TRUE(RotwkLocomotorRules::usesHordeAnchorDiscreteBraking(state));
+	const auto check = [&](float left, std::vector<float> tail) {
+		std::vector<float> steps;
+		float speed = 0;
+		bool coast = false;
+		while (left > 0 && steps.size() < 100)
+		{
+			const bool slow = RotwkLocomotorRules::shouldBrakeFootMove(left, speed, state.braking,
+				std::ceil(speed / state.braking));
+			const float limit = MeleeApproachRules::chargeStepSpeed(speed, 10, state.braking, slow, coast);
+			speed = std::min({left, speed + state.braking, limit});
+			steps.push_back(speed);
+			left -= speed;
+			coast |= slow;
+		}
+		ASSERT_GE(steps.size(), tail.size());
+		for (size_t i = 0; i < tail.size(); ++i)
+			EXPECT_NEAR(steps[steps.size() - tail.size() + i], tail[i], 0.005f);
+	};
+	check(15, {3.333f, 6.667f, 3.333f, 1.667f});
+	check(215.058f, {6.667f, 6.667f, 3.333f, 3.333f, 3.333f, 1.725f});
+	state.finalPathSegment = false;
+	EXPECT_FALSE(RotwkLocomotorRules::usesHordeAnchorDiscreteBraking(state));
+}
+
 TEST(RotwkLocomotorRulesTest, WheeledCreepDoesNotAddToTheFirstAcceleration)
 {
 	using namespace RotwkLocomotorRules;

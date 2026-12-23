@@ -57,6 +57,7 @@ public:
 		return issuedFrame == m_plannerOrderFrame ? m_blockedPlannerRevision : 0;
 	}
 	Bool isCharging() const { return m_attackState == AttackState::Charge; }
+	Bool isWalkingToBowRange() const { return m_attackState == AttackState::BowWalk; }
 	Bool isFollowingMeleeMembers() const { return m_attackState == AttackState::FollowingMembers; }
 	Bool isOpeningAmoebaAttack() const { return m_attackState == AttackState::Opening; }
 	Bool isEngaging() const
@@ -95,7 +96,7 @@ private:
 	Bool advanceSiegeDeployment();
 	void respondToAttack(Object* attacker, Int maxShots, CommandSourceType source);
 	Object* updateOrder(Object* anchor, Object* target, Bool refresh);
-	enum class AttackState : UnsignedByte { None, Approach, Charge, Engaged, Opening, FollowingMembers, MixedRanged, IdleBow, BowApproach, BowEngaged };
+	enum class AttackState : UnsignedByte { None, Approach, Charge, Engaged, Opening, FollowingMembers, MixedRanged, IdleBow, BowApproach, BowEngaged, BowWalk };
 	void approach(const Coord3D& position, Bool inRange, AttackState moving);
 	void advance(const Coord3D& position);
 	Bool isFootAttack() const;
@@ -103,6 +104,7 @@ private:
 	void xferRestOrder(Xfer* xfer);
 
 	HordeOrderHistory m_orderHistory;
+	HordeBowOrder m_bowOrder;
 	ObjectID m_attackTarget = INVALID_ID;
 	ObjectID m_contactTarget = INVALID_ID;
 	UnsignedInt m_contactUntil = 0;

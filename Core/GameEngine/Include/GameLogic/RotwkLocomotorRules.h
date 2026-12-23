@@ -108,6 +108,7 @@ struct HordeAnchorDiscreteBrakingState
 	bool backing = false;
 	bool formationSlot = false;
 	bool plainDestination = false;
+	bool bowApproach = false;
 	bool finalPathSegment = false;
 	bool normalSet = false;
 	bool charging = false;
@@ -118,7 +119,7 @@ struct HordeAnchorDiscreteBrakingState
 inline bool usesHordeAnchorDiscreteBraking(const HordeAnchorDiscreteBrakingState& state)
 {
 	return state.isHordeAppearance && !state.noSlowDown && !state.backing && !state.formationSlot &&
-		state.plainDestination && state.finalPathSegment && state.normalSet &&
+		(state.plainDestination || state.bowApproach) && state.finalPathSegment && state.normalSet &&
 		!state.charging && !state.chargeApproach && state.braking > 0.0f;
 }
 
