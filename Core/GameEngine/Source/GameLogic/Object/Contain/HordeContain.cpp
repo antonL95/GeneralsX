@@ -2176,8 +2176,6 @@ void avoidBlockingRanks(const HordeContain& horde, const Object& anchor, const O
 
 HordeLayout::RiderRanks HordeContain::riderRanks() const
 {
-	if (!getObject()->isKindOf(KINDOF_CAVALRY))
-		return {};
 	HordeLayout::RiderRanks ranks;
 	for (const Object* member : getContainList())
 	{
@@ -2191,7 +2189,8 @@ HordeLayout::RiderRanks HordeContain::riderRanks() const
 
 Bool HordeContain::usesCavalryStart() const
 {
-	return riderRanks().usesCavalryStart(getObject()->isKindOf(KINDOF_CAVALRY));
+	const Bool cavalry = getObject()->isKindOf(KINDOF_CAVALRY);
+	return cavalry && riderRanks().usesCavalryStart(cavalry);
 }
 
 Bool HordeContain::getFormationGoal(const Object* member, FormationGoal& goal) const
@@ -2249,7 +2248,7 @@ Bool HordeContain::getFormationGoal(const Object* member, FormationGoal& goal) c
 	const Bool hordeStopped = !goal.hordeMoving || goal.anchorStoppedAtDestination;
 	const AIUpdateInterface* memberAI = member->getAI();
 	const Bool routed = memberAI && memberAI->hasMemberRoute();
-	const auto ranks = riderRanks();
+	const auto ranks = horde->isKindOf(KINDOF_CAVALRY) ? riderRanks() : HordeLayout::RiderRanks{};
 	const HordeAIUpdate* cavalryAI = !routed && ranks.usesCavalryStart(horde->isKindOf(KINDOF_CAVALRY)) &&
 		hordeAI && hordeAI->getModuleNameKey() == NAMEKEY("HordeAIUpdate")
 		? static_cast<const HordeAIUpdate*>(hordeAI) : nullptr;

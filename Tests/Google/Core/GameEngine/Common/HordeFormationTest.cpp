@@ -647,3 +647,14 @@ TEST(HordeFormation, SingleCrushableVictimOnlyDelaysTheFirstDistantRelease)
 	EXPECT_EQ(release(75, true, true, 1, 0, true), Release::Legacy);
 	EXPECT_EQ(release(78, false, true, 1, 0, false), Release::Approach);
 }
+
+TEST(HordeFormation, GondorFighterHordeEngagesWithoutACrushApproach)
+{
+	HordeLayout::RiderRanks ranks;
+	ranks.include(true, false);
+	EXPECT_EQ(HordeLayout::meleeRelease(75.0f * 75.0f, 54.08327f, 8.0f, 9.5f, 10.0f, 50.0f,
+		true, ranks.usesCrushApproach(true), 1, 0, false), HordeLayout::MeleeRelease::Engage);
+	ranks.include(true, true);
+	EXPECT_TRUE(ranks.usesCrushApproach(true));
+	EXPECT_FALSE(ranks.usesCrushApproach(false));
+}

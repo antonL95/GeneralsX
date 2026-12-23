@@ -138,6 +138,7 @@ public:
 		}
 
 		bool usesCavalryStart(bool cavalry) const { return cavalry && wheeled; }
+		bool usesCrushApproach(bool enabled) const { return enabled && wheeled; }
 
 		bool directTravel(bool plainMove, bool combo, bool banner, bool routed) const
 		{

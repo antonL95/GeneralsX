@@ -862,8 +862,8 @@ UpdateSleepTime HordeAIUpdate::update()
 			return Release::Legacy;
 		if (!attackRanks(*group).melee)
 			return Release::Legacy;
-		const Bool crush = !enemyHorde && !victim->isKindOf(KINDOF_STRUCTURE) &&
-			horde->getTemplate()->getRotWKObjectData().useCrushAttack;
+		const Bool crush = m_attackState == AttackState::None && !enemyHorde && !victim->isKindOf(KINDOF_STRUCTURE) &&
+			group->riderRanks().usesCrushApproach(horde->getTemplate()->getRotWKObjectData().useCrushAttack);
 		return HordeLayout::meleeRelease(distanceSquared(*horde->getPosition(), *victim->getPosition()),
 			horde->getGeometryInfo().getBoundingCircleRadius(), structureAwareTargetRadius(*horde, victim),
 			horde->getCurrentWeapon()->getAttackRange(horde), PATHFIND_CELL_SIZE_F,
