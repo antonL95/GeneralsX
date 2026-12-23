@@ -977,6 +977,8 @@ protected:
 		Bool playFireFX = TRUE,
 		const Coord3D* preFireAimPos = nullptr
 	);
+	Bool usesSiegeRepeat(const Object* source) const;
+	Int repeatDelay(const Object* source, const WeaponBonus& bonus) const;
 	Bool finishShot(const Object* sourceObj, const WeaponBonus& bonus, UnsignedInt now, Int linearDelay);
 	void recordLastFirePosition(const Coord3D& sourcePos, const Coord3D* targetPos);
 	Real estimateWeaponDamage(const Object *sourceObj, const Object *victimObj, const Coord3D* victimPos);

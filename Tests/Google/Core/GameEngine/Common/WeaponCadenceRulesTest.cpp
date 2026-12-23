@@ -138,6 +138,22 @@ TEST(WeaponCadenceRulesTest, PerPositionSkipsPreAttackOnlyWhenFirerAndTargetStay
 	EXPECT_TRUE(WeaponCadenceRules::sameAttackPosition(true, 10.0f, 20.0f, 10.0f, 20.0f, false, 0.0f, 0.0f, 99.0f, 99.0f));
 }
 
+TEST(WeaponCadenceRulesTest, SiegeRepeatWaitsForTheFullCycleFromThePreviousShot)
+{
+	using namespace WeaponCadenceRules;
+	EXPECT_EQ(19u + siegeRepeatDelay(8000, 6, 1.0f) + 6u, 65u);
+	EXPECT_EQ(17u + siegeRepeatDelay(7500, 4, 1.0f) + 4u, 59u);
+	EXPECT_EQ(siegeRepeatDelay(8800, 7, 1.0f) + 7u, 52u);
+	EXPECT_EQ(siegeRepeatDelay(3000, 7, 1.0f) + 7u, 22u);
+	EXPECT_EQ(siegeRepeatDelay(7500, 4, 1.5f) + 4u, 30u);
+	EXPECT_TRUE(usesSiegeRepeat(false, false, false, true, 19));
+	EXPECT_FALSE(usesSiegeRepeat(false, false, false, true, 0));
+	EXPECT_FALSE(usesSiegeRepeat(false, false, false, appliesTo(true, 1, 0), 19));
+	EXPECT_FALSE(usesSiegeRepeat(true, false, false, true, 19));
+	EXPECT_FALSE(usesSiegeRepeat(false, true, false, true, 19));
+	EXPECT_FALSE(usesSiegeRepeat(false, false, true, true, 19));
+}
+
 TEST(WeaponCadenceRulesTest, MobileSiegeLauncherWaitsForReloadDeadlineBeforeRepeatPreAttack)
 {
 	EXPECT_TRUE(WeaponCadenceRules::waitsForReloadBeforeRepeatPreAttack(true, true, 1, true, true, 5u, 46u));

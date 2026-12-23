@@ -769,8 +769,26 @@ Bool WeaponTemplate::usesFixedPerPositionReloadCadence(const Object* source) con
 		isHordeMemberObject(source));
 }
 
+Bool Weapon::usesSiegeRepeat(const Object* source) const
+{
+	if (!source || !source->isKindOf(KINDOF_SIEGEENGINE))
+		return FALSE;
+	return WeaponCadenceRules::usesSiegeRepeat(source->isKindOf(KINDOF_MONSTER), source->isKindOf(KINDOF_HERO),
+		source->isKindOf(KINDOF_HORDE) || isHordeMemberObject(source), m_template->usesPerShotCooldown(), m_lastFireFrame);
+}
+
+Int Weapon::repeatDelay(const Object* source, const WeaponBonus& bonus) const
+{
+	if (!usesSiegeRepeat(source))
+		return m_template->getDelayBetweenShots(bonus);
+	return WeaponCadenceRules::siegeRepeatDelay(m_template->m_delayBetweenShotsMsecs,
+		m_template->getPreAttackDelay(bonus), bonus.getField(WeaponBonus::RATE_OF_FIRE));
+}
+
 Bool Weapon::requiresCurrentFrameReloadDeadline(const Object* source) const
 {
+	if (usesSiegeRepeat(source))
+		return TRUE;
 	const Bool mobileSiegeLauncher = source && source->isMobile() && !source->isStructure() &&
 		source->isKindOf(KINDOF_SIEGEENGINE) && !source->isKindOf(KINDOF_MONSTER);
 	return WeaponCadenceRules::waitsForReloadBeforeRepeatPreAttack(
@@ -2539,6 +2557,7 @@ void Weapon::onWeaponBonusChange(const Object *source)
 	computeBonus(source, 0, bonus); // The middle arg is for projectiles to inherit damage bonus from launcher
 
 	Int newDelay;
+	UnsignedInt start = TheGameLogic->getFrame();
 	Bool needUpdate = FALSE;
 
 	if( getStatus() == RELOADING_CLIP )
@@ -2551,13 +2570,15 @@ void Weapon::onWeaponBonusChange(const Object *source)
 	{
 		if (usesSwoopCooldown(*m_template, source))
 			return;
-		newDelay = m_template->getDelayBetweenShots(bonus);
+		newDelay = repeatDelay(source, bonus);
+		if (usesSiegeRepeat(source))
+			start = m_lastFireFrame;
 		needUpdate = TRUE;
 	}
 
 	if( needUpdate )
 	{
-		m_whenLastReloadStarted = TheGameLogic->getFrame();
+		m_whenLastReloadStarted = start;
 		m_whenWeCanFireAgain = m_whenLastReloadStarted + newDelay;
 
 		if (source->isReloadTimeShared())
@@ -3593,7 +3614,7 @@ Bool Weapon::finishShot(const Object* sourceObj, const WeaponBonus& bonus, Unsig
 	{
 		m_status = BETWEEN_FIRING_SHOTS;
 		const Int delay = usesSwoopCooldown(*m_template, sourceObj) ? static_cast<Int>(m_template->getFiringDuration()) :
-			linearDelay >= 0 ? linearDelay : m_template->getDelayBetweenShots(bonus);
+			linearDelay >= 0 ? linearDelay : repeatDelay(sourceObj, bonus);
 		m_whenLastReloadStarted = now;
 		m_whenWeCanFireAgain = now + delay;
 		if (RetailTestCommands::tracesCombat())

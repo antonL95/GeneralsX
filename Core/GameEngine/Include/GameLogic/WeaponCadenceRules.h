@@ -1,6 +1,7 @@
 #pragma once
 
 #include <algorithm>
+#include <cmath>
 
 #include "Common/RotwkDuration.h"
 
@@ -28,6 +29,19 @@ inline constexpr unsigned shotCooldownFrames(unsigned delayMsecs, unsigned firin
 inline constexpr bool appliesTo(bool preAttackPerShot, int clipSize, unsigned delayMsecs)
 {
 	return preAttackPerShot && clipSize == 0 && delayMsecs > 0;
+}
+
+inline constexpr bool usesSiegeRepeat(bool monster, bool hero, bool hordeOrMember, bool perShotCooldown,
+	unsigned lastFireFrame)
+{
+	return !monster && !hero && !hordeOrMember && perShotCooldown && lastFireFrame != 0;
+}
+
+inline unsigned siegeRepeatDelay(unsigned delayMsecs, unsigned windupFrames, float rateOfFire)
+{
+	const float rate = rateOfFire > 0.0f ? rateOfFire : 1.0f;
+	const unsigned delay = static_cast<unsigned>(std::ceil(delayMsecs / (MSECS_PER_FRAME * rate)));
+	return delay + ((delay + windupFrames) & 1u);
 }
 
 inline constexpr bool holdsAimForShotCooldown(
