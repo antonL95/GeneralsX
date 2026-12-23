@@ -5932,7 +5932,11 @@ static Bool needsContactArcTurn(Object* source, Object* victim, Weapon* weapon)
 
 static Bool holdsAimUntilNextShot(const Object* source, const Weapon* weapon, UnsignedInt frame)
 {
-	if (!weapon || !weapon->getTemplate()->isMeleeWeapon())
+	if (!weapon)
+		return FALSE;
+	if (weapon->requiresCurrentFrameReloadDeadline(source))
+		return !WeaponCadenceRules::isReadyForPreAttack(frame, weapon->getPossibleNextShotFrame(), true);
+	if (!weapon->getTemplate()->isMeleeWeapon())
 		return FALSE;
 	const Bool singleNonMonsterUnit = !HordeContain::isHordeMember(source) && !source->isKindOf(KINDOF_HORDE) &&
 		!source->isKindOf(KINDOF_MONSTER) && !source->isKindOf(KINDOF_STRUCTURE);

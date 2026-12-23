@@ -137,3 +137,28 @@ TEST(WeaponCadenceRulesTest, PerPositionSkipsPreAttackOnlyWhenFirerAndTargetStay
 	EXPECT_FALSE(WeaponCadenceRules::sameAttackPosition(true, 10.0f, 20.0f, 10.0f, 20.0f, true, 85.0f, 20.0f, 90.0f, 20.0f));
 	EXPECT_TRUE(WeaponCadenceRules::sameAttackPosition(true, 10.0f, 20.0f, 10.0f, 20.0f, false, 0.0f, 0.0f, 99.0f, 99.0f));
 }
+
+TEST(WeaponCadenceRulesTest, MobileSiegeLauncherWaitsForReloadDeadlineBeforeRepeatPreAttack)
+{
+	EXPECT_TRUE(WeaponCadenceRules::waitsForReloadBeforeRepeatPreAttack(true, true, 1, true, true, 5u, 46u));
+	EXPECT_FALSE(WeaponCadenceRules::waitsForReloadBeforeRepeatPreAttack(true, true, 1, true, true, 5u, 0u));
+	EXPECT_FALSE(WeaponCadenceRules::waitsForReloadBeforeRepeatPreAttack(true, true, 0, true, true, 5u, 46u));
+	EXPECT_FALSE(WeaponCadenceRules::waitsForReloadBeforeRepeatPreAttack(false, true, 1, true, true, 5u, 46u));
+	EXPECT_FALSE(WeaponCadenceRules::waitsForReloadBeforeRepeatPreAttack(true, false, 1, true, true, 5u, 46u));
+	EXPECT_FALSE(WeaponCadenceRules::waitsForReloadBeforeRepeatPreAttack(true, true, 1, false, true, 5u, 46u));
+	EXPECT_FALSE(WeaponCadenceRules::waitsForReloadBeforeRepeatPreAttack(true, true, 1, true, false, 5u, 46u));
+	EXPECT_FALSE(WeaponCadenceRules::waitsForReloadBeforeRepeatPreAttack(true, true, 1, true, true, 0u, 46u));
+
+	const unsigned reloadReady = 76u;
+	const unsigned preAttack = 5u;
+	EXPECT_FALSE(WeaponCadenceRules::isReadyForPreAttack(75u, reloadReady, true));
+	EXPECT_TRUE(WeaponCadenceRules::isReadyForPreAttack(76u, reloadReady, true));
+	EXPECT_EQ(76u + preAttack, 81u);
+	EXPECT_TRUE(WeaponCadenceRules::isReadyForPreAttack(77u, reloadReady, true));
+	EXPECT_EQ(77u + preAttack, 82u);
+
+	EXPECT_TRUE(WeaponCadenceRules::isReadyForPreAttack(41u, 42u, false));
+	EXPECT_EQ(41u + preAttack, 46u);
+	EXPECT_TRUE(WeaponCadenceRules::isReadyForPreAttack(83u, 84u, false));
+	EXPECT_EQ((83u + 5u) - 46u, 42u);
+}

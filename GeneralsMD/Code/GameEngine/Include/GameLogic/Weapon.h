@@ -828,6 +828,7 @@ public:
 
 	/// Some AI needs to know when the soonest I can possibly next shoot.  Bonuses have been figured into this number already.
 	UnsignedInt getPossibleNextShotFrame() const;
+	Bool requiresCurrentFrameReloadDeadline(const Object* source) const;
 	Bool canFireInCurrentMovement(const Object* source) const;
 	Bool hasCommittedAttack() const;
 	void inheritSharedTimer(const Weapon& previous);

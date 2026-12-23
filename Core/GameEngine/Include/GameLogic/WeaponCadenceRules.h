@@ -44,6 +44,20 @@ inline constexpr bool usesFixedPerPositionReloadCadence(
 		preAttackRandomAmount == 0 && !hordeMember;
 }
 
+inline constexpr bool waitsForReloadBeforeRepeatPreAttack(
+	bool mobileSiegeLauncher, bool hasProjectileNugget, int clipSize, bool autoReloadsClip, bool preAttackPerShot,
+	unsigned preAttackDelay, unsigned lastFireFrame)
+{
+	return mobileSiegeLauncher && hasProjectileNugget && clipSize == 1 && autoReloadsClip &&
+		preAttackPerShot && preAttackDelay > 0 && lastFireFrame != 0;
+}
+
+inline constexpr bool isReadyForPreAttack(unsigned frame, unsigned possibleNextShotFrame, bool requiresCurrentFrameDeadline)
+{
+	const unsigned readyCheckFrame = requiresCurrentFrameDeadline ? frame : frame + 1u;
+	return readyCheckFrame >= possibleNextShotFrame;
+}
+
 inline constexpr unsigned reloadReadyFrames(unsigned snappedReloadFrames)
 {
 	return snappedReloadFrames == 0 ? 0 : (snappedReloadFrames | 1u);

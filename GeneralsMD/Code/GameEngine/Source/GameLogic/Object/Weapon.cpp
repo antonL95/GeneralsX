@@ -752,6 +752,20 @@ Bool WeaponTemplate::usesFixedPerPositionReloadCadence(const Object* source) con
 		isHordeMemberObject(source));
 }
 
+Bool Weapon::requiresCurrentFrameReloadDeadline(const Object* source) const
+{
+	const Bool mobileSiegeLauncher = source && source->isMobile() && !source->isStructure() &&
+		source->isKindOf(KINDOF_SIEGEENGINE) && !source->isKindOf(KINDOF_MONSTER);
+	return WeaponCadenceRules::waitsForReloadBeforeRepeatPreAttack(
+		mobileSiegeLauncher,
+		m_template->hasProjectileNuggets(),
+		m_template->getClipSize(),
+		m_template->getAutoReloadsClip(),
+		m_template->getPrefireType() == PREFIRE_PER_SHOT,
+		m_template->getRawPreAttackDelay() > 0 ? static_cast<unsigned>(m_template->getRawPreAttackDelay()) : 0u,
+		m_lastFireFrame);
+}
+
 Int WeaponTemplate::getClipReloadTime(const WeaponBonus& bonus, Bool rollRange, Bool applyFixedPerPositionCadence, Bool initial) const
 {
 	Int delay = m_clipReloadTime;
