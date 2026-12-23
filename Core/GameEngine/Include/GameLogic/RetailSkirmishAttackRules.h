@@ -8,6 +8,11 @@ inline constexpr int RUSH_ATTACK_WAVE_CAP = 5;
 inline constexpr unsigned int RUSH_ATTACK_WAVE_COOLDOWN_FRAMES = 250u;
 inline constexpr unsigned int POST_RUSH_ATTACK_WAVE_COOLDOWN_FRAMES = 250u;
 
+inline constexpr bool replacesCombatTarget(float score, float bestScore, float distance, float bestDistance)
+{
+	return score > bestScore || (score == bestScore && distance == bestDistance);
+}
+
 inline constexpr bool isLandAttackWaveUnit(bool isShip)
 {
 	return !isShip;

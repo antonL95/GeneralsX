@@ -95,4 +95,12 @@ TEST(RetailSkirmishAttackRulesTest, ExcludesShipsFromLandAttackWaves)
 	EXPECT_TRUE(isLandAttackWaveUnit(false));
 	EXPECT_FALSE(isLandAttackWaveUnit(true));
 }
+
+TEST(RetailSkirmishAttackRulesTest, TakesTheFirstScannedOfTwoEquallyGoodAndDistantTargets)
+{
+	EXPECT_TRUE(replacesCombatTarget(7.5f, 7.5f, 400.0f, 400.0f));
+	EXPECT_TRUE(replacesCombatTarget(8.0f, 7.5f, 900.0f, 400.0f));
+	EXPECT_FALSE(replacesCombatTarget(7.0f, 7.5f, 100.0f, 400.0f));
+	EXPECT_FALSE(replacesCombatTarget(7.0f, 7.0f, 900.0f, 400.0f));
+}
 }

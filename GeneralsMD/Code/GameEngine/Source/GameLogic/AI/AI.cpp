@@ -51,6 +51,7 @@
 #include "GameLogic/SidesList.h"
 #include "GameLogic/AIPathfind.h"
 #include "GameLogic/RetailLogicBenchmark.h"
+#include "GameLogic/RetailSkirmishAttackRules.h"
 #include "GameLogic/Weapon.h"
 
 extern void addIcon(const Coord3D *pos, Real width, Int numFramesDuration, RGBColor color);
@@ -671,6 +672,7 @@ static Object* findRetailCombatTarget(const Object* attacker, Real range, Partit
 	MemoryPoolObjectHolder holder(iter);
 	Object* selected = nullptr;
 	Real bestScore = 0.0f;
+	Real bestDistance = 0.0f;
 	const Player* const strategicEnemy = AISkirmishPlayer::retailTargetBiasEnemy(attacker->getControllingPlayer());
 	for (Object* target = iter->first(); target; target = iter->next())
 	{
@@ -687,10 +689,11 @@ static Object* findRetailCombatTarget(const Object* attacker, Real range, Partit
 			contain->iterateContained(priorityFunc, &priorityInfo, false);
 		const Real distance = WWMath::SqrtOrigin(ThePartitionManager->getDistanceSquared(attacker, target, FROM_BOUNDINGSPHERE_2D));
 		const Real score = INT_TO_REAL(priorityInfo.priority) + WWMath::Div_FixNaN(modifier - distance, distanceScale, 0.0f);
-		if (!selected || score > bestScore)
+		if (!selected || RetailSkirmishAttackRules::replacesCombatTarget(score, bestScore, distance, bestDistance))
 		{
 			selected = target;
 			bestScore = score;
+			bestDistance = distance;
 		}
 	}
 	return selected;
@@ -849,6 +852,7 @@ Object *AI::findClosestEnemy( const Object *me, Real range, UnsignedInt qualifie
 	Object *bestEnemy = nullptr;
 	Int			effectivePriority=0;
 	Int			actualPriority=0;
+	Real		bestDistSqr=0.0f;
 	ObjectIterator *iter = ThePartitionManager->iterateObjectsInRange(me, range, FROM_BOUNDINGSPHERE_2D, filters, ITER_SORTED_NEAR_TO_FAR, prefetched);
 	MemoryPoolObjectHolder holder(iter);
 	for (Object *theEnemy = iter->first(); theEnemy; theEnemy = iter->next())
@@ -880,12 +884,15 @@ Object *AI::findClosestEnemy( const Object *me, Real range, UnsignedInt qualifie
 			effectivePriority = modPriority;
 			actualPriority = curPriority;
 			bestEnemy = theEnemy;
+			bestDistSqr = distSqr;
 		}
-		if (modPriority == effectivePriority && curPriority > actualPriority)
+		if (modPriority == effectivePriority &&
+			(curPriority > actualPriority || (curPriority == actualPriority && distSqr == bestDistSqr)))
 		{
 			effectivePriority = modPriority;
 			actualPriority = curPriority;
 			bestEnemy = theEnemy;
+			bestDistSqr = distSqr;
 		}
 	}
 	if (bestEnemy) {
