@@ -1412,7 +1412,7 @@ UpdateSleepTime HordeAIUpdate::update()
 		}
 		else if (!ai->isIdle() || ai->isSteppingAsideForAlly())
 			ai->aiIdle(CMD_FROM_SCRIPT);
-		else if (goal.error > 1.0f || goal.hordeMoving)
+		else if (goal.error > HordeLayout::slotWakeDistance(goal.directStep && !goal.directRider) || goal.hordeMoving)
 			ai->wakeForFormation();
 	}
 

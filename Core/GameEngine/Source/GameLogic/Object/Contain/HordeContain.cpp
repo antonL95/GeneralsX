@@ -2303,6 +2303,12 @@ Bool HordeContain::getFormationGoal(const Object* member, FormationGoal& goal) c
 	{
 		goal.speed = FAST_AS_POSSIBLE;
 		goal.distance = goal.error;
+		if (hordeAI && hordeAI->getModuleNameKey() == NAMEKEY("HordeAIUpdate"))
+		{
+			const auto* ai = static_cast<const HordeAIUpdate*>(hordeAI);
+			goal.directStep = HordeLayout::directFootArrival(horde->isKindOf(KINDOF_CAVALRY), isBannerCarrier(member),
+				ai->isMovingToPlainDestination(), ai->isEngaging() || ai->isCharging() || ai->hasRecentContact(), routed);
+		}
 		if (horde->isKindOf(KINDOF_CAVALRY) && isBannerCarrier(member))
 			avoidBlockingRanks(*this, *horde, *member, goal);
 		return TRUE;

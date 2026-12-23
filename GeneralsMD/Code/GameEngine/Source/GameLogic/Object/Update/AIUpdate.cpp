@@ -2480,12 +2480,12 @@ Bool AIUpdateInterface::steerInFormation()
 		return FALSE;
 	}
 
-	const Real ARRIVED_DISTANCE = 2.0f;
+	const Real arrivedDistance = HordeLayout::slotArrivalDistance(goal.directStep && !goal.directRider);
 	const Real FACING_TOLERANCE = 0.05f;
 	const Bool hordeStopped = !goal.hordeMoving || goal.anchorStoppedAtDestination;
 	if (goal.directRider && goal.turnInPlace && obj->getPhysics())
 		obj->getPhysics()->scrubVelocity2D(0.0f);
-	if (goal.turnInPlace || (!goal.directRider && hordeStopped && goal.error < ARRIVED_DISTANCE))
+	if (goal.turnInPlace || (!goal.directRider && hordeStopped && goal.error < arrivedDistance))
 	{
 		obj->clearModelConditionState(MODELCONDITION_MOVING);
 		if (goal.turnInPlace || fabs(stdAngleDiff(goal.facing, obj->getOrientation())) > FACING_TOLERANCE)

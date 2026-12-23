@@ -135,6 +135,18 @@ public:
 	static float memberFollowSpeed(float hordeSpeed, float behind, float catchUpPerFrame);
 	static FootFormationStep footFormationStep(bool hordeStopped, bool hasPreviousPose, bool previousAnchorMoving);
 	static float footDirectSlotStep(float distance, float maxSpeed);
+	static bool directFootArrival(bool cavalry, bool banner, bool plainDestination, bool inCombat, bool routed)
+	{
+		return !cavalry && !banner && plainDestination && !inCombat && !routed;
+	}
+	static float slotArrivalDistance(bool directFoot)
+	{
+		return directFoot ? 0.1f : 2.0f;
+	}
+	static float slotWakeDistance(bool directFoot)
+	{
+		return directFoot ? 0.1f : 1.0f;
+	}
 	static bool isRiderHeadingAligned(float angleDiffRadians);
 	struct RiderRanks
 	{

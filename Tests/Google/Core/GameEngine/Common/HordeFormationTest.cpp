@@ -388,6 +388,35 @@ static std::vector<int> minerTurnSlots(const HordePoint* before = nullptr)
 	return layout.farthestFirstSlots(current, positions);
 }
 
+TEST(HordeFormation, FootRanksFinishTheLastStepAfterBothQuarterTurns)
+{
+	const bool direct = HordeLayout::directFootArrival(false, false, true, false, false);
+	EXPECT_TRUE(direct);
+	for (const HordePoint offset : {HordePoint{0.0f, 1.71f}, HordePoint{-1.71f, 0.0f}})
+	{
+		const float error = std::hypot(offset.x, offset.y);
+		ASSERT_GT(error, HordeLayout::slotWakeDistance(direct));
+		ASSERT_GE(error, HordeLayout::slotArrivalDistance(direct));
+		EXPECT_FLOAT_EQ(error - HordeLayout::footDirectSlotStep(error, 11.0f), 0.0f);
+	}
+	EXPECT_FLOAT_EQ(HordeLayout::slotWakeDistance(direct), 0.1f);
+	EXPECT_FLOAT_EQ(HordeLayout::slotArrivalDistance(direct), 0.1f);
+}
+
+TEST(HordeFormation, FootArrivalLeavesRidersBannersAndContactAlone)
+{
+	for (bool direct : {HordeLayout::directFootArrival(true, false, true, false, false),
+		HordeLayout::directFootArrival(false, true, true, false, false),
+		HordeLayout::directFootArrival(false, false, true, true, false),
+		HordeLayout::directFootArrival(false, false, false, false, false),
+		HordeLayout::directFootArrival(false, false, true, false, true)})
+	{
+		EXPECT_FALSE(direct);
+		EXPECT_FLOAT_EQ(HordeLayout::slotWakeDistance(direct), 1.0f);
+		EXPECT_FLOAT_EQ(HordeLayout::slotArrivalDistance(direct), 2.0f);
+	}
+}
+
 TEST(HordeFormation, FootReformUsesTheLocomotorTurnLimit)
 {
 	EXPECT_FALSE(HordeLayout::needsFootReform(false, false, 1.5f, 1.5f));
