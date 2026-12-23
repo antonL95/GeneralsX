@@ -62,9 +62,9 @@ inline bool endsAttackAfterTrampleThrow(bool inHorde, bool launchedVictim, bool 
 	return !inHorde && launchedVictim && !victimDead && isAttacking && victimIsTarget;
 }
 
-inline bool skipsAutoAcquireInFlight(bool fromAI, bool newTarget, bool victimInImpactFlight)
+inline bool skipsNewVictimInFlight(bool enginePicks, bool newTarget, bool victimInImpactFlight, bool alreadyHeld)
 {
-	return fromAI && newTarget && victimInImpactFlight;
+	return enginePicks && newTarget && victimInImpactFlight && !alreadyHeld;
 }
 
 inline CrushLaunchKind selectCrushLaunch(float crushKnockback, float ramPower, bool victimStunned)

@@ -1225,6 +1225,11 @@ UpdateSleepTime HordeAIUpdate::update()
 	const auto chooseVictim = [&](Object* member, CanAttackResult& result) {
 		if (enemy)
 			return enemy->findAttackTarget(member, attackType, m_attackSource, (WeaponSlotType)-1, &result);
+		if (HordeContain::skipsVictimInFlight(member, target, attackType))
+		{
+			result = ATTACKRESULT_NOT_POSSIBLE;
+			return static_cast<Object*>(nullptr);
+		}
 		result = member->getAbleToAttackSpecificObject(attackType, target, m_attackSource);
 		return target;
 	};

@@ -207,6 +207,7 @@ public:
 	const std::vector<AsciiString>& getFormationModifiers() const { return getActiveFormation()->m_attributeModifiers; }
 	static Object* getAnchor(Object* member);
 	static Bool isHordeMember(const Object* object);
+	static Bool skipsVictimInFlight(const Object* attacker, const Object* victim, AbleToAttackType attackType);
 	static Bool isFlanked(const Object* victim, const Object* attacker, Bool record = TRUE);
 	Bool beginBacking(const Object* source, Bool uncontrollable);
 	void endBacking();

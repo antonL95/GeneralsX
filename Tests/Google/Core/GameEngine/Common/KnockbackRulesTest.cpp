@@ -115,10 +115,11 @@ TEST(KnockbackRulesTest, SingleRiderEndsAttackOnlyAfterTrampleThrowOfLivingTarge
 	EXPECT_FALSE(KnockbackRules::endsAttackAfterTrampleThrow(false, true, false, true, false));
 }
 
-TEST(KnockbackRulesTest, IdleAutoAcquireSkipsVictimInImpactFlightOnly)
+TEST(KnockbackRulesTest, APickedNewVictimIsNeverInImpactFlight)
 {
-	EXPECT_TRUE(KnockbackRules::skipsAutoAcquireInFlight(true, true, true));
-	EXPECT_FALSE(KnockbackRules::skipsAutoAcquireInFlight(false, true, true));
-	EXPECT_FALSE(KnockbackRules::skipsAutoAcquireInFlight(true, false, true));
-	EXPECT_FALSE(KnockbackRules::skipsAutoAcquireInFlight(true, true, false));
+	EXPECT_TRUE(KnockbackRules::skipsNewVictimInFlight(true, true, true, false));
+	EXPECT_FALSE(KnockbackRules::skipsNewVictimInFlight(false, true, true, false));
+	EXPECT_FALSE(KnockbackRules::skipsNewVictimInFlight(true, false, true, false));
+	EXPECT_FALSE(KnockbackRules::skipsNewVictimInFlight(true, true, false, false));
+	EXPECT_FALSE(KnockbackRules::skipsNewVictimInFlight(true, true, true, true));
 }

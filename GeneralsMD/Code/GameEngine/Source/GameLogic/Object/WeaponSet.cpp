@@ -725,8 +725,8 @@ CanAttackResult WeaponSet::getAbleToAttackSpecificObject( AbleToAttackType attac
 		return ATTACKRESULT_NOT_POSSIBLE;
 
 	if (const PhysicsBehavior* victimPhysics = victim->getPhysics();
-		victimPhysics && KnockbackRules::skipsAutoAcquireInFlight(
-			commandSource == CMD_FROM_AI, attackType == ATTACK_NEW_TARGET, victimPhysics->isInImpactFlight() != FALSE))
+		victimPhysics && KnockbackRules::skipsNewVictimInFlight(
+			commandSource == CMD_FROM_AI, attackType == ATTACK_NEW_TARGET, victimPhysics->isInImpactFlight() != FALSE, false))
 		return ATTACKRESULT_NOT_POSSIBLE;
 
   Bool allowStealthToPreventAttacks = TRUE;

@@ -19,6 +19,7 @@
 #include "GameLogic/HordeEntryRules.h"
 #include "GameLogic/Locomotor.h"
 #include "GameLogic/LogicRandomValue.h"
+#include "GameLogic/KnockbackRules.h"
 #include "GameLogic/Module/AIUpdate.h"
 #include "GameLogic/Module/BodyModule.h"
 #include "GameLogic/Module/HordeAIUpdate.h"
@@ -1938,6 +1939,17 @@ Object* HordeContain::replenishMember(const BannerCarrierUpdateModuleData& banne
 	return nullptr;
 }
 
+Bool HordeContain::skipsVictimInFlight(const Object* attacker, const Object* victim, AbleToAttackType attackType)
+{
+	const PhysicsBehavior* physics = victim ? victim->getPhysics() : nullptr;
+	if (!physics)
+		return FALSE;
+	const AIUpdateInterface* ai = attacker->getAI();
+	return KnockbackRules::skipsNewVictimInFlight(true,
+		attackType == ATTACK_NEW_TARGET || attackType == ATTACK_NEW_TARGET_FORCED,
+		physics->isInImpactFlight() != FALSE, ai && ai->getGoalObject() == victim);
+}
+
 Object* HordeContain::findAttackTarget(const Object* attacker, AbleToAttackType attackType,
 	CommandSourceType source, [[maybe_unused]] WeaponSlotType slot, CanAttackResult* attackResult) const
 {
@@ -1948,7 +1960,7 @@ Object* HordeContain::findAttackTarget(const Object* attacker, AbleToAttackType 
 	const Coord3D& pos = *attacker->getPosition();
 	for (Object* candidate : *getContainedItemsList())
 	{
-		if (candidate->isEffectivelyDead() || get(candidate))
+		if (candidate->isEffectivelyDead() || get(candidate) || skipsVictimInFlight(attacker, candidate, attackType))
 			continue;
 		const Coord3D& targetPos = *candidate->getPosition();
 		const Real x = pos.x - targetPos.x;
