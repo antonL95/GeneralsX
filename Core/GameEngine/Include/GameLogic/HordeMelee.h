@@ -64,6 +64,15 @@ struct Choice
 	CellReach::Footprint start;
 };
 
+enum class OpeningAction { Normal, Reserve, ReserveAndStep, Step };
+
+inline constexpr OpeningAction openingAction(bool wasEngaging, bool wasOpening, bool combo)
+{
+	if (!wasEngaging)
+		return combo ? OpeningAction::ReserveAndStep : OpeningAction::Reserve;
+	return wasOpening && !combo ? OpeningAction::Step : OpeningAction::Normal;
+}
+
 inline constexpr bool usesPause(bool primaryMeleeWeapon, bool containHasAmoeba)
 {
 	return primaryMeleeWeapon && containHasAmoeba;

@@ -139,3 +139,13 @@ TEST(HordeMeleeTest, OpeningFrameStepsBeforePauseBeginsOnNextFrame)
 	EXPECT_TRUE(fresh.idle);
 	EXPECT_EQ(draws, 1);
 }
+
+TEST(HordeMeleeTest, ReserveOnEntryAndStepOnTheNextUpdateBeforePausing)
+{
+	using HordeMelee::OpeningAction;
+	EXPECT_EQ(HordeMelee::openingAction(false, false, false), OpeningAction::Reserve);
+	EXPECT_EQ(HordeMelee::openingAction(true, true, false), OpeningAction::Step);
+	EXPECT_EQ(HordeMelee::openingAction(true, false, false), OpeningAction::Normal);
+	EXPECT_EQ(HordeMelee::openingAction(false, false, true), OpeningAction::ReserveAndStep);
+	EXPECT_EQ(HordeMelee::openingAction(true, true, true), OpeningAction::Normal);
+}

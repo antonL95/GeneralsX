@@ -943,6 +943,7 @@ UpdateSleepTime HordeAIUpdate::update()
 	if (m_attackState == AttackState::MixedRanged && !mixedRanged)
 		m_attackState = AttackState::None;
 	const Bool wasEngaging = isEngaging();
+	const Bool wasOpening = isOpeningAmoebaAttack();
 	const Bool autonomousMelee = autonomous && !hold && target && hasMeleeWeapon(horde);
 	if (!autonomousMelee || !wasEngaging)
 		m_engagement = {};
@@ -1084,15 +1085,22 @@ UpdateSleepTime HordeAIUpdate::update()
 		}
 		group->updateAmoebaMelee(target, *melee, useAmoebaPause, m_freshAttackOrder);
 		m_freshAttackOrder = FALSE;
-		if (isOpeningAmoebaAttack())
+		using HordeMelee::OpeningAction;
+		const auto opening = useMeleeSteps
+			? HordeMelee::openingAction(wasEngaging, wasOpening, horde->isKindOf(KINDOF_COMBO_HORDE))
+			: OpeningAction::Normal;
+		if (opening != OpeningAction::Normal)
 		{
-			for (Object* member : members)
-				if (!member->isEffectivelyDead())
-				{
-					TheAI->pathfinder()->updateGoal(member, member->getPosition(), member->getLayer());
-					if (member->getAI() && member->getAI()->isIdle())
-						member->clearModelConditionState(MODELCONDITION_MOVING);
-				}
+			if (opening != OpeningAction::Step)
+			{
+				for (Object* member : members)
+					if (!member->isEffectivelyDead())
+					{
+						TheAI->pathfinder()->updateGoal(member, member->getPosition(), member->getLayer());
+						if (member->getAI() && member->getAI()->isIdle())
+							member->clearModelConditionState(MODELCONDITION_MOVING);
+					}
+			}
 			ContainedItemsList openingOrder = members;
 			const auto separation = [target](const Object* member) {
 				return distanceSquared(*member->getPosition(), *target->getPosition());
@@ -1122,7 +1130,7 @@ UpdateSleepTime HordeAIUpdate::update()
 						group->resetAmoebaPause(member, *melee);
 					orderAttack(ai, victim);
 				}
-				else if (victim && weapon && (weapon->isMemberMeleeCellApproach(member, victim) ||
+				else if (opening != OpeningAction::Reserve && victim && weapon && (weapon->isMemberMeleeCellApproach(member, victim) ||
 					!canCloseForAmoebaAttack(*horde, *member, *victim,
 						victim->isKindOf(KINDOF_STRUCTURE) ? melee->outerRangeBuildings : melee->outerRange)))
 				{
