@@ -1305,7 +1305,7 @@ UpdateSleepTime HordeAIUpdate::update()
 				Object* victim = chooseVictim(member, result);
 				const Weapon* weapon = member->getCurrentWeapon();
 				if (victim && weapon && weapon->getTemplate()->isMeleeWeapon() &&
-					weapon->isWithinAttackRange(member, victim, TRUE) &&
+					(contain->isBannerCarrier(member) || weapon->isWithinAttackRange(member, victim, TRUE)) &&
 					(result == ATTACKRESULT_POSSIBLE || result == ATTACKRESULT_POSSIBLE_AFTER_MOVING))
 				{
 					if (useAmoebaPause)
@@ -1458,7 +1458,8 @@ UpdateSleepTime HordeAIUpdate::update()
 							else if (wasPaused && !ai->isIdle())
 								ai->aiIdle(CMD_FROM_SCRIPT);
 						}
-						if (!amoebaPaused && !inContactReach && ((weapon && weapon->isMemberMeleeCellApproach(member, victim)) ||
+						const Bool meleeCarrier = weapon && weapon->getTemplate()->isMeleeWeapon() && contain->isBannerCarrier(member);
+						if (!amoebaPaused && !inContactReach && !meleeCarrier && ((weapon && weapon->isMemberMeleeCellApproach(member, victim)) ||
 							!canCloseForAmoebaAttack(*horde, *member, *victim, outer)))
 						{
 							Coord3D stepPos;
