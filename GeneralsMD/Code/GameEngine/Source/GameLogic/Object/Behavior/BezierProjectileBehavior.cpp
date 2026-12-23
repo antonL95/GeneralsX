@@ -147,14 +147,19 @@ void BezierProjectileBehavior::checkScatteredArrow(const Object* launcher, const
 	if (!launcher || !m_detonationWeaponTmpl || building->isEffectivelyDead() || m_flightPath.empty())
 		return;
 	const auto* data = getBezierProjectileBehaviorModuleData();
-	const WeaponNuggetRules::BowFlight flight{launcher->isKindOf(KINDOF_ARCHER) != FALSE,
-		launcher->isKindOf(KINDOF_SIEGEENGINE) != FALSE, m_victimID != INVALID_ID,
-		isSelfFlight() || isPassengerFlight(), data->m_bounceCount != 0, data->m_crushStyle != FALSE};
-	const auto& nuggets = m_detonationWeaponTmpl->getNuggets();
-	const bool direct = nuggets.size() == 1 && nuggets.front().m_type == WEAPON_NUGGET_DAMAGE &&
-		nuggets.front().m_radius == 0.0f && (nuggets.front().m_damageType == DAMAGE_PIERCE ||
-			nuggets.front().m_damageType == DAMAGE_HERO_RANGED);
-	if (!direct || !WeaponNuggetRules::ordinaryBowFlight(flight))
+	const WeaponNuggetRules::ScatteredFlight flight{launcher->isKindOf(KINDOF_SIEGEENGINE) != FALSE,
+		m_victimID != INVALID_ID, isSelfFlight() || isPassengerFlight(), data->m_bounceCount != 0,
+		data->m_crushStyle != FALSE, !getObject()->isKindOf(KINDOF_NO_COLLIDE)};
+	WeaponNuggetRules::ArrowWarhead warhead;
+	for (const WeaponNugget& nugget : m_detonationWeaponTmpl->getNuggets())
+	{
+		if (nugget.m_type != WEAPON_NUGGET_DAMAGE)
+			continue;
+		const DamageType kind = nugget.m_damageType;
+		warhead.addDamage(nugget.m_radius, kind == DAMAGE_PIERCE || kind == DAMAGE_SLASH || kind == DAMAGE_MAGIC ||
+			kind == DAMAGE_FLAME || kind == DAMAGE_HERO_RANGED, kind == DAMAGE_SLASH);
+	}
+	if (!warhead.qualifies())
 		return;
 	const Real c = WWMath::CosTrig(building->getOrientation());
 	const Real s = WWMath::SinTrig(building->getOrientation());
@@ -178,7 +183,7 @@ void BezierProjectileBehavior::checkScatteredArrow(const Object* launcher, const
 	const bool contact = GeometryUpgrade::collectCollisionParts(*building, parts, TRUE)
 		? std::any_of(parts.begin(), parts.end(), [&](const auto& part) { return intersects(*part.shape, part.position); })
 		: intersects(building->getGeometryInfo(), *building->getPosition());
-	if (WeaponNuggetRules::scatteredBowContact(flight, direct,
+	if (WeaponNuggetRules::scatteredArrowContact(flight, warhead.qualifies(),
 		m_detonationWeaponTmpl->shouldProjectileCollideWith(launcher, getObject(), building, INVALID_ID), contact))
 	{
 		m_scatterBuildingID = building->getID();

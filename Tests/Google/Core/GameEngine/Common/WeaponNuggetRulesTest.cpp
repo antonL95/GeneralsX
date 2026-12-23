@@ -505,13 +505,38 @@ TEST(WeaponNuggetRulesTest, ScatteredBowRequiresContactWithTheBuilding)
 	const ArrowBounds tower{10, 10, 0, 20, true};
 	EXPECT_FALSE(tower.intersects({9, 9, 8}, {9, 9, 0}));
 	EXPECT_TRUE(tower.intersects({9, 9, 8}, {0, 0, 0}));
-	const BowFlight shot{true, false, false, false, false, false};
-	EXPECT_EQ(1u, flightFramesToDetonation(2, scatteredBowContact(shot, true, true, true)));
-	EXPECT_FALSE(scatteredBowContact(shot, false, true, true));
-	EXPECT_FALSE(scatteredBowContact(shot, true, false, true));
-	EXPECT_FALSE(scatteredBowContact(shot, true, true, false));
-	EXPECT_FALSE(scatteredBowContact({true, true, false, false, false, false}, true, true, true));
-	EXPECT_FALSE(scatteredBowContact({true, false, true, false, false, false}, true, true, true));
+	const ScatteredFlight shot{false, false, false, false, false, false};
+	EXPECT_EQ(1u, flightFramesToDetonation(2, scatteredArrowContact(shot, true, true, true)));
+	EXPECT_FALSE(scatteredArrowContact(shot, false, true, true));
+	EXPECT_FALSE(scatteredArrowContact(shot, true, false, true));
+	EXPECT_FALSE(scatteredArrowContact(shot, true, true, false));
+	EXPECT_FALSE(scatteredArrowContact({true, false, false, false, false, false}, true, true, true));
+	EXPECT_FALSE(scatteredArrowContact({false, true, false, false, false, false}, true, true, true));
+	EXPECT_FALSE(scatteredArrowContact({false, false, true, false, false, false}, true, true, true));
+	EXPECT_FALSE(scatteredArrowContact({false, false, false, true, false, false}, true, true, true));
+	EXPECT_FALSE(scatteredArrowContact({false, false, false, false, true, false}, true, true, true));
+	EXPECT_FALSE(scatteredArrowContact({false, false, false, false, false, true}, true, true, true));
+}
+
+TEST(WeaponNuggetRulesTest, ArrowWarheadTakesSeveralDirectDamageNuggetsButNoThrownAxe)
+{
+	using namespace WeaponNuggetRules;
+	EXPECT_FALSE(ArrowWarhead{}.qualifies());
+	ArrowWarhead took;
+	took.addDamage(0, true, false);
+	took.addDamage(0, true, false);
+	took.addDamage(0, true, true);
+	EXPECT_TRUE(took.qualifies());
+	ArrowWarhead splash = took;
+	splash.addDamage(5, true, false);
+	EXPECT_FALSE(splash.qualifies());
+	ArrowWarhead siege = took;
+	siege.addDamage(0, false, false);
+	EXPECT_FALSE(siege.qualifies());
+	ArrowWarhead axe;
+	axe.addDamage(0, true, true);
+	axe.addDamage(0, true, true);
+	EXPECT_FALSE(axe.qualifies());
 }
 
 TEST(WeaponNuggetRulesTest, OrdinaryArrowStartsOnFirstTravelSample)

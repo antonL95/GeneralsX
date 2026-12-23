@@ -320,6 +320,35 @@ inline bool skipsBowLaunchPoint(const BowFlight& flight)
 	return flight.objectTarget && ordinaryBowFlight(flight);
 }
 
+struct ScatteredFlight
+{
+	bool siege;
+	bool objectTarget;
+	bool carried;
+	bool bouncing;
+	bool crushStyle;
+	bool thrownRock;
+};
+
+struct ArrowWarhead
+{
+	bool hasDamage = false;
+	bool allDirect = true;
+	bool onlySlashing = true;
+
+	void addDamage(float radius, bool arrowKind, bool slashing)
+	{
+		hasDamage = true;
+		allDirect = allDirect && radius == 0.0f && arrowKind;
+		onlySlashing = onlySlashing && slashing;
+	}
+
+	bool qualifies() const
+	{
+		return hasDamage && allDirect && !onlySlashing;
+	}
+};
+
 struct ArrowBounds
 {
 	struct Point { float x, y, z; };
@@ -375,9 +404,10 @@ inline Point arrowTravelPoint(unsigned count, const Point& sample, const Point& 
 	return count == 1 ? destination : sample;
 }
 
-inline bool scatteredBowContact(const BowFlight& flight, bool directDamage, bool collisionAllowed, bool intersects)
+inline bool scatteredArrowContact(const ScatteredFlight& flight, bool arrowWarhead, bool collisionAllowed, bool intersects)
 {
-	return ordinaryBowFlight(flight) && !flight.objectTarget && directDamage && collisionAllowed && intersects;
+	return !flight.siege && !flight.objectTarget && !flight.carried && !flight.bouncing &&
+		!flight.crushStyle && !flight.thrownRock && arrowWarhead && collisionAllowed && intersects;
 }
 
 inline unsigned int initialFlightPathStep(bool skipLaunchPoint, unsigned int pathPointCount)

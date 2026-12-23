@@ -845,7 +845,7 @@ void WeaponTemplate::launchNuggetProjectiles(const Object* sourceObj, WeaponSlot
 				pui->projectileSetSkipLaunchPoint(TRUE);
 			pui->projectileLaunchAtObjectOrPosition(victimObj, &aim, sourceObj, wslot, specificBarrelToUse,
 				nugget.m_warheadTemplate, m_projectileExhausts[veterancy]);
-			if (!victimObj && !hasPreFireAimPos && scatterTarget && scatterTarget->isKindOf(KINDOF_STRUCTURE) && m_scatterRadius > 0.0f)
+			if (!victimObj && !hasPreFireAimPos && scatterTarget && scatterTarget->isKindOf(KINDOF_STRUCTURE))
 				if (auto* arrow = dynamic_cast<BezierProjectileBehavior*>(pui))
 					arrow->checkScatteredArrow(sourceObj, scatterTarget);
 		}
