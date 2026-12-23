@@ -568,6 +568,7 @@ public:
 	void setScriptIdleForFrames(UnsignedInt frames);
 	Bool isScriptIdled() const;
 	Bool hasRetailPlannerAttack(const Object* target) const;
+	Bool isAttackAcquiredWhileIdle() const { return m_attackAcquiredWhileIdle; }
 	Bool hasRetailPlannerAdvance() const { return m_retailPlannerOrderActive && m_retailPlannerAttackTarget == INVALID_ID; }
 	Bool isExecutingRetailPlannerOrder(ObjectID target, UnsignedInt issuedFrame) const
 	{
@@ -879,6 +880,7 @@ private:
 	UnsignedInt m_crushWarningUntil = 0;
 	Coord3D m_autoAttackOrigin{};
 	ObjectID m_idleStructureTarget = INVALID_ID;
+	Bool m_attackAcquiredWhileIdle = FALSE;
 	ObjectID m_retailPlannerAttackTarget = INVALID_ID;
 	Bool m_retailPlannerOrderActive = FALSE;
 	UnsignedInt m_scriptIdleUntilFrame = 0;

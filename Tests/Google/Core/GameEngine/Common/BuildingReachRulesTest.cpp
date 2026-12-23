@@ -282,6 +282,16 @@ TEST(BuildingReachRulesTest, SiegeGoalAndFiringMinimumUseTheMajorRadius)
 	check(false, 100, 166, false, true);
 }
 
+TEST(BuildingReachRulesTest, ARamThatFoundABuildingByItselfDoesNotSwing)
+{
+	using namespace BuildingReachRules;
+	EXPECT_TRUE(ramAwaitsOrder(true, true, false, true));
+	EXPECT_FALSE(ramAwaitsOrder(false, true, false, true));
+	EXPECT_FALSE(ramAwaitsOrder(true, false, false, true));
+	EXPECT_FALSE(ramAwaitsOrder(true, true, true, true));
+	EXPECT_FALSE(ramAwaitsOrder(true, true, false, false));
+}
+
 TEST(BuildingReachRulesTest, SiegeGoalsUseTheAuthoredMinimumAgainstUnits)
 {
 	using namespace BuildingReachRules;

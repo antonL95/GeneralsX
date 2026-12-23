@@ -3145,6 +3145,7 @@ void AIUpdateInterface::aiDoCommand(const AICommandParms* parms)
 	if (parms->m_cmdSource != CMD_FROM_AI && !isFollowingRetailGroupRoute())
 		clearRetailGroupIdentity();
 	m_idleStructureTarget = INVALID_ID;
+	m_attackAcquiredWhileIdle = FALSE;
 	m_retailPlannerAttackTarget = INVALID_ID;
 	m_retailPlannerOrderActive = FALSE;
 	m_retailRingReturn = FALSE;
@@ -3234,6 +3235,7 @@ void AIUpdateInterface::aiDoCommand(const AICommandParms* parms)
 				m_retailPlannerAttackTarget = parms->m_obj->getID();
 			else if (parms->m_idleStructureAttack && parms->m_obj)
 				m_idleStructureTarget = parms->m_obj->getID();
+			m_attackAcquiredWhileIdle = parms->m_acquiredWhileIdle;
 			privateAttackObject(parms->m_obj, parms->m_intValue, parms->m_cmdSource);
 			break;
 		case AICMD_FORCE_ATTACK_OBJECT:
@@ -5867,6 +5869,7 @@ void AIUpdateInterface::crc( Xfer *x )
 void AIUpdateInterface::crcRetailAttackState(Xfer* xfer)
 {
 	xfer->xferObjectID(&m_idleStructureTarget);
+	xfer->xferBool(&m_attackAcquiredWhileIdle);
 	xfer->xferSnapshot(m_stateMachine);
 }
 
@@ -6143,6 +6146,7 @@ void AIUpdateInterface::xfer( Xfer *xfer )
 	else if (xfer->getXferMode() == XFER_LOAD)
 		m_preFearLocomotorSet = LOCOMOTORSET_INVALID;
 	xfer->xferUnsignedInt(&m_scriptIdleUntilFrame);
+	xfer->xferBool(&m_attackAcquiredWhileIdle);
 
 
 	xferRetailBlocks(xfer, version >= 16);
