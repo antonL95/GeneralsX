@@ -332,6 +332,7 @@ TEST(HordeFormation, BowOrderCapturesMovementStartAndKeepsTheLegUntilArrival)
 	{
 		std::stringstream data;
 		bool loading = false;
+		void xferUnsignedInt(unsigned* value) { if (loading) data >> *value; else data << *value << ' '; }
 		void xferReal(float* value) { if (loading) data >> *value; else data << *value << ' '; }
 		void xferBool(bool* value) { if (loading) data >> *value; else data << *value << ' '; }
 	} snapshot;
@@ -340,11 +341,27 @@ TEST(HordeFormation, BowOrderCapturesMovementStartAndKeepsTheLegUntilArrival)
 	snapshot.loading = true;
 	restored.xfer(&snapshot);
 	EXPECT_TRUE(restored.eligible);
+	EXPECT_EQ(21u, restored.requestFrame);
 	EXPECT_FLOAT_EQ(1900, restored.x);
 	EXPECT_FLOAT_EQ(1300, restored.y);
 	EXPECT_TRUE(restored.keepLeg(true, true));
 	EXPECT_FALSE(restored.keepLeg(true, false));
 	EXPECT_FALSE(restored.keepLeg(false, true));
+}
+
+TEST(HordeFormation, BowWalkRechecksDriftFromTheLastRequestEveryFiveFrames)
+{
+	HordeBowOrder order;
+	order.accept(true, 21, 21, 500, 0);
+	EXPECT_FALSE(order.shouldRepath(25, 30, 0, 455, 0));
+	EXPECT_TRUE(order.shouldRepath(26, 30, 0, 455, 0));
+	order.request(26, 455, 0);
+	EXPECT_FALSE(order.shouldRepath(31, 90, 0, 440, 0));
+	EXPECT_FALSE(order.shouldRepath(36, 180, 0, 430, 0));
+	EXPECT_TRUE(order.shouldRepath(41, 200, 0, 430, 0));
+	order.accept(false, 0, 21, 500, 0);
+	EXPECT_FALSE(order.shouldRepath(41, 180, 0, 535, 0));
+	EXPECT_TRUE(order.shouldRepath(46, 210, 0, 535, 0));
 }
 
 TEST(HordeFormation, BowArrivalChecksTheTurnedBoxAgainstTheLiveTarget)

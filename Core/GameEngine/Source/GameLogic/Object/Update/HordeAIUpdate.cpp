@@ -917,6 +917,9 @@ UpdateSleepTime HordeAIUpdate::update()
 			m_attackState == AttackState::None,
 			crush, horde->getCrusherLevel(), victim->getCrushableLevel(), horde->isKindOf(KINDOF_COMBO_HORDE));
 	};
+	const Bool repathBow = isWalkingToBowRange() && target && !isWaitingForPath() &&
+		m_bowOrder.shouldRepath(TheGameLogic->getFrame(), posBefore.x, posBefore.y,
+			target->getPosition()->x, target->getPosition()->y);
 	const ObjectID checkedTarget = m_attackTarget;
 	Release release = checkRelease(target);
 	if (release == Release::Engage && isMoving())
@@ -1083,7 +1086,8 @@ UpdateSleepTime HordeAIUpdate::update()
 		if (m_attackTarget == INVALID_ID)
 			target = nullptr;
 	}
-	else if ((target || attackGround) && (!wasEngaging || (autonomous && !keepEngaged)) && (refresh || isIdle()))
+	else if ((target || attackGround) && (!wasEngaging || (autonomous && !keepEngaged)) &&
+		(refresh || isIdle() || repathBow))
 	{
 		Real approachRange = 0.0f;
 		Bool meleeMembers = FALSE;
@@ -1143,17 +1147,21 @@ UpdateSleepTime HordeAIUpdate::update()
 					distanceSquared(*horde->getPosition(), destination) <= reach * reach,
 					reacquired ? AttackState::BowApproach : AttackState::Approach);
 			}
-			else if (!m_bowOrder.keepLeg(walking, isMoving() || isWaitingForPath()))
+			else if (repathBow || !m_bowOrder.keepLeg(walking, isMoving() || isWaitingForPath()))
 			{
 				const HordeBowBox box{shape.getMajorRadius(), shape.getMinorRadius(),
 					hordeWeapon->getBonusAttackRange(horde) + targetRadius};
 				const HordePoint delta{to.x - from.x, to.y - from.y};
 				const Coord3D& facing = *horde->getUnitDirectionVector2D();
 				const Bool inside = box.contains(delta, delta) || (walking && box.contains(delta, {facing.x, facing.y}));
-				const HordePoint aim = walking ? to : HordePoint{m_bowOrder.x, m_bowOrder.y};
-				HordePoint point = inside ? from : box.destination(aim, from, PATHFIND_CELL_SIZE_F);
+				if ((walking || m_attackState == AttackState::BowEngaged) && !inside)
+					m_bowOrder.request(TheGameLogic->getFrame(), to.x, to.y);
+				HordePoint point = inside ? from : box.destination({m_bowOrder.x, m_bowOrder.y}, from, PATHFIND_CELL_SIZE_F);
 				if (!inside && point.x == from.x && point.y == from.y)
+				{
+					m_bowOrder.request(TheGameLogic->getFrame(), to.x, to.y);
 					point = box.destination(to, from, PATHFIND_CELL_SIZE_F);
+				}
 				approach({point.x, point.y, destination.z}, inside, AttackState::BowWalk);
 			}
 			if (reacquired && m_attackState == AttackState::Engaged)

@@ -1,5 +1,7 @@
 #pragma once
 
+#include "Common/ApproachTarget.h"
+
 struct HordeEngagement
 {
 	int target = -1;
@@ -22,14 +24,28 @@ enum class IdleBowAction { Normal, Wait, Fire, Approach };
 struct HordeBowOrder
 {
 	bool eligible = false;
+	unsigned requestFrame = 0;
 	float x = 0;
 	float y = 0;
 
 	void accept(bool moving, unsigned start, unsigned frame, float targetX, float targetY)
 	{
 		eligible = !moving || start == frame;
+		request(frame, targetX, targetY);
+	}
+
+	void request(unsigned frame, float targetX, float targetY)
+	{
+		requestFrame = frame;
 		x = targetX;
 		y = targetY;
+	}
+
+	bool shouldRepath(unsigned frame, float fromX, float fromY, float targetX, float targetY) const
+	{
+		constexpr unsigned checkInterval = 5;
+		return eligible && frame > requestFrame && (frame - requestFrame) % checkInterval == 0 &&
+			ApproachTarget::moved(targetX - x, targetY - y, targetX - fromX, targetY - fromY);
 	}
 
 	bool keepLeg(bool walking, bool moving) const
@@ -41,6 +57,7 @@ struct HordeBowOrder
 	void xfer(Transfer* transfer)
 	{
 		transfer->xferBool(&eligible);
+		transfer->xferUnsignedInt(&requestFrame);
 		transfer->xferReal(&x);
 		transfer->xferReal(&y);
 	}

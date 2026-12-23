@@ -74,6 +74,7 @@
 #include "GameLogic/WeaponNuggetRules.h"
 #include "GameLogic/WeaponNugget.h"
 #include "GameLogic/BuildingReachRules.h"
+#include "Common/ApproachTarget.h"
 #include "GameLogic/MeleeApproachRules.h"
 #include "GameLogic/WeaponSlotSelectionRules.h"
 #include "GameLogic/WeaponCadenceRules.h"
@@ -243,13 +244,7 @@ static Bool isSamePosition( const Coord3D *ourPos, const Coord3D *prevTargetPos,
 	toTarget.y = curTargetPos->y - ourPos->y;
 
 	// Tolerance is (dist/10)squared.
-	const Real TOLERANCE_FACTOR = 1.0f / (10.0f * 10.0f);
-	Real toleranceSqr = (toTarget.x*toTarget.x+toTarget.y*toTarget.y) * TOLERANCE_FACTOR;
-
-	if (diff.x * diff.x + diff.y * diff.y > toleranceSqr)
-		return false;
-
-	return true;
+	return !ApproachTarget::moved(diff.x, diff.y, toTarget.x, toTarget.y);
 }
 
 //----------------------------------------------------------------------------------------------------------
