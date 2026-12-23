@@ -208,6 +208,8 @@ static const char* const TheWeaponChoiceCriteriaNames[] =
 
 void WeaponTemplateSet::clear()
 {
+	m_primarySourcesSpecified = false;
+	m_secondarySelectionSpecified = false;
 	m_isReloadTimeShared = false;
 	m_isWeaponLockSharedAcrossSets = FALSE;
 	m_readyStatusSharedWithinSet = FALSE;
@@ -248,6 +250,8 @@ void WeaponTemplateSet::parseAutoChoose(INI* ini, void *instance, void * /*store
 	WeaponTemplateSet* self = (WeaponTemplateSet*)instance;
 	WeaponSlotType wslot = (WeaponSlotType)INI::scanIndexList(ini->getNextToken(), TheWeaponSlotTypeNames);
 	INI::parseBitString32(ini, instance, &self->m_autoChooseMask[wslot], TheCommandSourceMaskNames);
+	self->m_primarySourcesSpecified |= wslot == PRIMARY_WEAPON;
+	self->m_secondarySelectionSpecified |= wslot == SECONDARY_WEAPON;
 }
 
 //-------------------------------------------------------------------------------------------------
@@ -256,6 +260,7 @@ void WeaponTemplateSet::parsePreferredAgainst(INI* ini, void *instance, void * /
 	WeaponTemplateSet* self = (WeaponTemplateSet*)instance;
 	WeaponSlotType wslot = (WeaponSlotType)INI::scanIndexList(ini->getNextToken(), TheWeaponSlotTypeNames);
 	KindOfMaskType::parseFromINI(ini, instance, &self->m_preferredAgainst[wslot], nullptr);
+	self->m_secondarySelectionSpecified |= wslot == SECONDARY_WEAPON;
 }
 
 void WeaponTemplateSet::parseOnlyAgainst(INI* ini, void* instance, void*, const void*)
@@ -263,6 +268,7 @@ void WeaponTemplateSet::parseOnlyAgainst(INI* ini, void* instance, void*, const 
 	WeaponTemplateSet* self = static_cast<WeaponTemplateSet*>(instance);
 	const WeaponSlotType slot = static_cast<WeaponSlotType>(INI::scanIndexList(ini->getNextToken(), TheWeaponSlotTypeNames));
 	KindOfMaskType::parseFromINI(ini, instance, &self->m_onlyAgainst[slot], nullptr);
+	self->m_secondarySelectionSpecified |= slot == SECONDARY_WEAPON;
 }
 
 void WeaponTemplateSet::parseOnlyInCondition(INI* ini, void* instance, void*, const void*)
@@ -270,6 +276,7 @@ void WeaponTemplateSet::parseOnlyInCondition(INI* ini, void* instance, void*, co
 	WeaponTemplateSet* self = static_cast<WeaponTemplateSet*>(instance);
 	const WeaponSlotType slot = static_cast<WeaponSlotType>(INI::scanIndexList(ini->getNextToken(), TheWeaponSlotTypeNames));
 	ModelConditionFlags::parseFromINI(ini, instance, &self->m_onlyInCondition[slot], nullptr);
+	self->m_secondarySelectionSpecified |= slot == SECONDARY_WEAPON;
 }
 
 Bool WeaponTemplateSet::canTargetObject(WeaponSlotType slot, const Object* victim) const
@@ -305,6 +312,11 @@ void WeaponTemplateSet::parseWeaponTemplateSet( INI* ini, const ThingTemplate* t
 		fieldParse.add(retailFields);
 		ini->initFromINIMulti(this, fieldParse);
 	}
+	const WeaponTemplate* primary = m_template[PRIMARY_WEAPON];
+	const WeaponTemplate* secondary = m_template[SECONDARY_WEAPON];
+	if (m_primarySourcesSpecified && !m_secondarySelectionSpecified && primary && secondary &&
+		primary != secondary && primary->hasProjectileNuggets() && secondary->hasProjectileNuggets())
+		m_autoChooseMask[SECONDARY_WEAPON] = 0;
 	this->m_thingTemplate = tt;
 }
 

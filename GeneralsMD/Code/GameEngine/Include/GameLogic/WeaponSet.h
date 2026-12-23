@@ -236,6 +236,8 @@ private:
 	WeaponSetFlags					m_types;
 	const WeaponTemplate*		m_template[WEAPONSLOT_COUNT];
 	UnsignedInt							m_autoChooseMask[WEAPONSLOT_COUNT];
+	bool m_primarySourcesSpecified;
+	bool m_secondarySelectionSpecified;
 	KindOfMaskType					m_preferredAgainst[WEAPONSLOT_COUNT];
 	KindOfMaskType					m_onlyAgainst[WEAPONSLOT_COUNT];
 	ModelConditionFlags			m_onlyInCondition[WEAPONSLOT_COUNT];
