@@ -49,6 +49,16 @@ inline float compoundBoundingCircleRadius2D(float x, float y, const PartSpec* pa
 	return radius;
 }
 
+inline float minimumRangeSourceRadius(bool siege, float major, float bounding)
+{
+	return siege ? major : bounding;
+}
+
+inline float minimumGoalRange(bool siege, float minimum, float cellSize)
+{
+	return siege && minimum > 0.0f ? minimum : minimum + cellSize * 0.25f;
+}
+
 inline float circleGapSquared2D(float dx, float dy, float sourceRadius, float targetRadius, const MathOps& math)
 {
 	const float gap = math.sqrt(dx * dx + dy * dy) - sourceRadius - targetRadius;

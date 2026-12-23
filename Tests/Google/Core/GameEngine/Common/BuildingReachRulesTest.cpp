@@ -203,3 +203,23 @@ TEST(BuildingReachRulesTest, AHordeMemberStartsItsBlowOnAnEvenFrame)
 	EXPECT_EQ(hordeMemberFireStartFrame(14u), 14u);
 	EXPECT_EQ(hordeMemberFireStartFrame(15u), 16u);
 }
+
+TEST(BuildingReachRulesTest, SiegeGoalAndFiringMinimumUseTheMajorRadius)
+{
+	using namespace BuildingReachRules;
+	const auto check = [](bool siege, float minimum, float distance, bool tooClose, bool validGoal)
+	{
+		const float radius = minimumRangeSourceRadius(siege, 29, testSqrt(29 * 29 + 15 * 15));
+		const float gap = circleGapSquared2D(distance, 0, radius, 30, kTestMath);
+		const float goalMinimum = minimumGoalRange(siege, minimum, 10);
+		EXPECT_EQ(gap < minimum * minimum, tooClose);
+		EXPECT_EQ(gap >= goalMinimum * goalMinimum, validGoal);
+	};
+	check(true, 100, 160.1f, false, true);
+	check(true, 100, 158.9f, true, false);
+	check(true, 150, 210.1f, false, true);
+	check(false, 100, 160.1f, true, false);
+	check(false, 100, 164, false, false);
+	check(false, 100, 166, false, true);
+	EXPECT_FLOAT_EQ(minimumGoalRange(true, 0, 10), 2.5f);
+}

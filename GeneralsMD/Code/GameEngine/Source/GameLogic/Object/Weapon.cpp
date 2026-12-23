@@ -2575,11 +2575,16 @@ static Real minimumRangeRadius(const Object* target)
 
 static Real minimumRangeDistanceSqr(const Object* source, const Coord3D* from, const Object* target, Real minimum, Real fallback)
 {
-	if (minimum <= 0.0f || !target || !target->isKindOf(KINDOF_STRUCTURE))
+	if (minimum <= 0.0f || !source || !target)
+		return fallback;
+	const Bool siege = source->isKindOf(KINDOF_SIEGEENGINE);
+	if (!siege && !target->isKindOf(KINDOF_STRUCTURE))
 		return fallback;
 	const Real dx = from->x - target->getPosition()->x;
 	const Real dy = from->y - target->getPosition()->y;
-	return BuildingReachRules::circleGapSquared2D(dx, dy, source->getGeometryInfo().getBoundingCircleRadius(),
+	const GeometryInfo& geometry = source->getGeometryInfo();
+	const Real radius = BuildingReachRules::minimumRangeSourceRadius(siege, geometry.getMajorRadius(), geometry.getBoundingCircleRadius());
+	return BuildingReachRules::circleGapSquared2D(dx, dy, radius,
 		minimumRangeRadius(target), {&WWMath::SqrtfOrigin});
 }
 
@@ -3151,7 +3156,8 @@ Bool Weapon::isGoalPosWithinAttackRange(const Object *source, const Coord3D* goa
 	// of firing range.  jba.
 	// Note 2 - even with RATIONALIZE_ATTACK_RANGE, we still need to add 1/4 of a pathfind cell,
 	// otherwise if it teters on the edge, attacks can fail.  jba.
-	Real minAttackRangeSqr = sqr(m_template->getMinimumAttackRange()+(PATHFIND_CELL_SIZE_F*0.25f));
+	const Real minAttackRangeSqr = sqr(BuildingReachRules::minimumGoalRange(
+		source && source->isKindOf(KINDOF_SIEGEENGINE), m_template->getMinimumAttackRange(), PATHFIND_CELL_SIZE_F));
 	const Real minDistanceSqr = minimumRangeDistanceSqr(source, goalPos, target, m_template->getMinimumAttackRange(), distSqr);
 #ifdef RATIONALIZE_ATTACK_RANGE
 	if (minDistanceSqr < minAttackRangeSqr)
