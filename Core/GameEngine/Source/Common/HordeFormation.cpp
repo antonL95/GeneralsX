@@ -568,7 +568,7 @@ std::vector<int> HordeLayout::nearestSlots(const std::vector<int>& currentSlots,
 }
 
 std::vector<int> HordeLayout::farthestFirstSlots(const std::vector<int>& currentSlots, const std::vector<HordePoint>& positions,
-	const std::vector<bool>& reserved) const
+	const std::vector<bool>& reserved, const std::vector<HordePoint>& slotOffsets) const
 {
 	std::vector<int> result(currentSlots.size(), -1);
 	struct Group
@@ -627,7 +627,13 @@ std::vector<int> HordeLayout::farthestFirstSlots(const std::vector<int>& current
 				float bestDistSq = std::numeric_limits<float>::infinity();
 				for (std::size_t si = 0; si < slots.size(); ++si)
 				{
-					const HordePoint& dst = m_slots[slots[si]].position;
+					const std::size_t slot = slots[si];
+					HordePoint dst = m_slots[slot].position;
+					if (slot < slotOffsets.size())
+					{
+						dst.x += slotOffsets[slot].x;
+						dst.y += slotOffsets[slot].y;
+					}
 					const float dx = pos.x - dst.x;
 					const float dy = pos.y - dst.y;
 					const float distSq = dx * dx + dy * dy;

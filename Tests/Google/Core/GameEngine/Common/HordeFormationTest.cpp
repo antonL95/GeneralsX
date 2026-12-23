@@ -311,6 +311,35 @@ TEST(HordeFormation, FarthestFirstSlotsGivesOutermostMemberFirstPick)
 	EXPECT_EQ(layout.farthestFirstSlots(current, positions), (std::vector<int>{0, 1, 2}));
 }
 
+TEST(HordeFormation, FootReformMeasuresTheOffsetOfEachDestination)
+{
+	HordeLayout layout;
+	layout.addRank(rank("RankNumber:1 UnitType:Pike Position:X:0 Y:0 Position:X:0 Y:20"));
+	const std::vector<HordePoint> offsets = {{0, 3}, {0, 5}};
+	const std::vector<HordePoint> members = {{0, 11}, {0, 25}};
+	EXPECT_EQ(layout.farthestFirstSlots({1, 0}, members, {}, offsets), (std::vector<int>{0, 1}));
+	EXPECT_EQ(layout.farthestFirstSlots({0, 1}, members, {}, offsets), (std::vector<int>{0, 1}));
+}
+
+TEST(HordeFormation, NamedBannerOutsideTheRanksKeepsItsOwnPlace)
+{
+	HordeLayout layout;
+	layout.addRank(rank("RankNumber:1 UnitType:GreyCompanySpearmen Position:X:0 Y:12 Position:X:0 Y:-12 Position:X:0 Y:-36 Position:X:0 Y:36 Position:X:0 Y:-60 Position:X:0 Y:60"));
+	layout.addRank(rank("RankNumber:2 UnitType:GreyCompanySpearmen Position:X:20 Y:12 Position:X:20 Y:-12 Position:X:20 Y:-36 Position:X:20 Y:36 Position:X:20 Y:-60 Position:X:20 Y:60"));
+	HordeBannerCarrierPosition banner;
+	ASSERT_TRUE(HordeAttributes::parseBannerCarrierPosition(tokens("UnitType:HostOfTheWestElrohir Pos:X:40 Y:0"), banner));
+	std::vector<int> current;
+	std::vector<HordePoint> members;
+	for (int i = 0; i < 12; ++i)
+	{
+		current.push_back(i);
+		members.push_back(layout.slots()[i].position);
+	}
+	current.push_back(-1);
+	members.push_back(banner.position);
+	EXPECT_EQ(layout.farthestFirstSlots(current, members, {}, std::vector<HordePoint>(12, {1, 2})), current);
+}
+
 TEST(HordeFormation, FarthestFirstSlotsRespectsUnitTypesAndCasualtyReservations)
 {
 	HordeLayout layout;

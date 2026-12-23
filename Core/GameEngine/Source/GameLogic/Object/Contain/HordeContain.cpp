@@ -1099,6 +1099,12 @@ void HordeContain::addToContainList( Object *rider )
 	assignMemberSlot( rider );
 }
 
+static Coord2D drawSlotOffset(const Coord2D& extent)
+{
+	return {extent.x > 0.0f ? GameLogicRandomValueReal(-extent.x, extent.x) : 0.0f,
+		extent.y > 0.0f ? GameLogicRandomValueReal(-extent.y, extent.y) : 0.0f};
+}
+
 void HordeContain::assignMemberSlot( Object *rider )
 {
 	if (isBannerCarrier(rider) || getMemberSlot( rider->getID() ) >= 0)
@@ -1108,7 +1114,13 @@ void HordeContain::assignMemberSlot( Object *rider )
 	const HordeLayout& layout = formation->m_layout;
 	m_hadMembers = TRUE;
 	m_slotMembers.resize( layout.slots().size(), INVALID_ID );
+	const Bool cavalry = getObject()->isKindOf(KINDOF_CAVALRY);
+	const Bool loading = TheGameState && TheGameState->isInLoadGame();
+	const auto previousSize = m_slotOffsets.size();
 	m_slotOffsets.resize(layout.slots().size(), Coord2D{0.0f, 0.0f});
+	if (!cavalry && !loading)
+		for (std::size_t i = previousSize; i < m_slotOffsets.size(); ++i)
+			m_slotOffsets[i] = drawSlotOffset(formation->m_randomOffset);
 	std::vector<bool> occupied( m_slotMembers.size(), false );
 	for (size_t index = 0; index < m_slotMembers.size(); ++index)
 		occupied[index] = m_slotMembers[index] != INVALID_ID;
@@ -1117,12 +1129,8 @@ void HordeContain::assignMemberSlot( Object *rider )
 	{
 		m_slotMembers[slot] = rider->getID();
 		m_memberSlots.emplace(rider->getID(), slot);
-		if (!TheGameState || !TheGameState->isInLoadGame())
-		{
-			const Coord2D& extent = formation->m_randomOffset;
-			m_slotOffsets[slot].x = extent.x > 0.0f ? GameLogicRandomValueReal(-extent.x, extent.x) : 0.0f;
-			m_slotOffsets[slot].y = extent.y > 0.0f ? GameLogicRandomValueReal(-extent.y, extent.y) : 0.0f;
-		}
+		if (cavalry && !loading)
+			m_slotOffsets[slot] = drawSlotOffset(formation->m_randomOffset);
 	}
 }
 
@@ -1900,7 +1908,8 @@ Object* HordeContain::replenishMember(const BannerCarrierUpdateModuleData& banne
 			if (assignedSlot >= 0)
 			{
 				m_slotMembers[assignedSlot] = INVALID_ID;
-				m_slotOffsets[entry.slot] = m_slotOffsets[assignedSlot];
+				if (horde->isKindOf(KINDOF_CAVALRY))
+					m_slotOffsets[entry.slot] = m_slotOffsets[assignedSlot];
 			}
 			m_slotMembers[entry.slot] = id;
 			m_memberSlots.insert_or_assign(id, entry.slot);
@@ -2455,6 +2464,7 @@ void HordeContain::reassignSlotsByPosition(Real turnMagnitude, const Coord3D* an
 {
 	const Object* horde = getObject();
 	const HordeLayout& layout = getActiveFormation()->m_layout;
+	const Bool cavalry = horde->isKindOf(KINDOF_CAVALRY);
 	const Real angle = horde->getOrientation();
 	const Real cosAngle = Cos(-angle);
 	const Real sinAngle = Sin(-angle);
@@ -2472,16 +2482,20 @@ void HordeContain::reassignSlotsByPosition(Real turnMagnitude, const Coord3D* an
 			continue;
 		const HordePoint offset = HordeLayout::reformOffset(*member->getPosition(), *horde->getPosition(), anchorPos);
 		HordePoint local = HordeLayout::rotate(offset, cosAngle, sinAngle);
-		local.x += center.x - m_slotOffsets[slot].x;
-		local.y += center.y - m_slotOffsets[slot].y;
+		local.x += center.x - (cavalry ? m_slotOffsets[slot].x : 0.0f);
+		local.y += center.y - (cavalry ? m_slotOffsets[slot].y : 0.0f);
 		ids.push_back(member->getID());
 		current.push_back(slot);
 		positions.push_back(local);
 		reserved[slot] = false;
 	}
 
-	if (!horde->isKindOf(KINDOF_CAVALRY))
+	std::vector<HordePoint> slotOffsets;
+	if (!cavalry)
 	{
+		slotOffsets.reserve(m_slotOffsets.size());
+		for (const auto& offset : m_slotOffsets)
+			slotOffsets.push_back({offset.x, offset.y});
 		std::vector<std::size_t> order(ids.size());
 		for (std::size_t i = 0; i < order.size(); ++i)
 			order[i] = i;
@@ -2502,17 +2516,18 @@ void HordeContain::reassignSlotsByPosition(Real turnMagnitude, const Coord3D* an
 		positions.swap(sortedPositions);
 	}
 
-	const std::vector<int> slots = horde->isKindOf(KINDOF_CAVALRY)
+	const std::vector<int> slots = cavalry
 		? layout.nearestSlots(current, positions, WWMath::SqrtfOrigin, turnMagnitude, reserved)
-		: layout.farthestFirstSlots(current, positions, reserved);
+		: layout.farthestFirstSlots(current, positions, reserved, slotOffsets);
 	std::vector<ObjectID> members(m_slotMembers.size(), INVALID_ID);
-	std::vector<Coord2D> offsets(m_slotOffsets.size(), Coord2D{0.0f, 0.0f});
+	std::vector<Coord2D> offsets(cavalry ? m_slotOffsets.size() : 0, Coord2D{0.0f, 0.0f});
 	for (std::size_t index = 0; index < m_slotMembers.size(); ++index)
 	{
 		if (reserved[index])
 		{
 			members[index] = m_slotMembers[index];
-			offsets[index] = m_slotOffsets[index];
+			if (cavalry)
+				offsets[index] = m_slotOffsets[index];
 		}
 	}
 	for (std::size_t index = 0; index < ids.size(); ++index)
@@ -2521,10 +2536,12 @@ void HordeContain::reassignSlotsByPosition(Real turnMagnitude, const Coord3D* an
 		if (slot < 0 || members[slot] != INVALID_ID)
 			return;
 		members[slot] = ids[index];
-		offsets[slot] = m_slotOffsets[current[index]];
+		if (cavalry)
+			offsets[slot] = m_slotOffsets[current[index]];
 	}
 	m_slotMembers.swap(members);
-	m_slotOffsets.swap(offsets);
+	if (cavalry)
+		m_slotOffsets.swap(offsets);
 	rebuildMemberSlots();
 	for (Object* member : getContainList())
 		updateRankWeaponConditions(member);

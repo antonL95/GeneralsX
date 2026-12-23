@@ -111,7 +111,7 @@ public:
 	std::vector<int> nearestSlots(const std::vector<int>& currentSlots, const std::vector<HordePoint>& positions,
 		float (*squareRoot)(float), float turnMagnitude, const std::vector<bool>& reserved = {}) const;
 	std::vector<int> farthestFirstSlots(const std::vector<int>& currentSlots, const std::vector<HordePoint>& positions,
-		const std::vector<bool>& reserved = {}) const;
+		const std::vector<bool>& reserved = {}, const std::vector<HordePoint>& slotOffsets = {}) const;
 
 	enum class FootFormationStep
 	{
