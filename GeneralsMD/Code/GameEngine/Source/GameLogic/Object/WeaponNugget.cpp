@@ -27,6 +27,7 @@
 #include "GameLogic/Module/FireWeaponUpdate.h"
 #include "GameLogic/Module/GiantBirdAIUpdate.h"
 #include "GameLogic/Module/DumbProjectileBehavior.h"
+#include "GameLogic/Module/BezierProjectileBehavior.h"
 #include "GameLogic/Module/HordeContain.h"
 #include "GameLogic/Module/AttributeModifierHelper.h"
 #include "GameLogic/Module/ObjectCreationUpgrade.h"
@@ -844,6 +845,9 @@ void WeaponTemplate::launchNuggetProjectiles(const Object* sourceObj, WeaponSlot
 				pui->projectileSetSkipLaunchPoint(TRUE);
 			pui->projectileLaunchAtObjectOrPosition(victimObj, &aim, sourceObj, wslot, specificBarrelToUse,
 				nugget.m_warheadTemplate, m_projectileExhausts[veterancy]);
+			if (!victimObj && !hasPreFireAimPos && scatterTarget && scatterTarget->isKindOf(KINDOF_STRUCTURE) && m_scatterRadius > 0.0f)
+				if (auto* arrow = dynamic_cast<BezierProjectileBehavior*>(pui))
+					arrow->checkScatteredArrow(sourceObj, scatterTarget);
 		}
 		else
 			projectile->setPosition(&aim);

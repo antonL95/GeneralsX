@@ -1,5 +1,6 @@
 #pragma once
 
+#include <algorithm>
 #include <cmath>
 #include <vector>
 
@@ -308,10 +309,59 @@ struct BowFlight
 	bool crushStyle;
 };
 
+inline bool ordinaryBowFlight(const BowFlight& flight)
+{
+	return flight.archer && !flight.siege && !flight.carried &&
+		!flight.bouncing && !flight.crushStyle;
+}
+
 inline bool skipsBowLaunchPoint(const BowFlight& flight)
 {
-	return flight.archer && !flight.siege && flight.objectTarget && !flight.carried &&
-		!flight.bouncing && !flight.crushStyle;
+	return flight.objectTarget && ordinaryBowFlight(flight);
+}
+
+struct ArrowBounds
+{
+	struct Point { float x, y, z; };
+	float major, minor, bottom, top;
+	bool round;
+	bool sphere = false;
+
+	bool intersects(Point from, Point to) const
+	{
+		float enter = 0.0f;
+		float leave = 1.0f;
+		const auto clip = [&](float origin, float delta, float low, float high) {
+			if (delta == 0.0f)
+				return origin >= low && origin <= high;
+			float a = (low - origin) / delta;
+			float b = (high - origin) / delta;
+			if (a > b)
+				std::swap(a, b);
+			enter = std::max(enter, a);
+			leave = std::min(leave, b);
+			return enter <= leave;
+		};
+		const float dx = to.x - from.x;
+		const float dy = to.y - from.y;
+		const float dz = to.z - from.z;
+		if (!sphere && !clip(from.z, dz, bottom, top))
+			return false;
+		if (!round)
+			return clip(from.x, dx, -major, major) && clip(from.y, dy, -minor, minor);
+		const float length2 = dx * dx + dy * dy + (sphere ? dz * dz : 0.0f);
+		const float dot = from.x * dx + from.y * dy + (sphere ? from.z * dz : 0.0f);
+		const float t = length2 > 0.0f ? std::clamp(-dot / length2, enter, leave) : enter;
+		const float x = from.x + t * dx;
+		const float y = from.y + t * dy;
+		const float z = sphere ? from.z + t * dz : 0.0f;
+		return x * x + y * y + z * z <= major * major;
+	}
+};
+
+inline bool scatteredBowContact(const BowFlight& flight, bool directDamage, bool collisionAllowed, bool intersects)
+{
+	return ordinaryBowFlight(flight) && !flight.objectTarget && directDamage && collisionAllowed && intersects;
 }
 
 inline unsigned int initialFlightPathStep(bool skipLaunchPoint, unsigned int pathPointCount)

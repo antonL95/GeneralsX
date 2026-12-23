@@ -473,6 +473,27 @@ TEST(WeaponNuggetRulesTest, SiegePreFireAimPositionSnapshotsMobileTargetsOnly)
 	EXPECT_TRUE(normalObject.appliesInfantryScatter);
 }
 
+TEST(WeaponNuggetRulesTest, ScatteredBowRequiresContactWithTheBuilding)
+{
+	using namespace WeaponNuggetRules;
+	const ArrowBounds box{10, 5, 0, 15, false};
+	EXPECT_TRUE(box.intersects({-75, 0, 6}, {0, 0, 0}));
+	EXPECT_TRUE(box.intersects({-75, 0, 6}, {15, 0, 0}));
+	EXPECT_FALSE(box.intersects({-75, 0, 6}, {-11, 0, 0}));
+	EXPECT_FALSE(box.intersects({-75, 6, 6}, {15, 6, 0}));
+	EXPECT_FALSE(box.intersects({-75, 0, 20}, {15, 0, 18}));
+	const ArrowBounds tower{10, 10, 0, 20, true};
+	EXPECT_FALSE(tower.intersects({9, 9, 8}, {9, 9, 0}));
+	EXPECT_TRUE(tower.intersects({9, 9, 8}, {0, 0, 0}));
+	const BowFlight shot{true, false, false, false, false, false};
+	EXPECT_EQ(1u, flightFramesToDetonation(2, scatteredBowContact(shot, true, true, true)));
+	EXPECT_FALSE(scatteredBowContact(shot, false, true, true));
+	EXPECT_FALSE(scatteredBowContact(shot, true, false, true));
+	EXPECT_FALSE(scatteredBowContact(shot, true, true, false));
+	EXPECT_FALSE(scatteredBowContact({true, true, false, false, false, false}, true, true, true));
+	EXPECT_FALSE(scatteredBowContact({true, false, true, false, false, false}, true, true, true));
+}
+
 TEST(WeaponNuggetRulesTest, OrdinaryArrowStartsOnFirstTravelSample)
 {
 	using namespace WeaponNuggetRules;

@@ -60,6 +60,7 @@ void BezierProjectileBehavior::xferRetailBlocks(Xfer* xfer, Bool present)
 {
 	RetailSaveBlocks::transferSection<Xfer>(xfer, xfer->getXferMode() == XFER_LOAD, present, {
 		{"bounce-index", [this](Xfer* block) { block->xferInt(&m_bounceIndex); }, [this] { m_bounceIndex = 0; }},
+		{"scatter-building", [this](Xfer* block) { block->xferObjectID(&m_scatterBuildingID); }, [this] { m_scatterBuildingID = INVALID_ID; }},
 		{"curve-flatten-scale", [this](Xfer* block) { block->xferReal(&m_curveFlattenScale); }, [this] { m_curveFlattenScale = 1.0f; }},
 		{"launcher-pos", [this](Xfer* block) { block->xferCoord3D(&m_launcherPos); }, [this] { m_launcherPos.zero(); }},
 		{"crush-hits", [this](Xfer* block) {
@@ -124,6 +125,7 @@ void BezierProjectileBehavior::projectileLaunchAtObjectOrPosition(const Object* 
 	const ParticleSystemTemplate* exhaustSysOverride)
 {
 	m_launcherPos = launcher ? *launcher->getPosition() : *getObject()->getPosition();
+	m_scatterBuildingID = INVALID_ID;
 	m_bounceIndex = 0;
 	m_crushHitIDs.clear();
 	DumbProjectileBehavior::projectileLaunchAtObjectOrPosition(victim, victimPos, launcher, wslot, specificBarrelToUse,
@@ -137,6 +139,49 @@ void BezierProjectileBehavior::projectileLaunchAtObjectOrPosition(const Object* 
 	if (isSelfFlight() || isPassengerFlight())
 		getObject()->setStatus(MAKE_OBJECT_STATUS_MASK(OBJECT_STATUS_NO_ATTACK));
 	setWakeFrame(getObject(), UPDATE_SLEEP_NONE);
+}
+
+void BezierProjectileBehavior::checkScatteredArrow(const Object* launcher, const Object* building)
+{
+	if (!launcher || !m_detonationWeaponTmpl || building->isEffectivelyDead() || m_flightPath.empty())
+		return;
+	const auto* data = getBezierProjectileBehaviorModuleData();
+	const WeaponNuggetRules::BowFlight flight{launcher->isKindOf(KINDOF_ARCHER) != FALSE,
+		launcher->isKindOf(KINDOF_SIEGEENGINE) != FALSE, m_victimID != INVALID_ID,
+		isSelfFlight() || isPassengerFlight(), data->m_bounceCount != 0, data->m_crushStyle != FALSE};
+	const auto& nuggets = m_detonationWeaponTmpl->getNuggets();
+	const bool direct = nuggets.size() == 1 && nuggets.front().m_type == WEAPON_NUGGET_DAMAGE &&
+		nuggets.front().m_radius == 0.0f && (nuggets.front().m_damageType == DAMAGE_PIERCE ||
+			nuggets.front().m_damageType == DAMAGE_HERO_RANGED);
+	if (!direct || !WeaponNuggetRules::ordinaryBowFlight(flight))
+		return;
+	const auto& shape = building->getGeometryInfo();
+	const WeaponNuggetRules::ArrowBounds bounds{shape.getMajorRadius(), shape.getMinorRadius(),
+		-shape.getMaxHeightBelowPosition(), shape.getMaxHeightAbovePosition(),
+		shape.getGeomType() != GEOMETRY_BOX, shape.getGeomType() == GEOMETRY_SPHERE};
+	const Real c = WWMath::CosTrig(building->getOrientation());
+	const Real s = WWMath::SinTrig(building->getOrientation());
+	const auto local = [&](const Coord3D& point) {
+		const Coord3D& center = *building->getPosition();
+		const Real x = point.x - center.x;
+		const Real y = point.y - center.y;
+		return WeaponNuggetRules::ArrowBounds::Point{x*c + y*s, y*c - x*s, point.z - center.z};
+	};
+	auto previous = local(m_flightPathStart);
+	for (const auto& point : m_flightPath)
+	{
+		const auto next = local(point);
+		if (WeaponNuggetRules::scatteredBowContact(flight, direct,
+			m_detonationWeaponTmpl->shouldProjectileCollideWith(launcher, getObject(), building, INVALID_ID),
+			bounds.intersects(previous, next)))
+		{
+			m_scatterBuildingID = building->getID();
+			m_currentFlightPathStep = static_cast<Int>(WeaponNuggetRules::initialFlightPathStep(true,
+				static_cast<unsigned int>(m_flightPath.size())));
+			break;
+		}
+		previous = next;
+	}
 }
 
 void BezierProjectileBehavior::projectileFireAtObjectOrPosition(const Object* victim, const Coord3D* victimPos,
@@ -380,6 +425,16 @@ void BezierProjectileBehavior::detonate(const Object* hit)
 {
 	if (m_flightPath.empty())
 		return;
+
+	if (!hit && m_scatterBuildingID != INVALID_ID && m_currentFlightPathStep >= static_cast<Int>(m_flightPath.size()))
+	{
+		const Object* building = TheGameLogic->findObjectByID(m_scatterBuildingID);
+		if (building && !building->isEffectivelyDead())
+		{
+			DumbProjectileBehavior::detonate(building);
+			return;
+		}
+	}
 
 	const auto* data = getBezierProjectileBehaviorModuleData();
 	Object* obj = getObject();

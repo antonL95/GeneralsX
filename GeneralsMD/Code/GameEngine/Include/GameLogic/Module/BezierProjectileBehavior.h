@@ -53,6 +53,7 @@ public:
 	virtual void crcSelfFlight(Xfer* xfer) override;
 
 	Int getBounceIndex() const { return m_bounceIndex; }
+	void checkScatteredArrow(const Object* launcher, const Object* building);
 
 protected:
 	Bool killsPassengerOnImpact() const override { return getBezierProjectileBehaviorModuleData()->m_dieOnImpact; }
@@ -69,6 +70,7 @@ private:
 	void finishCrushStyleLanding();
 
 	Int m_bounceIndex = 0;
+	ObjectID m_scatterBuildingID = INVALID_ID;
 	Real m_curveFlattenScale = 1.0f;
 	Coord3D m_launcherPos{};
 	std::vector<ObjectID> m_crushHitIDs;
