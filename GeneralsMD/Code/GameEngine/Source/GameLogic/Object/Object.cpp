@@ -1906,7 +1906,7 @@ CanAttackResult Object::getAbleToAttackSpecificObject( AbleToAttackType t, const
 	//	return FALSE;
 
 	// Otherwise leave it up to our weapons.
-	if (const HordeContain* horde = HordeContain::get(this))
+	if (const HordeContain* horde = HordeContain::get(this); horde && !HordeAIUpdate::firesOwnRangedWeapon(this))
 	{
 		const HordeContain* enemy = HordeContain::get(target);
 		CanAttackResult best = ATTACKRESULT_NOT_POSSIBLE;
@@ -3922,7 +3922,7 @@ Bool Object::isAbleToAttack() const
 	if( testStatus(OBJECT_STATUS_SOLD) )
 		return false;
 
-	if (const HordeContain* horde = HordeContain::get(this))
+	if (const HordeContain* horde = HordeContain::get(this); horde && !HordeAIUpdate::firesOwnRangedWeapon(this))
 	{
 		for (const Object* member : *horde->getContainedItemsList())
 		{

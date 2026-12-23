@@ -398,6 +398,22 @@ void HordeAIUpdate::respondToAttack(Object* attacker, Int maxShots, CommandSourc
 	}
 }
 
+Bool HordeAIUpdate::firesOwnRangedWeapon(const Object* horde)
+{
+	const Weapon* weapon = horde->getCurrentWeapon();
+	if (!weapon || weapon->getTemplate()->isMeleeWeapon())
+		return FALSE;
+	Bool direct = FALSE;
+	for (const WeaponNugget& nugget : weapon->getTemplate()->getNuggets())
+	{
+		if (nugget.m_type == WEAPON_NUGGET_HORDE_ATTACK)
+			return FALSE;
+		if (nugget.dealsDamage() || nugget.m_type == WEAPON_NUGGET_PROJECTILE)
+			direct = TRUE;
+	}
+	return direct;
+}
+
 void HordeAIUpdate::aiDoCommand(const AICommandParms* parms)
 {
 	if (!isAllowedToRespondToAiCommands(parms))
@@ -434,7 +450,8 @@ void HordeAIUpdate::aiDoCommand(const AICommandParms* parms)
 
 	const Bool external = !m_updatingAnchor &&
 		(parms->m_cmdSource == CMD_FROM_PLAYER || parms->m_cmdSource == CMD_FROM_SCRIPT);
-	if (command == AICMD_ATTACK_OBJECT || command == AICMD_FORCE_ATTACK_OBJECT)
+	if ((command == AICMD_ATTACK_OBJECT || command == AICMD_FORCE_ATTACK_OBJECT) &&
+		!firesOwnRangedWeapon(getObject()))
 	{
 		if (!parms->m_obj || parms->m_obj->isEffectivelyDead() || parms->m_obj == getObject())
 			return;

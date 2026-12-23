@@ -21,6 +21,7 @@ class HordeAIUpdate : public AIUpdateInterface
 
 public:
 	HordeAIUpdate(Thing* thing, const ModuleData* data);
+	static Bool firesOwnRangedWeapon(const Object* horde);
 	UpdateSleepTime update() override;
 	void aiDoCommand(const AICommandParms* parms) override;
 	Bool canComputeQuickPath() override;
