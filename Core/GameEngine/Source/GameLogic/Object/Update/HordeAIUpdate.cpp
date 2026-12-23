@@ -907,7 +907,7 @@ UpdateSleepTime HordeAIUpdate::update()
 	const Bool reachingOrderEnd = m_order == AICMD_ATTACKMOVE_TO_POSITION && m_attackTarget == INVALID_ID &&
 		end && locomotor && distanceSquared(*getGoalPosition(), m_orderPosition) <= 16.0f &&
 		distanceSquared(*horde->getPosition(), *end->getPosition()) < sqr(locomotor->getCloseEnoughDist());
-	if (const HordeContain* reformed = HordeContain::get(horde); reformed && m_cavalryReforming && isMoving() && horde->isKindOf(KINDOF_CAVALRY))
+	if (const HordeContain* reformed = HordeContain::get(horde); reformed && m_cavalryReforming && isMoving() && reformed->usesCavalryStart())
 	{
 		if (reformed->isHeadingAligned(facingBefore))
 			m_cavalryReforming = FALSE;
@@ -960,7 +960,7 @@ UpdateSleepTime HordeAIUpdate::update()
 	const Real turn = stdAngleDiff(horde->getOrientation(), facingBefore);
 	const Bool faceReform = facingOrder && !contain->isAodFormation() && turn != 0.0f;
 	const Bool cavalry = horde->isKindOf(KINDOF_CAVALRY);
-	if (cavalry)
+	if (contain->usesCavalryStart())
 	{
 		m_cavalryTurn = turn;
 		if (!isMoving() || target || faceReform || isCharging() || TheGameLogic->getFrame() > m_cavalryWakeFrame)
