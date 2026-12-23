@@ -896,14 +896,32 @@ TEST(RotwkLocomotorRulesTest, WheeledStartsUseTheHeadingBeforeTheTurn)
 {
 	using namespace RotwkLocomotorRules;
 	const auto step = [](float angle, float speed) {
-		const float desired = mountedTurnSpeed(20.0f, angle * FULL_TURN / 360.0f, speed <= 2.5f);
+		const float desired = mountedTurnSpeed(20.0f, angle * FULL_TURN / 360.0f, speed <= 2.5f, false, 0.0f);
 		return std::max(0.1f, std::min(speed + 2.5f, desired));
 	};
 	EXPECT_FLOAT_EQ(step(76.1f, 0), 0.1f);
 	EXPECT_FLOAT_EQ(step(31.1f, 0), 0.1f);
 	EXPECT_FLOAT_EQ(step(31.8f, 0), 0.1f);
 	EXPECT_FLOAT_EQ(step(0, 0), 2.5f);
-	EXPECT_FLOAT_EQ(mountedTurnSpeed(20.0f, FULL_TURN / 16.0f, false), 10.0f);
+	EXPECT_FLOAT_EQ(mountedTurnSpeed(20.0f, FULL_TURN / 16.0f, false, false, 0.0f), 10.0f);
+}
+
+TEST(RotwkLocomotorRulesTest, ContainedRidersStartWithTheRemainingTurn)
+{
+	using namespace RotwkLocomotorRules;
+	const auto step = [](float angle, float speed, bool contained) {
+		const float remaining = std::max(0.0f, angle - 45.0f);
+		const float desired = mountedTurnSpeed(21.0f, angle * FULL_TURN / 360.0f, speed <= 5.25f,
+			contained, remaining * FULL_TURN / 360.0f);
+		return speed + std::clamp(desired - speed, -2.625f, 5.25f);
+	};
+	for (float angle : {18.5f, 43.9f, 45.0f})
+		EXPECT_FLOAT_EQ(step(angle, 0.0f, true), 5.25f);
+	for (float angle : {23.7f, 31.0f, 46.0f, 58.2f})
+		EXPECT_GE(step(angle, 5.25f, true), 5.25f);
+	EXPECT_FLOAT_EQ(step(45.0f, 0.0f, false), 0.0f);
+	EXPECT_FLOAT_EQ(step(31.0f, 5.25f, false), 2.625f);
+	EXPECT_FLOAT_EQ(step(90.0f, 0.0f, true), 0.0f);
 }
 
 TEST(RotwkLocomotorRulesTest, WheeledCreepDoesNotAddToTheFirstAcceleration)

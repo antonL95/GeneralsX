@@ -18,9 +18,10 @@ inline float steeringSpeed(float velocity, float scalarSpeed, bool mountedTravel
 	return mountedTravelFloor ? scalarSpeed : velocity;
 }
 
-inline float mountedTurnSpeed(float desiredSpeed, float angle, bool starting)
+inline float mountedTurnSpeed(float desiredSpeed, float angle, bool starting, bool contained, float remaining)
 {
-	const float adjusted = starting ? 2.0f * angle : angle;
+	const float startAngle = contained ? remaining : angle;
+	const float adjusted = starting ? 2.0f * startAngle : angle;
 	return desiredSpeed * std::max(0.0f, 1.0f - adjusted / (FULL_TURN / 8.0f));
 }
 

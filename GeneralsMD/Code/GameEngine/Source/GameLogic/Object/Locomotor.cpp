@@ -2853,7 +2853,11 @@ void Locomotor::moveRetailGroundTowardsPosition(Object* obj, PhysicsBehavior* ph
 		if (mounted)
 		{
 			if (steeringSpeed <= 0.25f * maxSpeed)
-				desiredSpeed = RotwkLocomotorRules::mountedTurnSpeed(desiredSpeed, angle, startingMountedTurn);
+			{
+				const Real remaining = fabs(stdAngleDiff(goalHeading, obj->getOrientation()));
+				desiredSpeed = RotwkLocomotorRules::mountedTurnSpeed(desiredSpeed, angle, startingMountedTurn,
+					obj->getContainedBy() != nullptr, remaining);
+			}
 			const Real lateral = fabs(Sin(angle));
 			if (!travelTowardGoal && m_template->m_fastTurnRadius > 0.0f && lateral > 0.0f)
 				desiredSpeed = std::min(desiredSpeed, maxSpeed * distance / (2.0f * m_template->m_fastTurnRadius * lateral));
