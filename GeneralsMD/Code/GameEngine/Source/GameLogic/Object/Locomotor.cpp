@@ -3057,7 +3057,9 @@ void Locomotor::moveTowardsPositionLegs(Object* obj, PhysicsBehavior *physics, c
 	//
 	// Orient toward goal position
 	//
-	Real actualSpeed = physics->getForwardSpeed2D();
+	const Bool hugeWalker = m_template->m_appearance == LOCO_HUGE_TWO_LEGS;
+	const Coord3D& velocity = *physics->getVelocity();
+	const Real actualSpeed = hugeWalker ? WWMath::SqrtfOrigin(sqr(velocity.x) + sqr(velocity.y)) : physics->getForwardSpeed2D();
 	Real angle = obj->getOrientation();
 //	Real relAngle = ThePartitionManager->getRelativeAngle2D( obj, &goalPos );
 //	Real desiredAngle = angle + relAngle;
@@ -3081,7 +3083,7 @@ void Locomotor::moveTowardsPositionLegs(Object* obj, PhysicsBehavior *physics, c
 	}
 
 	Real relAngle = stdAngleDiff(desiredAngle, angle);
-	const Bool holdHeading = m_template->m_appearance == LOCO_HUGE_TWO_LEGS && holdFirstStepHeading(obj, physics, goalPos);
+	const Bool holdHeading = hugeWalker && holdFirstStepHeading(obj, physics, goalPos);
 	if (!holdHeading)
 		locoUpdate_moveTowardsAngle(obj, desiredAngle);
 
@@ -3104,6 +3106,17 @@ void Locomotor::moveTowardsPositionLegs(Object* obj, PhysicsBehavior *physics, c
 	// Maintain goal speed
 	//
 	advanceRetailScalarSpeed(obj, goalSpeed);
+	if (hugeWalker)
+	{
+		const Real dx = goalPos.x - obj->getPosition()->x;
+		const Real dy = goalPos.y - obj->getPosition()->y;
+		const auto step = RotwkLocomotorRules::hugeWalkerStep(dx, dy, WWMath::SqrtfOrigin(sqr(dx) + sqr(dy)),
+			actualSpeed, goalSpeed, maxAcceleration, getBraking());
+		physics->scrubVelocity2D(0.0f);
+		Coord3D force{step.x * physics->getMass(), step.y * physics->getMass(), 0.0f};
+		physics->applyMotiveForce(&force);
+		return;
+	}
 	Real speedDelta = goalSpeed - actualSpeed;
 	if (speedDelta != 0.0f)
 	{

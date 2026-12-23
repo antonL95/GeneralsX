@@ -1,5 +1,6 @@
 #pragma once
 
+#include <algorithm>
 #include <cmath>
 #include <limits>
 
@@ -227,6 +228,22 @@ inline float rearApproachSpeed(float desiredSpeed, float angle)
 inline float goalStepSpeed(float goalSpeed, float distanceToGoal)
 {
 	return (goalSpeed > distanceToGoal && distanceToGoal >= 0.0f) ? distanceToGoal : goalSpeed;
+}
+
+struct WalkerStep
+{
+	float x;
+	float y;
+};
+
+inline WalkerStep hugeWalkerStep(float dx, float dy, float distance, float speed, float goalSpeed,
+	float acceleration, float braking)
+{
+	if (distance <= 0.0f)
+		return {};
+	const float next = speed + std::clamp(goalSpeed - speed, -braking, acceleration);
+	const float scale = goalStepSpeed(next, distance) / distance;
+	return {dx * scale, dy * scale};
 }
 
 inline bool shouldApplyMotiveForce(float deltaLength, float goalSpeed, bool formationSlot)

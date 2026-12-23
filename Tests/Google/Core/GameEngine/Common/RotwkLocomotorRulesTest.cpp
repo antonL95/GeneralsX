@@ -796,3 +796,35 @@ TEST(RotwkLocomotorRulesTest, ReformTurnsTakePrecedenceOverFirstStepHeading)
 	EXPECT_FALSE(hordeReformsForTurn(90, 100, 200));
 	EXPECT_FALSE(hordeReformsForTurn(100, 100, 200));
 }
+
+TEST(RotwkLocomotorRulesTest, HugeWalkerKeepsTheStepOnTheGoalLineDuringATurn)
+{
+	using RotwkLocomotorRules::hugeWalkerStep;
+	float speed = 0.0f;
+	for (float length : {8.0f, 0.8f, 0.8f, 0.8f, 1.8f, 4.9f, 8.0f})
+	{
+		const auto left = hugeWalkerStep(0.0f, 200.0f, 200.0f, speed, length, 8.0f, 8.0f);
+		const auto reverse = hugeWalkerStep(-200.0f, 0.0f, 200.0f, speed, length, 8.0f, 8.0f);
+		const auto straight = hugeWalkerStep(200.0f, 0.0f, 200.0f, speed, length, 8.0f, 8.0f);
+		EXPECT_FLOAT_EQ(left.x, 0.0f);
+		EXPECT_NEAR(left.y, length, 0.00001f);
+		EXPECT_NEAR(reverse.x, -length, 0.00001f);
+		EXPECT_FLOAT_EQ(reverse.y, 0.0f);
+		EXPECT_NEAR(straight.x, length, 0.00001f);
+		EXPECT_FLOAT_EQ(straight.y, 0.0f);
+		speed = length;
+	}
+}
+
+TEST(RotwkLocomotorRulesTest, HugeWalkerLimitsAccelerationBrakingAndFinalStep)
+{
+	using RotwkLocomotorRules::hugeWalkerStep;
+	EXPECT_FLOAT_EQ(hugeWalkerStep(0, 20, 20, 0, 8, 2, 1).y, 2);
+	EXPECT_FLOAT_EQ(hugeWalkerStep(0, 20, 20, 8, 1, 2, 3).y, 5);
+	const auto last = hugeWalkerStep(3, 4, 5, 8, 8, 2, 3);
+	EXPECT_FLOAT_EQ(last.x, 3);
+	EXPECT_FLOAT_EQ(last.y, 4);
+	const auto arrived = hugeWalkerStep(0, 0, 0, 8, 8, 2, 3);
+	EXPECT_FLOAT_EQ(arrived.x, 0);
+	EXPECT_FLOAT_EQ(arrived.y, 0);
+}
