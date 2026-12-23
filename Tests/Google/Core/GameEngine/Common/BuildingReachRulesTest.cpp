@@ -36,6 +36,15 @@ TEST(BuildingReachRulesTest, GuardUsesOneDrawOnRestAndNoDrawAfterAttack)
 	EXPECT_EQ(18u, BuildingReachRules::nextGuardScan(13, 5));
 }
 
+TEST(BuildingReachRulesTest, OnlyRestingAnchorDrawsTheGuardPhase)
+{
+	using BuildingReachRules::startsGuardScan;
+	EXPECT_TRUE(startsGuardScan(true, false, false));
+	EXPECT_FALSE(startsGuardScan(true, true, false));
+	EXPECT_FALSE(startsGuardScan(true, false, true));
+	EXPECT_FALSE(startsGuardScan(false, false, false));
+}
+
 TEST(BuildingReachRulesTest, SingleUnoffsetCylinderMatchesRadialSubtraction)
 {
 	const BuildingReachRules::PartSpec tower{

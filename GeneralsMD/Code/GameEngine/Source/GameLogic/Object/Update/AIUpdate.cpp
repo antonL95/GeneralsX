@@ -5373,7 +5373,7 @@ Object* AIUpdateInterface::getNextMoodTarget( Bool calledByAI, Bool calledDuring
 
 	UnsignedInt now = TheGameLogic->getFrame();
 
-	const bool guardScan = calledByAI && calledDuringIdle && stances && !obj->isKindOf(KINDOF_HORDE);
+	const bool guardScan = calledByAI && calledDuringIdle && stances && isIdle();
 	if (guardScan)
 	{
 		if (now < m_nextMoodCheckTime)

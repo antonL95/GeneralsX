@@ -1562,8 +1562,9 @@ void AIIdleState::doInitIdleState()
 
 	Object *obj = getMachineOwner();
 	AIUpdateInterface *ai = obj->getAI();
-	if (m_shouldLookForTargets && !obj->isKindOf(KINDOF_HORDE) && !HordeContain::getAnchor(obj) &&
-		StancesBehavior::findForUnit(obj))
+	const auto* horde = dynamic_cast<const HordeAIUpdate*>(ai);
+	if (m_shouldLookForTargets && BuildingReachRules::startsGuardScan(StancesBehavior::findForUnit(obj) != nullptr,
+		HordeContain::getAnchor(obj) != nullptr, horde && (horde->hasAttackOrder() || horde->hasGuardOrder())))
 	{
 		const auto* machine = static_cast<AIStateMachine*>(getMachine());
 		ai->setNextMoodCheckTime(BuildingReachRules::firstGuardScan(m_idleEntryFrame,

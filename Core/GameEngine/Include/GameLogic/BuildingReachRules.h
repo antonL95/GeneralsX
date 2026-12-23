@@ -6,6 +6,11 @@
 
 namespace BuildingReachRules
 {
+inline bool startsGuardScan(bool stances, bool member, bool activeOrder)
+{
+	return stances && !member && !activeOrder;
+}
+
 template<typename Draw>
 inline unsigned firstGuardScan(unsigned entry, unsigned rate, bool afterAttack, Draw draw)
 {

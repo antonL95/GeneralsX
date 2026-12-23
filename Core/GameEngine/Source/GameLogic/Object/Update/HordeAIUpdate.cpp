@@ -981,6 +981,7 @@ UpdateSleepTime HordeAIUpdate::update()
 	}
 	if (!target && m_attackTarget != INVALID_ID)
 	{
+		getStateMachine()->markAttackExit(TheGameLogic->getFrame());
 		m_freshOrderAdvance = m_order == AICMD_ATTACKMOVE_TO_POSITION;
 		m_attackTarget = INVALID_ID;
 		if (m_order == AICMD_ATTACK_OBJECT || m_order == AICMD_FORCE_ATTACK_OBJECT)
