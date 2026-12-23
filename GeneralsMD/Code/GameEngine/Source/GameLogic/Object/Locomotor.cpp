@@ -2859,10 +2859,9 @@ void Locomotor::moveRetailGroundTowardsPosition(Object* obj, PhysicsBehavior* ph
 	const Real headingError = stdAngleDiff(goalHeading, facing);
 	const Real angle = fabs(headingError);
 	const Real maxSpeed = getMaxSpeedForCondition(damage, obj);
-	const Bool wideTurn = mounted && !m_template->m_canMoveBackward && m_template->m_slowTurnRadius >= 24.0f;
-	const Real radius = mounted && (!travelTowardGoal || wideTurn) ? getRetailTurnRadius(speed, maxSpeed) : 0.0f;
+	const Real radius = mounted && !travelTowardGoal ? getRetailTurnRadius(speed, maxSpeed) : 0.0f;
 	Real turnRate = getMaxTurnRate(damage);
-	if (radius > 0.0f && speed > 0.0f && (wideTurn || !startingMountedTurn))
+	if (radius > 0.0f && speed > 0.0f && !startingMountedTurn)
 		turnRate = std::min(turnRate, speed / radius);
 	if (distance > 0.0f)
 	{
