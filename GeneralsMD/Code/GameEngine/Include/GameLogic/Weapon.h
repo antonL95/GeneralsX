@@ -405,7 +405,8 @@ public:
 		ObjectID* projectileID,
 		Bool inflictDamage,
 		ObjectID detonationVictimID = INVALID_ID,
-		Bool playFireFX = TRUE
+		Bool playFireFX = TRUE,
+		const Coord3D* preFireAimPos = nullptr
 	) const;
 
 	/**
@@ -559,7 +560,7 @@ protected:
 		const WeaponNuggetDamage* capturedDamage = nullptr, Bool fromQueue = FALSE) const;
 	void launchNuggetProjectiles(const Object* sourceObj, WeaponSlotType wslot, Int specificBarrelToUse, Object* victimObj,
 		const Coord3D& destination, Weapon* firingWeapon, ObjectID* projectileID,
-		Real independentScatterRadius, const Object* scatterTarget) const;
+		Real independentScatterRadius, const Object* scatterTarget, Bool hasPreFireAimPos = FALSE) const;
 	Object* findContainedProjectile(const Object* source) const;
 	static Real scatterProjectile(Coord3D& destination, Real radius, const Object* target);
 	Real estimateNuggetDamage(const Object* sourceObj, const Object* victimObj, const WeaponBonus& bonus, Int depth) const;
@@ -971,7 +972,8 @@ protected:
 		ObjectID* projectileID,
 		Bool inflictDamage,
 		ObjectID detonationVictimID = INVALID_ID,
-		Bool playFireFX = TRUE
+		Bool playFireFX = TRUE,
+		const Coord3D* preFireAimPos = nullptr
 	);
 	Bool finishShot(const Object* sourceObj, const WeaponBonus& bonus, UnsignedInt now, Int linearDelay);
 	void recordLastFirePosition(const Coord3D& sourcePos, const Coord3D* targetPos);

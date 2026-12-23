@@ -378,4 +378,17 @@ TEST(WeaponNuggetRulesTest, SiegePreFireAimPositionSnapshotsMobileTargetsOnly)
 	EXPECT_FALSE(WeaponNuggetRules::matchesPreFireAimTarget(true, 42u, 99u));
 	EXPECT_FALSE(WeaponNuggetRules::matchesPreFireAimTarget(false, 42u, 42u));
 	EXPECT_FALSE(WeaponNuggetRules::matchesPreFireAimTarget(true, 0u, 0u));
+
+	const auto storedStanding = WeaponNuggetRules::resolvePreFireAimShot(true, 42u, true, true, 50.0f);
+	EXPECT_EQ(storedStanding.observerTargetId, 42u);
+	EXPECT_EQ(storedStanding.lastShotTargetId, 42u);
+	EXPECT_EQ(storedStanding.projectileVictimId, 0u);
+	EXPECT_FALSE(storedStanding.appliesInfantryScatter);
+	EXPECT_FLOAT_EQ(storedStanding.aimZ, 50.0f);
+
+	const auto normalObject = WeaponNuggetRules::resolvePreFireAimShot(false, 42u, true, true, 50.0f);
+	EXPECT_EQ(normalObject.observerTargetId, 42u);
+	EXPECT_EQ(normalObject.lastShotTargetId, 42u);
+	EXPECT_EQ(normalObject.projectileVictimId, 42u);
+	EXPECT_TRUE(normalObject.appliesInfantryScatter);
 }

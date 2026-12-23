@@ -254,4 +254,25 @@ inline bool shouldOrderNuggetSlaves(bool hasVictim, bool hasPosition, bool targe
 {
 	return hasVictim || (hasPosition && !targetAtSource);
 }
+
+struct PreFireAimShot
+{
+	unsigned int observerTargetId;
+	unsigned int lastShotTargetId;
+	unsigned int projectileVictimId;
+	bool appliesInfantryScatter;
+	float aimZ;
+};
+
+inline PreFireAimShot resolvePreFireAimShot(bool hasPreFireAimPos, unsigned int targetId,
+	bool nuggetHit, bool targetIsInfantry, float storedGroundZ)
+{
+	return {
+		targetId,
+		targetId,
+		hasPreFireAimPos ? 0u : (nuggetHit ? targetId : 0u),
+		!hasPreFireAimPos && targetIsInfantry,
+		storedGroundZ
+	};
+}
 }

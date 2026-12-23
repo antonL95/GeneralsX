@@ -1024,7 +1024,8 @@ UnsignedInt WeaponTemplate::fireWeaponTemplate
 	ObjectID* projectileID,
 	Bool inflictDamage,
 	ObjectID detonationVictimID,
-	Bool playFireFX
+	Bool playFireFX,
+	const Coord3D* preFireAimPos
 ) const
 {
 
@@ -1255,7 +1256,7 @@ UnsignedInt WeaponTemplate::fireWeaponTemplate
 		if (dodge > 0.0f && GameLogicRandomValueReal(0.0f, 1.0f) <= dodge)
 			nuggetHit = FALSE;
 	}
-	const Bool infantryScatter = m_infantryInaccuracyDist > 0.0f && victimObj && victimObj->isKindOf(KINDOF_INFANTRY);
+	const Bool infantryScatter = !preFireAimPos && m_infantryInaccuracyDist > 0.0f && victimObj && victimObj->isKindOf(KINDOF_INFANTRY);
 	const Bool forceScatter = hasNuggets() && !isProjectileDetonation && infantryScatter &&
 		(!m_disableScatterForTargetsOnWall || victimObj->getLayer() != LAYER_WALL);
 	if (!isProjectileDetonation && inflictDamage && victimObj && m_hitPassengerPercentage > 0.0f &&
@@ -1268,8 +1269,9 @@ UnsignedInt WeaponTemplate::fireWeaponTemplate
 			victimPos = passenger->getPosition();
 		}
 	}
-	Coord3D projectileDestination = *victimPos;
-	getPreferredTargetPosition(victimObj, projectileDestination);
+	Coord3D projectileDestination = preFireAimPos ? *preFireAimPos : *victimPos;
+	if (!preFireAimPos)
+		getPreferredTargetPosition(victimObj, projectileDestination);
 	const Bool scatter = (!nuggetHit || forceScatter) && (m_scatterRadius > 0.0f || infantryScatter);
 	const Real scatterLimit = scatter ? m_scatterRadius + (infantryScatter ? m_infantryInaccuracyDist : 0.0f) : 0.0f;
 	if (scatter && victimObj && victimObj->isKindOf(KINDOF_STRUCTURE))
@@ -1280,8 +1282,10 @@ UnsignedInt WeaponTemplate::fireWeaponTemplate
 
 	if (hasNuggets() && !isProjectileDetonation && hasProjectileNuggets())
 	{
-		launchNuggetProjectiles(sourceObj, wslot, specificBarrelToUse, nuggetHit && !forceScatter ? victimObj : nullptr,
-			projectileDestination, firingWeapon, projectileID, independent ? scatterLimit : 0.0f, victimObj);
+		Object* projectileVictim = !preFireAimPos && nuggetHit && !forceScatter ? victimObj : nullptr;
+		launchNuggetProjectiles(sourceObj, wslot, specificBarrelToUse, projectileVictim,
+			projectileDestination, firingWeapon, projectileID, independent ? scatterLimit : 0.0f, victimObj,
+			preFireAimPos != nullptr);
 		if (!hasImpactNuggets())
 			return 0;
 		if (independent)
@@ -3338,7 +3342,8 @@ Bool Weapon::privateFireWeapon(
 	ObjectID* projectileID,
 	Bool inflictDamage,
 	ObjectID detonationVictimID,
-	Bool playFireFX
+	Bool playFireFX,
+	const Coord3D* preFireAimPos
 )
 {
 	RetailLogicBenchmark::Scope benchmarkScope(RetailLogicBenchmark::Subsystem::Weapons);
@@ -3502,7 +3507,8 @@ Bool Weapon::privateFireWeapon(
 		else
 		{
 			m_template->fireWeaponTemplate(sourceObj, m_wslot, m_curBarrel, victimObj, victimPos, bonus,
-				isProjectileDetonation, ignoreRanges, this, projectileID, inflictDamage, detonationVictimID, playFireFX);
+				isProjectileDetonation, ignoreRanges, this, projectileID, inflictDamage, detonationVictimID, playFireFX,
+				preFireAimPos);
 		}
 
 		if (sourceObj && sourceObj->getPosition())
@@ -3664,14 +3670,14 @@ void Weapon::preFireWeapon( const Object *source, const Object *victim )
 //-------------------------------------------------------------------------------------------------
 Bool Weapon::fireWeapon(const Object *source, Object *target, ObjectID* projectileID)
 {
+	//CRCDEBUG_LOG(("Weapon::fireWeapon() for %s at %s", DescribeObject(source).str(), DescribeObject(target).str()));
 	const Bool useStoredAim = target && WeaponNuggetRules::matchesPreFireAimTarget(
 		m_hasPreFireAimPos != FALSE, static_cast<unsigned int>(m_preFireAimTarget),
 		static_cast<unsigned int>(target->getID()));
 	const Coord3D storedAimPos = m_preFireAimPos;
 	clearPreFireAimPosition();
-	if (useStoredAim)
-		return privateFireWeapon(source, nullptr, &storedAimPos, false, hasCommittedAttack(), 0, projectileID, TRUE);
-	return privateFireWeapon(source, target, nullptr, false, hasCommittedAttack(), 0, projectileID, TRUE);
+	return privateFireWeapon(source, target, nullptr, false, hasCommittedAttack(), 0, projectileID, TRUE,
+		INVALID_ID, TRUE, useStoredAim ? &storedAimPos : nullptr);
 }
 
 //-------------------------------------------------------------------------------------------------

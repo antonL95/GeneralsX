@@ -787,19 +787,20 @@ Real WeaponTemplate::scatterProjectile(Coord3D& destination, Real radius, const 
 
 void WeaponTemplate::launchNuggetProjectiles(const Object* sourceObj, WeaponSlotType wslot, Int specificBarrelToUse,
 	Object* victimObj, const Coord3D& destination, Weapon* firingWeapon, ObjectID* projectileID,
-	Real independentScatterRadius, const Object* scatterTarget) const
+	Real independentScatterRadius, const Object* scatterTarget, Bool hasPreFireAimPos) const
 {
 	Player* owner = sourceObj->getControllingPlayer();
 	if (!owner)
 		return;
 	const WeaponFiringScope firing(sourceObj, firingWeapon);
 	const VeterancyLevel veterancy = sourceObj->getVeterancyLevel();
+	const Object* affectsVictim = hasPreFireAimPos ? scatterTarget : victimObj;
 	for (size_t index = 0; index < m_nuggets.size(); ++index)
 	{
 		const WeaponNugget& nugget = m_nuggets[index];
 		if (nugget.m_type != WEAPON_NUGGET_PROJECTILE || !nugget.m_warheadTemplate)
 			continue;
-		if (!nugget.isEnabledFor(sourceObj) || (victimObj && !nugget.affects(sourceObj, victimObj)))
+		if (!nugget.isEnabledFor(sourceObj) || (affectsVictim && !nugget.affects(sourceObj, affectsVictim)))
 			continue;
 
 		Object* projectile;
