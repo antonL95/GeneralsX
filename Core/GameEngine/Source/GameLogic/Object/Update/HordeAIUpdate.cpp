@@ -863,11 +863,12 @@ UpdateSleepTime HordeAIUpdate::update()
 		if (!attackRanks(*group).melee)
 			return Release::Legacy;
 		const Bool crush = m_attackState == AttackState::None && !enemyHorde && !victim->isKindOf(KINDOF_STRUCTURE) &&
-			group->riderRanks().usesCrushApproach(horde->getTemplate()->getRotWKObjectData().useCrushAttack);
+			group->riderRanks().usesCrushApproach(horde->getTemplate()->getRotWKObjectData().useCrushAttack,
+				locomotor && locomotor->getAppearance() != LOCO_HORDE);
 		return HordeLayout::meleeRelease(distanceSquared(*horde->getPosition(), *victim->getPosition()),
 			horde->getGeometryInfo().getBoundingCircleRadius(), structureAwareTargetRadius(*horde, victim),
 			horde->getCurrentWeapon()->getAttackRange(horde), PATHFIND_CELL_SIZE_F,
-			std::max(8.0f, group->getActiveFormation()->m_meleeAttackLeashDistance), m_attackState == AttackState::None,
+			m_attackState == AttackState::None,
 			crush, horde->getCrusherLevel(), victim->getCrushableLevel(), horde->isKindOf(KINDOF_COMBO_HORDE));
 	};
 	const ObjectID checkedTarget = m_attackTarget;

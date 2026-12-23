@@ -345,15 +345,14 @@ bool HordeLayout::withinMeleeReleaseRange(float separationSquared, float hordeRa
 }
 
 HordeLayout::MeleeRelease HordeLayout::meleeRelease(float separationSquared, float hordeRadius, float targetRadius,
-	float rangefinderRange, float cellSize, float contactDistance, bool first, bool crushAttack,
+	float rangefinderRange, float cellSize, bool first, bool crushAttack,
 	int crusherLevel, int crushableLevel, bool combo)
 {
 	if (combo)
 		return MeleeRelease::Legacy;
 	if (!withinMeleeReleaseRange(separationSquared, hordeRadius, targetRadius, rangefinderRange, cellSize))
 		return MeleeRelease::Approach;
-	const float close = std::max(hordeRadius, targetRadius + contactDistance);
-	if (first && crushAttack && crusherLevel > 0 && crusherLevel > crushableLevel && separationSquared > close * close)
+	if (first && crushAttack && crusherLevel > 0 && crusherLevel > crushableLevel && separationSquared > hordeRadius * hordeRadius)
 		return MeleeRelease::Approach;
 	return MeleeRelease::Engage;
 }

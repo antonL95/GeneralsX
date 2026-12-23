@@ -97,7 +97,7 @@ public:
 	static float scaledRange(float baseRange, float weaponBonus, float modifierMultiplier);
 	enum class MeleeRelease { Legacy, Approach, Engage };
 	static MeleeRelease meleeRelease(float separationSquared, float hordeRadius, float targetRadius,
-		float rangefinderRange, float cellSize, float contactDistance, bool first, bool crushAttack,
+		float rangefinderRange, float cellSize, bool first, bool crushAttack,
 		int crusherLevel, int crushableLevel, bool combo);
 	static float meleeReleaseRange(float hordeRadius, float targetRadius, float rangefinderRange, float cellSize);
 	static bool withinMeleeReleaseRange(float separationSquared, float hordeRadius, float targetRadius,
@@ -138,7 +138,7 @@ public:
 		}
 
 		bool usesCavalryStart(bool cavalry) const { return cavalry && wheeled; }
-		bool usesCrushApproach(bool enabled) const { return enabled && wheeled; }
+		bool usesCrushApproach(bool enabled, bool unitAnchor) const { return enabled && (wheeled || unitAnchor); }
 
 		bool directTravel(bool plainMove, bool combo, bool banner, bool routed) const
 		{

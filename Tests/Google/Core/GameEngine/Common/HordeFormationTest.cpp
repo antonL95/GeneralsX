@@ -635,7 +635,7 @@ TEST(HordeFormation, SingleCrushableVictimOnlyDelaysTheFirstDistantRelease)
 	using Release = HordeLayout::MeleeRelease;
 	const auto release = [](float distance, bool first, bool crush, int level, int resistance, bool combo)
 	{
-		return HordeLayout::meleeRelease(distance * distance, 50.0f, 8.0f, 9.5f, 10.0f, 25.0f,
+		return HordeLayout::meleeRelease(distance * distance, 50.0f, 8.0f, 9.5f, 10.0f,
 			first, crush, level, resistance, combo);
 	};
 	EXPECT_EQ(release(75, true, true, 1, 0, false), Release::Approach);
@@ -652,9 +652,24 @@ TEST(HordeFormation, GondorFighterHordeEngagesWithoutACrushApproach)
 {
 	HordeLayout::RiderRanks ranks;
 	ranks.include(true, false);
-	EXPECT_EQ(HordeLayout::meleeRelease(75.0f * 75.0f, 54.08327f, 8.0f, 9.5f, 10.0f, 50.0f,
-		true, ranks.usesCrushApproach(true), 1, 0, false), HordeLayout::MeleeRelease::Engage);
+	EXPECT_EQ(HordeLayout::meleeRelease(75.0f * 75.0f, 54.08327f, 8.0f, 9.5f, 10.0f,
+		true, ranks.usesCrushApproach(true, false), 1, 0, false), HordeLayout::MeleeRelease::Engage);
 	ranks.include(true, true);
-	EXPECT_TRUE(ranks.usesCrushApproach(true));
-	EXPECT_FALSE(ranks.usesCrushApproach(false));
+	EXPECT_TRUE(ranks.usesCrushApproach(true, false));
+	EXPECT_FALSE(ranks.usesCrushApproach(false, false));
+}
+
+TEST(HordeFormation, UnitLocomotorAnchorDefersOnlyTheDistantFirstCrush)
+{
+	HordeLayout::RiderRanks ranks;
+	ranks.include(true, false);
+	const auto release = [&](float distance, bool first)
+	{
+		return HordeLayout::meleeRelease(distance * distance, 50.0f, 8.0f, 9.5f, 10.0f,
+			first, ranks.usesCrushApproach(true, true), 1, 0, false);
+	};
+	EXPECT_EQ(release(75.0f, true), HordeLayout::MeleeRelease::Approach);
+	EXPECT_EQ(release(75.0f, false), HordeLayout::MeleeRelease::Engage);
+	EXPECT_EQ(release(31.1f, true), HordeLayout::MeleeRelease::Engage);
+	EXPECT_FALSE(ranks.usesCrushApproach(false, true));
 }
