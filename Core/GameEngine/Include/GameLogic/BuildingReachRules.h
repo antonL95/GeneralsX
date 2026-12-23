@@ -163,6 +163,7 @@ inline float approachAttackRange(float attackRange, bool isMeleeWeapon, bool isI
 }
 
 inline constexpr unsigned int kInitialAimFrames = 2u;
+inline constexpr unsigned int kSingleUnitInitialAimFrames = 1u;
 
 inline bool skipsContactAimOnEnter(bool isMeleeWeapon, bool rotatesInPlace, bool needsTurn)
 {
@@ -173,7 +174,7 @@ inline unsigned int meleeAimReadyFrame(bool isMeleeWeapon, bool isBetweenShotsOr
 {
 	if (!isMeleeWeapon || isBetweenShotsOrReloading)
 		return 0u;
-	return enterFrame + kInitialAimFrames;
+	return enterFrame + kSingleUnitInitialAimFrames;
 }
 
 inline float hordeMemberAimTolerance(float aimDelta, float turnPerFrame)
