@@ -924,6 +924,35 @@ TEST(RotwkLocomotorRulesTest, ContainedRidersStartWithTheRemainingTurn)
 	EXPECT_FLOAT_EQ(step(90.0f, 0.0f, true), 0.0f);
 }
 
+TEST(RotwkLocomotorRulesTest, IndependentMountRetainsSpeedOnlyDuringAContinuingMove)
+{
+	using namespace RotwkLocomotorRules;
+	EXPECT_TRUE(usesMountedPause(true, false, false, true));
+	EXPECT_FALSE(usesMountedPause(false, false, false, true));
+	EXPECT_FALSE(usesMountedPause(true, true, false, true));
+	EXPECT_FALSE(usesMountedPause(true, false, true, true));
+	EXPECT_FALSE(usesMountedPause(true, false, false, false));
+	EXPECT_FLOAT_EQ(mountedPauseSpeed(12.5f, false, false), 0.0f);
+	EXPECT_FLOAT_EQ(mountedPauseSpeed(12.5f, false, true), 12.5f);
+	const float held = mountedPauseSpeed(4.0f, true, false);
+	EXPECT_FLOAT_EQ(mountedPauseSpeed(held, true, false), 4.0f);
+	EXPECT_FLOAT_EQ(held + 2.5f, 6.5f);
+	const float desired = mountedTurnSpeed(20.0f, 42.73041f * FULL_TURN / 360.0f, held <= 2.5f, false, 0.0f);
+	EXPECT_NEAR(held + std::clamp(desired - held, -4.0f, 2.5f), 1.0089f, 0.0003f);
+}
+
+TEST(RotwkLocomotorRulesTest, MountedDestinationBrakingCompletesBeforeTheGoalEnds)
+{
+	using namespace RotwkLocomotorRules;
+	float speed = 20.0f;
+	for (float expected : {16.0f, 12.0f, 8.0f, 4.0f, 4.0f})
+	{
+		speed = MeleeApproachRules::chargeStepSpeed(speed, 20.0f, 4.0f, true, false);
+		EXPECT_FLOAT_EQ(speed, expected);
+	}
+	EXPECT_FLOAT_EQ(mountedPauseSpeed(speed, false, false), 0.0f);
+}
+
 TEST(RotwkLocomotorRulesTest, WheeledCreepDoesNotAddToTheFirstAcceleration)
 {
 	using namespace RotwkLocomotorRules;

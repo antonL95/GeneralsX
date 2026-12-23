@@ -1501,6 +1501,16 @@ static Bool hasRangedAttackPath(const AIUpdateInterface* ai, const Object* victi
 		!ai->isBlockedAndStuck() && ai->getPath();
 }
 
+static Bool usesMountedPauseSpeed(Object* obj, const Locomotor& loco)
+{
+	const AIUpdateInterface* ai = obj->getAI();
+	if (!ai || !RotwkLocomotorRules::usesMountedPause(loco.getAppearance() == LOCO_WHEELS_FOUR,
+		loco.canMoveBackwards(), obj->getContainedBy() != nullptr,
+		ai->getCurLocomotorSetType() == LOCOMOTORSET_MOUNTED || obj->isKindOf(KINDOF_CAVALRY)))
+		return FALSE;
+	return !obj->isKindOf(KINDOF_HORDE) && !obj->isKindOf(KINDOF_SIEGEENGINE) && !HordeContain::getAnchor(obj);
+}
+
 static Bool usesRetailFootSteering(Object* obj)
 {
 	AIUpdateInterface* ai = obj->getAI();
@@ -1652,7 +1662,8 @@ void Locomotor::locoUpdate_moveTowardsPosition(Object* obj, const Coord3D& goalP
 	if (*blocked)
 	{
 		clearFinalBrakingCoast();
-		advanceRetailScalarSpeed(obj, 0.0f);
+		if (desiredSpeed > 0.0f || !usesMountedPauseSpeed(obj, *this))
+			advanceRetailScalarSpeed(obj, 0.0f);
 		updateRetailGait(obj, onPathDistToGoal, TRUE, scalarBefore);
 		physics->scrubVelocity2D(desiredSpeed); // stop if we are about to run into the blocking object.
 		Real turnRate = getMaxTurnRate(obj->getBodyModule()->getDamageState());
@@ -4253,7 +4264,13 @@ Bool Locomotor::locoUpdate_maintainCurrentPosition(Object* obj)
 	const Bool maintainingFlight = m_template->m_appearance == LOCO_WINGS &&
 		((obj->isKindOf(KINDOF_INERT) && !obj->isEffectivelyDead() &&
 			getMinSpeed() > 0.0f && getPreferredHeight() > 0.0f) || (physics->isMotive() && obj->isAboveTerrain()));
-	if (m_template->m_appearance != LOCO_THRUST && !maintainingFlight)
+	if (usesMountedPauseSpeed(obj, *this))
+	{
+		const AIUpdateInterface* ai = obj->getAI();
+		m_retailScalarSpeed = RotwkLocomotorRules::mountedPauseSpeed(m_retailScalarSpeed,
+			ai->hasLocomotorGoalPosition(), ai->isWaitingForPath());
+	}
+	else if (m_template->m_appearance != LOCO_THRUST && !maintainingFlight)
 		m_retailScalarSpeed = std::max(0.0f, m_retailScalarSpeed - getBraking());
 
 #ifdef DEBUG_OBJECT_ID_EXISTS

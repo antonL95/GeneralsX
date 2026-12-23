@@ -13,6 +13,16 @@ inline constexpr unsigned int DEFAULT_DURATION_FRAMES = 5;
 inline constexpr float NO_GOAL_DISTANCE = -1.0f;
 inline constexpr float SLOW_DOWN_FACTOR = 1.05f;
 
+inline bool usesMountedPause(bool wheels, bool backwards, bool contained, bool mount)
+{
+	return wheels && !backwards && !contained && mount;
+}
+
+inline float mountedPauseSpeed(float speed, bool positionGoal, bool waitingForPath)
+{
+	return positionGoal || waitingForPath ? speed : 0.0f;
+}
+
 inline float steeringSpeed(float velocity, float scalarSpeed, bool mountedTravelFloor)
 {
 	return mountedTravelFloor ? scalarSpeed : velocity;
