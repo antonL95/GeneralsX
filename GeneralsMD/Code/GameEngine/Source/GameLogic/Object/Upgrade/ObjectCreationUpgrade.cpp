@@ -46,6 +46,7 @@
 #include "GameLogic/Module/SlavedUpdate.h"
 #include "GameLogic/Object.h"
 #include "GameLogic/ObjectCreationList.h"
+#include "GameLogic/ObjectCreationUpgradeRules.h"
 #include "GameLogic/RetailSpawnFootprint.h"
 
 //-------------------------------------------------------------------------------------------------
@@ -247,10 +248,20 @@ Bool RetailObjectCreationUpgrade::resetUpgrade(const UpgradeMaskType& mask)
 	return TRUE;
 }
 
+static Bool hasInactiveBody(const Object& object)
+{
+	static const NameKeyType inactiveBody = NAMEKEY("InactiveBody");
+	for (BehaviorModule** module = object.getBehaviorModules(); module && *module; ++module)
+		if ((*module)->getModuleNameKey() == inactiveBody && (*module)->getBody() == object.getBodyModule())
+			return TRUE;
+	return FALSE;
+}
+
 UpdateSleepTime RetailObjectCreationUpgrade::update()
 {
 	Object* object = getObject();
-	if (object->isEffectivelyDead() || object->testStatus(OBJECT_STATUS_SOLD))
+	const Bool dead = object->isEffectivelyDead();
+	if (ObjectCreationUpgradeRules::stopsProducer(dead, dead && hasInactiveBody(*object), object->testStatus(OBJECT_STATUS_SOLD)))
 	{
 		onDelete();
 		return UPDATE_SLEEP_FOREVER;
