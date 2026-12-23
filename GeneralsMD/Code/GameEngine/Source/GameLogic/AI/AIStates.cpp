@@ -6730,6 +6730,10 @@ StateReturnType AIAttackState::update()
 			}
 			else
 			{
+				if (curWeapon && BuildingReachRules::finishingBlow(TheGameLogic->getFrame(),
+					curWeapon->getLastShotFrame(), curWeapon->getTemplate()->getFiringDuration(),
+					HordeContain::getAnchor(source) != nullptr))
+					return STATE_CONTINUE;
 				source->getAI()->notifyVictimIsDead();
 				return STATE_SUCCESS;
 			}

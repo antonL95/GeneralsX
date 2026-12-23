@@ -10,6 +10,17 @@ float testSqrt(float v) { return std::sqrt(v); }
 constexpr BuildingReachRules::MathOps kTestMath{ &testSqrt };
 }
 
+TEST(BuildingReachRulesTest, FinishBlowOnlyUntilFiringDurationExpires)
+{
+	using BuildingReachRules::finishingBlow;
+	EXPECT_TRUE(finishingBlow(41, 41, 5, false));
+	EXPECT_TRUE(finishingBlow(45, 41, 5, false));
+	EXPECT_FALSE(finishingBlow(46, 41, 5, false));
+	EXPECT_FALSE(finishingBlow(41, 41, 0, false));
+	EXPECT_FALSE(finishingBlow(41, 41, 5, true));
+	EXPECT_FALSE(finishingBlow(2, 0, 5, false));
+}
+
 TEST(BuildingReachRulesTest, SingleUnoffsetCylinderMatchesRadialSubtraction)
 {
 	const BuildingReachRules::PartSpec tower{

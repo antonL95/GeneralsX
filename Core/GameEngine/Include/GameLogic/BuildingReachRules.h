@@ -6,6 +6,11 @@
 
 namespace BuildingReachRules
 {
+inline bool finishingBlow(unsigned frame, unsigned lastShot, unsigned duration, bool member)
+{
+	return !member && lastShot != 0 && frame - lastShot < duration;
+}
+
 struct MathOps
 {
 	float (*sqrt)(float);
