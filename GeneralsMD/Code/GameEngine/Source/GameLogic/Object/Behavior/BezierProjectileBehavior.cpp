@@ -170,7 +170,7 @@ void BezierProjectileBehavior::checkScatteredArrow(const Object* launcher, const
 	auto previous = local(m_flightPathStart);
 	for (const auto& point : m_flightPath)
 	{
-		const auto next = local(point);
+		const auto next = local(WeaponNuggetRules::arrowTravelPoint(static_cast<unsigned>(m_flightPath.size()), point, m_flightPathEnd));
 		if (WeaponNuggetRules::scatteredBowContact(flight, direct,
 			m_detonationWeaponTmpl->shouldProjectileCollideWith(launcher, getObject(), building, INVALID_ID),
 			bounds.intersects(previous, next)))

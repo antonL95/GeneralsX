@@ -359,6 +359,12 @@ struct ArrowBounds
 	}
 };
 
+template<typename Point>
+inline Point arrowTravelPoint(unsigned count, const Point& sample, const Point& destination)
+{
+	return count == 1 ? destination : sample;
+}
+
 inline bool scatteredBowContact(const BowFlight& flight, bool directDamage, bool collisionAllowed, bool intersects)
 {
 	return ordinaryBowFlight(flight) && !flight.objectTarget && directDamage && collisionAllowed && intersects;
