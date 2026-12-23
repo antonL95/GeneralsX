@@ -26,6 +26,25 @@ TEST(PathfindReachRulesTest, PathDiameterOnlyOverridesPositiveValues)
 	EXPECT_EQ(1, side(0, 0));
 }
 
+TEST(PathfindReachRulesTest, OnlyHordesRestOnCornersThroughEightCells)
+{
+	const auto side = [](int cells, bool horde) {
+		const auto shape = movementFootprint(8, cells * 10.f, 10.f, horde);
+		return 2 * shape.radius + int(shape.centered);
+	};
+	for (int cells = 2; cells <= 5; ++cells)
+	{
+		EXPECT_EQ(cells, side(cells, true));
+		EXPECT_EQ(cells, side(cells, false));
+	}
+	EXPECT_EQ(4, side(8, true));
+	EXPECT_EQ(4, side(6, true));
+	EXPECT_EQ(5, side(7, true));
+	EXPECT_EQ(5, side(10, true));
+	EXPECT_EQ(5, side(6, false));
+	EXPECT_EQ(5, side(8, false));
+}
+
 TEST(PathfindReachRulesTest, GreatGoblinLeavesRoomForFollowingDestinations)
 {
 	const auto path = footprint(17.6f, 25, 10.f, 2);

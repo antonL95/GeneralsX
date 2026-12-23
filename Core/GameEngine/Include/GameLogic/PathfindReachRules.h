@@ -24,6 +24,14 @@ inline Footprint footprint(float radius, float pathDiameter, float cellSize, int
 	return {cells / 2, (cells & 1) != 0};
 }
 
+inline Footprint movementFootprint(float radius, float pathDiameter, float cellSize, bool horde)
+{
+	auto shape = footprint(radius, pathDiameter, cellSize, horde ? 4 : 2);
+	if (shape.radius > 2)
+		shape.radius = 2;
+	return shape;
+}
+
 struct ClaimPoint
 {
 	float x;

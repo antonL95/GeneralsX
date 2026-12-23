@@ -6879,18 +6879,15 @@ void Pathfinder::changeBridgeState( PathfindLayerEnum layer, Bool repaired)
 	}
 }
 
-static void footprintRadius(const Object* obj, Int& iRadius, Bool& center, Int maxRadius, Real pathDiameter);
-
 static CellReach::Footprint cellFootprint(const Object* obj, Int maxRadius)
 {
-	Int radius;
-	Bool centered;
-	footprintRadius(obj, radius, centered, maxRadius, 0.0f);
-	const Real offset = centered ? 0.0f : 0.5f;
+	const auto shape = PathfindReachRules::footprint(obj->getGeometryInfo().getBoundingCircleRadius(),
+		0.0f, PATHFIND_CELL_SIZE_F, maxRadius);
+	const Real offset = shape.centered ? 0.0f : 0.5f;
 	const Coord3D& pos = *obj->getPosition();
 	const Int x = REAL_TO_INT_FLOOR(offset + pos.x / PATHFIND_CELL_SIZE_F);
 	const Int y = REAL_TO_INT_FLOOR(offset + pos.y / PATHFIND_CELL_SIZE_F);
-	return {x, y, radius, centered != FALSE};
+	return {x, y, shape.radius, shape.centered};
 }
 
 CellReach::Footprint Pathfinder::getMemberVictimFootprint(const Object* obj)
@@ -6965,20 +6962,14 @@ Bool Pathfinder::isCellFootprintAtStructure(const CellReach::Footprint& attacker
 
 void Pathfinder::getRadiusAndCenter(const Object *obj, Int &iRadius, Bool &center)
 {
-	const Real pathDiameter = obj ? obj->getTemplate()->getRotWKObjectData().pathfindDiameter : 0.0f;
-	footprintRadius(obj, iRadius, center, 2, pathDiameter);
-}
-
-static void footprintRadius(const Object* obj, Int& iRadius, Bool& center, Int maxRadius, Real pathDiameter)
-{
 	if (!obj)
 	{
 		center = true;
 		iRadius = 0;
 		return;
 	}
-	const auto footprint = PathfindReachRules::footprint(obj->getGeometryInfo().getBoundingCircleRadius(),
-		pathDiameter, PATHFIND_CELL_SIZE_F, maxRadius);
+	const auto footprint = PathfindReachRules::movementFootprint(obj->getGeometryInfo().getBoundingCircleRadius(),
+		obj->getTemplate()->getRotWKObjectData().pathfindDiameter, PATHFIND_CELL_SIZE_F, obj->isKindOf(KINDOF_HORDE));
 	iRadius = footprint.radius;
 	center = footprint.centered;
 }
