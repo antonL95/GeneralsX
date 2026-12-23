@@ -331,6 +331,7 @@ void BezierProjectileBehavior::startBounce()
 	nextTarget.z = TheTerrainLogic->getGroundHeight(nextTarget.x, nextTarget.y);
 	if (m_lifespanFrame != 0)
 		m_lifespanFrame = TheGameLogic->getFrame() + data->m_maxLifespan;
+	m_storedAimFlight = FALSE;
 	projectileFireAtObjectOrPosition(nullptr, &nextTarget, m_detonationWeaponTmpl, nullptr);
 	if (hasLaunched())
 		setWakeFrame(obj, UPDATE_SLEEP_NONE);

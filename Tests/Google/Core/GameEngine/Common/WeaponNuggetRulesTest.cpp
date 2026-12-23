@@ -392,3 +392,16 @@ TEST(WeaponNuggetRulesTest, SiegePreFireAimPositionSnapshotsMobileTargetsOnly)
 	EXPECT_EQ(normalObject.projectileVictimId, 42u);
 	EXPECT_TRUE(normalObject.appliesInfantryScatter);
 }
+
+TEST(WeaponNuggetRulesTest, StoredPositionSiegeFlightStartsAtStepOne)
+{
+	EXPECT_EQ(WeaponNuggetRules::initialFlightPathStep(true, 4u), 1u);
+	EXPECT_EQ(WeaponNuggetRules::initialFlightPathStep(true, 2u), 1u);
+	EXPECT_EQ(WeaponNuggetRules::initialFlightPathStep(true, 1u), 0u);
+	EXPECT_EQ(WeaponNuggetRules::initialFlightPathStep(false, 4u), 0u);
+
+	EXPECT_EQ(WeaponNuggetRules::flightFramesToDetonation(4u, true), 3u);
+	EXPECT_EQ(WeaponNuggetRules::flightFramesToDetonation(8u, true), 7u);
+	EXPECT_EQ(WeaponNuggetRules::flightFramesToDetonation(13u, true), 12u);
+	EXPECT_EQ(WeaponNuggetRules::flightFramesToDetonation(4u, false), 4u);
+}

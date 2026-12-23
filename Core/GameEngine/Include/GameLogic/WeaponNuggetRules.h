@@ -275,4 +275,15 @@ inline PreFireAimShot resolvePreFireAimShot(bool hasPreFireAimPos, unsigned int 
 		storedGroundZ
 	};
 }
+
+inline unsigned int initialFlightPathStep(bool skipLaunchPoint, unsigned int pathPointCount)
+{
+	return skipLaunchPoint && pathPointCount >= 2u ? 1u : 0u;
+}
+
+inline unsigned int flightFramesToDetonation(unsigned int pathPointCount, bool skipLaunchPoint)
+{
+	const unsigned int start = initialFlightPathStep(skipLaunchPoint, pathPointCount);
+	return pathPointCount > start ? pathPointCount - start : 0u;
+}
 }

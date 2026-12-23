@@ -663,8 +663,9 @@ UpdateSleepTime PhysicsBehavior::update()
 	Object*														obj = getObject();
 	const PhysicsBehaviorModuleData*	d = getPhysicsBehaviorModuleData();
 	const Bool impactFlight = m_impactFlightFrames != 0;
+	const Bool storedAimFlight = m_pui && m_pui->projectileIsFollowingFlightPath();
 	const Bool pathFlight = !impactFlight && !getIsStunned() && !obj->isEffectivelyDead() &&
-		m_flightPathFrame != 0 && m_flightPathFrame == TheGameLogic->getFrame();
+		((m_flightPathFrame != 0 && m_flightPathFrame == TheGameLogic->getFrame()) || storedAimFlight);
 	const AIUpdateInterface* scalingAI = obj->getAI();
 	const Locomotor* scalingLocomotor = scalingAI ? scalingAI->getCurLocomotor() : nullptr;
 	const Bool scalingWall = scalingLocomotor && scalingLocomotor->isScalingWall();
@@ -927,7 +928,7 @@ UpdateSleepTime PhysicsBehavior::update()
 	// the start and end of this func... we have to compare since last frame,
 	// since (if we're held by a parachute, for instance) we might have been
 	// moved by other bits of code!
-	if (getFlag(WAS_AIRBORNE_LAST_FRAME) && !airborneAtEnd && !getFlag(IMMUNE_TO_FALLING_DAMAGE) && !scalingWall)
+	if (!storedAimFlight && getFlag(WAS_AIRBORNE_LAST_FRAME) && !airborneAtEnd && !getFlag(IMMUNE_TO_FALLING_DAMAGE) && !scalingWall)
 	{
 		doBounceSound(prevPos);
 

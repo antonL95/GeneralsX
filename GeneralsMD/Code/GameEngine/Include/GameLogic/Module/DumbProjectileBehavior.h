@@ -106,7 +106,9 @@ protected:
 
 	void positionForLaunch(const Object *launcher, WeaponSlotType wslot, Int specificBarrelToUse);
 	Bool hasLaunched() const { return m_lifespanFrame != 0 || !m_flightPath.empty(); }
+	void projectileSetSkipLaunchPoint(Bool skip) override { m_storedAimFlight = skip; }
 	Bool projectileIsFlying() const override { return hasLaunched(); }
+	Bool projectileIsFollowingFlightPath() const override { return m_storedAimFlight && !m_hasDetonated && !m_flightPath.empty(); }
 	Bool isApproachingLanding(UnsignedInt lead) const;
 	Bool isWithinLandingTime(UnsignedInt lead) const;
 	virtual Bool killsPassengerOnImpact() const { return FALSE; }
@@ -129,6 +131,7 @@ protected:
 	WeaponBonusConditionFlags		m_extraBonusFlags;
 
   Bool                  m_hasDetonated;
+	Bool m_storedAimFlight = FALSE;
 
 private:
 #if defined(RTS_DEBUG)

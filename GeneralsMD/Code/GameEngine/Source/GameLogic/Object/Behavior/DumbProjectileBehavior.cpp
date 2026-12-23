@@ -434,7 +434,8 @@ void DumbProjectileBehavior::projectileFireAtObjectOrPosition( const Object *vic
 		TheGameLogic->destroyObject( projectile );
 		return;
 	}
-	m_currentFlightPathStep = 0;// We are at the first point, because the launching put us there
+	m_currentFlightPathStep = static_cast<Int>(
+		WeaponNuggetRules::initialFlightPathStep(m_storedAimFlight != FALSE, static_cast<unsigned int>(m_flightPath.size())));
 }
 
 //-------------------------------------------------------------------------------------------------
@@ -678,6 +679,7 @@ void DumbProjectileBehavior::clearFlight()
 	m_lifespanFrame = 0;
 	m_flightPathSegments = 0;
 	m_currentFlightPathStep = 0;
+	m_storedAimFlight = FALSE;
 	m_flightPath.clear();
 }
 
@@ -854,6 +856,7 @@ void DumbProjectileBehavior::crc( Xfer *xfer )
 
 	// extend base class
 	UpdateModule::crc( xfer );
+	xfer->xferBool(&m_storedAimFlight);
 
 }
 
@@ -886,7 +889,7 @@ void DumbProjectileBehavior::xfer( Xfer *xfer )
 {
 
 	// version
-	XferVersion currentVersion = 4;
+	XferVersion currentVersion = 5;
 	XferVersion version = currentVersion;
 	xfer->xferVersion( &version, currentVersion );
 
@@ -954,6 +957,10 @@ void DumbProjectileBehavior::xfer( Xfer *xfer )
 		xfer->xferUnsignedInt(&m_extraBonusFlags);
 	else if (xfer->getXferMode() == XFER_LOAD)
 		m_extraBonusFlags = 0;
+	if (version >= 5)
+		xfer->xferBool(&m_storedAimFlight);
+	else if (xfer->getXferMode() == XFER_LOAD)
+		m_storedAimFlight = FALSE;
 
 }
 

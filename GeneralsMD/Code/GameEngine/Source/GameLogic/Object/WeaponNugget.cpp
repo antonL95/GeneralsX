@@ -834,6 +834,8 @@ void WeaponTemplate::launchNuggetProjectiles(const Object* sourceObj, WeaponSlot
 		if (ProjectileUpdateInterface* pui = projectileInterface(projectile))
 		{
 			pui->projectileSetLaunchWeapon(this);
+			if (hasPreFireAimPos)
+				pui->projectileSetSkipLaunchPoint(TRUE);
 			pui->projectileLaunchAtObjectOrPosition(victimObj, &aim, sourceObj, wslot, specificBarrelToUse,
 				nugget.m_warheadTemplate, m_projectileExhausts[veterancy]);
 		}
