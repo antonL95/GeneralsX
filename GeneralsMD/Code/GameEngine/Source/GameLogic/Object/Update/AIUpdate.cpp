@@ -5416,60 +5416,44 @@ Object* AIUpdateInterface::getNextMoodTarget( Bool calledByAI, Bool calledDuring
 		flags |= AI::UNFOGGED;
 	}
 
-	class IdleSiegeMinRangeFilter final : public PartitionFilter
+	if (holdsGround)
+		flags |= AI::HOLD_GROUND_CLOSE_RANGE;
+	Object *newVictim = TheAI->findClosestEnemy(obj, rangeToFindWithin, flags, getAttackInfo(),
+		retaliation ? &*retaliation : nullptr, attackMoveRadius);
+	if (newVictim && newVictim->isStructure() && calledDuringIdle &&
+		obj->isMobile() && !obj->isStructure() && obj->isKindOf(KINDOF_SIEGEENGINE))
 	{
-	public:
-		IdleSiegeMinRangeFilter(Object* attacker, PartitionFilter* inner) :
-			m_attacker(attacker), m_inner(inner) {}
-
-		Bool allow(Object* candidate) override
+		Bool hasUsableWeaponNotTooClose = FALSE;
+		if (obj->isCurWeaponLocked())
 		{
-			if (m_inner && !m_inner->allow(candidate))
-				return FALSE;
-			if (!candidate || !candidate->isStructure())
-				return TRUE;
-			if (m_attacker->isCurWeaponLocked())
-			{
-				const Weapon* weapon = m_attacker->getCurrentWeapon();
-				return weapon && !weapon->isTooClose(m_attacker, candidate);
-			}
+			const Weapon* weapon = obj->getCurrentWeapon();
+			hasUsableWeaponNotTooClose = weapon && !weapon->isTooClose(obj, newVictim);
+		}
+		else
+		{
 			for (Int slot = PRIMARY_WEAPON; slot < WEAPONSLOT_COUNT; ++slot)
 			{
 				const WeaponSlotType weaponSlot = static_cast<WeaponSlotType>(slot);
-				Weapon* weapon = m_attacker->getWeaponInWeaponSlot(weaponSlot);
+				Weapon* weapon = obj->getWeaponInWeaponSlot(weaponSlot);
 				if (!weapon)
 					continue;
-				if ((m_attacker->getWeaponInWeaponSlotCommandSourceMask(weaponSlot) & (1u << CMD_FROM_AI)) == 0)
+				if ((obj->getWeaponInWeaponSlotCommandSourceMask(weaponSlot) & (1u << CMD_FROM_AI)) == 0)
 					continue;
-				if (weapon->estimateWeaponDamage(m_attacker, candidate) <= 0.0f)
+				if (weapon->estimateWeaponDamage(obj, newVictim) <= 0.0f)
 					continue;
-				if (!weapon->isTooClose(m_attacker, candidate))
-					return TRUE;
+				if (!weapon->isTooClose(obj, newVictim))
+				{
+					hasUsableWeaponNotTooClose = TRUE;
+					break;
+				}
 			}
-			return FALSE;
 		}
-#if defined(RTS_DEBUG)
-		const char* debugGetName() override { return "IdleSiegeMinRangeFilter"; }
-#endif
-	private:
-		Object* m_attacker;
-		PartitionFilter* m_inner;
-	};
-
-	if (holdsGround)
-		flags |= AI::HOLD_GROUND_CLOSE_RANGE;
-	const Bool filterIdleSiegeMinRange = AttackRetaliationRules::rejectsIdleSiegeBuildingInsideMinRange(
-		calledDuringIdle != FALSE, obj->isMobile() != FALSE, obj->isStructure() != FALSE,
-		obj->isKindOf(KINDOF_SIEGEENGINE) != FALSE, true, false);
-	std::optional<IdleSiegeMinRangeFilter> idleSiegeFilter;
-	PartitionFilter* optionalFilter = retaliation ? &*retaliation : nullptr;
-	if (filterIdleSiegeMinRange)
-	{
-		idleSiegeFilter.emplace(obj, optionalFilter);
-		optionalFilter = &*idleSiegeFilter;
+		if (AttackRetaliationRules::rejectsIdleSiegeBuildingInsideMinRange(
+			true, true, false, true, true, hasUsableWeaponNotTooClose != FALSE))
+		{
+			newVictim = nullptr;
+		}
 	}
-	Object *newVictim = TheAI->findClosestEnemy(obj, rangeToFindWithin, flags, getAttackInfo(),
-		optionalFilter, attackMoveRadius);
 
 /*
 DEBUG_LOG(("GNMT frame %d: %s %08lx (con %s %08lx) uses range %f, flags %08lx, %s finds %s %08lx",

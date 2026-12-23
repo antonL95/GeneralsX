@@ -34,4 +34,22 @@ inline constexpr bool rejectsIdleSiegeBuildingInsideMinRange(bool calledDuringId
 		return false;
 	return !hasUsableWeaponNotTooClose;
 }
+
+struct IdleMoodCandidate
+{
+	bool isStructure;
+	bool hasUsableWeaponNotTooClose;
+};
+
+inline constexpr int selectIdleMoodCandidate(bool calledDuringIdle, bool isMobile, bool isStructure,
+	bool isSiegeEngine, const IdleMoodCandidate* candidatesByDistance, int count)
+{
+	if (!candidatesByDistance || count <= 0)
+		return -1;
+	const IdleMoodCandidate& nearest = candidatesByDistance[0];
+	if (rejectsIdleSiegeBuildingInsideMinRange(calledDuringIdle, isMobile, isStructure, isSiegeEngine,
+		nearest.isStructure, nearest.hasUsableWeaponNotTooClose))
+		return -1;
+	return 0;
+}
 }

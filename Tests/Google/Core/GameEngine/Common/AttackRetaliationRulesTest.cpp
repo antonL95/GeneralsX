@@ -46,3 +46,18 @@ TEST(AttackRetaliationRulesTest, IdleMobileSiegeWithholdsBuildingInsideMinimumRa
 	EXPECT_FALSE(AttackRetaliationRules::rejectsIdleSiegeBuildingInsideMinRange(true, false, false, true, true, false));
 	EXPECT_FALSE(AttackRetaliationRules::rejectsIdleSiegeBuildingInsideMinRange(true, true, true, true, true, false));
 }
+
+TEST(AttackRetaliationRulesTest, IdleMobileSiegeStopsBuildingSearchWhenNearestIsInsideMinimumRange)
+{
+	using Candidate = AttackRetaliationRules::IdleMoodCandidate;
+	const Candidate closeAndFarBuildings[] = {{true, false}, {true, true}};
+	const Candidate farBuildingOnly[] = {{true, true}};
+	const Candidate ramAtCloseBuilding[] = {{true, true}, {true, true}};
+	const Candidate unitThenBuilding[] = {{false, false}, {true, true}};
+
+	EXPECT_EQ(AttackRetaliationRules::selectIdleMoodCandidate(true, true, false, true, closeAndFarBuildings, 2), -1);
+	EXPECT_EQ(AttackRetaliationRules::selectIdleMoodCandidate(true, true, false, true, farBuildingOnly, 1), 0);
+	EXPECT_EQ(AttackRetaliationRules::selectIdleMoodCandidate(true, true, false, true, ramAtCloseBuilding, 2), 0);
+	EXPECT_EQ(AttackRetaliationRules::selectIdleMoodCandidate(false, true, false, true, closeAndFarBuildings, 2), 0);
+	EXPECT_EQ(AttackRetaliationRules::selectIdleMoodCandidate(true, true, false, true, unitThenBuilding, 2), 0);
+}
