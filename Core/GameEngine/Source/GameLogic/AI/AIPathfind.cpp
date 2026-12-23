@@ -52,6 +52,7 @@
 #include "GameLogic/Module/ContainModule.h"
 #include "GameLogic/Module/GeometryUpgrade.h"
 #include "GameLogic/Module/HordeContain.h"
+#include "GameLogic/Module/HordeAIUpdate.h"
 #include "Common/RetailSaveBlocks.h"
 
 #include <limits>
@@ -1592,7 +1593,7 @@ struct Pathfinder::DestinationClaims
 				lowX = -REAL_TO_INT_FLOOR(shape.getMajorRadius() / PATHFIND_CELL_SIZE_F);
 				highX = -lowX - 1;
 				lowY = -REAL_TO_INT_FLOOR(shape.getMinorRadius() / PATHFIND_CELL_SIZE_F);
-				highY = REAL_TO_INT_CEIL(shape.getMinorRadius() / PATHFIND_CELL_SIZE_F) - 1;
+				highY = PathfindReachRules::rectangleHighY(shape.getMinorRadius(), PATHFIND_CELL_SIZE_F);
 			}
 			else
 			{
@@ -1614,8 +1615,39 @@ struct Pathfinder::DestinationClaims
 		const Bool heavy = mover->isKindOf(KINDOF_HEAVY_MELEE_HITTER);
 		const auto blocks = [&](const Object* unit) {
 			return unit && unit != mover && unit->getID() != ignored && !unit->isEffectivelyDead() &&
-				!isSameHorde(mover, unit) && (!heavy || unit->isKindOf(KINDOF_HEAVY_MELEE_HITTER));
+				!isSameHorde(mover, unit) && PathfindReachRules::blocksClaim(heavy, unit->isKindOf(KINDOF_HEAVY_MELEE_HITTER));
 		};
+
+		struct Owner
+		{
+			Object* unit;
+			PathfindReachRules::ClaimPoint destination;
+		};
+		std::map<ObjectID, Owner> owners;
+		for (Object* unit = TheGameLogic->getFirstObject(); unit; unit = unit->getNextObject())
+		{
+			if (unit == mover || unit->getID() == ignored || unit->getContainedBy() || unit->isEffectivelyDead() ||
+				unit->getLayer() != LAYER_GROUND || unit->getDestinationLayer() != LAYER_GROUND || unit->isKindOf(KINDOF_AIRCRAFT))
+				continue;
+			auto* ai = unit->getAI();
+			const Coord3D* destination;
+			if (projects(unit))
+			{
+				const auto* last = !ai->isWaitingForPath() && ai->getPath() ? ai->getPath()->getLastNode() : nullptr;
+				destination = last ? last->getPosition() : ai->friend_getRequestedDestination();
+			}
+			else
+			{
+				if (!HordeContain::get(unit))
+					continue;
+				const auto* hordeAI = dynamic_cast<const HordeAIUpdate*>(ai);
+				if (!hordeAI || !hordeAI->isRestingForClaim())
+					continue;
+				destination = unit->getPosition();
+			}
+			if (mover->getRelationship(unit) == ALLIES)
+				owners.emplace(unit->getID(), Owner{unit, {destination->x, destination->y}});
+		}
 
 		for (Int y = bottom; y < bottom + height; ++y)
 			for (Int x = left; x < left + width; ++x)
@@ -1627,36 +1659,22 @@ struct Pathfinder::DestinationClaims
 				if (!blocks(owner) || mover->getRelationship(owner) != ALLIES)
 					continue;
 				Object* anchor = HordeContain::getAnchor(owner);
-				if (!projects(anchor ? anchor : owner))
+				if (owners.find((anchor ? anchor : owner)->getID()) == owners.end())
 					mark(x, y);
 			}
 
-		std::vector<Object*> movers;
-		for (Object* unit = TheGameLogic->getFirstObject(); unit; unit = unit->getNextObject())
-			if (unit != mover && unit->getID() != ignored && projects(unit) &&
-				unit->getDestinationLayer() == LAYER_GROUND && mover->getRelationship(unit) == ALLIES)
-				movers.push_back(unit);
-		std::sort(movers.begin(), movers.end(), [](const Object* a, const Object* b) { return a->getID() < b->getID(); });
-
-		const auto reserve = [&](const Object* unit, const Coord3D& point) {
+		const auto reserve = [&](const Object* unit, PathfindReachRules::ClaimPoint point) {
 			if (!blocks(unit))
 				return;
 			Int r;
 			Bool centered;
 			finder.getRadiusAndCenter(unit, r, centered);
-			const Real bias = centered ? 0.0f : 0.5f;
-			const Int x = REAL_TO_INT_FLOOR(point.x / PATHFIND_CELL_SIZE_F + bias);
-			const Int y = REAL_TO_INT_FLOOR(point.y / PATHFIND_CELL_SIZE_F + bias);
-			const Int end = r + (centered ? 1 : 0);
-			for (Int j = -r; j < end; ++j)
-				for (Int i = -r; i < end; ++i)
-					mark(x + i, y + j);
+			PathfindReachRules::reserveClaim(point, {r, centered != FALSE}, PATHFIND_CELL_SIZE_F,
+				[this](int x, int y) { mark(x, y); });
 		};
-		for (Object* unit : movers)
+		for (const auto& entry : owners)
 		{
-			auto* ai = unit->getAI();
-			const auto* last = !ai->isWaitingForPath() && ai->getPath() ? ai->getPath()->getLastNode() : nullptr;
-			const Coord3D& point = last ? *last->getPosition() : *ai->friend_getRequestedDestination();
+			const auto& [unit, point] = entry.second;
 			const HordeContain* horde = HordeContain::get(unit);
 			if (!horde)
 			{
@@ -1665,17 +1683,17 @@ struct Pathfinder::DestinationClaims
 			}
 			if (blocks(unit))
 				mark(REAL_TO_INT_FLOOR(point.x / PATHFIND_CELL_SIZE_F), REAL_TO_INT_FLOOR(point.y / PATHFIND_CELL_SIZE_F));
-			const auto midpoint = horde->getFormationCenter();
 			const auto& slots = horde->getActiveFormation()->m_layout.slots();
+			const Coord3D& anchor = *unit->getPosition();
 			for (const Object* member : *horde->getContainedItemsList())
 			{
+				if (!member || member->getContainedBy() != unit)
+					continue;
 				const Int slot = horde->getMemberSlot(member->getID());
 				if (slot < 0 || static_cast<std::size_t>(slot) >= slots.size())
 					continue;
-				Coord3D target = point;
-				target.x += slots[slot].position.x - midpoint.x;
-				target.y += slots[slot].position.y - midpoint.y;
-				reserve(member, target);
+				const Coord3D& position = *member->getPosition();
+				reserve(member, PathfindReachRules::memberClaim(point, {anchor.x, anchor.y}, {position.x, position.y}));
 			}
 		}
 	}

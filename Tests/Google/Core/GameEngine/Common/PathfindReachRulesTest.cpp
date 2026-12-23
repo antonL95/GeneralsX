@@ -1,4 +1,5 @@
 #include <gtest/gtest.h>
+#include <set>
 
 #include "GameLogic/PathfindReachRules.h"
 
@@ -57,6 +58,113 @@ TEST(PathfindReachRulesTest, GreatGoblinLeavesRoomForFollowingDestinations)
 	EXPECT_EQ(0, overlap(path, 1425.f, 3655.f, true));
 	EXPECT_EQ(0, overlap(path, 1420.5f, 3650.5f, false));
 	EXPECT_EQ(0, overlap(path, 1385.f, 3675.f, true));
+}
+
+using ClaimCells = std::set<std::pair<int, int>>;
+
+void reserveMember(ClaimCells& cells, ClaimPoint destination, ClaimPoint anchor, ClaimPoint position,
+	Footprint shape = {1, false})
+{
+	const auto point = memberClaim(destination, anchor, position);
+	reserveClaim(point, shape, 10.0f, [&](int x, int y) { cells.emplace(x, y); });
+}
+
+TEST(PathfindReachRulesTest, EarlierGrantCarriesEachMemberInWorldAxes)
+{
+	const ClaimPoint anchor{100, 200};
+	const ClaimPoint grant{500, 300};
+	const auto claims = [&](bool reverse) {
+		ClaimCells cells;
+		const ClaimPoint first{124.99f, 185};
+		const ClaimPoint second{125.01f, 215};
+		reserveMember(cells, grant, anchor, reverse ? second : first);
+		reserveMember(cells, grant, anchor, reverse ? first : second);
+		return cells;
+	};
+	const auto cells = claims(false);
+	EXPECT_EQ(cells, claims(true));
+	EXPECT_EQ(8u, cells.size());
+	EXPECT_TRUE(cells.contains({51, 28}));
+	EXPECT_FALSE(cells.contains({53, 28}));
+	EXPECT_TRUE(cells.contains({53, 32}));
+	EXPECT_FALSE(cells.contains({51, 32}));
+	EXPECT_FALSE(cells.contains({50, 30}));
+}
+
+TEST(PathfindReachRulesTest, SameTickClaimsDoNotDependOnOwnerIteration)
+{
+	const auto collect = [](bool reverse) {
+		ClaimCells cells;
+		const auto first = [&]() {
+			reserveMember(cells, {1005, 1005}, {205, 405}, {215, 380});
+			reserveMember(cells, {1005, 1005}, {205, 405}, {204.99f, 405});
+		};
+		const auto second = [&]() {
+			reserveClaim({1025, 1005}, footprint(17.6f, 0, 10, 2), 10,
+				[&](int x, int y) { cells.emplace(x, y); });
+		};
+		if (reverse)
+			second();
+		first();
+		if (!reverse)
+			second();
+		return cells;
+	};
+	const auto claims = collect(false);
+	EXPECT_EQ(claims, collect(true));
+	EXPECT_TRUE(claims.contains({102, 98}));
+	EXPECT_TRUE(claims.contains({99, 101}));
+	EXPECT_TRUE(claims.contains({103, 101}));
+	EXPECT_FALSE(claims.contains({100, 99}));
+}
+
+TEST(PathfindReachRulesTest, NewQueryReplacesOldGrantAndDropsLostMembers)
+{
+	const ClaimPoint anchor{400, 400};
+	const auto query = [&](ClaimPoint destination, int live) {
+		ClaimCells cells;
+		if (live > 0)
+			reserveMember(cells, destination, anchor, {415, 400}, footprint(8, 0, 10, 2));
+		if (live > 1)
+			reserveMember(cells, destination, anchor, {370, 400}, footprint(8, 40, 10, 2));
+		return cells;
+	};
+	const auto first = query({600, 500}, 2);
+	EXPECT_EQ(20u, first.size());
+	EXPECT_TRUE(first.contains({55, 48}));
+	EXPECT_FALSE(query({600, 500}, 1).contains({55, 48}));
+	EXPECT_FALSE(query({800, 700}, 2).contains({62, 50}));
+	EXPECT_TRUE(query({800, 700}, 2).contains({82, 70}));
+	EXPECT_TRUE(query(anchor, 1).contains({42, 40}));
+	EXPECT_TRUE(query(anchor, 0).empty());
+	EXPECT_FALSE(blocksClaim(true, false));
+	EXPECT_TRUE(blocksClaim(true, true));
+	EXPECT_TRUE(blocksClaim(false, false));
+}
+
+TEST(PathfindReachRulesTest, RestingRanksLeaveTheMeasuredApproachCellsFree)
+{
+	EXPECT_EQ(3, rectangleHighY(40, 10));
+	EXPECT_EQ(4, rectangleHighY(45, 10));
+	const ClaimPoint anchor{485, 505};
+	const auto firstFree = [&](ClaimPoint edge, bool fromEast) {
+		ClaimCells cells{{48, 50}};
+		reserveMember(cells, anchor, anchor, edge);
+		for (int n = 0; n < 15; ++n)
+		{
+			const int x = 50 - (fromEast ? n : 0);
+			const int y = 50 - (fromEast ? 0 : n);
+			bool occupied = false;
+			for (auto [i, j] : cells)
+				occupied |= i >= x - 4 && i < x + 4 && j >= y - 5 && j <= y + rectangleHighY(50, 10);
+			if (!occupied)
+				return n;
+		}
+		return 15;
+	};
+	EXPECT_EQ(8, firstFree({490, 476}, false));
+	EXPECT_EQ(9, firstFree({490, 466}, false));
+	EXPECT_EQ(10, firstFree({450, 500}, true));
 }
 
 TEST(PathfindReachRulesTest, AcceptsOnlyNonObstaclePerimeterCells)

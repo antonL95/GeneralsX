@@ -1,6 +1,7 @@
 #pragma once
 
 #include <array>
+#include <cmath>
 
 namespace PathfindReachRules
 {
@@ -21,6 +22,39 @@ inline Footprint footprint(float radius, float pathDiameter, float cellSize, int
 	if (cells / 2 > maxRadius)
 		return {maxRadius, true};
 	return {cells / 2, (cells & 1) != 0};
+}
+
+struct ClaimPoint
+{
+	float x;
+	float y;
+};
+
+inline int rectangleHighY(float minorRadius, float cellSize)
+{
+	return static_cast<int>(std::ceil(minorRadius / cellSize)) - 1;
+}
+
+inline ClaimPoint memberClaim(ClaimPoint destination, ClaimPoint anchor, ClaimPoint member)
+{
+	return {destination.x + (member.x - anchor.x), destination.y + (member.y - anchor.y)};
+}
+
+inline bool blocksClaim(bool heavyMover, bool heavyOwner)
+{
+	return !heavyMover || heavyOwner;
+}
+
+template<class Mark>
+void reserveClaim(ClaimPoint point, Footprint shape, float cellSize, Mark mark)
+{
+	const float bias = shape.centered ? 0.0f : 0.5f;
+	const int x = static_cast<int>(std::floor(point.x / cellSize + bias));
+	const int y = static_cast<int>(std::floor(point.y / cellSize + bias));
+	const int end = shape.radius + (shape.centered ? 1 : 0);
+	for (int j = -shape.radius; j < end; ++j)
+		for (int i = -shape.radius; i < end; ++i)
+			mark(x + i, y + j);
 }
 
 struct ProbeOffset
