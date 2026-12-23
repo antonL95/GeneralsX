@@ -160,6 +160,14 @@ public:
 	{
 		return !cavalry && !banner && plainDestination && !inCombat && !routed;
 	}
+	static bool placeFootOnSlot(bool exactArrival, float distance, float step)
+	{
+		return exactArrival && step > 0.0f && step == distance;
+	}
+	static bool quietFootCorrection(bool exactArrival, float distance)
+	{
+		return exactArrival && distance < 0.1f;
+	}
 	static float slotArrivalDistance(bool directFoot)
 	{
 		return directFoot ? 0.0f : 2.0f;

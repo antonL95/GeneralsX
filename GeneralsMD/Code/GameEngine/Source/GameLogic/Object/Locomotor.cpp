@@ -4066,6 +4066,7 @@ void Locomotor::locoUpdate_moveTowardsFormationSlot(Object* obj, const Coord3D& 
 	dir.z = 0.0f;
 	const Real distToGoal = backing ? WWMath::SqrtfOrigin(dir.x * dir.x + dir.y * dir.y) : dir.length();
 	const Bool inPlace = exactArrival ? distToGoal == 0.0f : distToGoal < SLIDE_IN_PLACE_DISTANCE;
+	const Bool quietCorrection = HordeLayout::quietFootCorrection(exactArrival, distToGoal);
 	if (inPlace)
 	{
 		dir = *obj->getUnitDirectionVector2D();
@@ -4093,7 +4094,7 @@ void Locomotor::locoUpdate_moveTowardsFormationSlot(Object* obj, const Coord3D& 
 			else
 				updateRetailTurnConditions(obj, 0.0f);
 		}
-		else if (RotwkLocomotorRules::shouldRotateTowardsFormationSlot(
+		else if (!quietCorrection && RotwkLocomotorRules::shouldRotateTowardsFormationSlot(
 			distToGoal, getMaxAcceleration(obj->getBodyModule()->getDamageState())))
 		{
 			const Real desiredAngle = WWMath::Atan2Origin(dir.y, dir.x);
@@ -4129,18 +4130,18 @@ void Locomotor::locoUpdate_moveTowardsFormationSlot(Object* obj, const Coord3D& 
 		const Real scalarBefore = m_retailScalarSpeed;
 		advanceRetailScalarSpeed(obj, stepSpeed);
 		physics->scrubVelocity2D(0.0f);
-		if (stepSpeed > 0.0f)
+		if (HordeLayout::placeFootOnSlot(exactArrival, distToGoal, stepSpeed))
+		{
+			Coord3D position{goalPos.x, goalPos.y, obj->getPosition()->z};
+			obj->setPosition(&position);
+		}
+		else if (stepSpeed > 0.0f)
 		{
 			const Real scale = physics->getMass() * stepSpeed;
 			Coord3D force{dir.x * scale, dir.y * scale, 0.0f};
-			if (exactArrival && stepSpeed == distToGoal)
-			{
-				force.x = (goalPos.x - obj->getPosition()->x) * physics->getMass();
-				force.y = (goalPos.y - obj->getPosition()->y) * physics->getMass();
-			}
 			physics->applyMotiveForce(&force);
 		}
-		if (stepSpeed <= MIN_GAIT_SPEED && m_retailScalarSpeed <= MIN_GAIT_SPEED)
+		if (quietCorrection || (stepSpeed <= MIN_GAIT_SPEED && m_retailScalarSpeed <= MIN_GAIT_SPEED))
 			clearRetailGait(obj);
 		else
 			updateRetailGait(obj, distToGoal, stepSpeed + MIN_GAIT_SPEED < scalarBefore, scalarBefore);

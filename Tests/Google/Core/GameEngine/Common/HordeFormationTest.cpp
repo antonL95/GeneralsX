@@ -485,6 +485,20 @@ static std::vector<int> quarterTurnFromRest(const std::vector<HordePoint>& slots
 	return layout.farthestFirstSlots(current, positions);
 }
 
+TEST(HordeFormation, FinalFootStepBypassesVelocityFloorAndDoesNotRestartGait)
+{
+	for (float distance : {0.00001f, 0.0001220703125f, 0.09f, 5.0f})
+	{
+		float step = HordeLayout::footDirectSlotStep(distance, 5.0f);
+		ASSERT_TRUE(HordeLayout::placeFootOnSlot(true, distance, step));
+		EXPECT_EQ(HordeLayout::quietFootCorrection(true, distance), distance < 0.1f);
+		EXPECT_FALSE(HordeLayout::placeFootOnSlot(false, distance, step));
+		EXPECT_FALSE(HordeLayout::quietFootCorrection(false, distance));
+	}
+	EXPECT_FALSE(HordeLayout::placeFootOnSlot(true, 5.1f, 5.0f));
+	EXPECT_FALSE(HordeLayout::placeFootOnSlot(true, 0.0f, 0.0f));
+}
+
 TEST(HordeFormation, TowerGuardQuarterTurnFromRest)
 {
 	const std::vector<HordePoint> slots{{30,-40},{50,-40},{10,-40},{50,-20},{10,-20},
