@@ -3960,7 +3960,7 @@ Int Weapon::getPreAttackDelay(const Object* source, const Object* victim, Int ra
 		repeat.dy = source->getPosition()->y - m_lastFireSourcePos.y;
 		repeat.rate = bonus.getField(WeaponBonus::RATE_OF_FIRE);
 		if (repeat.applies())
-			return WeaponCadenceRules::rankRepeatWait(TheGameLogic->getFrame(), getPossibleNextShotFrame());
+			return WeaponCadenceRules::rankRepeatWait(TheGameLogic->getFrame(), getPossibleNextShotFrame(), m_lastFireFrame);
 	}
 	return m_template->getPreAttackDelay(bonus) + randomDelay;
 }

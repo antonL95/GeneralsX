@@ -77,9 +77,9 @@ TEST(WeaponCadenceRulesTest, RepeatedRankShotsAlignReloadsFromEitherPhase)
 		unsigned odd[3];
 	};
 	const Roll rolls[] = {
-		{800, 1200, {6, 6, 8}, {5, 5, 9}},
-		{1300, 1700, {8, 8, 12}, {9, 9, 11}},
-		{1500, 2000, {8, 12, 12}, {9, 11, 11}}
+		{800, 1200, {6, 6, 8}, {7, 7, 9}},
+		{1300, 1700, {8, 8, 12}, {9, 9, 13}},
+		{1500, 2000, {8, 12, 12}, {9, 13, 13}}
 	};
 	for (const auto& roll : rolls)
 	{
@@ -92,7 +92,7 @@ TEST(WeaponCadenceRulesTest, RepeatedRankShotsAlignReloadsFromEitherPhase)
 				unsigned ready = shot + RotwkDuration::clipReloadFrames(first + i);
 				for (unsigned enter : {ready - 1, ready})
 				{
-					unsigned wait = WeaponCadenceRules::rankRepeatWait(enter, ready);
+					unsigned wait = WeaponCadenceRules::rankRepeatWait(enter, ready, shot);
 					EXPECT_EQ(enter + wait - shot, shot % 2 ? roll.odd[i] : roll.even[i]);
 				}
 			}
@@ -159,7 +159,7 @@ TEST(WeaponCadenceRulesTest, RankRepeatResumesFromSavedClipAndPreAttackDeadlines
 {
 	const unsigned ready = 29;
 	const unsigned enter = 28;
-	const unsigned end = enter + WeaponCadenceRules::rankRepeatWait(enter, ready);
+	const unsigned end = enter + WeaponCadenceRules::rankRepeatWait(enter, ready, 20);
 	std::stringstream saved;
 	saved << ready << ' ' << end;
 	unsigned loadedReady = 0;
