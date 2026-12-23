@@ -56,6 +56,7 @@ struct DiscreteFinalBrakingState
 	bool finalNodeMatchesGoal = false;
 	bool linePassable = false;
 	bool meleeAttackApproach = false;
+	bool rangedAttackApproach = false;
 };
 
 inline bool usesDiscreteFinalBraking(const DiscreteFinalBrakingState& state)
@@ -64,9 +65,10 @@ inline bool usesDiscreteFinalBraking(const DiscreteFinalBrakingState& state)
 	const bool eligibleWheels = state.isFourWheels && !state.canMoveBackward && (state.normalSet || state.mountedSet);
 	if (!eligibleLegs && !eligibleWheels)
 		return false;
+	const bool approach = state.meleeAttackApproach || (state.rangedAttackApproach && state.hasGoalObject);
 	return !state.chargeApproach && !state.noSlowDown && state.minSpeed == 0.0f && state.braking > 0.0f &&
-		!state.contained && (state.moveToState || state.exitProductionPathState || state.meleeAttackApproach) &&
-		(!state.hasGoalObject || state.meleeAttackApproach) && state.hasPath &&
+		!state.contained && (state.moveToState || state.exitProductionPathState || approach) &&
+		(!state.hasGoalObject || approach) && state.hasPath &&
 		!state.waitingForPath && !state.blockedAndStuck && state.groundMovement && state.groundLayer &&
 		!state.inFormation && !state.isHorde && !state.hasHordeAnchor &&
 		state.finalNodeMatchesGoal && state.linePassable;
@@ -107,6 +109,7 @@ struct RetailFootSteeringState
 	bool groundLayer = false;
 	bool groundMovement = false;
 	bool liveMeleeVictim = false;
+	bool rangedAttackApproach = false;
 };
 
 inline bool usesRetailFootSteering(const RetailFootSteeringState& state)
@@ -120,7 +123,7 @@ inline bool usesRetailFootSteering(const RetailFootSteeringState& state)
 	if (state.plainMoveState && !state.hasGoalObject)
 		return true;
 	return state.isInfantry && state.attackObjectState && state.groundLayer && state.groundMovement &&
-		state.liveMeleeVictim;
+		(state.liveMeleeVictim || (state.rangedAttackApproach && state.hasGoalObject));
 }
 
 inline float swoopApproachMaxSpeed(bool supersonicAvailable, float supersonicMax, float activeMax)

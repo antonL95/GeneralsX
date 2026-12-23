@@ -476,6 +476,7 @@ public:
 	void requestSafePath( ObjectID repulsor1 );	///< computes path to attack the current target, returns false if no path
 
 	Bool isWaitingForPath() const {return m_waitingForPath;}
+	Bool hasAttackPathFor(ObjectID id) const { return m_isAttackPath && id != INVALID_ID && m_requestedVictimID == id; }
 	Bool isAttackPath() const {return m_isAttackPath;} ///< True if we have a path to an attack location.
 	Bool canContinueContactTravel(const Object* victim);
 	UnsignedInt getApproachWaitUntil() const { return m_approachWaitUntil; }

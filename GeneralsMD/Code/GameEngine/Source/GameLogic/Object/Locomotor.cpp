@@ -1494,6 +1494,13 @@ void Locomotor::updateRetailGait(Object* object, Real distance, Bool braking, Re
 		object->clearModelConditionState(MODELCONDITION_DECELERATE);
 }
 
+static Bool hasRangedAttackPath(const AIUpdateInterface* ai, const Object* victim, const Weapon* weapon)
+{
+	return victim && !victim->isEffectivelyDead() && weapon && !weapon->isContactWeapon() &&
+		ai->hasAttackPathFor(victim->getID()) && ai->getGoalObject() == victim && !ai->isWaitingForPath() &&
+		!ai->isBlockedAndStuck() && ai->getPath();
+}
+
 static Bool usesRetailFootSteering(Object* obj)
 {
 	AIUpdateInterface* ai = obj->getAI();
@@ -1513,6 +1520,8 @@ static Bool usesRetailFootSteering(Object* obj)
 	state.groundLayer = obj->getLayer() == LAYER_GROUND;
 	state.groundMovement = ai && ai->isDoingGroundMovement();
 	state.liveMeleeVictim = victim && !victim->isEffectivelyDead() && weapon && weapon->getTemplate()->isMeleeWeapon();
+	state.rangedAttackApproach = state.attackObjectState && hasRangedAttackPath(ai, victim, weapon) &&
+		(ai->getCurLocomotorSetType() == LOCOMOTORSET_NORMAL || ai->getCurLocomotorSetType() == LOCOMOTORSET_NORMAL_UPGRADED);
 	return RotwkLocomotorRules::usesRetailFootSteering(state);
 }
 
@@ -2694,6 +2703,7 @@ static Bool isDiscreteFinalBrakingMove(Object* obj, const Locomotor& loco, const
 	const Weapon* weapon = victim && (ai->isAttackPath() || ai->getGoalObject() == victim)
 		? obj->getCurrentWeapon() : nullptr;
 	state.meleeAttackApproach = weapon && weapon->brakesIntoContact(obj, victim);
+	state.rangedAttackApproach = hasRangedAttackPath(ai, victim, weapon);
 	state.linePassable = true;
 	if (!RotwkLocomotorRules::usesDiscreteFinalBraking(state))
 		return FALSE;

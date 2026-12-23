@@ -462,6 +462,16 @@ TEST(RotwkLocomotorRulesTest, WheeledDiscreteBrakingMatchesGolfimbulAndRamSteps)
 		return advance;
 	};
 
+	const auto checkApproach = [&](float distance, const std::vector<float>& expected) {
+		float velocity = 8.0f;
+		bool coasting = false;
+		for (float step : expected)
+			EXPECT_NEAR(runStep(distance, velocity, coasting, 8.0f, 1.6f, 1.6f), step, 0.001f);
+		EXPECT_NEAR(distance, 0.0f, 0.001f);
+	};
+	checkApproach(36.5f, {8.0f, 6.4f, 4.8f, 4.8f, 3.2f, 3.2f, 1.6f, 1.6f, 1.6f, 1.3f});
+	checkApproach(30.4f, {6.4f, 6.4f, 4.8f, 3.2f, 3.2f, 1.6f, 1.6f, 1.6f, 1.6f});
+
 	float remaining = 90.0f;
 	float speed = 20.0f;
 	bool coast = false;
@@ -827,4 +837,48 @@ TEST(RotwkLocomotorRulesTest, HugeWalkerLimitsAccelerationBrakingAndFinalStep)
 	const auto arrived = hugeWalkerStep(0, 0, 0, 8, 8, 2, 3);
 	EXPECT_FLOAT_EQ(arrived.x, 0);
 	EXPECT_FLOAT_EQ(arrived.y, 0);
+}
+
+TEST(RotwkLocomotorRulesTest, RangedApproachBrakesOnlyOnTheFinalSegmentToItsLiveVictim)
+{
+	using namespace RotwkLocomotorRules;
+	DiscreteFinalBrakingState state;
+	state.isFourWheels = true;
+	state.normalSet = true;
+	state.braking = 1.6f;
+	state.hasGoalObject = true;
+	state.hasPath = true;
+	state.groundMovement = true;
+	state.groundLayer = true;
+	state.finalNodeMatchesGoal = true;
+	state.linePassable = true;
+	EXPECT_FALSE(usesDiscreteFinalBraking(state));
+	state.rangedAttackApproach = true;
+	EXPECT_TRUE(usesDiscreteFinalBraking(state));
+	state.finalNodeMatchesGoal = false;
+	EXPECT_FALSE(usesDiscreteFinalBraking(state));
+	state.finalNodeMatchesGoal = true;
+	state.linePassable = false;
+	EXPECT_FALSE(usesDiscreteFinalBraking(state));
+	state.linePassable = true;
+	state.canMoveBackward = true;
+	EXPECT_FALSE(usesDiscreteFinalBraking(state));
+	state.canMoveBackward = false;
+	state.isFourWheels = false;
+	state.isTwoLegs = true;
+	EXPECT_TRUE(usesDiscreteFinalBraking(state));
+	state.inFormation = true;
+	EXPECT_FALSE(usesDiscreteFinalBraking(state));
+
+	RetailFootSteeringState bow;
+	bow.isInfantry = true;
+	bow.attackObjectState = true;
+	bow.groundLayer = true;
+	bow.groundMovement = true;
+	bow.hasGoalObject = true;
+	EXPECT_FALSE(usesRetailFootSteering(bow));
+	bow.rangedAttackApproach = true;
+	EXPECT_TRUE(usesRetailFootSteering(bow));
+	bow.hasHordeAnchor = true;
+	EXPECT_FALSE(usesRetailFootSteering(bow));
 }
