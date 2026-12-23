@@ -446,6 +446,36 @@ TEST(HordeFormation, FootArrivalLeavesRidersBannersAndContactAlone)
 	}
 }
 
+TEST(HordeFormation, CardinalFootReformPreservesQuarterTurnTies)
+{
+	const float quarter = 1.57079632679489661923f;
+	const auto axes = HordeLayout::formationAxes(-quarter, std::cos(-quarter), std::sin(-quarter), false);
+	EXPECT_EQ(axes.x, 0.0f);
+	EXPECT_EQ(axes.y, -1.0f);
+	const auto layout = minerBlock();
+	std::vector<int> current;
+	std::vector<HordePoint> positions;
+	for (int i = 0; i < 15; ++i)
+	{
+		current.push_back(i);
+		positions.push_back(HordeLayout::rotate(layout.slots()[i].position, axes.x, axes.y));
+	}
+	EXPECT_EQ(layout.farthestFirstSlots(current, positions), (std::vector<int>{9, 4, 14, 2, 12, 7, 5, 13, 0, 10, 8, 3, 6, 1, 11}));
+	for (float angle : {quarter, -quarter, 2.0f * quarter, -2.0f * quarter})
+	{
+		const auto foot = HordeLayout::formationAxes(angle, std::cos(angle), std::sin(angle), false);
+		EXPECT_EQ(foot.x, std::round(std::cos(angle)));
+		EXPECT_EQ(foot.y, std::round(std::sin(angle)));
+		const auto horse = HordeLayout::formationAxes(angle, std::cos(angle), std::sin(angle), true);
+		EXPECT_EQ(horse.x, std::cos(angle));
+		EXPECT_EQ(horse.y, std::sin(angle));
+	}
+	const float nearQuarter = std::nextafter(quarter, 0.0f);
+	const auto near = HordeLayout::formationAxes(nearQuarter, std::cos(nearQuarter), std::sin(nearQuarter), false);
+	EXPECT_EQ(near.x, std::cos(nearQuarter));
+	EXPECT_EQ(near.y, std::sin(nearQuarter));
+}
+
 TEST(HordeFormation, FootReformUsesTheLocomotorTurnLimit)
 {
 	EXPECT_FALSE(HordeLayout::needsFootReform(false, false, 1.5f, 1.5f));

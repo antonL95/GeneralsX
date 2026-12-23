@@ -122,6 +122,18 @@ public:
 
 	static constexpr float RIDER_HEADING_ALIGN_TOLERANCE = 3.14159265358979323846f / 4.0f;
 	static HordePoint rotate(HordePoint offset, float cosAngle, float sinAngle);
+	static HordePoint formationAxes(float angle, float cosAngle, float sinAngle, bool cavalry)
+	{
+		constexpr float quarterTurn = 1.57079632679489661923f;
+		if (!cavalry)
+		{
+			if (angle == quarterTurn || angle == -quarterTurn)
+				return {0.0f, angle > 0.0f ? 1.0f : -1.0f};
+			if (angle == 2.0f * quarterTurn || angle == -2.0f * quarterTurn)
+				return {-1.0f, 0.0f};
+		}
+		return {cosAngle, sinAngle};
+	}
 	static bool needsFootReform(bool facingOrder, bool armyOfTheDead, float turnMagnitude, float maxTurnWithoutReform)
 	{
 		return !armyOfTheDead && (facingOrder || turnMagnitude > maxTurnWithoutReform);

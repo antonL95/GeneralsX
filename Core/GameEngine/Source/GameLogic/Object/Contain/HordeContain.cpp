@@ -2112,7 +2112,9 @@ Coord3D HordeContain::getMemberPositionAt(ObjectID id, Bool followLeader, const 
 				offset.y -= layout.slots()[leaderSlot].position.y + m_slotOffsets[leaderSlot].y - center.y;
 			}
 		}
-		const HordePoint worldOffset = HordeLayout::rotate(offset, Cos(anchorOrientation), Sin(anchorOrientation));
+		const HordePoint axes = HordeLayout::formationAxes(anchorOrientation, Cos(anchorOrientation), Sin(anchorOrientation),
+			horde->isKindOf(KINDOF_CAVALRY));
+		const HordePoint worldOffset = HordeLayout::rotate(offset, axes.x, axes.y);
 		position.x += worldOffset.x;
 		position.y += worldOffset.y;
 	}
@@ -2466,8 +2468,7 @@ void HordeContain::reassignSlotsByPosition(Real turnMagnitude, const Coord3D* an
 	const HordeLayout& layout = getActiveFormation()->m_layout;
 	const Bool cavalry = horde->isKindOf(KINDOF_CAVALRY);
 	const Real angle = horde->getOrientation();
-	const Real cosAngle = Cos(-angle);
-	const Real sinAngle = Sin(-angle);
+	const HordePoint axes = HordeLayout::formationAxes(-angle, Cos(-angle), Sin(-angle), cavalry);
 	std::vector<ObjectID> ids;
 	std::vector<int> current;
 	std::vector<HordePoint> positions;
@@ -2481,7 +2482,7 @@ void HordeContain::reassignSlotsByPosition(Real turnMagnitude, const Coord3D* an
 		if (member->isEffectivelyDead() || slot < 0)
 			continue;
 		const HordePoint offset = HordeLayout::reformOffset(*member->getPosition(), *horde->getPosition(), anchorPos);
-		HordePoint local = HordeLayout::rotate(offset, cosAngle, sinAngle);
+		HordePoint local = HordeLayout::rotate(offset, axes.x, axes.y);
 		local.x += center.x - (cavalry ? m_slotOffsets[slot].x : 0.0f);
 		local.y += center.y - (cavalry ? m_slotOffsets[slot].y : 0.0f);
 		ids.push_back(member->getID());
