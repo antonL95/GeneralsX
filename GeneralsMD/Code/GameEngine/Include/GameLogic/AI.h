@@ -300,7 +300,8 @@ public:
 		WITHIN_ATTACK_RANGE								= 1 << 4,
 		UNFOGGED													= 1 << 5,
 		USE_HORDE_VISION = 1 << 6,
-		HOLD_GROUND_CLOSE_RANGE = 1 << 7
+		HOLD_GROUND_CLOSE_RANGE = 1 << 7,
+		FULL_STRUCTURE_VISION = 1 << 8
 	};
 	Object *findClosestEnemy( const Object *me, Real range, UnsignedInt qualifiers,
 		const AttackPriorityInfo *info=nullptr, PartitionFilter *optionalFilter=nullptr, Real attackMoveRadius=0.0f);

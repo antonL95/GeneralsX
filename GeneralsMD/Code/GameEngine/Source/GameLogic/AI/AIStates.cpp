@@ -1643,7 +1643,8 @@ StateReturnType AIIdleState::update()
 				const Bool canPursue = (ai->getMoodMatrixValue() & MM_UnitType_NonTurreted) &&
 					obj->isMobile() && !obj->isStructure() && !obj->getContainedBy() &&
 					!obj->isKindOf(KINDOF_HORDE) && !HordeContain::getAnchor(obj);
-				Object* enemy = ai->getNextMoodTarget(true, true, canPursue);
+				const Bool afterAttack = static_cast<AIStateMachine*>(getMachine())->leftAttackAt(m_idleEntryFrame);
+				Object* enemy = ai->getNextMoodTarget(true, true, canPursue, 0.0f, afterAttack);
 				if (enemy && !SpecialAbilityUpdate::isApproachingRetreatPosition(obj))
 				{
 					AICommandParms attack(AICMD_ATTACK_OBJECT, CMD_FROM_AI);

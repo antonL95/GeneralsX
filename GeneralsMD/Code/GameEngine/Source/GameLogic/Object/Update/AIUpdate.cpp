@@ -5317,7 +5317,7 @@ Bool AIUpdateInterface::canAutoAcquireWhileStealthed() const
  * Return the next object that our mood suggests we should attack.
  */
 Object* AIUpdateInterface::getNextMoodTarget( Bool calledByAI, Bool calledDuringIdle, Bool pursueBeyondWeaponRange,
-	Real attackMoveRadius )
+	Real attackMoveRadius, Bool afterAttack )
 {
 	if (m_rampageUntil || m_fearUntil > TheGameLogic->getFrame())
 		return nullptr;
@@ -5486,6 +5486,8 @@ Object* AIUpdateInterface::getNextMoodTarget( Bool calledByAI, Bool calledDuring
 	// allow us to pursue the target. therefore, we should ensure that we only
 	// look for targets that are already within attack range (as opposed to vision range).
 	const Bool holdsGround = stances && StancesBehavior::holdsGround(stances->getStance());
+	if (guardScan && afterAttack && !holdsGround)
+		flags |= AI::FULL_STRUCTURE_VISION;
 	if (holdsGround ||
 		(!stances && calledByAI && !pursueBeyondWeaponRange && obj->getControllingPlayer()->getPlayerType() == PLAYER_HUMAN))
 	{
