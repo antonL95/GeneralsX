@@ -882,3 +882,12 @@ TEST(RotwkLocomotorRulesTest, RangedApproachBrakesOnlyOnTheFinalSegmentToItsLive
 	bow.hasHordeAnchor = true;
 	EXPECT_FALSE(usesRetailFootSteering(bow));
 }
+
+TEST(RotwkLocomotorRulesTest, LegsUseTheSignedVelocityAlongTheirHeading)
+{
+	using RotwkLocomotorRules::forwardLegSpeed;
+	EXPECT_FLOAT_EQ(forwardLegSpeed(6.0f, 8.0f, 0.6f, 0.8f), 10.0f);
+	EXPECT_FLOAT_EQ(forwardLegSpeed(-6.0f, -8.0f, 0.6f, 0.8f), -10.0f);
+	EXPECT_FLOAT_EQ(forwardLegSpeed(8.0f, -6.0f, 0.6f, 0.8f), 0.0f);
+	EXPECT_FLOAT_EQ(forwardLegSpeed(10.0f, 0.0f, 1.0f, 0.0f), 10.0f);
+}

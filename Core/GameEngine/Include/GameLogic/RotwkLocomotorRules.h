@@ -13,6 +13,11 @@ inline constexpr unsigned int DEFAULT_DURATION_FRAMES = 5;
 inline constexpr float NO_GOAL_DISTANCE = -1.0f;
 inline constexpr float SLOW_DOWN_FACTOR = 1.05f;
 
+inline float forwardLegSpeed(float vx, float vy, float dx, float dy)
+{
+	return vx * dx + vy * dy;
+}
+
 inline bool holdFirstStepHeading(float speed, float x, float y, float dx, float dy)
 {
 	const float start = std::abs(dx) >= std::abs(dy) ? x : y;

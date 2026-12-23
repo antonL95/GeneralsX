@@ -3069,7 +3069,10 @@ void Locomotor::moveTowardsPositionLegs(Object* obj, PhysicsBehavior *physics, c
 	//
 	const Bool hugeWalker = m_template->m_appearance == LOCO_HUGE_TWO_LEGS;
 	const Coord3D& velocity = *physics->getVelocity();
-	const Real actualSpeed = hugeWalker ? WWMath::SqrtfOrigin(sqr(velocity.x) + sqr(velocity.y)) : physics->getForwardSpeed2D();
+	const Coord3D& heading = *obj->getUnitDirectionVector2D();
+	const Real actualSpeed = hugeWalker ? WWMath::SqrtfOrigin(sqr(velocity.x) + sqr(velocity.y)) :
+		obj->getContainedBy() ? physics->getForwardSpeed2D() :
+		RotwkLocomotorRules::forwardLegSpeed(velocity.x, velocity.y, heading.x, heading.y);
 	Real angle = obj->getOrientation();
 //	Real relAngle = ThePartitionManager->getRelativeAngle2D( obj, &goalPos );
 //	Real desiredAngle = angle + relAngle;
