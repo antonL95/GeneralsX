@@ -221,6 +221,8 @@ enum StateType CPP_11(: Int)
 	AttackStateMachine( Object *owner, AIAttackState* att, AsciiString name, Bool follow, Bool attackingObject, Bool forceAttacking );
 	UnsignedInt preparedWeaponSet();
 	void finishCharge(ObjectID victim) { m_chargeVictim = victim; }
+	void setShotStartsOnEvenFrame(Bool starts) { m_shotStartsOnEvenFrame = starts; }
+	Bool shotStartsOnEvenFrame() const { return m_shotStartsOnEvenFrame; }
 	Bool consumeCharge(ObjectID victim)
 	{
 		const Bool matched = victim != INVALID_ID && m_chargeVictim == victim;
@@ -230,6 +232,7 @@ enum StateType CPP_11(: Int)
 
 private:
 	ObjectID m_chargeVictim = INVALID_ID;
+	Bool m_shotStartsOnEvenFrame = FALSE;
 
 protected:
 	// snapshot interface

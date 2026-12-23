@@ -2,6 +2,8 @@
 
 #include <algorithm>
 
+#include "Common/RotwkDuration.h"
+
 namespace BuildingReachRules
 {
 struct MathOps
@@ -164,6 +166,7 @@ inline float approachAttackRange(float attackRange, bool isMeleeWeapon, bool isI
 
 inline constexpr unsigned int kInitialAimFrames = 2u;
 inline constexpr unsigned int kSingleUnitInitialAimFrames = 1u;
+inline constexpr unsigned int kEvenStartAimFrames = 1u;
 
 inline bool skipsContactAimOnEnter(bool isMeleeWeapon, bool rotatesInPlace, bool needsTurn)
 {
@@ -204,9 +207,17 @@ inline bool needsRangedMemberAim(bool melee, bool member, bool container, unsign
 	return !melee && member && !container && (lastShot == 0 || newTarget);
 }
 
-inline unsigned int rangedAimReadyFrame(bool eligible, bool ready, unsigned int enterFrame)
+inline bool startsRangedShotOnEvenFrame(bool eligible, bool ready, unsigned int preAttackFrames)
 {
-	return eligible && ready ? enterFrame + kInitialAimFrames : 0u;
+	return eligible && ready && preAttackFrames == RotwkDuration::retailFrames(1000);
+}
+
+inline unsigned int rangedAimReadyFrame(bool eligible, bool ready, unsigned int preAttackFrames, unsigned int enterFrame)
+{
+	if (!eligible || !ready)
+		return 0u;
+	return enterFrame + (startsRangedShotOnEvenFrame(eligible, ready, preAttackFrames) ?
+		kEvenStartAimFrames : kInitialAimFrames);
 }
 
 inline bool waitingForInitialClipAim(unsigned int frame, unsigned int clipReadyFrame)

@@ -269,6 +269,7 @@ void AttackStateMachine::xfer( Xfer *xfer )
 	xfer->xferVersion( &v, cv );
 
 	StateMachine::xfer(xfer);
+	xfer->xferBool(&m_shotStartsOnEvenFrame);
 }
 
 // ------------------------------------------------------------------------------------------------
@@ -5783,6 +5784,7 @@ StateReturnType AIAttackAimAtTargetState::onEnter()
 
 	Locomotor* curLoco = sourceAI->getCurLocomotor();
 	const Bool fromCharge = static_cast<AttackStateMachine*>(getMachine())->consumeCharge(victim ? victim->getID() : INVALID_ID);
+	static_cast<AttackStateMachine*>(getMachine())->setShotStartsOnEvenFrame(FALSE);
 	m_canTurnInPlace = curLoco ? curLoco->getMinSpeed() == 0.0f : false;
 	m_aimReadyFrame = 0;
 
@@ -5915,8 +5917,15 @@ StateReturnType AIAttackAimAtTargetState::onEnter()
 					fabs(angle), weapon->getAimDelta(), hordeMemberTurnPerFrame(source));
 			}
 			else if (!isMeleeWeapon)
+			{
+				const Bool eligible = needsRangedMemberAim(source, weapon, victim);
+				const Bool ready = weaponStatus == READY_TO_FIRE;
+				const UnsignedInt preAttackFrames = weapon ? weapon->getTemplate()->getRawPreAttackDelay() : 0u;
+				static_cast<AttackStateMachine*>(getMachine())->setShotStartsOnEvenFrame(
+					BuildingReachRules::startsRangedShotOnEvenFrame(eligible, ready, preAttackFrames));
 				m_aimReadyFrame = BuildingReachRules::rangedAimReadyFrame(
-					needsRangedMemberAim(source, weapon, victim), weaponStatus == READY_TO_FIRE, TheGameLogic->getFrame());
+					eligible, ready, preAttackFrames, TheGameLogic->getFrame());
+			}
 			else if (!skipInitialHold)
 				m_aimReadyFrame = BuildingReachRules::meleeAimReadyFrame(
 					isMeleeWeapon, betweenShotsOrReloading, TheGameLogic->getFrame());
@@ -6166,7 +6175,8 @@ StateReturnType AIAttackFireWeaponState::onEnter()
 	obj->setStatus( MAKE_OBJECT_STATUS_MASK( OBJECT_STATUS_IS_FIRING_WEAPON ) );
 	const UnsignedInt frame = TheGameLogic->getFrame();
 	m_preparedSet = obj->getWeaponSetGeneration();
-	m_preFireDeferred = isMeleeHordeMember(obj, obj->getCurrentWeapon()) &&
+	m_preFireDeferred = (isMeleeHordeMember(obj, obj->getCurrentWeapon()) ||
+			static_cast<AttackStateMachine*>(getMachine())->shotStartsOnEvenFrame()) &&
 		BuildingReachRules::hordeMemberFireStartFrame(frame) != frame;
 	if (!m_preFireDeferred)
 		obj->preFireCurrentWeapon( getMachineGoalObject() );

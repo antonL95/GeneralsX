@@ -118,9 +118,9 @@ TEST(BuildingReachRulesTest, MeleeInitialAimDefersOneFrameWithoutSlowingRepeatSw
 TEST(BuildingReachRulesTest, ReadyRangedMemberAimsAgainOnlyForANewTarget)
 {
 	using namespace BuildingReachRules;
-	EXPECT_EQ(rangedAimReadyFrame(needsRangedMemberAim(false, true, false, 19u, true), true, 50u), 52u);
-	EXPECT_EQ(rangedAimReadyFrame(needsRangedMemberAim(false, true, false, 19u, false), true, 50u), 0u);
-	EXPECT_EQ(rangedAimReadyFrame(needsRangedMemberAim(false, true, false, 19u, true), false, 50u), 0u);
+	EXPECT_EQ(rangedAimReadyFrame(needsRangedMemberAim(false, true, false, 19u, true), true, 3u, 50u), 52u);
+	EXPECT_EQ(rangedAimReadyFrame(needsRangedMemberAim(false, true, false, 19u, false), true, 3u, 50u), 0u);
+	EXPECT_EQ(rangedAimReadyFrame(needsRangedMemberAim(false, true, false, 19u, true), false, 3u, 50u), 0u);
 	EXPECT_FALSE(needsRangedMemberAim(false, false, false, 19u, true));
 	EXPECT_FALSE(needsRangedMemberAim(true, true, false, 19u, true));
 }
@@ -133,12 +133,27 @@ TEST(BuildingReachRulesTest, RangedMemberAimsOnceAfterItsInitialClipIsReady)
 	EXPECT_FALSE(needsRangedMemberAim(false, true, true, 0u));
 	EXPECT_FALSE(needsRangedMemberAim(true, true, false, 0u));
 	EXPECT_FALSE(needsRangedMemberAim(false, true, false, 19u));
-	EXPECT_EQ(rangedAimReadyFrame(true, true, 18u), 20u);
-	EXPECT_EQ(rangedAimReadyFrame(true, false, 18u), 0u);
-	EXPECT_EQ(rangedAimReadyFrame(false, true, 18u), 0u);
+	EXPECT_EQ(rangedAimReadyFrame(true, true, 3u, 18u), 20u);
+	EXPECT_EQ(rangedAimReadyFrame(true, false, 3u, 18u), 0u);
+	EXPECT_EQ(rangedAimReadyFrame(false, true, 3u, 18u), 0u);
 	EXPECT_TRUE(waitingForInitialClipAim(18u, 20u));
 	EXPECT_TRUE(waitingForInitialClipAim(20u, 20u));
 	EXPECT_FALSE(waitingForInitialClipAim(21u, 20u));
+}
+
+TEST(BuildingReachRulesTest, ReadyMemberWithAOneSecondPreparationStartsOnTheFirstEvenFrameAfterOneFrameOfAim)
+{
+	using namespace BuildingReachRules;
+	EXPECT_TRUE(startsRangedShotOnEvenFrame(true, true, 5u));
+	EXPECT_FALSE(startsRangedShotOnEvenFrame(true, false, 5u));
+	EXPECT_FALSE(startsRangedShotOnEvenFrame(false, true, 5u));
+	EXPECT_FALSE(startsRangedShotOnEvenFrame(true, true, 3u));
+	EXPECT_FALSE(startsRangedShotOnEvenFrame(true, true, 10u));
+	EXPECT_EQ(rangedAimReadyFrame(true, true, 5u, 91u), 92u);
+	EXPECT_EQ(rangedAimReadyFrame(true, true, 10u, 91u), 93u);
+	EXPECT_EQ(hordeMemberFireStartFrame(rangedAimReadyFrame(true, true, 5u, 91u)), 92u);
+	EXPECT_EQ(hordeMemberFireStartFrame(rangedAimReadyFrame(true, true, 5u, 92u)), 94u);
+	EXPECT_EQ(hordeMemberFireStartFrame(rangedAimReadyFrame(true, true, 5u, 93u)), 94u);
 }
 
 TEST(BuildingReachRulesTest, MinimumRangeIncludesOffsetParts)
