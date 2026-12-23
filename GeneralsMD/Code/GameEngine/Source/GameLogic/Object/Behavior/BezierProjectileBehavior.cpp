@@ -13,6 +13,7 @@
 #include "GameLogic/AI.h"
 #include "GameLogic/GameLogic.h"
 #include "GameLogic/Module/AIUpdate.h"
+#include "GameLogic/Module/GeometryUpgrade.h"
 #include "GameLogic/Module/RotwkModifierModules.h"
 #include "GameLogic/Object.h"
 #include "GameLogic/PartitionManager.h"
@@ -155,32 +156,33 @@ void BezierProjectileBehavior::checkScatteredArrow(const Object* launcher, const
 			nuggets.front().m_damageType == DAMAGE_HERO_RANGED);
 	if (!direct || !WeaponNuggetRules::ordinaryBowFlight(flight))
 		return;
-	const auto& shape = building->getGeometryInfo();
-	const WeaponNuggetRules::ArrowBounds bounds{shape.getMajorRadius(), shape.getMinorRadius(),
-		-shape.getMaxHeightBelowPosition(), shape.getMaxHeightAbovePosition(),
-		shape.getGeomType() != GEOMETRY_BOX, shape.getGeomType() == GEOMETRY_SPHERE};
 	const Real c = WWMath::CosTrig(building->getOrientation());
 	const Real s = WWMath::SinTrig(building->getOrientation());
-	const auto local = [&](const Coord3D& point) {
-		const Coord3D& center = *building->getPosition();
-		const Real x = point.x - center.x;
-		const Real y = point.y - center.y;
-		return WeaponNuggetRules::ArrowBounds::Point{x*c + y*s, y*c - x*s, point.z - center.z};
-	};
-	auto previous = local(m_flightPathStart);
-	for (const auto& point : m_flightPath)
-	{
-		const auto next = local(WeaponNuggetRules::arrowTravelPoint(static_cast<unsigned>(m_flightPath.size()), point, m_flightPathEnd));
-		if (WeaponNuggetRules::scatteredBowContact(flight, direct,
-			m_detonationWeaponTmpl->shouldProjectileCollideWith(launcher, getObject(), building, INVALID_ID),
-			bounds.intersects(previous, next)))
+	const auto count = static_cast<unsigned>(m_flightPath.size());
+	const auto intersects = [&](const GeometryInfo& shape, const Coord3D& center) {
+		const WeaponNuggetRules::ArrowBounds bounds{shape.getMajorRadius(), shape.getMinorRadius(),
+			-shape.getMaxHeightBelowPosition(), shape.getMaxHeightAbovePosition(),
+			shape.getGeomType() != GEOMETRY_BOX, shape.getGeomType() == GEOMETRY_SPHERE};
+		Coord3D previous = m_flightPathStart;
+		for (const auto& point : m_flightPath)
 		{
-			m_scatterBuildingID = building->getID();
-			m_currentFlightPathStep = static_cast<Int>(WeaponNuggetRules::initialFlightPathStep(true,
-				static_cast<unsigned int>(m_flightPath.size())));
-			break;
+			const auto next = WeaponNuggetRules::arrowTravelPoint(count, point, m_flightPathEnd);
+			if (bounds.intersectsAt({previous.x, previous.y, previous.z}, {next.x, next.y, next.z},
+				{center.x, center.y, center.z}, c, s))
+				return true;
+			previous = next;
 		}
-		previous = next;
+		return false;
+	};
+	std::vector<GeometryUpgrade::CollisionPart> parts;
+	const bool contact = GeometryUpgrade::collectCollisionParts(*building, parts, TRUE)
+		? std::any_of(parts.begin(), parts.end(), [&](const auto& part) { return intersects(*part.shape, part.position); })
+		: intersects(building->getGeometryInfo(), *building->getPosition());
+	if (WeaponNuggetRules::scatteredBowContact(flight, direct,
+		m_detonationWeaponTmpl->shouldProjectileCollideWith(launcher, getObject(), building, INVALID_ID), contact))
+	{
+		m_scatterBuildingID = building->getID();
+		m_currentFlightPathStep = static_cast<Int>(WeaponNuggetRules::initialFlightPathStep(true, count));
 	}
 }
 

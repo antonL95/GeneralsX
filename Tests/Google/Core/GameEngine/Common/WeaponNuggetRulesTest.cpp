@@ -473,6 +473,16 @@ TEST(WeaponNuggetRulesTest, SiegePreFireAimPositionSnapshotsMobileTargetsOnly)
 	EXPECT_TRUE(normalObject.appliesInfantryScatter);
 }
 
+TEST(WeaponNuggetRulesTest, ScatteredBowCanHitAnOffsetBuildingPart)
+{
+	using namespace WeaponNuggetRules;
+	const ArrowBounds part{5, 6, 0, 15, false};
+	const ArrowBounds::Point start{-75, 12, 6}, aim{0, 12, 0};
+	EXPECT_FALSE(part.intersects(start, aim));
+	EXPECT_TRUE(part.intersectsAt(start, aim, {0, 12, 0}, 1, 0));
+	EXPECT_FALSE(part.intersectsAt(start, aim, {0, 12, 8}, 1, 0));
+}
+
 TEST(WeaponNuggetRulesTest, SingleSampleArrowTravelsToTheDestination)
 {
 	using namespace WeaponNuggetRules;

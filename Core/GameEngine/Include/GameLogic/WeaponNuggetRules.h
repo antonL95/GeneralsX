@@ -327,6 +327,16 @@ struct ArrowBounds
 	bool round;
 	bool sphere = false;
 
+	bool intersectsAt(Point from, Point to, Point center, float c, float s) const
+	{
+		const auto local = [&](Point point) {
+			const float x = point.x - center.x;
+			const float y = point.y - center.y;
+			return Point{x * c + y * s, y * c - x * s, point.z - center.z};
+		};
+		return intersects(local(from), local(to));
+	}
+
 	bool intersects(Point from, Point to) const
 	{
 		float enter = 0.0f;
