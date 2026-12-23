@@ -1110,7 +1110,7 @@ UpdateSleepTime HordeAIUpdate::update()
 				const Real b = separation(right);
 				return a == b ? left->getID() < right->getID() : a < b;
 			});
-			std::vector<Object*> steppers;
+			std::vector<std::pair<Object*, Object*>> steppers;
 			steppers.reserve(openingOrder.size());
 			for (Object* member : openingOrder)
 			{
@@ -1134,14 +1134,26 @@ UpdateSleepTime HordeAIUpdate::update()
 					!canCloseForAmoebaAttack(*horde, *member, *victim,
 						victim->isKindOf(KINDOF_STRUCTURE) ? melee->outerRangeBuildings : melee->outerRange)))
 				{
-					steppers.push_back(member);
+					steppers.emplace_back(member, victim);
 				}
 			}
-			for (Object* member : steppers)
+			for (const auto& [member, victim] : steppers)
 			{
 				Coord3D stepPos;
-				if (group->chooseAmoebaStep(member, target, *melee, stepPos))
-					contain->takeMeleeStep(member, stepPos);
+				if (!group->chooseAmoebaStep(member, target, *melee, stepPos))
+					continue;
+				contain->takeMeleeStep(member, stepPos);
+				const Weapon* weapon = member->getCurrentWeapon();
+				if (!HordeMelee::canAttackAfterOpeningStep(opening, !victim->isEffectivelyDead() && weapon &&
+					weapon->isWithinAttackRange(member, victim, TRUE)))
+					continue;
+				const auto result = member->getAbleToAttackSpecificObject(attackType, victim, m_attackSource);
+				if (result == ATTACKRESULT_POSSIBLE || result == ATTACKRESULT_POSSIBLE_AFTER_MOVING)
+				{
+					if (useAmoebaPause)
+						group->resetAmoebaPause(member, *melee);
+					orderAttack(member->getAI(), victim);
+				}
 			}
 			if (!steppers.empty())
 				group->followMemberAtCenter();

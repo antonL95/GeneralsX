@@ -1,3 +1,4 @@
+#include <cmath>
 #include <gtest/gtest.h>
 #include "GameLogic/HordeMelee.h"
 
@@ -148,4 +149,18 @@ TEST(HordeMeleeTest, ReserveOnEntryAndStepOnTheNextUpdateBeforePausing)
 	EXPECT_EQ(HordeMelee::openingAction(true, false, false), OpeningAction::Normal);
 	EXPECT_EQ(HordeMelee::openingAction(false, false, true), OpeningAction::ReserveAndStep);
 	EXPECT_EQ(HordeMelee::openingAction(true, true, true), OpeningAction::Normal);
+}
+
+TEST(HordeMeleeTest, OpeningStepCanOrderAnAttackAsSoonAsTheMemberReachesContact)
+{
+	using HordeMelee::OpeningAction;
+	const CellReach::Footprint target{30, 370, 1, false};
+	const auto contact = [&](int x) {
+		return CellReach::memberMeleeContact({x, 370, 1, false}, target, 30.0f, 10.0f,
+			std::ceil);
+	};
+	EXPECT_FALSE(HordeMelee::canAttackAfterOpeningStep(OpeningAction::Step, contact(35)));
+	EXPECT_TRUE(HordeMelee::canAttackAfterOpeningStep(OpeningAction::Step, contact(34)));
+	EXPECT_FALSE(HordeMelee::canAttackAfterOpeningStep(OpeningAction::ReserveAndStep, contact(34)));
+	EXPECT_FALSE(HordeMelee::canAttackAfterOpeningStep(OpeningAction::Reserve, contact(34)));
 }

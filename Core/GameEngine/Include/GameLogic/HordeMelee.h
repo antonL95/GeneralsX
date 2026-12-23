@@ -73,6 +73,11 @@ inline constexpr OpeningAction openingAction(bool wasEngaging, bool wasOpening, 
 	return wasOpening && !combo ? OpeningAction::Step : OpeningAction::Normal;
 }
 
+inline constexpr bool canAttackAfterOpeningStep(OpeningAction action, bool inContact)
+{
+	return action == OpeningAction::Step && inContact;
+}
+
 inline constexpr bool usesPause(bool primaryMeleeWeapon, bool containHasAmoeba)
 {
 	return primaryMeleeWeapon && containHasAmoeba;
