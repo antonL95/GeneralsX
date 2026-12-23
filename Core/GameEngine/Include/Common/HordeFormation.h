@@ -122,6 +122,15 @@ public:
 
 	static constexpr float RIDER_HEADING_ALIGN_TOLERANCE = 3.14159265358979323846f / 4.0f;
 	static HordePoint rotate(HordePoint offset, float cosAngle, float sinAngle);
+	template<class Point, class Draw>
+	static void resetFootOffsets(std::vector<Point>& offsets, const Point& extent, Draw draw)
+	{
+		for (auto& offset : offsets)
+		{
+			offset.x = extent.x > 0.0f ? draw(extent.x) : 0.0f;
+			offset.y = extent.y > 0.0f ? draw(extent.y) : 0.0f;
+		}
+	}
 	static HordePoint formationAxes(float angle, float cosAngle, float sinAngle, bool cavalry)
 	{
 		constexpr float quarterTurn = 1.57079632679489661923f;

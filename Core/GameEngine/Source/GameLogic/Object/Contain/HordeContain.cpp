@@ -2922,6 +2922,10 @@ void HordeContain::setAlternateFormation(Bool alternate)
 	const HordeLayout& layout = getActiveFormation()->m_layout;
 	std::vector<ObjectID> members(layout.slots().size(), INVALID_ID);
 	std::vector<Coord2D> offsets(members.size(), Coord2D{0.0f, 0.0f});
+	const Bool cavalry = getObject()->isKindOf(KINDOF_CAVALRY);
+	if (!cavalry)
+		HordeLayout::resetFootOffsets(offsets, getActiveFormation()->m_randomOffset,
+			[](Real extent) { return GameLogicRandomValueReal(-extent, extent); });
 	std::vector<bool> occupied(members.size(), false);
 	updateFormationModelConditions(getObject());
 	for (Object* member : getContainList())
@@ -2934,7 +2938,7 @@ void HordeContain::setAlternateFormation(Bool alternate)
 			members[slot] = member->getID();
 			occupied[slot] = true;
 			const Int previous = getMemberSlot(member->getID());
-			if (previous >= 0)
+			if (cavalry && previous >= 0)
 				offsets[slot] = m_slotOffsets[previous];
 		}
 		updateFormationModelConditions(member);

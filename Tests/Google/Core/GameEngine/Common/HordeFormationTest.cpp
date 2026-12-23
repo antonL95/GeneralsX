@@ -321,6 +321,25 @@ TEST(HordeFormation, FootReformMeasuresTheOffsetOfEachDestination)
 	EXPECT_EQ(layout.farthestFirstSlots({0, 1}, members, {}, offsets), (std::vector<int>{0, 1}));
 }
 
+TEST(HordeFormation, AlternateWithoutRandomOffsetUsesExactPlaces)
+{
+	std::vector<HordePoint> offsets = {{2.0f, -3.0f}, {-1.0f, 4.0f}};
+	int draws = 0;
+	auto draw = [&](float extent) { ++draws; return extent * 0.5f; };
+	HordeLayout::resetFootOffsets(offsets, HordePoint{}, draw);
+	EXPECT_EQ(draws, 0);
+	for (const auto& offset : offsets)
+	{
+		EXPECT_EQ(offset.x, 0.0f);
+		EXPECT_EQ(offset.y, 0.0f);
+	}
+	offsets.resize(1);
+	HordeLayout::resetFootOffsets(offsets, HordePoint{4.0f, 0.0f}, draw);
+	EXPECT_EQ(draws, 1);
+	EXPECT_EQ(offsets.front().x, 2.0f);
+	EXPECT_EQ(offsets.front().y, 0.0f);
+}
+
 TEST(HordeFormation, NamedBannerOutsideTheRanksKeepsItsOwnPlace)
 {
 	HordeLayout layout;
