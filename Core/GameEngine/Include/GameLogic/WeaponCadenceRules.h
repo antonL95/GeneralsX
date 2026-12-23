@@ -50,6 +50,37 @@ inline constexpr bool holdsAimForShotCooldown(
 	return betweenShots && perShotCooldown && singleNonMonsterUnit && frame + 1 < possibleNextShotFrame;
 }
 
+struct RankRepeat
+{
+	bool rangedMember = false;
+	bool hero = false;
+	bool perPosition = false;
+	bool autoReload = false;
+	int clipSize = 0;
+	bool variableReload = false;
+	unsigned idleReload = 0;
+	bool sharedReload = false;
+	bool hasPrevious = false;
+	bool sameTarget = false;
+	bool moving = false;
+	float dx = 0;
+	float dy = 0;
+	float rate = 1;
+
+	bool applies() const
+	{
+		return rangedMember && !hero && perPosition && autoReload && clipSize == 1 && variableReload &&
+			idleReload == 0 && !sharedReload && hasPrevious && sameTarget && !moving &&
+			dx == 0.0f && dy == 0.0f && rate == 1.0f;
+	}
+};
+
+inline constexpr unsigned rankRepeatWait(unsigned frame, unsigned ready)
+{
+	const unsigned start = std::max(frame, ready);
+	return start - frame + (start & 1u) + STATE_CHANGE_FRAMES;
+}
+
 inline constexpr bool usesFixedPerPositionReloadCadence(
 	bool preAttackPerPosition, int clipSize, unsigned delayBetweenShots, unsigned firingDuration, unsigned preAttackRandomAmount,
 	bool hordeMember)

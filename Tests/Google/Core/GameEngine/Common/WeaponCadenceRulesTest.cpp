@@ -1,4 +1,5 @@
 #include <gtest/gtest.h>
+#include <sstream>
 
 #include "GameLogic/WeaponCadenceRules.h"
 
@@ -33,6 +34,110 @@ unsigned simulatedInterval(const Hero& hero, bool singleUnit)
 	}
 	return 0;
 }
+}
+
+TEST(WeaponCadenceRulesTest, RepeatedRankShotsAlignReloadsFromEitherPhase)
+{
+	struct Roll
+	{
+		unsigned minimum;
+		unsigned maximum;
+		unsigned even[3];
+		unsigned odd[3];
+	};
+	const Roll rolls[] = {
+		{800, 1200, {6, 6, 8}, {5, 5, 9}},
+		{1300, 1700, {8, 8, 12}, {9, 9, 11}},
+		{1500, 2000, {8, 12, 12}, {9, 11, 11}}
+	};
+	for (const auto& roll : rolls)
+	{
+		unsigned first = RotwkDuration::retailFrames(roll.minimum);
+		ASSERT_EQ(first + 2, RotwkDuration::retailFrames(roll.maximum));
+		for (unsigned i = 0; i < 3; ++i)
+		{
+			for (unsigned shot : {20u, 21u})
+			{
+				unsigned ready = shot + RotwkDuration::clipReloadFrames(first + i);
+				for (unsigned enter : {ready - 1, ready})
+				{
+					unsigned wait = WeaponCadenceRules::rankRepeatWait(enter, ready);
+					EXPECT_EQ(enter + wait - shot, shot % 2 ? roll.odd[i] : roll.even[i]);
+				}
+			}
+		}
+	}
+}
+
+TEST(WeaponCadenceRulesTest, RankRepeatRequiresAnUnchangedDirectShot)
+{
+	WeaponCadenceRules::RankRepeat repeat{};
+	repeat.rangedMember = true;
+	repeat.perPosition = true;
+	repeat.autoReload = true;
+	repeat.clipSize = 1;
+	repeat.variableReload = true;
+	repeat.sameTarget = true;
+	repeat.hasPrevious = true;
+	repeat.rate = 1.0f;
+	EXPECT_TRUE(repeat.applies());
+	auto changed = repeat;
+	changed.sameTarget = false;
+	EXPECT_FALSE(changed.applies());
+	changed = repeat;
+	changed.hasPrevious = false;
+	EXPECT_FALSE(changed.applies());
+	changed = repeat;
+	changed.dx = 0.0001f;
+	EXPECT_FALSE(changed.applies());
+	changed = repeat;
+	changed.dy = -1.0f;
+	EXPECT_FALSE(changed.applies());
+	changed = repeat;
+	changed.moving = true;
+	EXPECT_FALSE(changed.applies());
+	changed = repeat;
+	changed.idleReload = 1;
+	EXPECT_FALSE(changed.applies());
+	changed = repeat;
+	changed.hero = true;
+	EXPECT_FALSE(changed.applies());
+	changed.rangedMember = false;
+	EXPECT_FALSE(changed.applies());
+	changed = repeat;
+	changed.sharedReload = true;
+	EXPECT_FALSE(changed.applies());
+	changed = repeat;
+	changed.rate = 1.5f;
+	EXPECT_FALSE(changed.applies());
+	changed = repeat;
+	changed.variableReload = false;
+	EXPECT_FALSE(changed.applies());
+	changed = repeat;
+	changed.clipSize = 2;
+	EXPECT_FALSE(changed.applies());
+	changed = repeat;
+	changed.autoReload = false;
+	EXPECT_FALSE(changed.applies());
+	changed = repeat;
+	changed.perPosition = false;
+	EXPECT_FALSE(changed.applies());
+}
+
+TEST(WeaponCadenceRulesTest, RankRepeatResumesFromSavedClipAndPreAttackDeadlines)
+{
+	const unsigned ready = 29;
+	const unsigned enter = 28;
+	const unsigned end = enter + WeaponCadenceRules::rankRepeatWait(enter, ready);
+	std::stringstream saved;
+	saved << ready << ' ' << end;
+	unsigned loadedReady = 0;
+	unsigned loadedEnd = 0;
+	ASSERT_TRUE(saved >> loadedReady >> loadedEnd);
+	EXPECT_EQ(loadedReady, 29u);
+	EXPECT_EQ(loadedEnd, 32u);
+	EXPECT_LT(30u, loadedEnd);
+	EXPECT_EQ(loadedEnd, end);
 }
 
 TEST(WeaponCadenceRulesTest, ASingleUnitHoldsItsAimUntilTheFrameBeforeTheNextShot)
