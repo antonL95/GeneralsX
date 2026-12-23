@@ -1718,6 +1718,12 @@ void Locomotor::locoUpdate_moveTowardsPosition(Object* obj, const Coord3D& goalP
 					RotwkLocomotorRules::hasGradualRearApproach(m_template->m_rotwk) &&
 					moveFromRestToAttack(obj, physics, desiredSpeed, previousTarget))
 					usedRetailGroundSteering = TRUE;
+				else if (appearance == LOCO_HUGE_TWO_LEGS && !treatAsAirborne &&
+					m_template->m_rotwk.brakingFrames > 1 && retailFoot)
+				{
+					moveRetailGroundTowardsPosition(obj, physics, goalPos, onPathDistToGoal, desiredSpeed, FALSE);
+					usedRetailGroundSteering = TRUE;
+				}
 				else
 					moveTowardsPositionLegs(obj, physics, goalPos, onPathDistToGoal, desiredSpeed);
 				break;
@@ -2687,7 +2693,8 @@ static Bool isDiscreteFinalBrakingMove(Object* obj, const Locomotor& loco, const
 	const LocomotorSetType set = ai ? ai->getCurLocomotorSetType() : LOCOMOTORSET_WANDER;
 	const PathNode* last = ai && ai->getPath() ? ai->getPath()->getLastNode() : nullptr;
 	RotwkLocomotorRules::DiscreteFinalBrakingState state;
-	state.isTwoLegs = loco.getAppearance() == LOCO_LEGS_TWO;
+	state.isTwoLegs = loco.getAppearance() == LOCO_LEGS_TWO ||
+		(loco.getAppearance() == LOCO_HUGE_TWO_LEGS && loco.getTemplate()->getRotwkAuthored().brakingFrames > 1);
 	state.isFourWheels = loco.getAppearance() == LOCO_WHEELS_FOUR;
 	state.canMoveBackward = loco.canMoveBackwards();
 	state.normalSet = set == LOCOMOTORSET_NORMAL || set == LOCOMOTORSET_NORMAL_UPGRADED;

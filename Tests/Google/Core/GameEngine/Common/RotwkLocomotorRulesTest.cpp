@@ -636,7 +636,8 @@ TEST(RotwkLocomotorRulesTest, DiscreteFinalBrakingGuardsMatchSharedRule)
 		{"non_ground_movement", mutated([](auto& s) { s.groundMovement = false; }), false},
 		{"non_ground_layer", mutated([](auto& s) { s.groundLayer = false; }), false},
 		{"in_formation", mutated([](auto& s) { s.inFormation = true; }), false},
-		{"horde_anchor", mutated([](auto& s) { s.isHorde = true; }), false},
+		{"wheeled_horde", mutated([](auto& s) { s.isHorde = true; }), true},
+		{"formation_locomotor", mutated([](auto& s) { s.isHorde = true; s.isFourWheels = false; }), false},
 		{"horde_member", mutated([](auto& s) { s.hasHordeAnchor = true; }), false},
 		{"passing_point", mutated([](auto& s) { s.finalNodeMatchesGoal = false; }), false},
 		{"impassable_line", mutated([](auto& s) { s.linePassable = false; }), false},
@@ -753,6 +754,10 @@ TEST(RotwkLocomotorRulesTest, IndependentInfantryMeleeAttackUsesRetailFootSteeri
 	infantryAttack.groundMovement = true;
 	infantryAttack.liveMeleeVictim = true;
 	EXPECT_TRUE(usesRetailFootSteering(infantryAttack));
+	RetailFootSteeringState walkingHorde{};
+	walkingHorde.isHorde = true;
+	walkingHorde.plainMoveState = true;
+	EXPECT_TRUE(usesRetailFootSteering(walkingHorde));
 
 	auto check = [&](auto fn, bool expected, const char* label) {
 		auto s = infantryAttack;

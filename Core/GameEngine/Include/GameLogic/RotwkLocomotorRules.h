@@ -97,7 +97,7 @@ inline bool usesDiscreteFinalBraking(const DiscreteFinalBrakingState& state)
 		!state.contained && (state.moveToState || state.exitProductionPathState || approach) &&
 		(!state.hasGoalObject || approach) && state.hasPath &&
 		!state.waitingForPath && !state.blockedAndStuck && state.groundMovement && state.groundLayer &&
-		!state.inFormation && !state.isHorde && !state.hasHordeAnchor &&
+		!state.inFormation && (!state.isHorde || !approach) && !state.hasHordeAnchor &&
 		state.finalNodeMatchesGoal && state.linePassable;
 }
 
@@ -146,11 +146,11 @@ inline bool usesRetailFootSteering(const RetailFootSteeringState& state)
 		return false;
 	if (state.isHero)
 		return true;
-	if (state.inFormation || state.isHorde || state.hasHordeAnchor)
+	if (state.inFormation || state.hasHordeAnchor)
 		return false;
 	if (state.plainMoveState && !state.hasGoalObject)
 		return true;
-	return state.isInfantry && state.attackObjectState && state.groundLayer && state.groundMovement &&
+	return !state.isHorde && state.isInfantry && state.attackObjectState && state.groundLayer && state.groundMovement &&
 		(state.liveMeleeVictim || (state.rangedAttackApproach && state.hasGoalObject));
 }
 
