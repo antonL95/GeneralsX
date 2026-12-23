@@ -12,10 +12,15 @@ inline constexpr unsigned int DEFAULT_DURATION_FRAMES = 5;
 inline constexpr float NO_GOAL_DISTANCE = -1.0f;
 inline constexpr float SLOW_DOWN_FACTOR = 1.05f;
 
-inline bool holdFirstStepHeading(bool moved, float speed, float x, float y, float dx, float dy)
+inline bool holdFirstStepHeading(float speed, float x, float y, float dx, float dy)
 {
 	const float start = std::abs(dx) >= std::abs(dy) ? x : y;
-	return moved && speed < 0.01f && start >= 512.0f && start <= 2048.0f;
+	return speed < 0.01f && start >= 512.0f && start <= 2048.0f;
+}
+
+inline bool hordeReformsForTurn(float angle, float maximumWithoutReform, float remaining)
+{
+	return std::abs(angle) > maximumWithoutReform && remaining > 20.0f;
 }
 
 inline bool shouldBrakeFootMove(float remaining, float speed, float braking, float steps)

@@ -1044,8 +1044,6 @@ void Locomotor::crc( Xfer *xfer )
 	if (coasting)
 		xfer->xferBool(&coasting);
 	xfer->xferBool(&m_retailWasRunning);
-	Bool moved = getFlag(MOVED_SINCE_REST);
-	xfer->xferBool(&moved);
 	xferRetailBlocks(xfer, TRUE);
 }
 
@@ -2796,9 +2794,8 @@ Bool Locomotor::holdFirstStepHeading(Object* obj, PhysicsBehavior* physics, cons
 	const Coord3D& velocity = *physics->getVelocity();
 	const Real speed = WWMath::SqrtfOrigin(sqr(velocity.x) + sqr(velocity.y));
 	const Coord3D& pos = *obj->getPosition();
-	const Bool hold = RotwkLocomotorRules::holdFirstStepHeading(getFlag(MOVED_SINCE_REST), speed,
+	const Bool hold = RotwkLocomotorRules::holdFirstStepHeading(speed,
 		pos.x, pos.y, goalPos.x - pos.x, goalPos.y - pos.y);
-	setFlag(MOVED_SINCE_REST, speed > 0.01f);
 	if (hold)
 	{
 		physics->setTurning(TURN_NONE);
@@ -3891,7 +3888,6 @@ void Locomotor::moveTowardsPositionOther(Object* obj, PhysicsBehavior *physics, 
 
 void Locomotor::moveTowardsPositionHorde(Object* obj, PhysicsBehavior *physics, const Coord3D& goalPos, Real onPathDistToGoal, Real desiredSpeed)
 {
-	const Real REFORM_MIN_DISTANCE = 20.0f;
 	const Real SLIDE_IN_PLACE_DISTANCE = 0.1f;
 
 	BodyDamageType bdt = obj->getBodyModule()->getDamageState();
@@ -3931,7 +3927,7 @@ void Locomotor::moveTowardsPositionHorde(Object* obj, PhysicsBehavior *physics, 
 	{
 		dirToApplyForce.x /= distToGoal;
 		dirToApplyForce.y /= distToGoal;
-		if (fabs(relAngle) > m_template->m_maxTurnWithoutReform && onPathDistToGoal > REFORM_MIN_DISTANCE)
+		if (RotwkLocomotorRules::hordeReformsForTurn(relAngle, m_template->m_maxTurnWithoutReform, onPathDistToGoal))
 		{
 			clearFinalBrakingCoast();
 			obj->setOrientation(desiredAngle);

@@ -770,7 +770,7 @@ TEST(RotwkLocomotorRulesTest, IndependentInfantryMeleeAttackUsesRetailFootSteeri
 	EXPECT_FALSE(usesRetailFootSteering(plainMove));
 }
 
-TEST(RotwkLocomotorRulesTest, LaterLegHoldsOnlyTheFirstHeadingOnTheDominantAxis)
+TEST(RotwkLocomotorRulesTest, FirstAndLaterLegsHoldHeadingFromRestOnTheDominantAxis)
 {
 	using RotwkLocomotorRules::holdFirstStepHeading;
 	for (float start : {510.0f, 512.0f, 515.0f, 2045.0f, 2048.0f, 2051.0f})
@@ -778,12 +778,21 @@ TEST(RotwkLocomotorRulesTest, LaterLegHoldsOnlyTheFirstHeadingOnTheDominantAxis)
 		const bool hold = start != 510.0f && start != 2051.0f;
 		for (float step : {-100.0f, 100.0f})
 		{
-			EXPECT_EQ(holdFirstStepHeading(true, 0, start, 3000, step, 10), hold);
-			EXPECT_EQ(holdFirstStepHeading(true, 0, 3000, start, 10, step), hold);
-			EXPECT_FALSE(holdFirstStepHeading(true, 2.5f, start, 3000, step, 10));
-			EXPECT_FALSE(holdFirstStepHeading(true, 8, 3000, start, 10, step));
+			EXPECT_EQ(holdFirstStepHeading(0, start, 3000, step, 10), hold);
+			EXPECT_EQ(holdFirstStepHeading(0, 3000, start, 10, step), hold);
+			EXPECT_FALSE(holdFirstStepHeading(2.5f, start, 3000, step, 10));
+			EXPECT_FALSE(holdFirstStepHeading(8, 3000, start, 10, step));
 		}
 	}
-	EXPECT_FALSE(holdFirstStepHeading(false, 0, 1000, 1000, 100, 0));
-	EXPECT_TRUE(holdFirstStepHeading(true, 0, 1000, 3000, -100, 100));
+	EXPECT_TRUE(holdFirstStepHeading(0, 1000, 1000, 100, 0));
+	EXPECT_TRUE(holdFirstStepHeading(0, 1000, 3000, -100, 100));
+}
+
+TEST(RotwkLocomotorRulesTest, ReformTurnsTakePrecedenceOverFirstStepHeading)
+{
+	using RotwkLocomotorRules::hordeReformsForTurn;
+	EXPECT_TRUE(hordeReformsForTurn(105, 100, 200));
+	EXPECT_TRUE(hordeReformsForTurn(-90, 45, 200));
+	EXPECT_FALSE(hordeReformsForTurn(90, 100, 200));
+	EXPECT_FALSE(hordeReformsForTurn(100, 100, 200));
 }

@@ -635,8 +635,7 @@ private:
 		MONSTER_REQUEST,
 		MONSTER_CONTACT,
 		MONSTER_ARRIVED,
-		MONSTER_SWING,
-		MOVED_SINCE_REST
+		MONSTER_SWING
 	};
 
 	Bool getFlag(LocoFlag f) const { return (m_flags & (1 << f)) != 0; }
