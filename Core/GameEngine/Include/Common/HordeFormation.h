@@ -122,6 +122,17 @@ public:
 	static FootFormationStep footFormationStep(bool hordeStopped, bool hasPreviousPose, bool previousAnchorMoving);
 	static float footDirectSlotStep(float distance, float maxSpeed);
 	static bool isRiderHeadingAligned(float angleDiffRadians);
+	struct RiderRanks
+	{
+		bool wheeled = false;
+
+		void include(bool rankMember, bool wheels)
+		{
+			wheeled |= rankMember && wheels;
+		}
+
+		bool usesCavalryStart(bool cavalry) const { return cavalry && wheeled; }
+	};
 	enum class RiderWake { Sleep, Wake, Steer };
 	static unsigned int cavalryRiderWakeFrame(unsigned int frame, float angle, bool heldHeading)
 	{

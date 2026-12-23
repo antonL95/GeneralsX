@@ -589,3 +589,14 @@ TEST(HordeFormation, BlockedAttackMoveRetriesOnlyOnRefreshAfterFirstAttempt)
 		EXPECT_EQ(attempts, 1 + (frame - 20) / 2);
 	}
 }
+
+TEST(HordeFormation, CavalryStartRequiresAWheeledRankMember)
+{
+	HordeLayout::RiderRanks ranks;
+	ranks.include(false, true);
+	ranks.include(true, false);
+	EXPECT_FALSE(ranks.usesCavalryStart(true));
+	ranks.include(true, true);
+	EXPECT_TRUE(ranks.usesCavalryStart(true));
+	EXPECT_FALSE(ranks.usesCavalryStart(false));
+}

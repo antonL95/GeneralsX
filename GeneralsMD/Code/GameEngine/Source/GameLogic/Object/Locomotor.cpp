@@ -3917,17 +3917,17 @@ void Locomotor::moveTowardsPositionHorde(Object* obj, PhysicsBehavior *physics, 
 	const Real desiredAngle = distToGoal >= SLIDE_IN_PLACE_DISTANCE
 		? WWMath::Atan2Origin(dirToApplyForce.y, dirToApplyForce.x) : obj->getOrientation();
 	const Real relAngle = stdAngleDiff(desiredAngle, obj->getOrientation());
-	const Bool cavalryHorde = obj->isKindOf(KINDOF_CAVALRY);
+	const HordeContain* horde = HordeContain::get(obj);
+	const Bool cavalryHorde = horde && horde->usesCavalryStart();
 	AIUpdateInterface* ai = obj->getAI();
 	HordeAIUpdate* cavalryAI = cavalryHorde && ai && ai->getModuleNameKey() == NAMEKEY("HordeAIUpdate")
 		? static_cast<HordeAIUpdate*>(ai) : nullptr;
 	if (m_retailScalarSpeed <= 0.25f * maxSpeed && cavalryHorde)
 	{
 		const Bool pacingReform = cavalryAI && cavalryAI->isCavalryReforming();
-		const HordeContain* horde = HordeContain::get(obj);
 		const Bool charging = cavalryAI && cavalryAI->isCharging();
-		if (horde && (pacingReform || !HordeLayout::isRiderHeadingAligned(relAngle) ||
-			(!charging && !horde->isHeadingAligned(desiredAngle))))
+		if (pacingReform || !HordeLayout::isRiderHeadingAligned(relAngle) ||
+			(!charging && !horde->isHeadingAligned(desiredAngle)))
 			desiredSpeed *= 0.1f;
 	}
 

@@ -2174,6 +2174,21 @@ void avoidBlockingRanks(const HordeContain& horde, const Object& anchor, const O
 }
 }
 
+Bool HordeContain::usesCavalryStart() const
+{
+	if (!getObject()->isKindOf(KINDOF_CAVALRY))
+		return FALSE;
+	HordeLayout::RiderRanks ranks;
+	for (const Object* member : getContainList())
+	{
+		const auto* ai = member->getAI();
+		const auto* loco = ai ? ai->getCurLocomotor() : nullptr;
+		ranks.include(!member->isEffectivelyDead() && !isBannerCarrier(member) && getMemberSlot(member->getID()) >= 0,
+			loco && loco->getAppearance() == LOCO_WHEELS_FOUR);
+	}
+	return ranks.usesCavalryStart(getObject()->isKindOf(KINDOF_CAVALRY));
+}
+
 Bool HordeContain::getFormationGoal(const Object* member, FormationGoal& goal) const
 {
 	const Object* horde = getObject();
@@ -2229,7 +2244,7 @@ Bool HordeContain::getFormationGoal(const Object* member, FormationGoal& goal) c
 	const AIUpdateInterface* memberAI = member->getAI();
 	const Bool routed = memberAI && memberAI->hasMemberRoute();
 	const HordeAIUpdate* cavalryAI = !hordeStopped && !routed &&
-		horde->isKindOf(KINDOF_CAVALRY) && hordeAI->getModuleNameKey() == NAMEKEY("HordeAIUpdate")
+		usesCavalryStart() && hordeAI->getModuleNameKey() == NAMEKEY("HordeAIUpdate")
 		? static_cast<const HordeAIUpdate*>(hordeAI) : nullptr;
 	if (cavalryAI)
 	{

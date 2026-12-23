@@ -166,6 +166,7 @@ public:
 	static Bool isFormationLineOpen(const Object* member, const Coord3D& target);
 	static Bool isDetouringToSlot(const Object* member, const Coord3D& slot);
 	static void constrainGroundMovement(const Object* member, Coord3D& movement);
+	Bool usesCavalryStart() const;
 	virtual Bool isHeadingAligned(Real heading) const { return TRUE; }
 	HordePoint getFormationCenter() const;
 	void reassignSlotsByPosition(Real turnMagnitude = 0.0f);
