@@ -14,4 +14,11 @@ TEST(DefaultPhysicsRulesTest, MobileUnitsWithoutPhysicsGetOne)
 	EXPECT_FALSE(needsDefaultPhysics(false, true, false, false));
 	EXPECT_FALSE(needsDefaultPhysics(false, true, true, true));
 }
+
+TEST(DefaultPhysicsRulesTest, HoverOnlyHelpersStayWithoutPhysics)
+{
+	EXPECT_TRUE(movesOverGround(false, true));
+	EXPECT_FALSE(movesOverGround(true, true));
+	EXPECT_FALSE(movesOverGround(false, false));
+}
 }

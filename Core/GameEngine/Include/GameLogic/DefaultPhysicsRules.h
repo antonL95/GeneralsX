@@ -2,8 +2,13 @@
 
 namespace DefaultPhysicsRules
 {
-inline bool needsDefaultPhysics(bool hasPhysics, bool hasAI, bool hasLocomotorSet, bool isHordeContainer)
+inline bool movesOverGround(bool hovers, bool hasLocomotor)
 {
-	return !hasPhysics && hasAI && hasLocomotorSet && !isHordeContainer;
+	return hasLocomotor && !hovers;
+}
+
+inline bool needsDefaultPhysics(bool hasPhysics, bool hasAI, bool hasGroundLocomotor, bool isHordeContainer)
+{
+	return !hasPhysics && hasAI && hasGroundLocomotor && !isHordeContainer;
 }
 }

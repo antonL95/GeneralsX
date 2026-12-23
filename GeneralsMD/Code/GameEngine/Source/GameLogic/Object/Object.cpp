@@ -43,6 +43,7 @@
 #include "GameLogic/RetailVictorySystem.h"
 #include "GameLogic/ShroudGeometry.h"
 #include "WWMath/wwmath.h"
+#include <algorithm>
 #include <cmath>	// For isnan() on Linux
 #define DEFINE_WEAPONCONDITIONMAP
 #include "Common/BitFlagsIO.h"
@@ -596,7 +597,12 @@ Object::Object( const ThingTemplate *tt, const ObjectStatusMaskType &objectStatu
 		*curB++ = m_temporaryDefection;
 	}
 	if (DefaultPhysicsRules::needsDefaultPhysics(m_physics != nullptr, m_ai != nullptr,
-		!tt->getRotWKObjectData().locomotorSets.empty(), HordeContain::get(this) != nullptr))
+		std::any_of(tt->getRotWKObjectData().locomotorSets.begin(), tt->getRotWKObjectData().locomotorSets.end(),
+			[](const ThingTemplate::RotWKLocomotorSet& set) {
+				return DefaultPhysicsRules::movesOverGround(set.resolved && set.resolved->getAppearance() == LOCO_HOVER,
+					set.resolved != nullptr);
+			}),
+		HordeContain::get(this) != nullptr))
 	{
 		static PhysicsBehaviorModuleData defaultPhysicsData;
 		defaultPhysicsData.setModuleTagNameKey(NAMEKEY("ModuleTag_DefaultPhysics"));
