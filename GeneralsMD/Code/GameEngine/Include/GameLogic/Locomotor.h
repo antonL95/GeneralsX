@@ -574,6 +574,7 @@ protected:
 	PhysicsTurningType rotateTowardsPosition(Object* obj, const Coord3D& goalPos, Real *relAngle=nullptr);
 	PhysicsTurningType rotateAroundCenter(Object* obj, const Coord3D& goalPos, Real maxTurnRate, Real* relAngle);
 	void updateRetailTurnConditions(Object* obj, Real requestedTurn) const;
+	Bool holdFirstStepHeading(Object* obj, PhysicsBehavior* physics, const Coord3D& goalPos);
 
 	/*
 		return true if we can maintain the position without being called every frame (eg, we are
@@ -634,7 +635,8 @@ private:
 		MONSTER_REQUEST,
 		MONSTER_CONTACT,
 		MONSTER_ARRIVED,
-		MONSTER_SWING
+		MONSTER_SWING,
+		MOVED_SINCE_REST
 	};
 
 	Bool getFlag(LocoFlag f) const { return (m_flags & (1 << f)) != 0; }

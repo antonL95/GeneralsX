@@ -1044,6 +1044,8 @@ void Locomotor::crc( Xfer *xfer )
 	if (coasting)
 		xfer->xferBool(&coasting);
 	xfer->xferBool(&m_retailWasRunning);
+	Bool moved = getFlag(MOVED_SINCE_REST);
+	xfer->xferBool(&moved);
 	xferRetailBlocks(xfer, TRUE);
 }
 
@@ -2789,6 +2791,22 @@ static Bool riderStepsIntoContact(const Object* obj, Real stepLength)
 	return weapon && weapon->riderStepEndsInContact(obj, victim, stepLength);
 }
 
+Bool Locomotor::holdFirstStepHeading(Object* obj, PhysicsBehavior* physics, const Coord3D& goalPos)
+{
+	const Coord3D& velocity = *physics->getVelocity();
+	const Real speed = WWMath::SqrtfOrigin(sqr(velocity.x) + sqr(velocity.y));
+	const Coord3D& pos = *obj->getPosition();
+	const Bool hold = RotwkLocomotorRules::holdFirstStepHeading(getFlag(MOVED_SINCE_REST), speed,
+		pos.x, pos.y, goalPos.x - pos.x, goalPos.y - pos.y);
+	setFlag(MOVED_SINCE_REST, speed > 0.01f);
+	if (hold)
+	{
+		physics->setTurning(TURN_NONE);
+		updateRetailTurnConditions(obj, 0.0f);
+	}
+	return hold;
+}
+
 void Locomotor::moveRetailGroundTowardsPosition(Object* obj, PhysicsBehavior* physics, const Coord3D& goalPos,
 	Real onPathDistToGoal, Real desiredSpeed, Bool travelTowardGoal, Bool useMountedTravelFloor)
 {
@@ -2821,7 +2839,8 @@ void Locomotor::moveRetailGroundTowardsPosition(Object* obj, PhysicsBehavior* ph
 		turnRate = std::min(turnRate, speed / radius);
 	if (distance > 0.0f)
 	{
-		physics->setTurning(rotateAroundCenter(obj, goalPos, turnRate, nullptr));
+		if (mounted || !holdFirstStepHeading(obj, physics, goalPos))
+			physics->setTurning(rotateAroundCenter(obj, goalPos, turnRate, nullptr));
 
 		if (mounted)
 		{
@@ -3065,7 +3084,9 @@ void Locomotor::moveTowardsPositionLegs(Object* obj, PhysicsBehavior *physics, c
 	}
 
 	Real relAngle = stdAngleDiff(desiredAngle, angle);
-	locoUpdate_moveTowardsAngle(obj, desiredAngle);
+	const Bool holdHeading = m_template->m_appearance == LOCO_HUGE_TWO_LEGS && holdFirstStepHeading(obj, physics, goalPos);
+	if (!holdHeading)
+		locoUpdate_moveTowardsAngle(obj, desiredAngle);
 
 	//
 	// Modulate speed according to turning. The more we have to turn, the slower we go
@@ -3074,7 +3095,7 @@ void Locomotor::moveTowardsPositionLegs(Object* obj, PhysicsBehavior *physics, c
 	Real angleCoeff = (Real)fabs( relAngle ) / (QUARTERPI);
 	if (angleCoeff > 1.0f)
 		angleCoeff = 1.0;
-	angleCoeff = rotwkLegsTurnSlowdown(obj, goalPos, angleCoeff, maxSpeed);
+	angleCoeff = holdHeading ? 0.0f : rotwkLegsTurnSlowdown(obj, goalPos, angleCoeff, maxSpeed);
 
 	Real goalSpeed = (1.0f - angleCoeff) * desiredSpeed;
 
@@ -3935,7 +3956,10 @@ void Locomotor::moveTowardsPositionHorde(Object* obj, PhysicsBehavior *physics, 
 			}
 		}
 		else if (m_template->m_turnWhileMoving)
-			physics->setTurning(rotateTowardsPosition(obj, goalPos));
+		{
+			if (fabs(relAngle) > m_template->m_maxTurnWithoutReform || !holdFirstStepHeading(obj, physics, goalPos))
+				physics->setTurning(rotateTowardsPosition(obj, goalPos));
+		}
 		else
 			updateRetailTurnConditions(obj, 0.0f);
 	}

@@ -769,3 +769,21 @@ TEST(RotwkLocomotorRulesTest, IndependentInfantryMeleeAttackUsesRetailFootSteeri
 	plainMove.hasGoalObject = true;
 	EXPECT_FALSE(usesRetailFootSteering(plainMove));
 }
+
+TEST(RotwkLocomotorRulesTest, LaterLegHoldsOnlyTheFirstHeadingOnTheDominantAxis)
+{
+	using RotwkLocomotorRules::holdFirstStepHeading;
+	for (float start : {510.0f, 512.0f, 515.0f, 2045.0f, 2048.0f, 2051.0f})
+	{
+		const bool hold = start != 510.0f && start != 2051.0f;
+		for (float step : {-100.0f, 100.0f})
+		{
+			EXPECT_EQ(holdFirstStepHeading(true, 0, start, 3000, step, 10), hold);
+			EXPECT_EQ(holdFirstStepHeading(true, 0, 3000, start, 10, step), hold);
+			EXPECT_FALSE(holdFirstStepHeading(true, 2.5f, start, 3000, step, 10));
+			EXPECT_FALSE(holdFirstStepHeading(true, 8, 3000, start, 10, step));
+		}
+	}
+	EXPECT_FALSE(holdFirstStepHeading(false, 0, 1000, 1000, 100, 0));
+	EXPECT_TRUE(holdFirstStepHeading(true, 0, 1000, 3000, -100, 100));
+}
