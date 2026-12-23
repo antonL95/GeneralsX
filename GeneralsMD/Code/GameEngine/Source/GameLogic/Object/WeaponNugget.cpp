@@ -139,11 +139,19 @@ const FieldParse s_commonFields[] =
 	{ nullptr, nullptr, nullptr, 0 }
 };
 
+void parseDamageDelayTime(INI* ini, void* instance, void*, const void*)
+{
+	auto* nugget = static_cast<WeaponNugget*>(instance);
+	const UnsignedInt ms = INI::scanUnsignedInt(ini->getNextToken());
+	nugget->m_delayFrames = RotwkDuration::retailFrames(ms);
+	nugget->m_delayAboveOneMs = ms > 1;
+}
+
 const FieldParse s_damageFields[] =
 {
 	{ "Damage", INI::parseReal, nullptr, offsetof(WeaponNugget, m_damage) },
 	{ "Radius", INI::parseReal, nullptr, offsetof(WeaponNugget, m_radius) },
-	{ "DelayTime", INI::parseDurationUnsignedInt, nullptr, offsetof(WeaponNugget, m_delayFrames) },
+	{ "DelayTime", parseDamageDelayTime, nullptr, 0 },
 	{ "DamageType", DamageTypeFlags::parseSingleBitFromINI, nullptr, offsetof(WeaponNugget, m_damageType) },
 	{ "DamageFXType", DamageTypeFlags::parseSingleBitFromINI, nullptr, offsetof(WeaponNugget, m_damageFXType) },
 	{ "DeathType", INI::parseIndexList, TheDeathNames, offsetof(WeaponNugget, m_deathType) },
@@ -1400,7 +1408,9 @@ void WeaponTemplate::dealNuggetDamage(Int nuggetIndex, ObjectID sourceID, Object
 			impactDistance = WWMath::SqrtfOrigin(distanceSquared);
 		}
 		const WeaponNuggetDamage hit = capture(curVictim, verdict == RADIUS_DAMAGE_KILL_SELF, iter ? &impactDistance : nullptr);
-		const UnsignedInt delay = fromQueue ? 0 : nugget.m_delayFrames;
+		const UnsignedInt delay = fromQueue ? 0 : WeaponNuggetRules::damageNuggetDelayFrames(
+			nugget.m_delayFrames, isMeleeWeapon() != FALSE, nugget.m_type == WEAPON_NUGGET_DAMAGE,
+			nugget.m_delayAboveOneMs != FALSE);
 		const UnsignedInt damageFrame = TheGameLogic->getFrame() + delay;
 		Bool damaged = FALSE;
 		if (delay && TheWeaponStore)

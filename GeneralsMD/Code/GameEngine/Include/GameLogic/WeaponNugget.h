@@ -99,6 +99,7 @@ struct WeaponNugget
 	Real m_damage = 0.0f;
 	Real m_radius = 0.0f;
 	UnsignedInt m_delayFrames = 0;
+	Bool m_delayAboveOneMs = FALSE;
 	DamageType m_damageType = DAMAGE_EXPLOSION;
 	DamageType m_damageFXType = DAMAGE_UNRESISTABLE;
 	DeathType m_deathType = DEATH_NORMAL;
