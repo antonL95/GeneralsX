@@ -1062,7 +1062,10 @@ UpdateSleepTime HordeAIUpdate::update()
 			for (Object* member : members)
 				if (!member->isEffectivelyDead() && member->getAI() && member->getAI()->isIdle())
 				{
-					TheAI->pathfinder()->removeGoal(member);
+					if (target && target->isKindOf(KINDOF_STRUCTURE))
+						TheAI->pathfinder()->updateGoal(member, member->getPosition(), member->getLayer());
+					else
+						TheAI->pathfinder()->removeGoal(member);
 					member->clearModelConditionState(MODELCONDITION_MOVING);
 				}
 			for (Object* member : members)
