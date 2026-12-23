@@ -89,7 +89,7 @@ HordeAttackRanks attackRanks(const HordeContain& contain)
 	return ranks;
 }
 
-IdleBowAction idleBowAction(const Object* anchor, const Object* target, bool idleScan)
+IdleBowAction idleBowAction(const Object* anchor, const Object* target, bool idleScan, bool ordered)
 {
 	const HordeContain* contain = HordeContain::get(anchor);
 	const Weapon* finder = anchor->getCurrentWeapon();
@@ -113,7 +113,7 @@ IdleBowAction idleBowAction(const Object* anchor, const Object* target, bool idl
 		stances && stances->getStance() == AttributeModifierRules::STANCE_BATTLE,
 		!finder->getTemplate()->isMeleeWeapon() && finder->getAttackRange(anchor) >
 			std::max(8.0f, contain->getActiveFormation()->m_meleeAttackLeashDistance),
-		inRange);
+		inRange, ordered);
 }
 
 Real bowAttackMoveRadius(const Object* anchor)
@@ -432,6 +432,8 @@ void HordeAIUpdate::aiDoCommand(const AICommandParms* parms)
 		return;
 	}
 
+	const Bool external = !m_updatingAnchor &&
+		(parms->m_cmdSource == CMD_FROM_PLAYER || parms->m_cmdSource == CMD_FROM_SCRIPT);
 	if (command == AICMD_ATTACK_OBJECT || command == AICMD_FORCE_ATTACK_OBJECT)
 	{
 		if (!parms->m_obj || parms->m_obj->isEffectivelyDead() || parms->m_obj == getObject())
@@ -444,7 +446,7 @@ void HordeAIUpdate::aiDoCommand(const AICommandParms* parms)
 			StancesBehavior::onExplicitOrder(getObject());
 		Object* target = m_updatingAnchor ? enemyHordeOrUnit(parms->m_obj) : parms->m_obj;
 		const auto bowAction = idleBowAction(getObject(), target, m_updatingAnchor && m_order == NO_ORDER &&
-			command == AICMD_ATTACK_OBJECT && parms->m_cmdSource == CMD_FROM_AI && isIdle());
+			command == AICMD_ATTACK_OBJECT && parms->m_cmdSource == CMD_FROM_AI && isIdle(), m_orderHistory.ordered);
 		if (bowAction == IdleBowAction::Wait)
 			return;
 		if (!m_updatingAnchor || m_order == NO_ORDER)
@@ -461,7 +463,9 @@ void HordeAIUpdate::aiDoCommand(const AICommandParms* parms)
 		}
 		m_attackTarget = target->getID();
 		m_freshOrderAdvance = FALSE;
-		m_attackState = bowAction == IdleBowAction::Fire ? AttackState::IdleBow : AttackState::None;
+		m_orderHistory.accept(external, true);
+		m_attackState = bowAction == IdleBowAction::Fire ? AttackState::IdleBow :
+			bowAction == IdleBowAction::Approach ? AttackState::BowApproach : AttackState::None;
 		const HordeContain* contain = HordeContain::get(getObject());
 		m_freshAttackOrder = !m_updatingAnchor && contain &&
 			(!contain->isPayloadCreated() || contain->getPayloadFrame() == TheGameLogic->getFrame());
@@ -505,6 +509,7 @@ void HordeAIUpdate::aiDoCommand(const AICommandParms* parms)
 	{
 		if (parms->m_cmdSource != CMD_FROM_AI)
 			StancesBehavior::onExplicitOrder(getObject());
+		m_orderHistory.accept(external, command != AICMD_HUNT);
 		m_order = command;
 		m_freshOrderAdvance = command == AICMD_ATTACKMOVE_TO_POSITION;
 		m_orderPosition = parms->m_pos;
@@ -520,6 +525,10 @@ void HordeAIUpdate::aiDoCommand(const AICommandParms* parms)
 
 	const Bool plainMove = command == AICMD_MOVE_TO_POSITION || command == AICMD_MOVE_TO_POSITION_EVEN_IF_SLEEPING ||
 		command == AICMD_MOVE_TO_POSITION_AND_ORIENT;
+	m_orderHistory.accept(external, plainMove || command == AICMD_MOVE_TO_OBJECT ||
+		command == AICMD_FOLLOW_USER_PATH || command == AICMD_FOLLOW_WAYPOINT_PATH ||
+		command == AICMD_FOLLOW_WAYPOINT_PATH_EXACT || command == AICMD_ATTACKMOVE_TO_POSITION_AND_ORIENT ||
+		command == AICMD_ATTACK_TEAM || command == AICMD_ATTACK_AREA || command == AICMD_GUARD_TEAM);
 	if (plainMove && !m_updatingAnchor)
 	{
 		m_plainRiderMove = getObject()->isKindOf(KINDOF_CAVALRY);
@@ -957,7 +966,7 @@ UpdateSleepTime HordeAIUpdate::update()
 	target = liveTarget(m_attackTarget);
 	if (m_attackState == AttackState::IdleBow)
 	{
-		const auto action = idleBowAction(horde, target, m_order == NO_ORDER);
+		const auto action = idleBowAction(horde, target, m_order == NO_ORDER, m_orderHistory.ordered);
 		if (action == IdleBowAction::Wait)
 			target = nullptr;
 		else if (action == IdleBowAction::Normal)
@@ -1109,8 +1118,9 @@ UpdateSleepTime HordeAIUpdate::update()
 		if (rangedHorde)
 		{
 			const auto& shape = horde->getGeometryInfo();
+			const Bool reacquired = m_attackState == AttackState::BowApproach || m_attackState == AttackState::BowEngaged;
 			const Bool ordered = HordeLayout::useOrderedBowReach(
-				(m_order == AICMD_ATTACK_OBJECT || m_order == AICMD_FORCE_ATTACK_OBJECT) && m_attackSource != CMD_FROM_AI,
+				reacquired || ((m_order == AICMD_ATTACK_OBJECT || m_order == AICMD_FORCE_ATTACK_OBJECT) && m_attackSource != CMD_FROM_AI),
 				shape.getGeomType() == GEOMETRY_BOX && !hordeWeapon->getTemplate()->isMeleeWeapon() &&
 					!horde->isKindOf(KINDOF_SIEGEENGINE) && !horde->isKindOf(KINDOF_COMBO_HORDE) &&
 					!contain->isAodFormation() && approachRange > 0.0f,
@@ -1127,7 +1137,9 @@ UpdateSleepTime HordeAIUpdate::update()
 				: HordeLayout::standOffPoint(to, from, range - RANGED_STAND_OFF_SLACK, separation);
 			const Coord3D stop{standOff.x, standOff.y, destination.z};
 			approach(stop, !isMoving() && distanceSquared(*horde->getPosition(), destination) <= reach * reach,
-				AttackState::Approach);
+				reacquired ? AttackState::BowApproach : AttackState::Approach);
+			if (reacquired && m_attackState == AttackState::Engaged)
+				m_attackState = AttackState::BowEngaged;
 		}
 		else if (target && meleeMembers && horde->isKindOf(KINDOF_CAVALRY) && !contain->isAodFormation() &&
 			canTrample(members, *horde, target))
@@ -1496,6 +1508,7 @@ UpdateSleepTime HordeAIUpdate::update()
 
 void HordeAIUpdate::xferOrder(Xfer* xfer)
 {
+	m_orderHistory.xfer(xfer);
 	xfer->xferUser(&m_order, sizeof(m_order));
 	xfer->xferCoord3D(&m_orderPosition);
 	xfer->xferObjectID(&m_guardObject);

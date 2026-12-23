@@ -16,6 +16,48 @@ TEST(HordeFormation, IdleBowBoxUsesForwardReachInsteadOfDiagonal)
 	EXPECT_FALSE(HordeLayout::idleBowInRange(75.f * 75.f, reach, false));
 }
 
+TEST(HordeFormation, ScansStanceAndJoiningMembersDoNotReleaseFreshBows)
+{
+	HordeOrderHistory history;
+	const HordeAttackRanks bows{false, true};
+	history.accept(false, true);
+	history.accept(true, false);
+	history.accept(false, false);
+	EXPECT_FALSE(history.ordered);
+	EXPECT_EQ(IdleBowAction::Wait, bows.idleBowAction(true, true, true, true, false, history.ordered));
+}
+
+TEST(HordeFormation, CompletedMoveAllowsOrderedApproachAfterLoad)
+{
+	struct Snapshot
+	{
+		bool loading = false;
+		bool saved = false;
+		void xferBool(bool* value)
+		{
+			if (loading)
+				*value = saved;
+			else
+				saved = *value;
+		}
+	} snapshot;
+	HordeOrderHistory history;
+	history.accept(true, true);
+	history.accept(false, false);
+	history.xfer(&snapshot);
+	HordeOrderHistory restored;
+	snapshot.loading = true;
+	restored.xfer(&snapshot);
+	ASSERT_TRUE(restored.ordered);
+	const HordeAttackRanks bows{false, true};
+	const auto action = bows.idleBowAction(true, true, true, true, false, restored.ordered);
+	EXPECT_EQ(IdleBowAction::Approach, action);
+	EXPECT_TRUE(HordeLayout::useOrderedBowReach(action == IdleBowAction::Approach, true, true));
+	const auto point = HordeLayout::orderedBowPoint({1900, 1300}, {1600, 1300},
+		HordeLayout::bowReach(250, 30, 8), 300, 10);
+	EXPECT_FLOAT_EQ(1615.f, point.x);
+}
+
 TEST(HordeFormation, IdleHumanBowsWaitAndReacquireWithoutPursuit)
 {
 	const HordeAttackRanks bows{false, true};

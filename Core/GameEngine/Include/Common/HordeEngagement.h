@@ -17,7 +17,23 @@ struct HordeEngagement
 	}
 };
 
-enum class IdleBowAction { Normal, Wait, Fire };
+enum class IdleBowAction { Normal, Wait, Fire, Approach };
+
+struct HordeOrderHistory
+{
+	bool ordered = false;
+
+	void accept(bool external, bool moveOrAttackOrGuard)
+	{
+		ordered |= external && moveOrAttackOrGuard;
+	}
+
+	template<typename Transfer>
+	void xfer(Transfer* transfer)
+	{
+		transfer->xferBool(&ordered);
+	}
+};
 
 struct HordeAttackRanks
 {
@@ -30,10 +46,12 @@ struct HordeAttackRanks
 		ranged |= !isMelee;
 	}
 
-	IdleBowAction idleBowAction(bool idleScan, bool human, bool battle, bool rangedFinder, bool inRange) const
+	IdleBowAction idleBowAction(bool idleScan, bool human, bool battle, bool rangedFinder, bool inRange, bool ordered = false) const
 	{
 		if (!idleScan || !human || !battle || !rangedFinder || !ranged || melee)
 			return IdleBowAction::Normal;
+		if (ordered)
+			return IdleBowAction::Approach;
 		return inRange ? IdleBowAction::Fire : IdleBowAction::Wait;
 	}
 
