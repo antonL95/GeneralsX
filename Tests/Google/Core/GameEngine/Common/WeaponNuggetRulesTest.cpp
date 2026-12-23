@@ -128,6 +128,32 @@ TEST(WeaponNuggetRulesTest, ArcIsTheTotalWidthAroundTheFacing)
 	EXPECT_FALSE(WeaponNuggetRules::isFullArc(180.0f));
 }
 
+TEST(WeaponNuggetRulesTest, PositiveScalarNamesUseOnlyTheTargetsOwnLink)
+{
+	const auto matches = [](int target, std::vector<int> links, int token, bool none = true) {
+		return WeaponNuggetRules::includesDamageName(target, links, token, none,
+			[](int a, int b) { return a == b; });
+	};
+	EXPECT_TRUE(matches(2, {1}, 2));
+	EXPECT_TRUE(matches(2, {1}, 1));
+	EXPECT_FALSE(matches(1, {}, 2));
+	EXPECT_FALSE(matches(3, {1}, 2));
+	EXPECT_FALSE(matches(4, {2}, 1));
+	EXPECT_FALSE(matches(5, {}, 1));
+	EXPECT_FALSE(matches(2, {1}, 1, false));
+}
+
+TEST(WeaponNuggetRulesTest, FirstPositiveNameOverridesGeneralAndLaterExactLines)
+{
+	using WeaponNuggetRules::scalarProduct;
+	EXPECT_FLOAT_EQ(65 * scalarProduct({{3.25f, true, true}, {3.25f, true, true}}), 211.25f);
+	EXPECT_FLOAT_EQ(500 * scalarProduct({{2.25f, true, true}, {0.45f, true}, {1000, true, true}}), 1125);
+	EXPECT_FLOAT_EQ(20 * scalarProduct({{6, true, true}, {4.5f, true, true}}), 120);
+	EXPECT_FLOAT_EQ(300 * scalarProduct({{1.2f, true}, {0.5f, true, true}}), 150);
+	EXPECT_FLOAT_EQ(110 * scalarProduct({{1.2f, true}, {0.5f, true}}), 66);
+	EXPECT_FLOAT_EQ(scalarProduct({{3.25f, false, true}, {0.5f, true}}), 0.5f);
+}
+
 TEST(WeaponNuggetRulesTest, MatchingScalarsMultiply)
 {
 	EXPECT_FLOAT_EQ(WeaponNuggetRules::scalarProduct({}), 1.0f);

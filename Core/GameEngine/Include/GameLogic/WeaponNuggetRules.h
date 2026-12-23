@@ -189,10 +189,24 @@ inline bool rotatesWithoutMoving(float turnPivotOffset, float minTurnSpeed)
 	return turnPivotOffset == 0.0f && minTurnSpeed <= 0.0f;
 }
 
+template<typename Name, typename Equal>
+inline bool includesDamageName(const Name& target, const std::vector<Name>& equivalents, const Name& token,
+	bool ruleNone, Equal equal)
+{
+	if (equal(target, token))
+		return true;
+	if (ruleNone)
+		for (const Name& equivalent : equivalents)
+			if (equal(equivalent, token))
+				return true;
+	return false;
+}
+
 struct Scalar
 {
 	float scalar;
 	bool matches;
+	bool named = false;
 };
 
 inline float scalarProduct(const std::vector<Scalar>& scalars)
@@ -200,8 +214,11 @@ inline float scalarProduct(const std::vector<Scalar>& scalars)
 	float product = 1.0f;
 	for (const Scalar& entry : scalars)
 	{
-		if (entry.matches)
-			product *= entry.scalar;
+		if (!entry.matches)
+			continue;
+		if (entry.named)
+			return entry.scalar;
+		product *= entry.scalar;
 	}
 	return product;
 }
