@@ -167,7 +167,10 @@ public:
 	void setDropExitAfterYield(Bool drop) { m_dropExitAfterYield = drop; }
 	Bool dropsExitAfterYield() const { return m_dropExitAfterYield; }
 	void dropExitProductionToIdle();
+	void markAttackExit(UnsignedInt frame) { m_attackExitFrame = frame; }
+	Bool leftAttackAt(UnsignedInt frame) const { return frame == m_attackExitFrame; }
 private:
+	UnsignedInt m_attackExitFrame = ~0u;
 	void reenterTemporaryStateWithoutHold();
 	void endReleasedEmotionHold();
 
@@ -248,6 +251,7 @@ class AIIdleState : public State
 private:
 
 	UnsignedShort m_initialSleepOffset;
+	UnsignedInt m_idleEntryFrame = 0;
 	Bool m_shouldLookForTargets;
 	Bool m_inited;
 

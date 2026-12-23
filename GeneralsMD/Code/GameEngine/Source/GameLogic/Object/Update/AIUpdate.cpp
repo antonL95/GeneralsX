@@ -63,6 +63,7 @@
 #include "GameLogic/AI.h"
 #include "GameLogic/AIPathfind.h"
 #include "GameLogic/AttackRetaliationRules.h"
+#include "GameLogic/BuildingReachRules.h"
 #include "GameLogic/RetailSkirmishProbe.h"
 #include "GameLogic/Locomotor.h"
 #include "GameLogic/Module/AIUpdate.h"
@@ -5372,6 +5373,14 @@ Object* AIUpdateInterface::getNextMoodTarget( Bool calledByAI, Bool calledDuring
 
 	UnsignedInt now = TheGameLogic->getFrame();
 
+	const bool guardScan = calledByAI && calledDuringIdle && stances && !obj->isKindOf(KINDOF_HORDE);
+	if (guardScan)
+	{
+		if (now < m_nextMoodCheckTime)
+			return nullptr;
+		setNextMoodCheckTime(BuildingReachRules::nextGuardScan(now, TheAI->getAiData()->m_guardEnemyScanRate));
+	}
+
 	// Check if team auto targets same victim.
 	Object *teamVictim = nullptr;
 	if (calledByAI && attackMoveRadius == 0.0f && obj->getTeam()->getPrototype()->getTemplateInfo()->m_attackCommonTarget)
@@ -5392,7 +5401,7 @@ Object* AIUpdateInterface::getNextMoodTarget( Bool calledByAI, Bool calledDuring
 
 	DEBUG_ASSERTCRASH(m_nextMoodCheckTime != 0, ("m_nextMoodCheckTime should never be zero here."));
 
-	if (calledByAI)
+	if (calledByAI && !guardScan)
 	{
 		// make sure it's time to check again.
 		if (now < m_nextMoodCheckTime)

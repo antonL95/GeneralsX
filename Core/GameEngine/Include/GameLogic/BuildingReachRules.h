@@ -6,6 +6,17 @@
 
 namespace BuildingReachRules
 {
+template<typename Draw>
+inline unsigned firstGuardScan(unsigned entry, unsigned rate, bool afterAttack, Draw draw)
+{
+	return entry + (afterAttack ? 1u : std::max(1u, static_cast<unsigned>(draw(rate))));
+}
+
+inline unsigned nextGuardScan(unsigned now, unsigned rate)
+{
+	return now + std::max(1u, rate);
+}
+
 inline bool finishingBlow(unsigned frame, unsigned lastShot, unsigned duration, bool member)
 {
 	return !member && lastShot != 0 && frame - lastShot < duration;

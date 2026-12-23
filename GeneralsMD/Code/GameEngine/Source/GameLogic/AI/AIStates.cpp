@@ -854,6 +854,8 @@ void AIStateMachine::xfer( Xfer *xfer )
 			[this] { m_primaryGoalSaved = FALSE; m_primaryGoalObjectID = INVALID_ID; m_primaryGoalPosition.zero(); } },
 		{ "temp-state-held", [this](Xfer* block) { block->xferUnsignedInt(&m_temporaryStateHeldUntil); },
 			[this] { m_temporaryStateHeldUntil = 0; } },
+		{ "attack-exit", [this](Xfer* block) { block->xferUnsignedInt(&m_attackExitFrame); },
+			[this] { m_attackExitFrame = ~0u; } },
 		{ "drop-exit-after-yield", [this](Xfer* block) { block->xferBool(&m_dropExitAfterYield); },
 			[this] { m_dropExitAfterYield = FALSE; } }
 	});
@@ -1507,6 +1509,7 @@ void AIIdleState::xfer( Xfer *xfer )
   xfer->xferVersion( &version, currentVersion );
 
 	xfer->xferUnsignedShort(&m_initialSleepOffset);
+	xfer->xferUnsignedInt(&m_idleEntryFrame);
 	xfer->xferBool(&m_shouldLookForTargets);
 	xfer->xferBool(&m_inited);
 }
@@ -1541,6 +1544,7 @@ StateReturnType AIIdleState::onEnter()
 	// randomized so we avoid spikes
 	LogicRngTrace::Scope rngTrace(obj, "AIIdleState::onEnter", true);
 	m_initialSleepOffset = (UnsignedShort)GameLogicRandomValue(0, idleCountdownDelay());
+	m_idleEntryFrame = TheGameLogic->getFrame();
 
 	// never sleep at the start, since we have to do checkGoalPos first time thru
 	return STATE_CONTINUE;
@@ -1558,6 +1562,14 @@ void AIIdleState::doInitIdleState()
 
 	Object *obj = getMachineOwner();
 	AIUpdateInterface *ai = obj->getAI();
+	if (m_shouldLookForTargets && !obj->isKindOf(KINDOF_HORDE) && !HordeContain::getAnchor(obj) &&
+		StancesBehavior::findForUnit(obj))
+	{
+		const auto* machine = static_cast<AIStateMachine*>(getMachine());
+		ai->setNextMoodCheckTime(BuildingReachRules::firstGuardScan(m_idleEntryFrame,
+			TheAI->getAiData()->m_guardEnemyScanRate, machine->leftAttackAt(m_idleEntryFrame),
+			[](unsigned rate) { return GameLogicRandomValue(0, rate); }));
+	}
 #define NO_STOP_AND_SLIDE
 	if (ai->isIdle() && ai->isDoingGroundMovement())
 	{
@@ -6858,6 +6870,8 @@ StateReturnType AIAttackState::update()
 void AIAttackState::onExit( StateExitType status )
 {
 	USE_PERF_TIMER(AIAttackState)
+	if (auto* machine = dynamic_cast<AIStateMachine*>(getMachine()))
+		machine->markAttackExit(TheGameLogic->getFrame());
 	// nope, don't do this, since we may well still have it targeted
 	// even though we're leaving this state. turn it off when we
 	// turn it off when we do setCurrentVictim(nullptr).

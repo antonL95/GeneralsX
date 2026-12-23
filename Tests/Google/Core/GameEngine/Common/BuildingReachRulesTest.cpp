@@ -21,6 +21,21 @@ TEST(BuildingReachRulesTest, FinishBlowOnlyUntilFiringDurationExpires)
 	EXPECT_FALSE(finishingBlow(2, 0, 5, false));
 }
 
+TEST(BuildingReachRulesTest, GuardUsesOneDrawOnRestAndNoDrawAfterAttack)
+{
+	using BuildingReachRules::firstGuardScan;
+	unsigned draws = 0;
+	auto draw = [&](unsigned rate) { EXPECT_EQ(3u, rate); return draws++; };
+	EXPECT_EQ(11u, firstGuardScan(10, 3, false, draw));
+	EXPECT_EQ(11u, firstGuardScan(10, 3, false, draw));
+	EXPECT_EQ(12u, firstGuardScan(10, 3, false, draw));
+	EXPECT_EQ(13u, firstGuardScan(10, 3, false, draw));
+	EXPECT_EQ(11u, firstGuardScan(10, 3, true, draw));
+	EXPECT_EQ(4u, draws);
+	EXPECT_EQ(16u, BuildingReachRules::nextGuardScan(13, 3));
+	EXPECT_EQ(18u, BuildingReachRules::nextGuardScan(13, 5));
+}
+
 TEST(BuildingReachRulesTest, SingleUnoffsetCylinderMatchesRadialSubtraction)
 {
 	const BuildingReachRules::PartSpec tower{
