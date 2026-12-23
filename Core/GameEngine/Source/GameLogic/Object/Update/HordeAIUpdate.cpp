@@ -1009,17 +1009,6 @@ UpdateSleepTime HordeAIUpdate::update()
 		else
 		{
 			Bool engage = rankedAdvance ? rankReached : inRange;
-			if (!engage && !rankedAdvance && m_order == AICMD_FORCE_ATTACK_OBJECT && target &&
-				meleeMembers && horde->isKindOf(KINDOF_CAVALRY) && !contain->isAodFormation() &&
-				target->isKindOf(KINDOF_INFANTRY) && !target->isKindOf(KINDOF_STRUCTURE) &&
-				!HordeContain::get(target) && !target->getContainedBy() && melee->name.compareNoCase("Amoeba") == 0)
-			{
-				engage = std::any_of(members.begin(), members.end(), [&](const Object* member) {
-					const Weapon* weapon = member->getCurrentWeapon();
-					return weapon && weapon->isContactWeapon() && !member->isEffectivelyDead() &&
-						contain->rankCanAttack(member) && canCloseForAmoebaAttack(*horde, *member, *target, melee->outerRange);
-				});
-			}
 			approach(destination, engage, AttackState::Approach);
 			if (engage && !wasEngaging && autonomousMelee && meleeMembers)
 				m_engagement = {target->getID(), destination.x, destination.y};
