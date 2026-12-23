@@ -18,6 +18,7 @@
 #include "GameLogic/PartitionManager.h"
 #include "GameLogic/TerrainLogic.h"
 #include "GameLogic/Weapon.h"
+#include "GameLogic/WeaponNuggetRules.h"
 #include "WWMath/wwmath.h"
 
 void BezierProjectileBehaviorModuleData::buildFieldParse(MultiIniFieldParse& p)
@@ -127,6 +128,12 @@ void BezierProjectileBehavior::projectileLaunchAtObjectOrPosition(const Object* 
 	m_crushHitIDs.clear();
 	DumbProjectileBehavior::projectileLaunchAtObjectOrPosition(victim, victimPos, launcher, wslot, specificBarrelToUse,
 		detWeap, exhaustSysOverride);
+	const auto* data = getBezierProjectileBehaviorModuleData();
+	if (!m_storedAimFlight && launcher && WeaponNuggetRules::skipsBowLaunchPoint({
+		launcher->isKindOf(KINDOF_ARCHER) != FALSE, launcher->isKindOf(KINDOF_SIEGEENGINE) != FALSE,
+		victim != nullptr, isSelfFlight() || isPassengerFlight(), data->m_bounceCount != 0, data->m_crushStyle != FALSE}))
+		m_currentFlightPathStep = static_cast<Int>(WeaponNuggetRules::initialFlightPathStep(true,
+			static_cast<unsigned int>(m_flightPath.size())));
 	if (isSelfFlight() || isPassengerFlight())
 		getObject()->setStatus(MAKE_OBJECT_STATUS_MASK(OBJECT_STATUS_NO_ATTACK));
 	setWakeFrame(getObject(), UPDATE_SLEEP_NONE);

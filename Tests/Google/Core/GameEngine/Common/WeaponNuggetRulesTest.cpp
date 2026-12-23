@@ -412,6 +412,30 @@ TEST(WeaponNuggetRulesTest, SiegePreFireAimPositionSnapshotsMobileTargetsOnly)
 	EXPECT_TRUE(normalObject.appliesInfantryScatter);
 }
 
+TEST(WeaponNuggetRulesTest, OrdinaryArrowStartsOnFirstTravelSample)
+{
+	using namespace WeaponNuggetRules;
+	const BowFlight arrow{true, false, true, false, false, false};
+	const bool skip = skipsBowLaunchPoint(arrow);
+	for (unsigned int count = 1; count <= 4; ++count)
+	{
+		EXPECT_EQ(count == 1 ? 0u : 1u, initialFlightPathStep(skip, count));
+		EXPECT_EQ(count <= 2 ? 1u : count - 1, flightFramesToDetonation(count, skip));
+	}
+	EXPECT_EQ(0u, initialFlightPathStep(skip, 0));
+}
+
+TEST(WeaponNuggetRulesTest, GroundSiegeAndSpecialFlightsKeepTheirLaunchSample)
+{
+	using namespace WeaponNuggetRules;
+	EXPECT_FALSE(skipsBowLaunchPoint({false, false, true, false, false, false}));
+	EXPECT_FALSE(skipsBowLaunchPoint({true, true, true, false, false, false}));
+	EXPECT_FALSE(skipsBowLaunchPoint({true, false, false, false, false, false}));
+	EXPECT_FALSE(skipsBowLaunchPoint({true, false, true, true, false, false}));
+	EXPECT_FALSE(skipsBowLaunchPoint({true, false, true, false, true, false}));
+	EXPECT_FALSE(skipsBowLaunchPoint({true, false, true, false, false, true}));
+}
+
 TEST(WeaponNuggetRulesTest, StoredPositionSiegeFlightStartsAtStepOne)
 {
 	EXPECT_EQ(WeaponNuggetRules::initialFlightPathStep(true, 4u), 1u);

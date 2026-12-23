@@ -294,6 +294,22 @@ inline PreFireAimShot resolvePreFireAimShot(bool hasPreFireAimPos, unsigned int 
 	};
 }
 
+struct BowFlight
+{
+	bool archer;
+	bool siege;
+	bool objectTarget;
+	bool carried;
+	bool bouncing;
+	bool crushStyle;
+};
+
+inline bool skipsBowLaunchPoint(const BowFlight& flight)
+{
+	return flight.archer && !flight.siege && flight.objectTarget && !flight.carried &&
+		!flight.bouncing && !flight.crushStyle;
+}
+
 inline unsigned int initialFlightPathStep(bool skipLaunchPoint, unsigned int pathPointCount)
 {
 	return skipLaunchPoint && pathPointCount >= 2u ? 1u : 0u;
