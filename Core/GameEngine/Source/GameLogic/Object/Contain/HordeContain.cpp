@@ -983,12 +983,26 @@ static std::vector<HordeObstacle> initialHordeObstacles(const Object& horde, con
 	return obstacles;
 }
 
+static bool hasUnknownPayload(const HordeLayout& layout)
+{
+	for (const auto& payload : layout.payloads())
+		if (!TheThingFactory->findTemplate(payload.name.c_str(), FALSE))
+			return true;
+	return false;
+}
+
 void HordeContain::createPayload()
 {
 	const HordeContainModuleData* data = getHordeContainModuleData();
 	const HordeLayout& layout = data->m_layout;
 	Object* horde = getObject();
 	RotwkModifierModules::applyHordeFormationModifiers( horde );
+	if (hasUnknownPayload(layout))
+	{
+		m_payloadCreated = TRUE;
+		m_payloadFrame = TheGameLogic->getFrame();
+		return;
+	}
 	const Int availableSlots = std::max(0, getContainMax()) - static_cast<Int>(getContainCount());
 	const auto obstacles = initialHordeObstacles(*horde, layout);
 
@@ -3202,7 +3216,9 @@ UpdateSleepTime HordeContain::update()
 	}
 	if (m_initialPayloadPending)
 		return sleep;
-	if (m_hadMembers && getContainCount() == 0)
+	if (getContainCount() == 0 && (m_hadMembers ||
+		(m_payloadCreated && TheGameLogic->getFrame() >= m_payloadFrame + 3 &&
+			hasUnknownPayload(getHordeContainModuleData()->m_layout))))
 	{
 		Object* horde = getObject();
 		horde->setModelConditionState(MODELCONDITION_HORDE_EMPTY);
