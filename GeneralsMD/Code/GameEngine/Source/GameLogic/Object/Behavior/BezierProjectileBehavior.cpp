@@ -153,7 +153,7 @@ void BezierProjectileBehavior::checkScatteredArrow(const Object* launcher, const
 	WeaponNuggetRules::ArrowWarhead warhead;
 	for (const WeaponNugget& nugget : m_detonationWeaponTmpl->getNuggets())
 	{
-		if (nugget.m_type != WEAPON_NUGGET_DAMAGE)
+		if (nugget.m_type != WEAPON_NUGGET_DAMAGE || nugget.m_damageType == DAMAGE_UNDEFINED)
 			continue;
 		const DamageType kind = nugget.m_damageType;
 		warhead.addDamage(nugget.m_radius, kind == DAMAGE_PIERCE || kind == DAMAGE_SLASH || kind == DAMAGE_MAGIC ||
