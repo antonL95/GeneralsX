@@ -405,3 +405,12 @@ TEST(WeaponNuggetRulesTest, StoredPositionSiegeFlightStartsAtStepOne)
 	EXPECT_EQ(WeaponNuggetRules::flightFramesToDetonation(13u, true), 12u);
 	EXPECT_EQ(WeaponNuggetRules::flightFramesToDetonation(4u, false), 4u);
 }
+
+TEST(WeaponNuggetRulesTest, DelayedMeleeDamageNuggetAboveOneMsLandsOneFrameLater)
+{
+	EXPECT_EQ(WeaponNuggetRules::damageNuggetDelayFrames(1, true, true, true), 2u);
+	EXPECT_EQ(WeaponNuggetRules::damageNuggetDelayFrames(0, true, true, false), 0u);
+	EXPECT_EQ(WeaponNuggetRules::damageNuggetDelayFrames(1, true, true, false), 1u);
+	EXPECT_EQ(WeaponNuggetRules::damageNuggetDelayFrames(1, false, true, true), 1u);
+	EXPECT_EQ(WeaponNuggetRules::damageNuggetDelayFrames(1, true, false, true), 1u);
+}

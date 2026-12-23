@@ -87,6 +87,14 @@ inline bool matchesPreFireAimTarget(bool hasStoredAim, unsigned int storedTarget
 	return hasStoredAim && storedTargetId != 0 && storedTargetId == targetId;
 }
 
+inline unsigned int damageNuggetDelayFrames(unsigned int parsedDelayFrames, bool meleeWeapon,
+	bool damageNugget, bool delayAboveOneMs)
+{
+	if (meleeWeapon && damageNugget && delayAboveOneMs && parsedDelayFrames > 0)
+		return parsedDelayFrames + 1;
+	return parsedDelayFrames;
+}
+
 template <typename Relationship, typename IncludedByName, typename IncludedByKind, typename Excluded>
 inline bool filterMatchesLazily(const FilterRules& rules, Relationship relationship, IncludedByName includedByName,
 	IncludedByKind includedByKind, Excluded excluded)
