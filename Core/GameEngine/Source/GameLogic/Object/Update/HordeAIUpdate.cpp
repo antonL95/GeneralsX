@@ -211,6 +211,8 @@ HordeAIUpdate::~HordeAIUpdate() = default;
 void HordeAIUpdate::crcReformState(Xfer* xfer)
 {
 	xfer->xferUnsignedInt(&m_reformUntil);
+	if (m_cavalryWakeFrame)
+		xfer->xferUnsignedInt(&m_cavalryWakeFrame);
 }
 
 void HordeAIUpdate::memberCollided(Object* member, Object* target)
@@ -753,6 +755,12 @@ Bool HordeAIUpdate::advanceSiegeDeployment()
 	return TRUE;
 }
 
+void HordeAIUpdate::delayCavalryRiders(Real turn, Bool heldHeading)
+{
+	if (m_attackTarget == INVALID_ID && !isCharging())
+		m_cavalryWakeFrame = HordeLayout::cavalryRiderWakeFrame(TheGameLogic->getFrame(), turn, heldHeading);
+}
+
 UpdateSleepTime HordeAIUpdate::update()
 {
 	if (advanceSiegeDeployment())
@@ -819,6 +827,8 @@ UpdateSleepTime HordeAIUpdate::update()
 	if (cavalry)
 	{
 		m_cavalryTurn = turn;
+		if (!isMoving() || target || faceReform || isCharging() || TheGameLogic->getFrame() > m_cavalryWakeFrame)
+			m_cavalryWakeFrame = 0;
 		if (faceReform || (locomotor && fabs(turn) > locomotor->getMaxTurnWithoutReform()))
 		{
 			const_cast<HordeContain*>(contain)->reassignSlotsByPosition(fabs(turn));
@@ -1227,6 +1237,11 @@ UpdateSleepTime HordeAIUpdate::update()
 		HordeContain::FormationGoal goal;
 		if (!contain->getFormationGoal(member, goal))
 			continue;
+		if (goal.wakeOnly)
+		{
+			ai->wakeForFormation();
+			continue;
+		}
 		const Bool farFromSlot = !cavalry && goal.error > FORMATION_PATHFIND_DISTANCE;
 		if (farFromSlot)
 			ai->dropMemberRoute();
@@ -1374,6 +1389,8 @@ void HordeAIUpdate::xferRetailBlocks(Xfer* xfer, Bool present)
 	RetailSaveBlocks::transferSection<Xfer>(xfer, xfer->getXferMode() == XFER_LOAD, present, {
 		{"cavalry-reforming", [this](Xfer* block) { block->xferBool(&m_cavalryReforming); },
 			[this] { m_cavalryReforming = FALSE; }},
+		{"cavalry-wake", [this](Xfer* block) { block->xferUnsignedInt(&m_cavalryWakeFrame); },
+			[this] { m_cavalryWakeFrame = 0; }},
 		{ "siege-deployment", [this](Xfer* block) {
 			block->xferObjectID(&m_siegeDeployment.carrier);
 			block->xferObjectID(&m_siegeDeployment.wall);

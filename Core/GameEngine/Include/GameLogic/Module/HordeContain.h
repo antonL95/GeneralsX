@@ -150,6 +150,7 @@ public:
 		Real facing;
 		Bool hordeMoving;
 		Bool anchorStoppedAtDestination = FALSE;
+		Bool wakeOnly = FALSE;
 		Bool turnInPlace;
 		Bool backing;
 		Bool directStep = FALSE;

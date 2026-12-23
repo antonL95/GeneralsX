@@ -119,6 +119,17 @@ public:
 	static FootFormationStep footFormationStep(bool hordeStopped, bool hasPreviousPose, bool previousAnchorMoving);
 	static float footDirectSlotStep(float distance, float maxSpeed);
 	static bool isRiderHeadingAligned(float angleDiffRadians);
+	enum class RiderWake { Sleep, Wake, Steer };
+	static unsigned int cavalryRiderWakeFrame(unsigned int frame, float angle, bool heldHeading)
+	{
+		return isRiderHeadingAligned(angle) ? 0u : frame + (heldHeading ? 5u : 0u);
+	}
+	static RiderWake riderWake(unsigned int frame, unsigned int wake)
+	{
+		if (!wake || frame > wake)
+			return RiderWake::Steer;
+		return frame == wake ? RiderWake::Wake : RiderWake::Sleep;
+	}
 	static bool shouldHoldCavalryTurn(bool reforming, bool lowSpeed, bool ridersAligned);
 
 private:

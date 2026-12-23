@@ -2182,6 +2182,13 @@ Bool HordeContain::getFormationGoal(const Object* member, FormationGoal& goal) c
 		? static_cast<const HordeAIUpdate*>(hordeAI) : nullptr;
 	if (cavalryAI)
 	{
+		if (memberAI && memberAI->isIdle())
+		{
+			const auto action = HordeLayout::riderWake(TheGameLogic->getFrame(), cavalryAI->getCavalryWakeFrame());
+			if (action == HordeLayout::RiderWake::Sleep)
+				return FALSE;
+			goal.wakeOnly = action == HordeLayout::RiderWake::Wake;
+		}
 		const Locomotor* hordeLoco = hordeAI->getCurLocomotor();
 		const Real hordeMaxSpeed = hordeLoco
 			? hordeLoco->getMaxSpeedForCondition(horde->getBodyModule()->getDamageState(), horde) : 0.0f;

@@ -3905,11 +3905,11 @@ void Locomotor::moveTowardsPositionHorde(Object* obj, PhysicsBehavior *physics, 
 		? WWMath::Atan2Origin(dirToApplyForce.y, dirToApplyForce.x) : obj->getOrientation();
 	const Real relAngle = stdAngleDiff(desiredAngle, obj->getOrientation());
 	const Bool cavalryHorde = obj->isKindOf(KINDOF_CAVALRY);
+	AIUpdateInterface* ai = obj->getAI();
+	HordeAIUpdate* cavalryAI = cavalryHorde && ai && ai->getModuleNameKey() == NAMEKEY("HordeAIUpdate")
+		? static_cast<HordeAIUpdate*>(ai) : nullptr;
 	if (m_retailScalarSpeed <= 0.25f * maxSpeed && cavalryHorde)
 	{
-		AIUpdateInterface* ai = obj->getAI();
-		HordeAIUpdate* cavalryAI = ai && ai->getModuleNameKey() == NAMEKEY("HordeAIUpdate")
-			? static_cast<HordeAIUpdate*>(ai) : nullptr;
 		const Bool pacingReform = cavalryAI && cavalryAI->isCavalryReforming();
 		const HordeContain* horde = HordeContain::get(obj);
 		const Bool charging = cavalryAI && cavalryAI->isCharging();
@@ -3927,6 +3927,10 @@ void Locomotor::moveTowardsPositionHorde(Object* obj, PhysicsBehavior *physics, 
 	{
 		dirToApplyForce.x /= distToGoal;
 		dirToApplyForce.y /= distToGoal;
+		const Coord3D& velocity = *physics->getVelocity();
+		const Bool startingTurn = cavalryAI &&
+			sqr(velocity.x) + sqr(velocity.y) < sqr(0.01f);
+		Bool heldHeading = FALSE;
 		if (RotwkLocomotorRules::hordeReformsForTurn(relAngle, m_template->m_maxTurnWithoutReform, onPathDistToGoal))
 		{
 			clearFinalBrakingCoast();
@@ -3953,14 +3957,16 @@ void Locomotor::moveTowardsPositionHorde(Object* obj, PhysicsBehavior *physics, 
 		}
 		else if (m_template->m_turnWhileMoving)
 		{
-			if (fabs(relAngle) > m_template->m_maxTurnWithoutReform || !holdFirstStepHeading(obj, physics, goalPos))
+			heldHeading = fabs(relAngle) <= m_template->m_maxTurnWithoutReform && holdFirstStepHeading(obj, physics, goalPos);
+			if (!heldHeading)
 				physics->setTurning(rotateTowardsPosition(obj, goalPos));
 		}
 		else
 			updateRetailTurnConditions(obj, 0.0f);
+		if (startingTurn)
+			cavalryAI->delayCavalryRiders(relAngle, heldHeading);
 	}
 
-	AIUpdateInterface* ai = obj->getAI();
 	const PathNode* last = ai && ai->getPath() ? ai->getPath()->getLastNode() : nullptr;
 	const Bool finalPathSegment = ai && ai->getGoalObject() == nullptr &&
 		ai->isDoingGroundMovement() && obj->getLayer() == LAYER_GROUND &&

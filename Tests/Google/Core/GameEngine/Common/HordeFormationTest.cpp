@@ -369,6 +369,39 @@ TEST(HordeFormation, RiderHeadingAlignedRequiresWithinFortyFiveDegrees)
 	EXPECT_FALSE(HordeLayout::isRiderHeadingAligned(-HordeLayout::RIDER_HEADING_ALIGN_TOLERANCE - 0.01f));
 }
 
+TEST(HordeFormation, SleepingAndAwakeRidersTurnTogetherAfterWake)
+{
+	using Wake = HordeLayout::RiderWake;
+	for (bool held : {false, true})
+	{
+		const unsigned int wake = HordeLayout::cavalryRiderWakeFrame(43, 1.57f, held);
+		EXPECT_EQ(wake, held ? 48u : 43u);
+		for (bool awake : {false, true})
+		{
+			unsigned int firstTurn = 0;
+			for (unsigned int frame = 43; frame <= 50; ++frame)
+			{
+				const auto action = HordeLayout::riderWake(frame, wake);
+				if (awake && action == Wake::Steer)
+				{
+					firstTurn = frame;
+					break;
+				}
+				if (action == Wake::Wake)
+					awake = true;
+			}
+			EXPECT_EQ(firstTurn, held ? 49u : 44u);
+		}
+	}
+}
+
+TEST(HordeFormation, SmallHeadingCorrectionsDoNotScheduleRiders)
+{
+	EXPECT_EQ(HordeLayout::cavalryRiderWakeFrame(43, 0.017453293f, true), 0u);
+	EXPECT_EQ(HordeLayout::cavalryRiderWakeFrame(43, -HordeLayout::RIDER_HEADING_ALIGN_TOLERANCE, false), 0u);
+	EXPECT_EQ(HordeLayout::riderWake(43, 0), HordeLayout::RiderWake::Steer);
+}
+
 TEST(HordeFormation, ShouldHoldCavalryTurnUntilRidersAlign)
 {
 	EXPECT_TRUE(HordeLayout::shouldHoldCavalryTurn(true, false, true));
