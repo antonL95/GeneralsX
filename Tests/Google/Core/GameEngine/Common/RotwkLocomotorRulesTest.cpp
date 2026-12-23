@@ -891,3 +891,17 @@ TEST(RotwkLocomotorRulesTest, LegsUseTheSignedVelocityAlongTheirHeading)
 	EXPECT_FLOAT_EQ(forwardLegSpeed(8.0f, -6.0f, 0.6f, 0.8f), 0.0f);
 	EXPECT_FLOAT_EQ(forwardLegSpeed(10.0f, 0.0f, 1.0f, 0.0f), 10.0f);
 }
+
+TEST(RotwkLocomotorRulesTest, WheeledStartsUseTheHeadingBeforeTheTurn)
+{
+	using namespace RotwkLocomotorRules;
+	const auto step = [](float angle, float speed) {
+		const float desired = mountedTurnSpeed(20.0f, angle * FULL_TURN / 360.0f, speed <= 2.5f);
+		return std::max(0.1f, std::min(speed + 2.5f, desired));
+	};
+	EXPECT_FLOAT_EQ(step(76.1f, 0), 0.1f);
+	EXPECT_FLOAT_EQ(step(31.1f, 0), 0.1f);
+	EXPECT_FLOAT_EQ(step(31.8f, 0), 0.1f);
+	EXPECT_FLOAT_EQ(step(0, 0), 2.5f);
+	EXPECT_FLOAT_EQ(mountedTurnSpeed(20.0f, FULL_TURN / 16.0f, false), 10.0f);
+}
