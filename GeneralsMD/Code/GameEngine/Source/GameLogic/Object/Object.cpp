@@ -31,6 +31,7 @@
 #include "PreRTS.h"	// This must go first in EVERY cpp file in the GameEngine
 #include "GameLogic/RetailTestSwitches.h"
 #include "GameLogic/Module/HordeContain.h"
+#include "GameLogic/DefaultPhysicsRules.h"
 #include "GameLogic/Module/HordeAIUpdate.h"
 #include "GameLogic/Module/ObjectCreationUpgrade.h"
 #include "GameLogic/Module/CastleBehavior.h"
@@ -416,7 +417,7 @@ Object::Object( const ThingTemplate *tt, const ObjectStatusMaskType &objectStatu
 	// this at or near the end of the drawable construction so that we have
 	// all the valid data about the thing when we create the module
 	//
-	Int totalModules = tt->getBehaviorModuleInfo().getCount() + NUM_SLEEP_HELPERS + 1;
+	Int totalModules = tt->getBehaviorModuleInfo().getCount() + NUM_SLEEP_HELPERS + 2;
 
 	// allocate the publicModule arrays
 // pool[]ify
@@ -593,6 +594,14 @@ Object::Object( const ThingTemplate *tt, const ObjectStatusMaskType &objectStatu
 		temporaryDefectionData.setModuleTagNameKey(NAMEKEY("ModuleTag_RetailTemporaryDefectionFallback"));
 		m_temporaryDefection = newInstance(TemporarilyDefectUpdate)(this, &temporaryDefectionData);
 		*curB++ = m_temporaryDefection;
+	}
+	if (DefaultPhysicsRules::needsDefaultPhysics(m_physics != nullptr, m_ai != nullptr,
+		!tt->getRotWKObjectData().locomotorSets.empty(), HordeContain::get(this) != nullptr))
+	{
+		static PhysicsBehaviorModuleData defaultPhysicsData;
+		defaultPhysicsData.setModuleTagNameKey(NAMEKEY("ModuleTag_DefaultPhysics"));
+		m_physics = newInstance(PhysicsBehavior)(this, &defaultPhysicsData);
+		*curB++ = m_physics;
 	}
 	*curB = nullptr;
 
