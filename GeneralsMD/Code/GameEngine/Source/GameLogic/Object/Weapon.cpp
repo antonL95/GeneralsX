@@ -3156,8 +3156,7 @@ Bool Weapon::isGoalPosWithinAttackRange(const Object *source, const Coord3D* goa
 	// of firing range.  jba.
 	// Note 2 - even with RATIONALIZE_ATTACK_RANGE, we still need to add 1/4 of a pathfind cell,
 	// otherwise if it teters on the edge, attacks can fail.  jba.
-	const Real minAttackRangeSqr = sqr(BuildingReachRules::minimumGoalRange(
-		source && source->isKindOf(KINDOF_SIEGEENGINE), m_template->getMinimumAttackRange(), PATHFIND_CELL_SIZE_F));
+	Real minAttackRangeSqr = sqr(m_template->getMinimumAttackRange()+(PATHFIND_CELL_SIZE_F*0.25f));
 	const Real minDistanceSqr = minimumRangeDistanceSqr(source, goalPos, target, m_template->getMinimumAttackRange(), distSqr);
 #ifdef RATIONALIZE_ATTACK_RANGE
 	if (minDistanceSqr < minAttackRangeSqr)

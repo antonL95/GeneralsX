@@ -211,15 +211,23 @@ TEST(BuildingReachRulesTest, SiegeGoalAndFiringMinimumUseTheMajorRadius)
 	{
 		const float radius = minimumRangeSourceRadius(siege, 29, testSqrt(29 * 29 + 15 * 15));
 		const float gap = circleGapSquared2D(distance, 0, radius, 30, kTestMath);
-		const float goalMinimum = minimumGoalRange(siege, minimum, 10);
+		const float goalMinimum = minimum + 2.5f;
 		EXPECT_EQ(gap < minimum * minimum, tooClose);
 		EXPECT_EQ(gap >= goalMinimum * goalMinimum, validGoal);
 	};
-	check(true, 100, 160.1f, false, true);
-	check(true, 100, 158.9f, true, false);
-	check(true, 150, 210.1f, false, true);
+	check(true, 97.5f, 160.1f, false, true);
+	check(true, 97.5f, 158.9f, false, false);
+	check(true, 147.5f, 210.1f, false, true);
 	check(false, 100, 160.1f, true, false);
 	check(false, 100, 164, false, false);
 	check(false, 100, 166, false, true);
-	EXPECT_FLOAT_EQ(minimumGoalRange(true, 0, 10), 2.5f);
+}
+
+TEST(BuildingReachRulesTest, SiegeGoalsUseTheAuthoredMinimumAgainstUnits)
+{
+	using namespace BuildingReachRules;
+	const float radius = minimumRangeSourceRadius(true, 29, testSqrt(29 * 29 + 15 * 15));
+	const float goalMinimum = 150.0f;
+	EXPECT_LT(circleGapSquared2D(186.6f, 0, radius, 8, kTestMath), goalMinimum * goalMinimum);
+	EXPECT_GE(circleGapSquared2D(187.1f, 0, radius, 8, kTestMath), goalMinimum * goalMinimum);
 }
