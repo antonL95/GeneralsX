@@ -607,17 +607,9 @@ Bool WeaponNugget::affects(const Object* attacker, const Object* victim) const
 
 Real WeaponNugget::scalarFor(const Object* attacker, const Object* victim) const
 {
-	std::vector<WeaponNuggetRules::Scalar> scalars;
-	scalars.reserve(m_damageScalars.size());
-	for (const WeaponNuggetScalar& scalar : m_damageScalars)
-	{
-		bool named;
-		const bool matches = scalar.m_filter.matchesDamageScalarObject(attacker, victim, named);
-		scalars.push_back({scalar.m_scalar, matches, named});
-		if (named)
-			break;
-	}
-	return WeaponNuggetRules::scalarProduct(scalars);
+	return WeaponNuggetRules::firstScalar(m_damageScalars, [&](const WeaponNuggetScalar& scalar) {
+		return scalar.m_filter.matchesDamageScalarObject(attacker, victim);
+	});
 }
 
 Bool WeaponTemplate::hasProjectileNuggets() const

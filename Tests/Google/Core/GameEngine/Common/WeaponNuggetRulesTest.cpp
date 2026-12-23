@@ -128,10 +128,10 @@ TEST(WeaponNuggetRulesTest, ArcIsTheTotalWidthAroundTheFacing)
 	EXPECT_FALSE(WeaponNuggetRules::isFullArc(180.0f));
 }
 
-TEST(WeaponNuggetRulesTest, PositiveScalarNamesUseOnlyTheTargetsOwnLink)
+TEST(WeaponNuggetRulesTest, ScalarNamesUseOnlyTheTargetsOwnLink)
 {
-	const auto matches = [](int target, std::vector<int> links, int token, bool none = true) {
-		return WeaponNuggetRules::includesDamageName(target, links, token, none,
+	const auto matches = [](int target, std::vector<int> links, int token) {
+		return WeaponNuggetRules::includesDamageName(target, links, token,
 			[](int a, int b) { return a == b; });
 	};
 	EXPECT_TRUE(matches(2, {1}, 2));
@@ -140,26 +140,61 @@ TEST(WeaponNuggetRulesTest, PositiveScalarNamesUseOnlyTheTargetsOwnLink)
 	EXPECT_FALSE(matches(3, {1}, 2));
 	EXPECT_FALSE(matches(4, {2}, 1));
 	EXPECT_FALSE(matches(5, {}, 1));
-	EXPECT_FALSE(matches(2, {1}, 1, false));
 }
 
-TEST(WeaponNuggetRulesTest, FirstPositiveNameOverridesGeneralAndLaterExactLines)
+namespace
 {
-	using WeaponNuggetRules::scalarProduct;
-	EXPECT_FLOAT_EQ(65 * scalarProduct({{3.25f, true, true}, {3.25f, true, true}}), 211.25f);
-	EXPECT_FLOAT_EQ(500 * scalarProduct({{2.25f, true, true}, {0.45f, true}, {1000, true, true}}), 1125);
-	EXPECT_FLOAT_EQ(20 * scalarProduct({{6, true, true}, {4.5f, true, true}}), 120);
-	EXPECT_FLOAT_EQ(300 * scalarProduct({{1.2f, true}, {0.5f, true, true}}), 150);
-	EXPECT_FLOAT_EQ(110 * scalarProduct({{1.2f, true}, {0.5f, true}}), 66);
-	EXPECT_FLOAT_EQ(scalarProduct({{3.25f, false, true}, {0.5f, true}}), 0.5f);
+struct TestScalar
+{
+	float m_scalar;
+	bool matches;
+};
+
+float firstMatch(std::initializer_list<TestScalar> scalars)
+{
+	return WeaponNuggetRules::firstScalar(scalars, [](const TestScalar& scalar) { return scalar.matches; });
+}
 }
 
-TEST(WeaponNuggetRulesTest, MatchingScalarsMultiply)
+TEST(WeaponNuggetRulesTest, EnemyOnlyNameLeavesAnAlliedKindScalarAvailable)
 {
-	EXPECT_FLOAT_EQ(WeaponNuggetRules::scalarProduct({}), 1.0f);
-	EXPECT_FLOAT_EQ(WeaponNuggetRules::scalarProduct({{500.0f, true}, {0.5f, false}}), 500.0f);
-	EXPECT_FLOAT_EQ(WeaponNuggetRules::scalarProduct({{2.0f, true}, {0.5f, true}}), 1.0f);
-	EXPECT_FLOAT_EQ(WeaponNuggetRules::scalarProduct({{0.0f, true}, {2.0f, true}}), 0.0f);
+	bool named = false;
+	const bool matches = WeaponNuggetRules::filterMatchesLazily({true, false, true, false, true},
+		[] { return false; }, [&] { return named = true; }, [] { return false; }, [] { return false; });
+	EXPECT_FALSE(matches);
+	EXPECT_FALSE(named);
+	EXPECT_FLOAT_EQ(firstMatch({{3.25f, matches}, {0.5f, true}}), 0.5f);
+}
+
+TEST(WeaponNuggetRulesTest, FirstMatchingDamageLineWinsInFileOrder)
+{
+	EXPECT_FLOAT_EQ(300 * firstMatch({{1.2f, true}, {0.5f, true}}), 360);
+	EXPECT_FLOAT_EQ(3000 * firstMatch({{1.15f, true}, {0.75f, true}}), 3450);
+	EXPECT_FLOAT_EQ(110 * firstMatch({{1.2f, true}, {0.5f, true}}), 132);
+	const auto excluded = [](int target, std::vector<int> links) {
+		return WeaponNuggetRules::includesDamageName(target, links, 1,
+			[](int a, int b) { return a == b; });
+	};
+	EXPECT_FLOAT_EQ(400 * firstMatch({{0.05f, !excluded(2, {1})}, {0.7f, true}}), 280);
+	EXPECT_FLOAT_EQ(500 * firstMatch({{10, !excluded(1, {})}, {2.25f, true}}), 1125);
+	EXPECT_FLOAT_EQ(300 * firstMatch({{1.5f, true}, {0, true}}), 450);
+	EXPECT_FLOAT_EQ(300 * firstMatch({{1.5f, false}, {0, true}}), 0);
+}
+
+TEST(WeaponNuggetRulesTest, FirstNameWinsAgainstLaterMatches)
+{
+	EXPECT_FLOAT_EQ(65 * firstMatch({{3.25f, true}, {3.25f, true}}), 211.25f);
+	EXPECT_FLOAT_EQ(500 * firstMatch({{2.25f, true}, {0.45f, true}, {1000, true}}), 1125);
+	EXPECT_FLOAT_EQ(20 * firstMatch({{6, true}, {4.5f, true}}), 120);
+	EXPECT_FLOAT_EQ(firstMatch({{3.25f, false}, {0.5f, true}}), 0.5f);
+}
+
+TEST(WeaponNuggetRulesTest, UnmatchedLinesLeaveDamageUnchanged)
+{
+	EXPECT_FLOAT_EQ(firstMatch({}), 1.0f);
+	EXPECT_FLOAT_EQ(firstMatch({{500.0f, true}, {0.5f, false}}), 500.0f);
+	EXPECT_FLOAT_EQ(firstMatch({{2.0f, true}, {0.5f, true}}), 2.0f);
+	EXPECT_FLOAT_EQ(firstMatch({{0.0f, true}, {2.0f, true}}), 0.0f);
 }
 
 TEST(WeaponNuggetRulesTest, DotTicksCoverTheDuration)

@@ -51,7 +51,7 @@ constexpr UnsignedInt FILTER_NEUTRALS = 1u << 3;
 constexpr UnsignedInt FILTER_SAME_PLAYER = 1u << 13;
 
 Bool matchesObjectWithKindPolicy(const SpecialPowerObjectFilter& filter, const Object* source, const Object* target,
-	const Player* sourcePlayer, bool* damageNameMatch)
+	const Player* sourcePlayer, bool damageScalar)
 {
 	constexpr UnsignedInt relationshipRules = FILTER_SELF | FILTER_ALLIES | FILTER_ENEMIES | FILTER_NEUTRALS | FILTER_SAME_PLAYER;
 	const WeaponNuggetRules::FilterRules rules{ (filter.m_rules & relationshipRules) != 0,
@@ -77,27 +77,18 @@ Bool matchesObjectWithKindPolicy(const SpecialPowerObjectFilter& filter, const O
 		return WeaponNuggetRules::relationshipMatches(facts);
 	};
 	const AsciiString& name = target->getTemplate()->getName();
-	const auto named = [&name](const AsciiString& other)
+	const auto named = [&](const AsciiString& other)
 	{
-		return stricmp(name.str(), other.str()) == 0;
+		const auto equal = [](const AsciiString& a, const AsciiString& b) { return stricmp(a.str(), b.str()) == 0; };
+		if (!damageScalar)
+			return equal(name, other);
+		return WeaponNuggetRules::includesDamageName(name, target->getTemplate()->getRotWKObjectData().equivalentTo,
+			other, equal);
 	};
 	const auto includedByName = [&]() {
-		if (!damageNameMatch)
-			return std::any_of(filter.m_includeObjects.begin(), filter.m_includeObjects.end(), named);
-		const auto& equivalents = target->getTemplate()->getRotWKObjectData().equivalentTo;
-		const bool none = (filter.m_rules & SpecialPowerObjectFilter::RULE_NONE) != 0;
-		const auto equal = [](const AsciiString& a, const AsciiString& b) { return stricmp(a.str(), b.str()) == 0; };
-		for (const auto& token : filter.m_includeObjects)
-		{
-			if (WeaponNuggetRules::includesDamageName(name, equivalents, token, none, equal))
-			{
-				*damageNameMatch = true;
-				return true;
-			}
-		}
-		return false;
+		return std::any_of(filter.m_includeObjects.begin(), filter.m_includeObjects.end(), named);
 	};
-	const Bool requireAllKinds = damageNameMatch && WeaponNuggetRules::damageScalarRequiresAllIncludedKinds(
+	const Bool requireAllKinds = damageScalar && WeaponNuggetRules::damageScalarRequiresAllIncludedKinds(
 		(filter.m_rules & SpecialPowerObjectFilter::RULE_NONE) != 0,
 		(filter.m_rules & SpecialPowerObjectFilter::RULE_ANY) != 0);
 	const auto includedByKind = [&]() -> Bool
@@ -123,13 +114,12 @@ Bool SpecialPowerObjectFilter::isActive() const
 
 Bool SpecialPowerObjectFilter::matchesObject(const Object* source, const Object* target, const Player* sourcePlayer) const
 {
-	return matchesObjectWithKindPolicy(*this, source, target, sourcePlayer, nullptr);
+	return matchesObjectWithKindPolicy(*this, source, target, sourcePlayer, false);
 }
 
-Bool SpecialPowerObjectFilter::matchesDamageScalarObject(const Object* source, const Object* target, bool& byName) const
+Bool SpecialPowerObjectFilter::matchesDamageScalarObject(const Object* source, const Object* target) const
 {
-	byName = false;
-	return matchesObjectWithKindPolicy(*this, source, target, nullptr, &byName);
+	return matchesObjectWithKindPolicy(*this, source, target, nullptr, true);
 }
 
 Bool SpecialPowerObjectFilter::sharesResultsWith(const SpecialPowerObjectFilter& other) const
