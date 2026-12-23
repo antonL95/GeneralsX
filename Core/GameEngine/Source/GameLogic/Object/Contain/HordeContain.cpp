@@ -3,6 +3,8 @@
 #define DEFINE_LOCOMOTORSET_NAMES
 
 #include "Common/BitFlagsIO.h"
+#include "Common/HordePlacement.h"
+#include "GameLogic/Module/GeometryUpgrade.h"
 #include "Common/Player.h"
 #include "Common/ThingFactory.h"
 #include "Common/ThingTemplate.h"
@@ -942,6 +944,44 @@ void HordeContain::onDrawableBoundToObject()
 		updateFormationModelConditions(getObject());
 }
 
+static std::vector<HordeObstacle> initialHordeObstacles(const Object& horde, const HordeLayout& layout)
+{
+	const auto excluded = [](const ThingTemplate& type)
+	{
+		return type.isKindOf(KINDOF_CAVALRY) || type.isKindOf(KINDOF_AIRCRAFT) ||
+			type.isKindOf(KINDOF_ARCHER) || type.isKindOf(KINDOF_MONSTER);
+	};
+	if (horde.getLayer() != LAYER_GROUND || excluded(*horde.getTemplate()))
+		return {};
+	for (const auto& payload : layout.payloads())
+	{
+		const auto* type = TheThingFactory->findTemplate(payload.name.c_str());
+		if (!type || !type->isKindOf(KINDOF_INFANTRY) || excluded(*type))
+			return {};
+	}
+
+	std::vector<HordeObstacle> obstacles;
+	std::vector<GeometryUpgrade::CollisionPart> parts;
+	for (const Object* obj = TheGameLogic->getFirstObject(); obj; obj = obj->getNextObject())
+	{
+		if (!obj->isKindOf(KINDOF_STRUCTURE) || obj->isEffectivelyDead())
+			continue;
+		parts.clear();
+		if (!GeometryUpgrade::collectCollisionParts(*obj, parts, TRUE))
+			parts.push_back({&obj->getGeometryInfo(), *obj->getPosition()});
+		for (const auto& part : parts)
+		{
+			const auto& shape = *part.shape;
+			if (shape.getGeomType() != GEOMETRY_BOX && shape.getGeomType() != GEOMETRY_CYLINDER)
+				continue;
+			obstacles.push_back({{part.position.x, part.position.y}, shape.getMajorRadius(),
+				shape.getGeomType() == GEOMETRY_BOX ? shape.getMinorRadius() : 0.0f,
+				WWMath::CosTrig(obj->getOrientation()), WWMath::SinTrig(obj->getOrientation())});
+		}
+	}
+	return obstacles;
+}
+
 void HordeContain::createPayload()
 {
 	const HordeContainModuleData* data = getHordeContainModuleData();
@@ -949,6 +989,7 @@ void HordeContain::createPayload()
 	Object* horde = getObject();
 	RotwkModifierModules::applyHordeFormationModifiers( horde );
 	const Int availableSlots = std::max(0, getContainMax()) - static_cast<Int>(getContainCount());
+	const auto obstacles = initialHordeObstacles(*horde, layout);
 
 	enableLoadSounds( FALSE );
 	for (const HordeMemberSlot& entry : layout.initialMembers(availableSlots))
@@ -962,7 +1003,16 @@ void HordeContain::createPayload()
 		}
 		Object* member = TheThingFactory->newObject( memberTemplate, horde->getTeam() );
 		OpenContain::addToContain(member, FALSE);
-		const Coord3D position = getMemberPosition(member->getID(), FALSE);
+		Coord3D position = getMemberPosition(member->getID(), FALSE);
+		const Coord3D& center = *horde->getPosition();
+		const int steps = initialHordeSteps({center.x, center.y}, {position.x, position.y}, obstacles);
+		if (steps < 16)
+		{
+			position.x = center.x + (position.x - center.x) * (steps / 16.0f);
+			position.y = center.y + (position.y - center.y) * (steps / 16.0f);
+			if (TheTerrainLogic)
+				position.z = TheTerrainLogic->getLayerHeight(position.x, position.y, horde->getLayer());
+		}
 		member->setPosition(&position);
 		member->setOrientation(horde->getOrientation());
 	}

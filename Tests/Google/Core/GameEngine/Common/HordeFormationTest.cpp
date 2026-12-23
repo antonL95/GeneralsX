@@ -5,6 +5,7 @@
 #include <gtest/gtest.h>
 
 #include "Common/HordeFormation.h"
+#include "Common/HordePlacement.h"
 #include "Common/HordeEngagement.h"
 
 namespace
@@ -490,4 +491,33 @@ TEST(HordeFormation, ABannerCarrierStrikesInAMeleeHordeOnly)
 	EXPECT_TRUE(HordeLayout::bannerCarrierCanAttack(false, false));
 	EXPECT_FALSE(HordeLayout::bannerCarrierCanAttack(true, false));
 	EXPECT_FALSE(HordeLayout::bannerCarrierCanAttack(false, true));
+}
+
+namespace
+{
+const std::vector<HordeObstacle> barracks = {
+	{{75, 0}, 8}, {{81.27f, -14.2f}, 38.7f, 58}, {{51.7f, 37.6f}, 12.25f, 12.25f}
+};
+const std::vector<HordeObstacle> tower = {{{75, 0}, 30}};
+}
+
+TEST(HordeFormation, InitialSlotsRoundToTenBeforeCheckingTwentyUnitsOfClearance)
+{
+	EXPECT_TRUE(hordeSlotClear({20, 20}, barracks));
+	EXPECT_FALSE(hordeSlotClear({20, 30}, barracks));
+	EXPECT_TRUE(hordeSlotClear({10, 30}, barracks));
+	EXPECT_TRUE(hordeSlotClear({14.99f, 25}, barracks));
+	EXPECT_FALSE(hordeSlotClear({15, 25}, barracks));
+	EXPECT_FALSE(hordeSlotClear({30, 20}, tower));
+	EXPECT_TRUE(hordeSlotClear({30, 30}, tower));
+}
+
+TEST(HordeFormation, InitialSlotsUseLargestClearSixteenthUnlessCenterBlocked)
+{
+	EXPECT_EQ(initialHordeSteps({}, {31.6129f, 0}, barracks), 12);
+	EXPECT_EQ(initialHordeSteps({}, {31.6129f, 40}, barracks), 9);
+	EXPECT_EQ(initialHordeSteps({}, {45.85366f, 40}, barracks), 8);
+	EXPECT_EQ(initialHordeSteps({}, {45.85366f, 40}, tower), 15);
+	EXPECT_EQ(initialHordeSteps({75, 0}, {85, 0}, tower), 16);
+	EXPECT_EQ(initialHordeSteps({}, {-40, 0}, tower), 16);
 }
