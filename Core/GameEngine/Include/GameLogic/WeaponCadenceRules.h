@@ -16,6 +16,12 @@ inline constexpr bool canFinishAttack(unsigned preparedSet, unsigned activeSet)
 	return preparedSet == activeSet;
 }
 
+template<class LostContact>
+bool releaseReplacedAttack(unsigned preparedSet, unsigned activeSet, LostContact lostContact)
+{
+	return !canFinishAttack(preparedSet, activeSet) && lostContact();
+}
+
 inline constexpr unsigned wholeFrames(unsigned msecs)
 {
 	return msecs / MSECS_PER_FRAME;

@@ -3,6 +3,7 @@
 
 #include "GameLogic/WeaponCadenceRules.h"
 #include "GameLogic/BuildingReachRules.h"
+#include "GameLogic/CellReach.h"
 
 namespace
 {
@@ -17,6 +18,25 @@ unsigned firstStrikeAfterSpear(unsigned activeSet, float distance)
 	return BuildingReachRules::hordeMemberFireStartFrame(fireUpdate + 1) +
 		WeaponCadenceRules::preAttackFrames(500);
 }
+}
+
+TEST(WeaponCadenceRules, ReplacedMemberWeaponReleasesOnlyOutsideCellContact)
+{
+	int checks = 0;
+	const auto releases = [&](unsigned active, float targetX, int dy) {
+		return WeaponCadenceRules::releaseReplacedAttack(1, active, [&] {
+			++checks;
+			const CellReach::Footprint rider{34, 310 + dy, 1, false};
+			const CellReach::Footprint victim{static_cast<int>(std::floor(targetX / 10 + 0.5f)), 310, 1, false};
+			return !CellReach::memberMeleeContact(rider, victim, 11.5f, 10.0f, std::ceil);
+		});
+	};
+	EXPECT_FALSE(releases(1, 304.9993f, 4));
+	EXPECT_EQ(0, checks);
+	EXPECT_FALSE(releases(2, 305.0f, 3));
+	EXPECT_TRUE(releases(2, 304.9993f, 2));
+	EXPECT_TRUE(releases(2, 305.0f, 4));
+	EXPECT_EQ(3, checks);
 }
 
 TEST(WeaponCadenceRules, ReplacementCannotStrikeAtSpearDistance)

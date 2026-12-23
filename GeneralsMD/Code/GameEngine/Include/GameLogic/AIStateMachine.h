@@ -215,6 +215,7 @@ enum StateType CPP_11(: Int)
 		FIRE_WEAPON,													///< fire the machine owner's current weapon
 	};
 	AttackStateMachine( Object *owner, AIAttackState* att, AsciiString name, Bool follow, Bool attackingObject, Bool forceAttacking );
+	UnsignedInt preparedWeaponSet();
 	void finishCharge(ObjectID victim) { m_chargeVictim = victim; }
 	Bool consumeCharge(ObjectID victim)
 	{
@@ -996,6 +997,7 @@ public:
 		m_att(att)
 	{
 	}
+	UnsignedInt preparedWeaponSet() const { return m_preparedSet; }
 	virtual Bool isAttack() const override { return TRUE; }
 	virtual StateReturnType update() override;
 	virtual void onExit( StateExitType status ) override;

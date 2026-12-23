@@ -6651,6 +6651,11 @@ static Bool isRunningDownFromBehind(Object* source, const Object* target, const 
 		velocity.x * delta.x + velocity.y * delta.y > 0.0f;
 }
 
+UnsignedInt AttackStateMachine::preparedWeaponSet()
+{
+	return static_cast<AIAttackFireWeaponState*>(internalGetState(FIRE_WEAPON))->preparedWeaponSet();
+}
+
 StateReturnType AIAttackState::update()
 {
 	USE_PERF_TIMER(AIAttackState)
@@ -6780,6 +6785,16 @@ StateReturnType AIAttackState::update()
 		return STATE_FAILURE;
 
 	const StateID attackState = m_attackMachine->getCurrentStateID();
+	if (attackState == AttackStateMachine::FIRE_WEAPON && m_isAttackingObject &&
+		WeaponCadenceRules::releaseReplacedAttack(m_attackMachine->preparedWeaponSet(), source->getWeaponSetGeneration(), [&] {
+			const Object* victim = getMachineGoalObject();
+			if (!HordeContain::getAnchor(source) || !curWeapon->isMemberMeleeCellApproach(source, victim))
+				return false;
+			Pathfinder* finder = TheAI->pathfinder();
+			return !CellReach::memberMeleeContact(finder->getCellFootprint(source), finder->getMemberVictimFootprint(victim),
+				curWeapon->getTemplate()->getUnmodifiedAttackRange(), PATHFIND_CELL_SIZE_F, &WWMath::Ceil);
+		}))
+		return STATE_FAILURE;
 	const Bool wasRunningDown = source->testStatus(OBJECT_STATUS_RUNNING_DOWN_FROM_BEHIND);
 	const Bool runningDown = m_isAttackingObject && (wasRunningDown ||
 		attackState == AttackStateMachine::CHASE_TARGET || attackState == AttackStateMachine::APPROACH_TARGET) &&
