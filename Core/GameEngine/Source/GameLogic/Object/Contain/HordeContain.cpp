@@ -1792,7 +1792,7 @@ Bool HordeContain::addBannerCarrier(Bool feedback)
 			TheGameLogic->destroyObject(banner);
 			return FALSE;
 		}
-		const Coord3D point = getMemberPosition(banner->getID(), FALSE);
+		const Coord3D point = *anchor->getPosition();
 		banner->setPosition(&point);
 		banner->setOrientation(anchor->getOrientation());
 		if (feedback)
