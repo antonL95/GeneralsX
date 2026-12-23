@@ -773,13 +773,21 @@ void AIStateMachine::crc( Xfer *xfer )
 {
 	const AIUpdateInterface* ai = getOwner()->getAI();
 	if (ai && ai->isFollowingRetailGroupRoute())
+	{
 		this->xfer(xfer);
-	else if (getCurrentStateID() == AI_GUARD_RETALIATE)
+		return;
+	}
+
+	if (getCurrentStateID() == AI_GUARD_RETALIATE)
 		xfer->xferSnapshot(internalGetState(AI_GUARD_RETALIATE));
 	else if (getCurrentStateID() == AI_GUARD_TUNNEL_NETWORK)
 		xfer->xferSnapshot(internalGetState(AI_GUARD_TUNNEL_NETWORK));
+	else if (getCurrentStateID() == AI_IDLE)
+		xfer->xferSnapshot(internalGetState(AI_IDLE));
 	else
 		StateMachine::crc(xfer);
+	xfer->xferUnsignedInt(&m_attackExitFrame);
+	xfer->xferBool(&m_dropExitAfterYield);
 }
 
 // ------------------------------------------------------------------------------------------------
@@ -1497,6 +1505,7 @@ AIIdleState::AIIdleState( StateMachine *machine, AIIdleState::AIIdleTargetingTyp
 // ------------------------------------------------------------------------------------------------
 void AIIdleState::crc( Xfer *xfer )
 {
+	xfer->xferUnsignedInt(&m_idleEntryFrame);
 }
 
 // ------------------------------------------------------------------------------------------------
@@ -6447,6 +6456,8 @@ void AIAttackState::crc( Xfer *xfer )
 		xfer->xferObjectID(&m_targetHordeID);
 		Int slot = getEntryWeaponLockSlot();
 		xfer->xferInt(&slot);
+		Bool shotStartsOnEvenFrame = m_attackMachine && m_attackMachine->shotStartsOnEvenFrame();
+		xfer->xferBool(&shotStartsOnEvenFrame);
 	}
 }
 
