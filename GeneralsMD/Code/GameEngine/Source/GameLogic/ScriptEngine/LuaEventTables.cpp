@@ -10,12 +10,6 @@ namespace
 {
 using Kind = LuaEventTables::Kind;
 
-struct List
-{
-	std::string parent;
-	LuaEventTables::Handlers handlers;
-};
-
 struct Reader
 {
 	XML_Parser parser;
@@ -24,10 +18,10 @@ struct Reader
 	bool doctype = false;
 	bool inEvents = false;
 	bool inConditions = false;
-	List* list = nullptr;
+	LuaEventTables::Handlers* list = nullptr;
 	LuaEventTables::Event* event = nullptr;
 	std::vector<LuaEventTables::Event> events;
-	std::map<std::string, List, std::less<>> lists;
+	std::map<std::string, LuaEventTables::Handlers, std::less<>> lists;
 };
 
 std::optional<Kind> eventKind(std::string_view tag)
@@ -69,8 +63,10 @@ void XMLCALL startElement(void* userData, const XML_Char* name, const XML_Char**
 				auto listName = attribute(attributes, "Name");
 				if (!listName.empty())
 				{
+					const auto parent = reader.lists.find(attribute(attributes, "Inherit"));
 					reader.list = &reader.lists[std::move(listName)];
-					reader.list->parent = attribute(attributes, "Inherit");
+					if (parent != reader.lists.end())
+						reader.list->insert(parent->second.begin(), parent->second.end());
 				}
 			}
 			break;
@@ -87,7 +83,7 @@ void XMLCALL startElement(void* userData, const XML_Char* name, const XML_Char**
 				auto eventName = attribute(attributes, "EventName");
 				auto functionName = attribute(attributes, "ScriptFunctionName");
 				if (!eventName.empty() && !functionName.empty())
-					reader.list->handlers[std::move(eventName)] = std::move(functionName);
+					(*reader.list)[std::move(eventName)] = std::move(functionName);
 			}
 			break;
 		case 4:
@@ -142,15 +138,9 @@ LuaEventTables resolve(Reader& reader)
 	for (const auto& [name, list] : reader.lists)
 	{
 		auto& handlers = tables.lists[name];
-		std::set<const List*> visited;
-		for (const List* entry = &list; entry && visited.insert(entry).second;)
-		{
-			for (const auto& [event, function] : entry->handlers)
-				if (eventNames.contains(event))
-					handlers.try_emplace(event, function);
-			const auto parent = reader.lists.find(entry->parent);
-			entry = parent == reader.lists.end() ? nullptr : &parent->second;
-		}
+		for (const auto& [event, function] : list)
+			if (eventNames.contains(event))
+				handlers.try_emplace(event, function);
 	}
 	return tables;
 }

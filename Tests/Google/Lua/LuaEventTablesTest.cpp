@@ -2,7 +2,7 @@
 
 #include <gtest/gtest.h>
 
-TEST(LuaEventTables, ReadsEventsAndResolvesListsInEitherOrder)
+TEST(LuaEventTables, ReadsEventsAndResolvesInheritedLists)
 {
 	std::string error;
 	const auto tables = LuaEventTables::parse(R"xml(
@@ -14,17 +14,17 @@ TEST(LuaEventTables, ReadsEventsAndResolvesListsInEitherOrder)
 				<ObjectStatusEvent Name="InCombat"><Conditions>+UNDER_ATTACK</Conditions></ObjectStatusEvent>
 				<UnsupportedEvent Name="Forbidden"/>
 			</Events>
-			<EventList Name="Child" Inherit="Parent">
-				<!-- <EventHandler EventName="Mounted" ScriptFunctionName="Ignore"/> -->
-				<EventHandler EventName="OnCreated" ScriptFunctionName="ChildCreated"/>
-				<EventHandler EventName="Forbidden" ScriptFunctionName="Ignored"/>
+			<EventList Name="Grandparent">
+				<EventHandler EventName="Fear" ScriptFunctionName="Fear&amp;Name"/>
 			</EventList>
 			<EventList Name="Parent" Inherit="Grandparent">
 				<EventHandler EventName="OnCreated" ScriptFunctionName="ParentCreated"/>
 				<EventHandler EventName="Mounted" ScriptFunctionName="OnMounted" DebugSingleStep="false"/>
 			</EventList>
-			<EventList Name="Grandparent">
-				<EventHandler EventName="Fear" ScriptFunctionName="Fear&amp;Name"/>
+			<EventList Name="Child" Inherit="Parent">
+				<!-- <EventHandler EventName="Mounted" ScriptFunctionName="Ignore"/> -->
+				<EventHandler EventName="OnCreated" ScriptFunctionName="ChildCreated"/>
+				<EventHandler EventName="Forbidden" ScriptFunctionName="Ignored"/>
 			</EventList>
 		</SageLuaScriptSection>
 	)xml", error);
@@ -59,6 +59,30 @@ TEST(LuaEventTables, RetainsLocalHandlersWithUnresolvedInheritance)
 	EXPECT_EQ(tables->lists.at("Orphan").at("OnCreated"), "Created");
 	EXPECT_TRUE(tables->lists.at("CycleA").empty());
 	EXPECT_TRUE(tables->lists.at("CycleB").empty());
+}
+
+TEST(LuaEventTables, InheritsOnlyFromListsDefinedEarlier)
+{
+	std::string error;
+	const auto tables = LuaEventTables::parse(R"xml(
+		<SageLuaScriptSection>
+			<Events><InternalEvent Name="OnCreated"/><InternalEvent Name="Fear"/><InternalEvent Name="Mount"/></Events>
+			<EventList Name="Base">
+				<EventHandler EventName="Fear" ScriptFunctionName="BaseFear"/>
+			</EventList>
+			<EventList Name="Early" Inherit="Later">
+				<EventHandler EventName="OnCreated" ScriptFunctionName="EarlyCreated"/>
+			</EventList>
+			<EventList Name="Later" Inherit="Base">
+				<EventHandler EventName="Mount" ScriptFunctionName="LaterMount"/>
+			</EventList>
+			<EventList Name="Last" Inherit="Early"/>
+		</SageLuaScriptSection>
+	)xml", error);
+	ASSERT_TRUE(tables) << error;
+	EXPECT_EQ(tables->lists.at("Early").size(), 1u);
+	EXPECT_EQ(tables->lists.at("Later").size(), 2u);
+	EXPECT_EQ(tables->lists.at("Last").size(), 1u);
 }
 
 TEST(LuaEventTables, RejectsMalformedDocumentsAndDoctypes)
