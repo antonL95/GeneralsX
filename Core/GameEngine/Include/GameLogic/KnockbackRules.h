@@ -51,6 +51,11 @@ inline CrushKnockbackSpec resolveCrushKnockback(bool hasHorde, float hordeAmount
 	return { memberAmount, memberZFactor };
 }
 
+inline bool passesStunnedVictim(bool braced, bool victimStunned)
+{
+	return !braced && victimStunned;
+}
+
 inline CrushLaunchKind selectCrushLaunch(float crushKnockback, float ramPower, bool victimStunned)
 {
 	if (victimStunned)

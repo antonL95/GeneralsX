@@ -96,3 +96,11 @@ TEST(KnockbackRulesTest, ImpactFlightFramesFollowLaunchCurveArcLengthWithMinimum
 	EXPECT_EQ(shortFrames, 3u);
 	EXPECT_EQ(KnockbackRules::impactAirFramesAboveGround(0u), 0u);
 }
+
+TEST(KnockbackRulesTest, AnUnbracedStunnedVictimIsNotCrushedAgain)
+{
+	EXPECT_TRUE(KnockbackRules::passesStunnedVictim(false, true));
+	EXPECT_FALSE(KnockbackRules::passesStunnedVictim(false, false));
+	EXPECT_FALSE(KnockbackRules::passesStunnedVictim(true, true));
+	EXPECT_FALSE(KnockbackRules::passesStunnedVictim(true, false));
+}

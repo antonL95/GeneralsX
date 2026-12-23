@@ -1814,6 +1814,9 @@ Bool PhysicsBehavior::checkRetailCrushCollision(Object* victim)
 	if (!reachesCrushSpeed(crusher, this, speed) ||
 		(to.x - from.x) * m_vel.x + (to.y - from.y) * m_vel.y < 0.0f)
 		return FALSE;
+	if (const auto* physics = victim->getPhysics();
+		physics && KnockbackRules::passesStunnedVictim(braced, physics->getIsStunned()))
+		return TRUE;
 
 	const auto& data = crusher->getTemplate()->getRotWKObjectData();
 	const Object* hordeContainer = crusher->getContainedBy();
