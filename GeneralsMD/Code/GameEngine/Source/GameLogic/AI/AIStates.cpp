@@ -1651,7 +1651,8 @@ StateReturnType AIIdleState::update()
 					attack.m_obj = enemy;
 					attack.m_intValue = NO_MAX_SHOTS_LIMIT;
 					attack.m_idleStructureAttack = canPursue && ai->getCurrentStateID() == AI_IDLE &&
-						obj->isKindOf(KINDOF_HERO) && obj->getControllingPlayer()->getPlayerType() == PLAYER_HUMAN &&
+						(obj->isKindOf(KINDOF_HERO) || afterAttack) &&
+						obj->getControllingPlayer()->getPlayerType() == PLAYER_HUMAN &&
 						enemy->isStructure() && enemy->isKindOf(KINDOF_IMMOBILE);
 					ai->aiDoCommand(&attack);
 					// weird but true. return state_continue, because if we're here, we're actually an attack state
