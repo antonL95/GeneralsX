@@ -349,6 +349,7 @@ void HordeAIUpdate::respondToAttack(Object* attacker, Int maxShots, CommandSourc
 		return;
 
 	m_attackTarget = target->getID();
+	m_freshOrderAdvance = FALSE;
 	if (m_order == NO_ORDER)
 	{
 		m_orderPosition = *getObject()->getPosition();
@@ -424,6 +425,7 @@ void HordeAIUpdate::aiDoCommand(const AICommandParms* parms)
 			m_forceAttack = command == AICMD_FORCE_ATTACK_OBJECT;
 		}
 		m_attackTarget = target->getID();
+		m_freshOrderAdvance = FALSE;
 		m_attackState = AttackState::None;
 		const HordeContain* contain = HordeContain::get(getObject());
 		m_freshAttackOrder = !m_updatingAnchor && contain &&
@@ -462,12 +464,14 @@ void HordeAIUpdate::aiDoCommand(const AICommandParms* parms)
 	m_chaseGiveUpFrame = 0;
 	m_attackState = AttackState::None;
 	m_freshAttackOrder = FALSE;
+	m_freshOrderAdvance = FALSE;
 	if (isGuardOrder(command) || command == AICMD_ATTACKMOVE_TO_POSITION ||
 		command == AICMD_ATTACK_POSITION || command == AICMD_HUNT)
 	{
 		if (parms->m_cmdSource != CMD_FROM_AI)
 			StancesBehavior::onExplicitOrder(getObject());
 		m_order = command;
+		m_freshOrderAdvance = command == AICMD_ATTACKMOVE_TO_POSITION;
 		m_orderPosition = parms->m_pos;
 		m_guardObject = command == AICMD_GUARD_OBJECT && parms->m_obj ? parms->m_obj->getID() : INVALID_ID;
 		m_guardArea = isAreaGuardOrder(command) && parms->m_polygon ? parms->m_polygon->getID() : -1;
@@ -622,9 +626,10 @@ Object* HordeAIUpdate::updateOrder(Object* anchor, Object* target, Bool refresh)
 	{
 		target = enemyHordeOrUnit(target);
 		m_attackTarget = target->getID();
+		m_freshOrderAdvance = FALSE;
 		return target;
 	}
-	if (!refresh)
+	if (!HordeLayout::shouldAdvanceHordeOrder(refresh, m_freshOrderAdvance))
 		return nullptr;
 
 	if (m_order != AICMD_HUNT)
@@ -635,13 +640,17 @@ Object* HordeAIUpdate::updateOrder(Object* anchor, Object* target, Bool refresh)
 				advance(position);
 		}
 		else if (m_order == AICMD_ATTACKMOVE_TO_POSITION)
+		{
 			m_order = NO_ORDER;
+			m_freshOrderAdvance = FALSE;
+		}
 	}
 	return nullptr;
 }
 
 void HordeAIUpdate::advance(const Coord3D& position)
 {
+	m_freshOrderAdvance = FALSE;
 	if (isWaitingForPath())
 		return;
 	if (m_attackTarget != INVALID_ID)
@@ -835,6 +844,7 @@ UpdateSleepTime HordeAIUpdate::update()
 			sqr(std::max(FORMATION_REPATH_DISTANCE, horde->getGeometryInfo().getBoundingCircleRadius())))
 			m_blockedPlannerRevision = m_advanceRouteRevision;
 		m_order = NO_ORDER;
+		m_freshOrderAdvance = FALSE;
 	}
 
 	const HordeContain* contain = HordeContain::get(horde);
@@ -872,6 +882,7 @@ UpdateSleepTime HordeAIUpdate::update()
 	target = liveTarget(m_attackTarget);
 	if (!target && m_attackTarget != INVALID_ID)
 	{
+		m_freshOrderAdvance = m_order == AICMD_ATTACKMOVE_TO_POSITION;
 		m_attackTarget = INVALID_ID;
 		if (m_order == AICMD_ATTACK_OBJECT || m_order == AICMD_FORCE_ATTACK_OBJECT)
 			m_order = NO_ORDER;
@@ -1489,7 +1500,9 @@ void HordeAIUpdate::xferRetailBlocks(Xfer* xfer, Bool present)
 		{"battle-chase-give-up", [this](Xfer* block) { block->xferUnsignedInt(&m_chaseGiveUpFrame); },
 			[this] { m_chaseGiveUpFrame = 0; }},
 		{"fresh-attack-order", [this](Xfer* block) { block->xferBool(&m_freshAttackOrder); },
-			[this] { m_freshAttackOrder = FALSE; }}
+			[this] { m_freshAttackOrder = FALSE; }},
+		{"fresh-order-advance", [this](Xfer* block) { block->xferBool(&m_freshOrderAdvance); },
+			[this] { m_freshOrderAdvance = FALSE; }}
 	});
 }
 

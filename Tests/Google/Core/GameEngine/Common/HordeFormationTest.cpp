@@ -567,3 +567,25 @@ TEST(HordeFormation, InitialSlotsUseLargestClearSixteenthUnlessCenterBlocked)
 	EXPECT_EQ(initialHordeSteps({75, 0}, {85, 0}, tower), 16);
 	EXPECT_EQ(initialHordeSteps({}, {-40, 0}, tower), 16);
 }
+
+TEST(HordeFormation, ShouldAdvanceHordeOrderAdvancesFreshOrderOffRefresh)
+{
+	EXPECT_TRUE(HordeLayout::shouldAdvanceHordeOrder(false, true));
+	EXPECT_TRUE(HordeLayout::shouldAdvanceHordeOrder(true, false));
+	EXPECT_FALSE(HordeLayout::shouldAdvanceHordeOrder(false, false));
+}
+
+TEST(HordeFormation, BlockedAttackMoveRetriesOnlyOnRefreshAfterFirstAttempt)
+{
+	bool fresh = true;
+	int attempts = 0;
+	for (int frame = 21; frame <= 27; ++frame)
+	{
+		if (HordeLayout::shouldAdvanceHordeOrder(frame % 2 == 0, fresh))
+		{
+			fresh = false;
+			++attempts;
+		}
+		EXPECT_EQ(attempts, 1 + (frame - 20) / 2);
+	}
+}

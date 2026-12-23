@@ -133,6 +133,11 @@ public:
 			return RiderWake::Steer;
 		return frame == wake ? RiderWake::Wake : RiderWake::Sleep;
 	}
+	static constexpr bool shouldAdvanceHordeOrder(bool refresh, bool freshOrderAdvance)
+	{
+		return refresh || freshOrderAdvance;
+	}
+
 	static bool shouldHoldCavalryTurn(bool reforming, bool lowSpeed, bool ridersAligned);
 
 private:
