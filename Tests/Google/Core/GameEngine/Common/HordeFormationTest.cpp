@@ -400,11 +400,13 @@ TEST(HordeFormation, AutonomousEngagementEndsOnTargetChangeOrMovement)
 	EXPECT_FALSE(engagement.remainsStationary(8, 10.0f, 20.0f));
 }
 
-TEST(HordeFormation, MixedAttackNeedsBothWeaponTypesAndRangedReach)
+TEST(HordeFormation, MeleeRanksStandWhenTheRangedFinderReaches)
 {
 	HordeAttackRanks ranks;
 	ranks.addWeapon(true);
-	EXPECT_FALSE(ranks.engageAtRange(true, true));
+	EXPECT_TRUE(ranks.engageAtRange(true, true));
+	EXPECT_FALSE(ranks.engageAtRange(true, false));
+	EXPECT_FALSE(ranks.engageAtRange(false, true));
 	ranks.addWeapon(false);
 	EXPECT_TRUE(ranks.engageAtRange(true, true));
 	EXPECT_FALSE(ranks.engageAtRange(true, false));

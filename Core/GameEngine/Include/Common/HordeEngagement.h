@@ -35,7 +35,7 @@ struct HordeAttackRanks
 
 	bool engageAtRange(bool rangedFinder, bool inRange) const
 	{
-		return melee && ranged && rangedFinder && inRange;
+		return melee && rangedFinder && inRange;
 	}
 
 	static bool assignTarget(bool mixedRanged, bool memberMelee, bool structure)
