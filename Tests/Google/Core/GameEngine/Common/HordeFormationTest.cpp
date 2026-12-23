@@ -181,10 +181,12 @@ TEST(HordeFormation, RangedHordeApproachesToItsOwnWeaponRange)
 	EXPECT_FLOAT_EQ(HordeLayout::approachRange(262.5f, true, 367.5f, 8.0f), 262.5f);
 	EXPECT_FLOAT_EQ(HordeLayout::approachRange(0.0f, false, 12.0f, 25.0f), 25.0f);
 	EXPECT_FLOAT_EQ(HordeLayout::approachRange(0.0f, false, 36.0f, 8.0f), 36.0f);
-	EXPECT_NEAR(HordeLayout::meleeReleaseRange(33.941125f, 8.0f, 12.0f, 10.0f), 58.941125f, 1e-3f);
-	EXPECT_NEAR(HordeLayout::meleeReleaseRange(54.083269f, 8.0f, 36.0f, 10.0f), 103.083269f, 1e-3f);
-	EXPECT_NEAR(HordeLayout::meleeReleaseRange(50.0f, 8.0f, 12.0f, 10.0f), 75.0f, 1e-3f);
-	EXPECT_FALSE(HordeLayout::withinMeleeReleaseRange(75.0f * 75.0f, 50.0f, 8.0f, 12.0f, 10.0f));
+	EXPECT_NEAR(HordeLayout::meleeReleaseRange(44.72f, 8.0f, 9.5f, 10.0f), 72.22f, 1e-3f);
+	EXPECT_NEAR(HordeLayout::meleeReleaseRange(54.083269f, 8.0f, 33.5f, 10.0f), 105.583269f, 1e-3f);
+	EXPECT_TRUE(HordeLayout::withinMeleeReleaseRange(71.77f * 71.77f, 44.72f, 8.0f, 9.5f, 10.0f));
+	EXPECT_FALSE(HordeLayout::withinMeleeReleaseRange(72.42f * 72.42f, 44.72f, 8.0f, 9.5f, 10.0f));
+	EXPECT_FALSE(HordeLayout::withinMeleeReleaseRange(77.5f * 77.5f, 50.0f, 8.0f, 9.5f, 10.0f));
+	EXPECT_TRUE(HordeLayout::withinMeleeReleaseRange(75.0f * 75.0f, 50.0f, 8.0f, 9.5f, 10.0f));
 	EXPECT_TRUE(HordeLayout::withinMeleeReleaseRange(75.0f * 75.0f, 50.0f, 10.0f, 12.0f, 10.0f));
 	EXPECT_TRUE(HordeLayout::withinMeleeReleaseRange(75.0f * 75.0f, 50.99f, 8.0f, 12.0f, 10.0f));
 	EXPECT_FLOAT_EQ(HordeLayout::scaledRange(12.0f, 1.0f, 1.0f), 12.0f);
@@ -626,4 +628,22 @@ TEST(HordeFormation, RiderWaitsForForwardSlotAndInitialHeadingOnly)
 	EXPECT_EQ(HordeLayout::riderStep(40, 1, 0, false, false, 21), 21);
 	EXPECT_EQ(HordeLayout::riderStep(40, 1, 2, true, false, 23), 23);
 	EXPECT_EQ(HordeLayout::riderStep(2.5f, -2, 2, false, true, 21), 2.5f);
+}
+
+TEST(HordeFormation, SingleCrushableVictimOnlyDelaysTheFirstDistantRelease)
+{
+	using Release = HordeLayout::MeleeRelease;
+	const auto release = [](float distance, bool first, bool crush, int level, int resistance, bool combo)
+	{
+		return HordeLayout::meleeRelease(distance * distance, 50.0f, 8.0f, 9.5f, 10.0f, 25.0f,
+			first, crush, level, resistance, combo);
+	};
+	EXPECT_EQ(release(75, true, true, 1, 0, false), Release::Approach);
+	EXPECT_EQ(release(75, false, true, 1, 0, false), Release::Engage);
+	EXPECT_EQ(release(33.5f, true, true, 1, 0, false), Release::Engage);
+	EXPECT_EQ(release(75, true, true, 1, 2, false), Release::Engage);
+	EXPECT_EQ(release(75, true, true, 0, 0, false), Release::Engage);
+	EXPECT_EQ(release(75, true, false, 1, 0, false), Release::Engage);
+	EXPECT_EQ(release(75, true, true, 1, 0, true), Release::Legacy);
+	EXPECT_EQ(release(78, false, true, 1, 0, false), Release::Approach);
 }

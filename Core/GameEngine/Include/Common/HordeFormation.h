@@ -95,6 +95,10 @@ public:
 	static bool rankCanAttack(int rank, const std::vector<int>& released, const std::vector<int>& free);
 	static float approachRange(float hordeRange, bool rangedHorde, float memberRange, float contactDistance);
 	static float scaledRange(float baseRange, float weaponBonus, float modifierMultiplier);
+	enum class MeleeRelease { Legacy, Approach, Engage };
+	static MeleeRelease meleeRelease(float separationSquared, float hordeRadius, float targetRadius,
+		float rangefinderRange, float cellSize, float contactDistance, bool first, bool crushAttack,
+		int crusherLevel, int crushableLevel, bool combo);
 	static float meleeReleaseRange(float hordeRadius, float targetRadius, float rangefinderRange, float cellSize);
 	static bool withinMeleeReleaseRange(float separationSquared, float hordeRadius, float targetRadius,
 		float rangefinderRange, float cellSize);

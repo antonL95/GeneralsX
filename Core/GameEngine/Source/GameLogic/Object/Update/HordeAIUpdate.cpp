@@ -6,6 +6,7 @@
 #include "Common/Xfer.h"
 #include "Common/AttributeModifierRules.h"
 #include "Common/RetailSaveBlocks.h"
+#include "Common/ThingTemplate.h"
 #include "GameLogic/AI.h"
 #include "GameLogic/AIPathfind.h"
 #include "GameLogic/GameLogic.h"
@@ -848,6 +849,31 @@ UpdateSleepTime HordeAIUpdate::update()
 		if (reformed->isHeadingAligned(facingBefore))
 			m_cavalryReforming = FALSE;
 	}
+	using Release = HordeLayout::MeleeRelease;
+	const auto checkRelease = [&](const Object* victim) {
+		if (!victim || isEngaging() || !hasMeleeWeapon(horde) || horde->getContainedBy() || horde->isEffectivelyDead())
+			return Release::Legacy;
+		const HordeContain* group = HordeContain::get(horde);
+		if (!group || group->isAodFormation() || !group->getActiveFormation()->m_ranksThatStopAdvance.empty())
+			return Release::Legacy;
+		const auto& members = *group->getContainedItemsList();
+		const Bool enemyHorde = HordeContain::get(victim) != nullptr;
+		if (enemyHorde && horde->isKindOf(KINDOF_CAVALRY) && canTrample(members, *horde, victim))
+			return Release::Legacy;
+		if (!attackRanks(*group).melee)
+			return Release::Legacy;
+		const Bool crush = !enemyHorde && !victim->isKindOf(KINDOF_STRUCTURE) &&
+			horde->getTemplate()->getRotWKObjectData().useCrushAttack;
+		return HordeLayout::meleeRelease(distanceSquared(*horde->getPosition(), *victim->getPosition()),
+			horde->getGeometryInfo().getBoundingCircleRadius(), structureAwareTargetRadius(*horde, victim),
+			horde->getCurrentWeapon()->getAttackRange(horde), PATHFIND_CELL_SIZE_F,
+			std::max(8.0f, group->getActiveFormation()->m_meleeAttackLeashDistance), m_attackState == AttackState::None,
+			crush, horde->getCrusherLevel(), victim->getCrushableLevel(), horde->isKindOf(KINDOF_COMBO_HORDE));
+	};
+	const ObjectID checkedTarget = m_attackTarget;
+	Release release = checkRelease(target);
+	if (release == Release::Engage && isMoving())
+		privateIdle(m_attackSource);
 	m_updatingAnchor = TRUE;
 	AIUpdateInterface::update();
 	m_updatingAnchor = FALSE;
@@ -957,6 +983,8 @@ UpdateSleepTime HordeAIUpdate::update()
 			target = nullptr;
 		}
 	}
+	if (target && checkedTarget != target->getID())
+		release = checkRelease(target);
 	const Bool attackGround = m_order == AICMD_ATTACK_POSITION;
 	const auto& members = *contain->getContainedItemsList();
 	const Weapon* hordeWeapon = horde->getCurrentWeapon();
@@ -980,6 +1008,19 @@ UpdateSleepTime HordeAIUpdate::update()
 		m_attackState = mixedRanged ? AttackState::MixedRanged : AttackState::Engaged;
 		if (isMoving())
 			privateIdle(m_attackSource);
+	}
+	else if (target && release != Release::Legacy && !wasEngaging)
+	{
+		const Bool engage = release == Release::Engage;
+		const Coord3D& destination = *target->getPosition();
+		if (engage || refresh || isIdle())
+			approach(destination, engage, AttackState::Approach);
+		else
+			m_attackState = AttackState::Approach;
+		if (engage && autonomousMelee)
+			m_engagement = {target->getID(), destination.x, destination.y};
+		if (m_attackTarget == INVALID_ID)
+			target = nullptr;
 	}
 	else if ((target || attackGround) && (!wasEngaging || (autonomous && !keepEngaged)) && (refresh || isIdle()))
 	{
@@ -1011,13 +1052,11 @@ UpdateSleepTime HordeAIUpdate::update()
 			? hordeWeapon->getBonusAttackRange(horde) : approachRange;
 		const Bool useMeleeRelease = !rangedHorde && meleeMembers && target;
 		const Real range = useMeleeRelease
-			? HordeLayout::meleeReleaseRange(
-				horde->getGeometryInfo().getBoundingCircleRadius(), targetRadius, meleeRange, PATHFIND_CELL_SIZE_F)
+			? horde->getGeometryInfo().getBoundingCircleRadius() + targetRadius + meleeRange + 0.5f * PATHFIND_CELL_SIZE_F
 			: HordeLayout::approachRange(rangedHorde ? hordeWeapon->getAttackRange(horde) : 0.0f,
 				rangedHorde, approachRange, contactDistance) + targetRadius;
 		const Bool inRange = useMeleeRelease
-			? HordeLayout::withinMeleeReleaseRange(distanceSquared(*horde->getPosition(), destination),
-				horde->getGeometryInfo().getBoundingCircleRadius(), targetRadius, meleeRange, PATHFIND_CELL_SIZE_F)
+			? distanceSquared(*horde->getPosition(), destination) < range * range
 			: distanceSquared(*horde->getPosition(), destination) <= range * range;
 		if (rangedHorde)
 		{

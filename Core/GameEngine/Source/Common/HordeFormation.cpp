@@ -334,7 +334,7 @@ float HordeLayout::scaledRange(float baseRange, float weaponBonus, float modifie
 
 float HordeLayout::meleeReleaseRange(float hordeRadius, float targetRadius, float rangefinderRange, float cellSize)
 {
-	return hordeRadius + targetRadius + rangefinderRange + 0.5f * cellSize;
+	return hordeRadius + targetRadius + rangefinderRange + cellSize;
 }
 
 bool HordeLayout::withinMeleeReleaseRange(float separationSquared, float hordeRadius, float targetRadius,
@@ -342,6 +342,20 @@ bool HordeLayout::withinMeleeReleaseRange(float separationSquared, float hordeRa
 {
 	const float reach = meleeReleaseRange(hordeRadius, targetRadius, rangefinderRange, cellSize);
 	return separationSquared < reach * reach;
+}
+
+HordeLayout::MeleeRelease HordeLayout::meleeRelease(float separationSquared, float hordeRadius, float targetRadius,
+	float rangefinderRange, float cellSize, float contactDistance, bool first, bool crushAttack,
+	int crusherLevel, int crushableLevel, bool combo)
+{
+	if (combo)
+		return MeleeRelease::Legacy;
+	if (!withinMeleeReleaseRange(separationSquared, hordeRadius, targetRadius, rangefinderRange, cellSize))
+		return MeleeRelease::Approach;
+	const float close = std::max(hordeRadius, targetRadius + contactDistance);
+	if (first && crushAttack && crusherLevel > 0 && crusherLevel > crushableLevel && separationSquared > close * close)
+		return MeleeRelease::Approach;
+	return MeleeRelease::Engage;
 }
 
 bool HordeLayout::withinAmoebaReach(float separationSquared, float weaponRange, float attackerRadius, float targetRadius, float cellSize)
