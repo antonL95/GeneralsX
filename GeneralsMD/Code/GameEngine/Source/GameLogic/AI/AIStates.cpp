@@ -6864,7 +6864,11 @@ StateReturnType AIAttackState::update()
 		if (fired && BuildingReachRules::holdAfterShot(TheGameLogic->getFrame(), fired->getLastShotFrame(),
 			fired->getTemplate()->getFiringDuration(), HordeContain::getAnchor(source) != nullptr,
 			!target || target->isEffectivelyDead()))
+		{
+			if (dynamic_cast<AIAttackMoveStateMachine*>(getMachine()))
+				m_targetHordeID = INVALID_ID;
 			return STATE_CONTINUE;
+		}
 	}
 	if (result == STATE_FAILURE)
 	{
