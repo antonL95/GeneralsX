@@ -6855,6 +6855,15 @@ StateReturnType AIAttackState::update()
 	 * sleeps, we still need to be called every frame.
 	 */
 	const StateReturnType result = CONVERT_SLEEP_TO_CONTINUE(m_attackMachine->updateStateMachine());
+	if (m_isAttackingObject && result != STATE_CONTINUE)
+	{
+		const Object* target = getMachineGoalObject();
+		const Weapon* fired = source->getCurrentWeapon();
+		if (fired && BuildingReachRules::holdAfterShot(TheGameLogic->getFrame(), fired->getLastShotFrame(),
+			fired->getTemplate()->getFiringDuration(), HordeContain::getAnchor(source) != nullptr,
+			!target || target->isEffectivelyDead()))
+			return STATE_CONTINUE;
+	}
 	if (result == STATE_FAILURE)
 	{
 		const Object* target = getMachineGoalObject();

@@ -27,6 +27,11 @@ inline bool finishingBlow(unsigned frame, unsigned lastShot, unsigned duration, 
 	return !member && lastShot != 0 && frame - lastShot < duration;
 }
 
+inline bool holdAfterShot(unsigned frame, unsigned lastShot, unsigned duration, bool member, bool dead)
+{
+	return dead && frame == lastShot && finishingBlow(frame, lastShot, duration, member);
+}
+
 struct MathOps
 {
 	float (*sqrt)(float);

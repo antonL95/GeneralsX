@@ -45,6 +45,15 @@ TEST(BuildingReachRulesTest, OnlyRestingAnchorDrawsTheGuardPhase)
 	EXPECT_FALSE(startsGuardScan(false, false, false));
 }
 
+TEST(BuildingReachRulesTest, KillingShotHoldsTheAttackOnTheFireUpdate)
+{
+	using BuildingReachRules::holdAfterShot;
+	EXPECT_TRUE(holdAfterShot(21, 21, 4, false, true));
+	EXPECT_FALSE(holdAfterShot(21, 21, 4, false, false));
+	EXPECT_FALSE(holdAfterShot(21, 21, 4, true, true));
+	EXPECT_FALSE(holdAfterShot(21, 21, 0, false, true));
+}
+
 TEST(BuildingReachRulesTest, SingleUnoffsetCylinderMatchesRadialSubtraction)
 {
 	const BuildingReachRules::PartSpec tower{
