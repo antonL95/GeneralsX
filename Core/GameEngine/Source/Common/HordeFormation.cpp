@@ -380,6 +380,32 @@ float HordeLayout::distancePast(HordePoint position, HordePoint target, HordePoi
 	return ((position.x - target.x) * (target.x - from.x) + (position.y - target.y) * (target.y - from.y)) / separation;
 }
 
+bool HordeLayout::useOrderedBowReach(bool ordered, bool pureBowBox, bool stationaryGroundUnit)
+{
+	return ordered && pureBowBox && stationaryGroundUnit;
+}
+
+float HordeLayout::bowReach(float finder, float forwardRadius, float targetRadius)
+{
+	return finder + forwardRadius + targetRadius;
+}
+
+HordePoint HordeLayout::orderedBowPoint(HordePoint target, HordePoint from, float reach, float separation, float cellSize)
+{
+	if (separation <= reach)
+		return from;
+	HordePoint point = standOffPoint(target, from, reach, separation);
+	const auto insideCenter = [cellSize](float edge, float destination) {
+		const float index = edge / cellSize - 0.5f;
+		return ((edge < destination ? std::ceil(index) : std::floor(index)) + 0.5f) * cellSize;
+	};
+	if (std::abs(from.x - target.x) >= std::abs(from.y - target.y))
+		point.x = insideCenter(point.x, target.x);
+	else
+		point.y = insideCenter(point.y, target.y);
+	return point;
+}
+
 HordePoint HordeLayout::standOffPoint(HordePoint target, HordePoint from, float distance, float separation)
 {
 	if (separation <= distance)

@@ -225,6 +225,42 @@ TEST(HordeFormation, StandOffPointLiesOnTheLineToTheTarget)
 	EXPECT_FLOAT_EQ(HordeLayout::standOffPoint({600.0f, 0.0f}, {400.0f, 0.0f}, 300.0f, 200.0f).x, 400.0f);
 }
 
+TEST(HordeFormation, OrderedBowApproachChoosesTheOutermostCellInsideReach)
+{
+	const auto gap = [](float range, float major, float radius, float direction) {
+		const HordePoint target{1900.f, 1300.f};
+		const HordePoint from{1900.f + direction * 400.f, 1300.f};
+		const float reach = HordeLayout::bowReach(range, major, radius);
+		const auto point = HordeLayout::orderedBowPoint(target, from, reach, 400.f, 10.f);
+		EXPECT_FLOAT_EQ(point.y, target.y);
+		return direction * (point.x - target.x);
+	};
+	for (float direction : {-1.f, 1.f})
+	{
+		EXPECT_FLOAT_EQ(275.f, gap(250.f, 20.f, 8.f, direction));
+		EXPECT_FLOAT_EQ(285.f, gap(250.f, 30.f, 8.f, direction));
+		EXPECT_FLOAT_EQ(295.f, gap(250.f, 40.f, 8.f, direction));
+		EXPECT_FLOAT_EQ(295.f, gap(260.f, 30.f, 8.f, direction));
+		EXPECT_FLOAT_EQ(235.f, gap(200.f, 30.f, 8.f, direction));
+		EXPECT_FLOAT_EQ(265.f, gap(220.f, 40.f, 8.f, direction));
+		EXPECT_FLOAT_EQ(285.f, gap(250.f, 30.f, 5.f, direction));
+		EXPECT_FLOAT_EQ(275.f, gap(250.f, 30.f, 4.9f, direction));
+	}
+}
+
+TEST(HordeFormation, OrderedBowApproachPreservesNearbyAndUnorderedPositions)
+{
+	EXPECT_TRUE(HordeLayout::useOrderedBowReach(true, true, true));
+	EXPECT_FALSE(HordeLayout::useOrderedBowReach(false, true, true));
+	EXPECT_FALSE(HordeLayout::useOrderedBowReach(true, false, true));
+	EXPECT_FALSE(HordeLayout::useOrderedBowReach(true, true, false));
+	const float reach = HordeLayout::bowReach(250, 30, 8);
+	EXPECT_FLOAT_EQ(288.f, reach);
+	const auto point = HordeLayout::orderedBowPoint({1900, 1300}, {1612, 1300}, reach, 288, 10);
+	EXPECT_FLOAT_EQ(1612.f, point.x);
+	EXPECT_FLOAT_EQ(1300.f, point.y);
+}
+
 TEST(HordeFormation, ChargeAimsPastTheTarget)
 {
 	const HordePoint point = HordeLayout::pointBeyond({600.0f, 0.0f}, {0.0f, 0.0f}, 100.0f, 600.0f);

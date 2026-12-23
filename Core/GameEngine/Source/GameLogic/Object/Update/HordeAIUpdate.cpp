@@ -1097,11 +1097,24 @@ UpdateSleepTime HordeAIUpdate::update()
 			: distanceSquared(*horde->getPosition(), destination) <= range * range;
 		if (rangedHorde)
 		{
-			const HordePoint standOff = HordeLayout::standOffPoint({destination.x, destination.y},
-				{horde->getPosition()->x, horde->getPosition()->y}, range - RANGED_STAND_OFF_SLACK,
-				WWMath::SqrtfOrigin(distanceSquared(*horde->getPosition(), destination)));
+			const auto& shape = horde->getGeometryInfo();
+			const Bool ordered = HordeLayout::useOrderedBowReach(
+				(m_order == AICMD_ATTACK_OBJECT || m_order == AICMD_FORCE_ATTACK_OBJECT) && m_attackSource != CMD_FROM_AI,
+				shape.getGeomType() == GEOMETRY_BOX && !hordeWeapon->getTemplate()->isMeleeWeapon() &&
+					!horde->isKindOf(KINDOF_SIEGEENGINE) && !horde->isKindOf(KINDOF_COMBO_HORDE) &&
+					!contain->isAodFormation() && approachRange > 0.0f,
+				target && !target->isStructure() && !target->isKindOf(KINDOF_HORDE) && !target->getContainedBy() &&
+					!target->isAirborneTarget() && target->getAI() && !target->getAI()->isMoving());
+			const Real reach = ordered
+				? HordeLayout::bowReach(hordeWeapon->getBonusAttackRange(horde), shape.getMajorRadius(), targetRadius)
+				: range + PATHFIND_CELL_SIZE_F;
+			const HordePoint to{destination.x, destination.y};
+			const HordePoint from{horde->getPosition()->x, horde->getPosition()->y};
+			const Real separation = WWMath::SqrtfOrigin(distanceSquared(*horde->getPosition(), destination));
+			const HordePoint standOff = ordered
+				? HordeLayout::orderedBowPoint(to, from, reach, separation, PATHFIND_CELL_SIZE_F)
+				: HordeLayout::standOffPoint(to, from, range - RANGED_STAND_OFF_SLACK, separation);
 			const Coord3D stop{standOff.x, standOff.y, destination.z};
-			const Real reach = range + PATHFIND_CELL_SIZE_F;
 			approach(stop, !isMoving() && distanceSquared(*horde->getPosition(), destination) <= reach * reach,
 				AttackState::Approach);
 		}
