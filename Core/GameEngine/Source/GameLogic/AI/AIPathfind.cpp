@@ -6861,13 +6861,13 @@ void Pathfinder::changeBridgeState( PathfindLayerEnum layer, Bool repaired)
 	}
 }
 
-static void footprintRadius(const Object* obj, Int& iRadius, Bool& center, Int maxRadius);
+static void footprintRadius(const Object* obj, Int& iRadius, Bool& center, Int maxRadius, Real pathDiameter);
 
 static CellReach::Footprint cellFootprint(const Object* obj, Int maxRadius)
 {
 	Int radius;
 	Bool centered;
-	footprintRadius(obj, radius, centered, maxRadius);
+	footprintRadius(obj, radius, centered, maxRadius, 0.0f);
 	const Real offset = centered ? 0.0f : 0.5f;
 	const Coord3D& pos = *obj->getPosition();
 	const Int x = REAL_TO_INT_FLOOR(offset + pos.x / PATHFIND_CELL_SIZE_F);
@@ -6947,10 +6947,11 @@ Bool Pathfinder::isCellFootprintAtStructure(const CellReach::Footprint& attacker
 
 void Pathfinder::getRadiusAndCenter(const Object *obj, Int &iRadius, Bool &center)
 {
-	footprintRadius(obj, iRadius, center, 2);
+	const Real pathDiameter = obj ? obj->getTemplate()->getRotWKObjectData().pathfindDiameter : 0.0f;
+	footprintRadius(obj, iRadius, center, 2, pathDiameter);
 }
 
-static void footprintRadius(const Object* obj, Int& iRadius, Bool& center, Int maxRadius)
+static void footprintRadius(const Object* obj, Int& iRadius, Bool& center, Int maxRadius, Real pathDiameter)
 {
 	if (!obj)
 	{
@@ -6958,23 +6959,10 @@ static void footprintRadius(const Object* obj, Int& iRadius, Bool& center, Int m
 		iRadius = 0;
 		return;
 	}
-	Real diameter = 2*obj->getGeometryInfo().getBoundingCircleRadius();
-	if (diameter>PATHFIND_CELL_SIZE_F && diameter<2.0f*PATHFIND_CELL_SIZE_F) {
-		diameter = 2.0f*PATHFIND_CELL_SIZE_F;
-	}
-	iRadius = REAL_TO_INT_FLOOR(diameter/PATHFIND_CELL_SIZE_F+0.3f);
-	center = false;
-	if (iRadius==0) iRadius++;
-	if (iRadius&1)
-	{
-		center = true;
-	}
-	iRadius /= 2;
-	if (iRadius > maxRadius)
-	{
-		iRadius = maxRadius;
-		center = true;
-	}
+	const auto footprint = PathfindReachRules::footprint(obj->getGeometryInfo().getBoundingCircleRadius(),
+		pathDiameter, PATHFIND_CELL_SIZE_F, maxRadius);
+	iRadius = footprint.radius;
+	center = footprint.centered;
 }
 
 /**
