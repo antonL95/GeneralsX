@@ -81,6 +81,7 @@
 #include "GameLogic/Object.h"
 #include "GameLogic/Pathfinder/PathfindCell.h"
 #include "GameLogic/PatrolExitYieldRules.h"
+#include "GameLogic/Module/SpawnBehavior.h"
 
 #include "GameLogic/PartitionManager.h"
 #include "GameLogic/LuaScriptEngine.h"
@@ -1972,6 +1973,45 @@ Bool AIUpdateInterface::computePath( PathfindServicesInterface *pathServices, Co
 		Bool ok = computeQuickPath(destination);
 		if (ok) {
 			TheAI->pathfinder()->moveAlliesAwayFromDestination(getObject(), *destination);
+			Object* self = getObject();
+			const ObjectID producerId = self->getProducerID();
+			const Object* producer = producerId != INVALID_ID ? TheGameLogic->findObjectByID(producerId) : nullptr;
+			const SpawnBehaviorInterface* spawner = producer ? producer->getSpawnBehaviorInterface() : nullptr;
+			const ObjectID prevId = spawner ? spawner->getPreviousSpawnSiblingForExitYield(self->getID()) : INVALID_ID;
+			if (prevId != INVALID_ID && prevId != self->getID())
+			{
+				Object* prevSibling = TheGameLogic->findObjectByID(prevId);
+				AIUpdateInterface* prevAI = prevSibling ? prevSibling->getAI() : nullptr;
+				Bool blocking = FALSE;
+				if (prevSibling && m_path && m_path->getLastNode())
+				{
+					const Coord3D* from = self->getPosition();
+					const Coord3D* to = m_path->getLastNode()->getPosition();
+					const Coord3D* sibPos = prevSibling->getPosition();
+					const Real combinedRadius = self->getGeometryInfo().getMajorRadius() +
+						prevSibling->getGeometryInfo().getMajorRadius();
+					const Real clearance = combinedRadius > PATHFIND_CELL_SIZE_F ? combinedRadius : PATHFIND_CELL_SIZE_F;
+					blocking = PatrolExitYieldRules::isSiblingBlockingExitLine(
+						from->x, from->y, to->x, to->y, sibPos->x, sibPos->y, clearance);
+				}
+				if (prevAI && PatrolExitYieldRules::shouldAskPreviousSpawnSibling(
+					false,
+					false,
+					self->getContainedBy() != nullptr || prevSibling->getContainedBy() != nullptr,
+					m_path != nullptr,
+					self->isKindOf(KINDOF_HORDE) || HordeContain::isHordeMember(self),
+					!prevSibling->isEffectivelyDead() && !prevAI->isAiInDeadState(),
+					prevSibling->isMobile() != FALSE,
+					prevAI->isAllowedToMoveAwayFromUnit() != FALSE,
+					prevSibling->testStatus(OBJECT_STATUS_IS_USING_ABILITY) || prevAI->isBusy(),
+					prevSibling->isKindOf(KINDOF_HORDE) || HordeContain::isHordeMember(prevSibling),
+					prevAI->getCurrentStateID() == AI_FOLLOW_EXITPRODUCTION_PATH,
+					prevAI->getTemporaryStateID() == AI_MOVE_OUT_OF_THE_WAY,
+					blocking != FALSE))
+				{
+					prevAI->aiMoveAwayFromUnit(self, CMD_FROM_AI);
+				}
+			}
 			setCanPathThroughUnits(false);
 			setGoalPositionClipped(destination, CMD_FROM_AI);
 			return ok;

@@ -1049,6 +1049,21 @@ void SpawnBehavior::computeAggregateStates()
 }
 
 //-------------------------------------------------------------------------------------------------
+ObjectID SpawnBehavior::getPreviousSpawnSiblingForExitYield(ObjectID spawnID) const
+{
+	const SpawnBehaviorModuleData* md = getSpawnBehaviorModuleData();
+	if (md->m_exitByBudding)
+		return INVALID_ID;
+	ObjectID previous = INVALID_ID;
+	for (auto it = m_spawnIDs.begin(); it != m_spawnIDs.end(); ++it)
+	{
+		if (*it == spawnID)
+			return previous;
+		previous = *it;
+	}
+	return INVALID_ID;
+}
+
 Bool SpawnBehavior::areAllSlavesStealthed() const
 {
 	Object *currentSpawn;

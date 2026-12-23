@@ -110,6 +110,7 @@ public:
 	virtual void revealSlaves() = 0;
 	virtual Bool doSlavesHaveFreedom() const = 0;
 	virtual Int getSlaveCount() const = 0;
+	virtual ObjectID getPreviousSpawnSiblingForExitYield(ObjectID spawnID) const = 0;
 };
 
 // ------------------------------------------------------------------------------------------------
@@ -163,6 +164,7 @@ public:
 	virtual void orderSlavesToClearDisabled( DisabledType type ) override;
 	virtual void giveSlavesStealthUpgrade( Bool grantStealth ) override;
 	virtual Bool areAllSlavesStealthed() const override;
+	virtual ObjectID getPreviousSpawnSiblingForExitYield(ObjectID spawnID) const override;
 	virtual void revealSlaves() override;
 	virtual Bool doSlavesHaveFreedom() const override { return getSpawnBehaviorModuleData()->m_slavesHaveFreeWill; }
 	virtual Int getSlaveCount() const override { return m_spawnCount; }

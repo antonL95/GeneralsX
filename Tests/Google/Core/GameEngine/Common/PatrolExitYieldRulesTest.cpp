@@ -25,4 +25,31 @@ TEST(PatrolExitYieldRulesTest, CompletesYieldByDroppingExitOnceOrResumingMove)
 	EXPECT_EQ(afterYieldCompletion(false, true, true, false), YieldCompletion::ResumePrimary);
 	EXPECT_EQ(afterYieldCompletion(true, true, false, true), YieldCompletion::ResumeMoveTo);
 }
+
+TEST(PatrolExitYieldRulesTest, DetectsSiblingOverlappingBirthOrExitLine)
+{
+	EXPECT_TRUE(isSiblingBlockingExitLine(2175.0f, 3100.0f, 2330.5f, 3100.5f, 2175.0f, 3100.0f, 10.0f));
+	EXPECT_TRUE(isSiblingBlockingExitLine(2175.0f, 3100.0f, 2330.5f, 3100.5f, 2195.0f, 3100.0f, 10.0f));
+	EXPECT_FALSE(isSiblingBlockingExitLine(2175.0f, 3100.0f, 2330.5f, 3100.5f, 2195.0f, 3125.0f, 10.0f));
+	EXPECT_FALSE(isSiblingBlockingExitLine(2175.0f, 3100.0f, 2330.5f, 3100.5f, 2150.0f, 3100.0f, 10.0f));
+	EXPECT_FALSE(isSiblingBlockingExitLine(2175.0f, 3100.0f, 2330.5f, 3100.5f, 2350.0f, 3100.5f, 10.0f));
+}
+
+TEST(PatrolExitYieldRulesTest, AsksPreviousSpawnSiblingOnlyWhenEligibleAndOutdoor)
+{
+	EXPECT_TRUE(shouldAskPreviousSpawnSibling(false, false, false, true, false, true, true, true, false, false, true, false, true));
+	EXPECT_FALSE(shouldAskPreviousSpawnSibling(true, false, false, true, false, true, true, true, false, false, true, false, true));
+	EXPECT_FALSE(shouldAskPreviousSpawnSibling(false, true, false, true, false, true, true, true, false, false, true, false, true));
+	EXPECT_FALSE(shouldAskPreviousSpawnSibling(false, false, true, true, false, true, true, true, false, false, true, false, true));
+	EXPECT_FALSE(shouldAskPreviousSpawnSibling(false, false, false, false, false, true, true, true, false, false, true, false, true));
+	EXPECT_FALSE(shouldAskPreviousSpawnSibling(false, false, false, true, true, true, true, true, false, false, true, false, true));
+	EXPECT_FALSE(shouldAskPreviousSpawnSibling(false, false, false, true, false, false, true, true, false, false, true, false, true));
+	EXPECT_FALSE(shouldAskPreviousSpawnSibling(false, false, false, true, false, true, false, true, false, false, true, false, true));
+	EXPECT_FALSE(shouldAskPreviousSpawnSibling(false, false, false, true, false, true, true, false, false, false, true, false, true));
+	EXPECT_FALSE(shouldAskPreviousSpawnSibling(false, false, false, true, false, true, true, true, true, false, true, false, true));
+	EXPECT_FALSE(shouldAskPreviousSpawnSibling(false, false, false, true, false, true, true, true, false, true, true, false, true));
+	EXPECT_FALSE(shouldAskPreviousSpawnSibling(false, false, false, true, false, true, true, true, false, false, false, false, true));
+	EXPECT_FALSE(shouldAskPreviousSpawnSibling(false, false, false, true, false, true, true, true, false, false, true, true, true));
+	EXPECT_FALSE(shouldAskPreviousSpawnSibling(false, false, false, true, false, true, true, true, false, false, true, false, false));
+}
 }
