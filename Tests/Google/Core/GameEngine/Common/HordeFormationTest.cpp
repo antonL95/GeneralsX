@@ -355,8 +355,13 @@ TEST(HordeFormation, FarthestFirstSlotsBreaksSymmetricGridTiesWithSwapPopAndRele
 	EXPECT_EQ(layout.farthestFirstSlots(current, rotated), expected);
 }
 
-TEST(HordeFormation, RiderHeadingAlignedRequiresWithinFifteenDegrees)
+TEST(HordeFormation, RiderHeadingAlignedRequiresWithinFortyFiveDegrees)
 {
+	constexpr float degree = 3.14159265358979323846f / 180.0f;
+	EXPECT_TRUE(HordeLayout::isRiderHeadingAligned(44.5f * degree));
+	EXPECT_TRUE(HordeLayout::isRiderHeadingAligned(45.0f * degree));
+	EXPECT_FALSE(HordeLayout::isRiderHeadingAligned(45.5f * degree));
+	EXPECT_FALSE(HordeLayout::isRiderHeadingAligned(52.2f * degree));
 	EXPECT_TRUE(HordeLayout::isRiderHeadingAligned(0.0f));
 	EXPECT_TRUE(HordeLayout::isRiderHeadingAligned(HordeLayout::RIDER_HEADING_ALIGN_TOLERANCE));
 	EXPECT_TRUE(HordeLayout::isRiderHeadingAligned(-HordeLayout::RIDER_HEADING_ALIGN_TOLERANCE));

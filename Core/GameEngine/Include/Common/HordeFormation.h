@@ -113,7 +113,7 @@ public:
 		PreviousSlot
 	};
 
-	static constexpr float RIDER_HEADING_ALIGN_TOLERANCE = 3.14159265358979323846f / 12.0f;
+	static constexpr float RIDER_HEADING_ALIGN_TOLERANCE = 3.14159265358979323846f / 4.0f;
 	static HordePoint rotate(HordePoint offset, float cosAngle, float sinAngle);
 	static float memberFollowSpeed(float hordeSpeed, float behind, float catchUpPerFrame);
 	static FootFormationStep footFormationStep(bool hordeStopped, bool hasPreviousPose, bool previousAnchorMoving);
