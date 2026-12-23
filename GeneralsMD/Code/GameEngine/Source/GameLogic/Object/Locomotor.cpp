@@ -4019,9 +4019,9 @@ void Locomotor::locoUpdate_turnInPlace(Object* obj, Real goalAngle)
 }
 
 void Locomotor::locoUpdate_moveTowardsFormationSlot(Object* obj, const Coord3D& goalPos, Real onPathDistToGoal,
-	Real desiredSpeed, Bool backing, ObjectID backingSource, Bool settling, Bool directStep)
+	Real desiredSpeed, Bool backing, ObjectID backingSource, Bool settling, Bool directStep, Bool directRider)
 {
-	const Real SLIDE_IN_PLACE_DISTANCE = 0.1f;
+	const Real SLIDE_IN_PLACE_DISTANCE = directRider ? 0.00001f : 0.1f;
 	PhysicsBehavior* physics = obj->getPhysics();
 	if (!physics)
 		return;

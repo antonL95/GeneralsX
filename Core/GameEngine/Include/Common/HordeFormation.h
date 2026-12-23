@@ -125,14 +125,29 @@ public:
 	struct RiderRanks
 	{
 		bool wheeled = false;
+		bool other = false;
 
 		void include(bool rankMember, bool wheels)
 		{
 			wheeled |= rankMember && wheels;
+			other |= rankMember && !wheels;
 		}
 
 		bool usesCavalryStart(bool cavalry) const { return cavalry && wheeled; }
+
+		bool directTravel(bool plainMove, bool combo, bool banner, bool routed) const
+		{
+			return wheeled && !other && plainMove && !combo && !banner && !routed;
+		}
 	};
+	static float riderStep(float distance, float forward, float angle, bool started, bool stopped, float speed)
+	{
+		constexpr float startTolerance = RIDER_HEADING_ALIGN_TOLERANCE / 3.0f;
+		if (!stopped && (distance <= 3.0f || forward <= 0.0f ||
+			(!started && (angle > startTolerance || angle < -startTolerance))))
+			return 0.0f;
+		return footDirectSlotStep(distance, speed);
+	}
 	enum class RiderWake { Sleep, Wake, Steer };
 	static unsigned int cavalryRiderWakeFrame(unsigned int frame, float angle, bool heldHeading)
 	{

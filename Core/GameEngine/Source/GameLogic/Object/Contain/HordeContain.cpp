@@ -2174,10 +2174,10 @@ void avoidBlockingRanks(const HordeContain& horde, const Object& anchor, const O
 }
 }
 
-Bool HordeContain::usesCavalryStart() const
+HordeLayout::RiderRanks HordeContain::riderRanks() const
 {
 	if (!getObject()->isKindOf(KINDOF_CAVALRY))
-		return FALSE;
+		return {};
 	HordeLayout::RiderRanks ranks;
 	for (const Object* member : getContainList())
 	{
@@ -2186,7 +2186,12 @@ Bool HordeContain::usesCavalryStart() const
 		ranks.include(!member->isEffectivelyDead() && !isBannerCarrier(member) && getMemberSlot(member->getID()) >= 0,
 			loco && loco->getAppearance() == LOCO_WHEELS_FOUR);
 	}
-	return ranks.usesCavalryStart(getObject()->isKindOf(KINDOF_CAVALRY));
+	return ranks;
+}
+
+Bool HordeContain::usesCavalryStart() const
+{
+	return riderRanks().usesCavalryStart(getObject()->isKindOf(KINDOF_CAVALRY));
 }
 
 Bool HordeContain::getFormationGoal(const Object* member, FormationGoal& goal) const
@@ -2205,6 +2210,7 @@ Bool HordeContain::getFormationGoal(const Object* member, FormationGoal& goal) c
 	const Coord3D& position = *member->getPosition();
 	goal.turnInPlace = FALSE;
 	goal.directStep = FALSE;
+	goal.directRider = FALSE;
 	if (const auto move = m_backingMoves.find(member->getID());
 		move != m_backingMoves.end() && TheGameLogic->getFrame() >= move->second.start)
 	{
@@ -2243,10 +2249,11 @@ Bool HordeContain::getFormationGoal(const Object* member, FormationGoal& goal) c
 	const Bool hordeStopped = !goal.hordeMoving || goal.anchorStoppedAtDestination;
 	const AIUpdateInterface* memberAI = member->getAI();
 	const Bool routed = memberAI && memberAI->hasMemberRoute();
-	const HordeAIUpdate* cavalryAI = !hordeStopped && !routed &&
-		usesCavalryStart() && hordeAI->getModuleNameKey() == NAMEKEY("HordeAIUpdate")
+	const auto ranks = riderRanks();
+	const HordeAIUpdate* cavalryAI = !routed && ranks.usesCavalryStart(horde->isKindOf(KINDOF_CAVALRY)) &&
+		hordeAI && hordeAI->getModuleNameKey() == NAMEKEY("HordeAIUpdate")
 		? static_cast<const HordeAIUpdate*>(hordeAI) : nullptr;
-	if (cavalryAI)
+	if (cavalryAI && !hordeStopped)
 	{
 		if (memberAI && memberAI->isIdle())
 		{
@@ -2255,6 +2262,31 @@ Bool HordeContain::getFormationGoal(const Object* member, FormationGoal& goal) c
 				return FALSE;
 			goal.wakeOnly = action == HordeLayout::RiderWake::Wake;
 		}
+	}
+	if (cavalryAI && m_hasPrevAnchorPose && memberAI && memberAI->getCurLocomotor() &&
+		ranks.directTravel(cavalryAI->allowsDirectRiders(), horde->isKindOf(KINDOF_COMBO_HORDE), isBannerCarrier(member), routed))
+	{
+		if (!hordeStopped)
+		{
+			goal.slot = getMemberPositionAt(member->getID(), FALSE, m_prevAnchorPos, m_prevAnchorOrientation);
+			goal.facing = m_prevAnchorOrientation;
+		}
+		const Real x = goal.slot.x - position.x;
+		const Real y = goal.slot.y - position.y;
+		goal.error = WWMath::SqrtfOrigin(x * x + y * y);
+		const Real forward = x * Cos(goal.facing) + y * Sin(goal.facing);
+		const Real cap = memberAI->getCurLocomotor()->getMaxSpeedForCondition(member->getBodyModule()->getDamageState(), member);
+		goal.speed = HordeLayout::riderStep(goal.error, forward, stdAngleDiff(goal.facing, member->getOrientation()),
+			cavalryAI->riderStarted(member->getID()), hordeStopped, cap);
+		goal.turnInPlace = goal.speed == 0.0f;
+		goal.position = goal.turnInPlace ? position : goal.slot;
+		goal.distance = goal.error;
+		goal.directStep = TRUE;
+		goal.directRider = TRUE;
+		return TRUE;
+	}
+	if (cavalryAI && !hordeStopped)
+	{
 		const Locomotor* hordeLoco = hordeAI->getCurLocomotor();
 		const Real hordeMaxSpeed = hordeLoco
 			? hordeLoco->getMaxSpeedForCondition(horde->getBodyModule()->getDamageState(), horde) : 0.0f;

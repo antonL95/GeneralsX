@@ -155,6 +155,7 @@ public:
 		Bool turnInPlace;
 		Bool backing;
 		Bool directStep = FALSE;
+		Bool directRider = FALSE;
 		ObjectID backingSource;
 	};
 	virtual Coord3D getMemberPosition(ObjectID id, Bool followLeader) const;
@@ -166,6 +167,7 @@ public:
 	static Bool isFormationLineOpen(const Object* member, const Coord3D& target);
 	static Bool isDetouringToSlot(const Object* member, const Coord3D& slot);
 	static void constrainGroundMovement(const Object* member, Coord3D& movement);
+	HordeLayout::RiderRanks riderRanks() const;
 	Bool usesCavalryStart() const;
 	virtual Bool isHeadingAligned(Real heading) const { return TRUE; }
 	HordePoint getFormationCenter() const;

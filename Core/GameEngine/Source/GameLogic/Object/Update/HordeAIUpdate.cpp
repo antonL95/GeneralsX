@@ -392,6 +392,8 @@ void HordeAIUpdate::aiDoCommand(const AICommandParms* parms)
 		m_reformUntil = 0;
 		m_restSource = LogicRate::RestSource::None;
 		m_restEndSet = FALSE;
+		m_plainRiderMove = FALSE;
+		m_startedRiders.clear();
 	}
 	if (!m_updatingAnchor)
 		EmotionTrackerUpdate::interruptScriptedFear(getObject());
@@ -487,6 +489,7 @@ void HordeAIUpdate::aiDoCommand(const AICommandParms* parms)
 		command == AICMD_MOVE_TO_POSITION_AND_ORIENT;
 	if (plainMove && !m_updatingAnchor)
 	{
+		m_plainRiderMove = getObject()->isKindOf(KINDOF_CAVALRY);
 		m_restSource = parms->m_cmdSource == CMD_FROM_SCRIPT ? LogicRate::RestSource::Script
 			: parms->m_cmdSource == CMD_FROM_PLAYER ? LogicRate::RestSource::Player : LogicRate::RestSource::None;
 		m_restStart = *getObject()->getPosition();
@@ -783,6 +786,17 @@ Bool HordeAIUpdate::advanceSiegeDeployment()
 	return TRUE;
 }
 
+Bool HordeAIUpdate::riderStarted(ObjectID id) const
+{
+	return std::find(m_startedRiders.begin(), m_startedRiders.end(), id) != m_startedRiders.end();
+}
+
+void HordeAIUpdate::markRiderStarted(ObjectID id)
+{
+	if (!riderStarted(id))
+		m_startedRiders.push_back(id);
+}
+
 void HordeAIUpdate::delayCavalryRiders(Real turn, Bool heldHeading)
 {
 	if (m_attackTarget == INVALID_ID && !isCharging())
@@ -861,6 +875,7 @@ UpdateSleepTime HordeAIUpdate::update()
 		if (faceReform || (locomotor && fabs(turn) > locomotor->getMaxTurnWithoutReform()))
 		{
 			const_cast<HordeContain*>(contain)->reassignSlotsByPosition(fabs(turn));
+			m_plainRiderMove = FALSE;
 			m_cavalryTurn = 0.0f;
 			m_cavalryReforming = TRUE;
 		}
@@ -1489,6 +1504,10 @@ void HordeAIUpdate::xferRetailBlocks(Xfer* xfer, Bool present)
 	RetailSaveBlocks::transferSection<Xfer>(xfer, xfer->getXferMode() == XFER_LOAD, present, {
 		{"cavalry-reforming", [this](Xfer* block) { block->xferBool(&m_cavalryReforming); },
 			[this] { m_cavalryReforming = FALSE; }},
+		{"rider-move", [this](Xfer* block) {
+			block->xferBool(&m_plainRiderMove);
+			block->xferSTLObjectIDVector(&m_startedRiders);
+		}, [this] { m_plainRiderMove = FALSE; m_startedRiders.clear(); }},
 		{"cavalry-wake", [this](Xfer* block) { block->xferUnsignedInt(&m_cavalryWakeFrame); },
 			[this] { m_cavalryWakeFrame = 0; }},
 		{ "siege-deployment", [this](Xfer* block) {

@@ -58,6 +58,12 @@ public:
 	Bool isApproachingAttackTarget() const { return m_attackTarget != INVALID_ID && !isEngaging() && isMoving(); }
 	Real getCavalryTurn() const { return m_cavalryTurn; }
 	Bool isCavalryReforming() const { return m_cavalryReforming; }
+	Bool allowsDirectRiders() const
+	{
+		return m_plainRiderMove && m_attackState == AttackState::None && isMovingToPlainDestination();
+	}
+	Bool riderStarted(ObjectID id) const;
+	void markRiderStarted(ObjectID id);
 	void delayCavalryRiders(Real turn, Bool heldHeading);
 	UnsignedInt getCavalryWakeFrame() const { return m_cavalryWakeFrame; }
 	void crcReformState(Xfer* xfer);
@@ -91,6 +97,8 @@ private:
 	UnsignedInt m_contactUntil = 0;
 	Real m_cavalryTurn = 0.0f;
 	Bool m_cavalryReforming = FALSE;
+	Bool m_plainRiderMove = FALSE;
+	std::vector<ObjectID> m_startedRiders;
 	UnsignedInt m_cavalryWakeFrame = 0;
 	UnsignedInt m_reformUntil = 0;
 	CommandSourceType m_attackSource = CMD_FROM_AI;

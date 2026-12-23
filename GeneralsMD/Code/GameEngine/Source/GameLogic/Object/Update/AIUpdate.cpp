@@ -2460,7 +2460,7 @@ Bool AIUpdateInterface::steerInFormation()
 	if (!isIdle())
 		return FALSE;
 	Object* obj = getObject();
-	const Object* anchor = obj->getContainedBy();
+	Object* anchor = obj->getContainedBy();
 	const HordeContain* horde = HordeContain::get(anchor);
 	HordeContain::FormationGoal goal;
 	if (!horde || !horde->getFormationGoal(obj, goal))
@@ -2483,7 +2483,9 @@ Bool AIUpdateInterface::steerInFormation()
 	const Real ARRIVED_DISTANCE = 2.0f;
 	const Real FACING_TOLERANCE = 0.05f;
 	const Bool hordeStopped = !goal.hordeMoving || goal.anchorStoppedAtDestination;
-	if (goal.turnInPlace || (hordeStopped && goal.error < ARRIVED_DISTANCE))
+	if (goal.directRider && goal.turnInPlace && obj->getPhysics())
+		obj->getPhysics()->scrubVelocity2D(0.0f);
+	if (goal.turnInPlace || (!goal.directRider && hordeStopped && goal.error < ARRIVED_DISTANCE))
 	{
 		obj->clearModelConditionState(MODELCONDITION_MOVING);
 		if (goal.turnInPlace || fabs(stdAngleDiff(goal.facing, obj->getOrientation())) > FACING_TOLERANCE)
@@ -2504,7 +2506,14 @@ Bool AIUpdateInterface::steerInFormation()
 	if (goal.backing)
 		m_curLocomotor->locoUpdate_moveTowardsFormationSlot(obj, goal.position, goal.distance, goal.speed, TRUE, goal.backingSource);
 	else
-		m_curLocomotor->locoUpdate_moveTowardsFormationSlot(obj, goal.position, goal.distance, goal.speed, FALSE, INVALID_ID, hordeStopped, goal.directStep);
+		m_curLocomotor->locoUpdate_moveTowardsFormationSlot(obj, goal.position, goal.distance, goal.speed, FALSE, INVALID_ID,
+			hordeStopped && !goal.directRider, goal.directStep, goal.directRider);
+	if (goal.directRider)
+	{
+		static_cast<HordeAIUpdate*>(anchor->getAI())->markRiderStarted(obj->getID());
+		if (hordeStopped && goal.speed >= goal.error)
+			obj->setOrientation(goal.facing);
+	}
 	return TRUE;
 }
 

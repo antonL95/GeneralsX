@@ -600,3 +600,30 @@ TEST(HordeFormation, CavalryStartRequiresAWheeledRankMember)
 	EXPECT_TRUE(ranks.usesCavalryStart(true));
 	EXPECT_FALSE(ranks.usesCavalryStart(false));
 }
+
+TEST(HordeFormation, DirectRidersRequireUniformRanksAndAnUnreformedPlainMove)
+{
+	HordeLayout::RiderRanks ranks;
+	ranks.include(true, true);
+	ranks.include(false, false);
+	EXPECT_TRUE(ranks.directTravel(true, false, false, false));
+	EXPECT_FALSE(ranks.directTravel(false, false, false, false));
+	EXPECT_FALSE(ranks.directTravel(true, true, false, false));
+	EXPECT_FALSE(ranks.directTravel(true, false, true, false));
+	EXPECT_FALSE(ranks.directTravel(true, false, false, true));
+	ranks.include(true, false);
+	EXPECT_FALSE(ranks.directTravel(true, false, false, false));
+}
+
+TEST(HordeFormation, RiderWaitsForForwardSlotAndInitialHeadingOnly)
+{
+	EXPECT_EQ(HordeLayout::riderStep(20, -1, 0, true, false, 21), 0);
+	EXPECT_EQ(HordeLayout::riderStep(2.5f, 2, 0, false, false, 21), 0);
+	EXPECT_EQ(HordeLayout::riderStep(3, 3, 0, true, false, 21), 0);
+	EXPECT_EQ(HordeLayout::riderStep(4.5f, 1, -0.3f, false, false, 21), 0);
+	EXPECT_EQ(HordeLayout::riderStep(4.5f, 1, -0.3f, true, false, 21), 4.5f);
+	EXPECT_EQ(HordeLayout::riderStep(19.29f, 1, 0.26f, false, false, 21), 19.29f);
+	EXPECT_EQ(HordeLayout::riderStep(40, 1, 0, false, false, 21), 21);
+	EXPECT_EQ(HordeLayout::riderStep(40, 1, 2, true, false, 23), 23);
+	EXPECT_EQ(HordeLayout::riderStep(2.5f, -2, 2, false, true, 21), 2.5f);
+}
