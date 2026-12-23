@@ -6148,6 +6148,7 @@ StateReturnType AIAttackFireWeaponState::onEnter()
 
 	obj->setStatus( MAKE_OBJECT_STATUS_MASK( OBJECT_STATUS_IS_FIRING_WEAPON ) );
 	const UnsignedInt frame = TheGameLogic->getFrame();
+	m_preparedSet = obj->getWeaponSetGeneration();
 	m_preFireDeferred = isMeleeHordeMember(obj, obj->getCurrentWeapon()) &&
 		BuildingReachRules::hordeMemberFireStartFrame(frame) != frame;
 	if (!m_preFireDeferred)
@@ -6177,7 +6178,7 @@ StateReturnType AIAttackFireWeaponState::update()
 	}
 	WeaponSlotType wslot;
 	Weapon* weapon = obj->getCurrentWeapon(&wslot);
-	if (!weapon)
+	if (!weapon || !WeaponCadenceRules::canFinishAttack(m_preparedSet, obj->getWeaponSetGeneration()))
 	{
 		return STATE_FAILURE;
 	}

@@ -11,6 +11,11 @@ inline constexpr unsigned MSECS_PER_FRAME = RotwkDuration::MSECS_PER_FRAME;
 inline constexpr unsigned PRE_ATTACK_HEAD_START = 1;
 inline constexpr unsigned STATE_CHANGE_FRAMES = 2;
 
+inline constexpr bool canFinishAttack(unsigned preparedSet, unsigned activeSet)
+{
+	return preparedSet == activeSet;
+}
+
 inline constexpr unsigned wholeFrames(unsigned msecs)
 {
 	return msecs / MSECS_PER_FRAME;

@@ -345,7 +345,7 @@ WeaponSet::~WeaponSet()
 // ------------------------------------------------------------------------------------------------
 void WeaponSet::crc( Xfer *xfer )
 {
-
+	xfer->xferUnsignedInt(&m_generation);
 }
 
 // ------------------------------------------------------------------------------------------------
@@ -364,6 +364,7 @@ void WeaponSet::xfer( Xfer *xfer )
 	const Bool extendedSlots = m_weapons[QUATERNARY_WEAPON] || m_weapons[QUINARY_WEAPON];
 	XferVersion version = extendedSlots ? 4 : legacyVersion;
 	xfer->xferVersion( &version, 4 );
+	xfer->xferUnsignedInt(&m_generation);
 
 	if (xfer->getXferMode() == XFER_LOAD)
 	{
@@ -503,6 +504,7 @@ void WeaponSet::updateWeaponSet(const Object* obj)
 				// m_curWeapon = (WeaponSlotType)i;
 			}
 		}
+		++m_generation;
 		m_curWeaponTemplateSet = set;
 		//DEBUG_LOG(("WeaponSet::updateWeaponSet -- changed curweapon to %s",getCurWeapon()->getName().str()));
 	}

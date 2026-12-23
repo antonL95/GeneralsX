@@ -1002,11 +1002,18 @@ public:
 	virtual StateReturnType onEnter() override;
 protected:
 	// snapshot interface STUBBED.
-	virtual void crc( Xfer *xfer ) override {};
-	virtual void xfer( Xfer *xfer ) override {XferVersion cv = 1;	XferVersion v = cv; xfer->xferVersion( &v, cv ); xfer->xferBool(&m_preFireDeferred);}
+	virtual void crc( Xfer *xfer ) override { xfer->xferUnsignedInt(&m_preparedSet); }
+	virtual void xfer( Xfer *xfer ) override
+	{
+		XferVersion version = 1;
+		xfer->xferVersion(&version, 1);
+		xfer->xferBool(&m_preFireDeferred);
+		xfer->xferUnsignedInt(&m_preparedSet);
+	}
 	virtual void loadPostProcess() override {};
 private:
 	NotifyWeaponFiredInterface *const m_att;		// this is NOT owned by us and should not be freed
+	UnsignedInt m_preparedSet = 0;
 	Bool m_preFireDeferred = FALSE;
 };
 EMPTY_DTOR(AIAttackFireWeaponState)

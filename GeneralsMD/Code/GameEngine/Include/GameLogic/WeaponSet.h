@@ -306,6 +306,7 @@ enum CanAttackResult CPP_11(: Int)
 class WeaponSet : public Snapshot
 {
 private:
+	UnsignedInt m_generation = 0;
 	const WeaponTemplateSet*	m_curWeaponTemplateSet;
 	Weapon*										m_weapons[WEAPONSLOT_COUNT];
 	WeaponSlotType						m_curWeapon;
@@ -329,6 +330,7 @@ public:
 	WeaponSet();
 	~WeaponSet();
 
+	UnsignedInt generation() const { return m_generation; }
 	void updateWeaponSet(const Object* obj);
 	void reloadAllAmmo(const Object *obj, Bool now);
 	Bool isHoldingMovementForReload(UnsignedInt frame) const;

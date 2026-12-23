@@ -2,6 +2,37 @@
 #include <sstream>
 
 #include "GameLogic/WeaponCadenceRules.h"
+#include "GameLogic/BuildingReachRules.h"
+
+namespace
+{
+unsigned firstStrikeAfterSpear(unsigned activeSet, float distance)
+{
+	const unsigned spearHit = 15;
+	const unsigned fireUpdate = spearHit + 2;
+	if (WeaponCadenceRules::canFinishAttack(1, activeSet))
+		return fireUpdate;
+	if (distance > 11.5f)
+		return 0;
+	return BuildingReachRules::hordeMemberFireStartFrame(fireUpdate + 1) +
+		WeaponCadenceRules::preAttackFrames(500);
+}
+}
+
+TEST(WeaponCadenceRules, ReplacementCannotStrikeAtSpearDistance)
+{
+	EXPECT_EQ(0u, firstStrikeAfterSpear(2, 61.8f));
+}
+
+TEST(WeaponCadenceRules, ReplacementInReachPreparesItsOwnStrike)
+{
+	EXPECT_EQ(21u, firstStrikeAfterSpear(2, 10.0f));
+}
+
+TEST(WeaponCadenceRules, UnchangedReadyWeaponKeepsItsFireUpdate)
+{
+	EXPECT_EQ(17u, firstStrikeAfterSpear(1, 10.0f));
+}
 
 namespace
 {
