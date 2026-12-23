@@ -98,11 +98,22 @@ IdleBowAction idleBowAction(const Object* anchor, const Object* target, bool idl
 		return IdleBowAction::Normal;
 	const auto* stances = StancesBehavior::findForUnit(anchor);
 	const auto* owner = anchor->getControllingPlayer();
+	Bool inRange = finder->isWithinAttackRange(anchor, target);
+	const auto& shape = anchor->getGeometryInfo();
+	if (inRange && shape.getGeomType() == GEOMETRY_BOX && !target->isStructure() &&
+		!target->isKindOf(KINDOF_HORDE) && !target->isAirborneTarget())
+	{
+		const Real reach = HordeLayout::bowReach(finder->getBonusAttackRange(anchor), shape.getMajorRadius(),
+			target->getGeometryInfo().getBoundingCircleRadius());
+		const Coord3D& from = *anchor->getPosition();
+		const Coord3D& to = *target->getPosition();
+		inRange = HordeLayout::idleBowInRange(sqr(from.x - to.x) + sqr(from.y - to.y), reach, inRange);
+	}
 	return attackRanks(*contain).idleBowAction(idleScan, owner && owner->getPlayerType() == PLAYER_HUMAN,
 		stances && stances->getStance() == AttributeModifierRules::STANCE_BATTLE,
 		!finder->getTemplate()->isMeleeWeapon() && finder->getAttackRange(anchor) >
 			std::max(8.0f, contain->getActiveFormation()->m_meleeAttackLeashDistance),
-		finder->isWithinAttackRange(anchor, target));
+		inRange);
 }
 
 Real bowAttackMoveRadius(const Object* anchor)

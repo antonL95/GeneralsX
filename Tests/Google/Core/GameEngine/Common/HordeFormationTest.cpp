@@ -8,6 +8,14 @@
 #include "Common/HordePlacement.h"
 #include "Common/HordeEngagement.h"
 
+TEST(HordeFormation, IdleBowBoxUsesForwardReachInsteadOfDiagonal)
+{
+	const float reach = HordeLayout::bowReach(250, 30, 8);
+	EXPECT_FALSE(HordeLayout::idleBowInRange(300.f * 300.f, reach, true));
+	EXPECT_TRUE(HordeLayout::idleBowInRange(285.f * 285.f, reach, true));
+	EXPECT_FALSE(HordeLayout::idleBowInRange(75.f * 75.f, reach, false));
+}
+
 TEST(HordeFormation, IdleHumanBowsWaitAndReacquireWithoutPursuit)
 {
 	const HordeAttackRanks bows{false, true};

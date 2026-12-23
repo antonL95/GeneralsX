@@ -390,6 +390,11 @@ float HordeLayout::bowReach(float finder, float forwardRadius, float targetRadiu
 	return finder + forwardRadius + targetRadius;
 }
 
+bool HordeLayout::idleBowInRange(float distanceSquared, float reach, bool finderInRange)
+{
+	return finderInRange && distanceSquared <= reach * reach;
+}
+
 HordePoint HordeLayout::orderedBowPoint(HordePoint target, HordePoint from, float reach, float separation, float cellSize)
 {
 	if (separation <= reach)

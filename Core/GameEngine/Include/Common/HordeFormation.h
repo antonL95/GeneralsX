@@ -108,6 +108,7 @@ public:
 	static HordePoint standOffPoint(HordePoint target, HordePoint from, float distance, float separation);
 	static bool useOrderedBowReach(bool ordered, bool pureBowBox, bool stationaryGroundUnit);
 	static float bowReach(float finder, float forwardRadius, float targetRadius);
+	static bool idleBowInRange(float distanceSquared, float reach, bool finderInRange);
 	static HordePoint orderedBowPoint(HordePoint target, HordePoint from, float reach, float separation, float cellSize);
 	int findSlot(const std::string& unitType, const std::vector<bool>& occupied) const;
 	std::vector<HordeMemberSlot> initialMembers(int capacity) const;
