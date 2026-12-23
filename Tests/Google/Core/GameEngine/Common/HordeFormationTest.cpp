@@ -8,6 +8,27 @@
 #include "Common/HordePlacement.h"
 #include "Common/HordeEngagement.h"
 
+TEST(HordeFormation, IdleHumanBowsWaitAndReacquireWithoutPursuit)
+{
+	const HordeAttackRanks bows{false, true};
+	for (float distance : {300.f, 75.f, 300.f, 50.f})
+	{
+		const auto action = bows.idleBowAction(true, true, true, true, distance <= 250.f);
+		EXPECT_EQ(distance < 250.f ? IdleBowAction::Fire : IdleBowAction::Wait, action);
+	}
+}
+
+TEST(HordeFormation, IdleBowRestrictionExcludesOtherOrdersOwnersAndRanks)
+{
+	const HordeAttackRanks bows{false, true};
+	EXPECT_EQ(IdleBowAction::Normal, bows.idleBowAction(false, true, true, true, false));
+	EXPECT_EQ(IdleBowAction::Normal, bows.idleBowAction(true, false, true, true, false));
+	EXPECT_EQ(IdleBowAction::Normal, bows.idleBowAction(true, true, false, true, false));
+	EXPECT_EQ(IdleBowAction::Normal, bows.idleBowAction(true, true, true, false, false));
+	for (const auto ranks : {HordeAttackRanks{true, false}, HordeAttackRanks{true, true}, HordeAttackRanks{}})
+		EXPECT_EQ(IdleBowAction::Normal, ranks.idleBowAction(true, true, true, true, false));
+}
+
 namespace
 {
 std::vector<std::string> tokens(const std::string& line)

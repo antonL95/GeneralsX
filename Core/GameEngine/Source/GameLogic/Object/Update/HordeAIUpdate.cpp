@@ -3,6 +3,7 @@
 #include "GameLogic/Module/GeometryUpgrade.h"
 #include "GameLogic/Module/HordeAIUpdate.h"
 
+#include "Common/Player.h"
 #include "Common/Xfer.h"
 #include "Common/AttributeModifierRules.h"
 #include "Common/RetailSaveBlocks.h"
@@ -86,6 +87,22 @@ HordeAttackRanks attackRanks(const HordeContain& contain)
 			break;
 	}
 	return ranks;
+}
+
+IdleBowAction idleBowAction(const Object* anchor, const Object* target, bool idleScan)
+{
+	const HordeContain* contain = HordeContain::get(anchor);
+	const Weapon* finder = anchor->getCurrentWeapon();
+	if (!idleScan || !contain || !finder || !target || contain->isAodFormation() ||
+		anchor->isKindOf(KINDOF_SIEGEENGINE) || anchor->isKindOf(KINDOF_COMBO_HORDE))
+		return IdleBowAction::Normal;
+	const auto* stances = StancesBehavior::findForUnit(anchor);
+	const auto* owner = anchor->getControllingPlayer();
+	return attackRanks(*contain).idleBowAction(idleScan, owner && owner->getPlayerType() == PLAYER_HUMAN,
+		stances && stances->getStance() == AttributeModifierRules::STANCE_BATTLE,
+		!finder->getTemplate()->isMeleeWeapon() && finder->getAttackRange(anchor) >
+			std::max(8.0f, contain->getActiveFormation()->m_meleeAttackLeashDistance),
+		finder->isWithinAttackRange(anchor, target));
 }
 
 Real bowAttackMoveRadius(const Object* anchor)
@@ -415,6 +432,10 @@ void HordeAIUpdate::aiDoCommand(const AICommandParms* parms)
 		if (parms->m_cmdSource != CMD_FROM_AI)
 			StancesBehavior::onExplicitOrder(getObject());
 		Object* target = m_updatingAnchor ? enemyHordeOrUnit(parms->m_obj) : parms->m_obj;
+		const auto bowAction = idleBowAction(getObject(), target, m_updatingAnchor && m_order == NO_ORDER &&
+			command == AICMD_ATTACK_OBJECT && parms->m_cmdSource == CMD_FROM_AI && isIdle());
+		if (bowAction == IdleBowAction::Wait)
+			return;
 		if (!m_updatingAnchor || m_order == NO_ORDER)
 		{
 			m_plannerOrder = FALSE;
@@ -429,7 +450,7 @@ void HordeAIUpdate::aiDoCommand(const AICommandParms* parms)
 		}
 		m_attackTarget = target->getID();
 		m_freshOrderAdvance = FALSE;
-		m_attackState = AttackState::None;
+		m_attackState = bowAction == IdleBowAction::Fire ? AttackState::IdleBow : AttackState::None;
 		const HordeContain* contain = HordeContain::get(getObject());
 		m_freshAttackOrder = !m_updatingAnchor && contain &&
 			(!contain->isPayloadCreated() || contain->getPayloadFrame() == TheGameLogic->getFrame());
@@ -923,6 +944,14 @@ UpdateSleepTime HordeAIUpdate::update()
 	}
 
 	target = liveTarget(m_attackTarget);
+	if (m_attackState == AttackState::IdleBow)
+	{
+		const auto action = idleBowAction(horde, target, m_order == NO_ORDER);
+		if (action == IdleBowAction::Wait)
+			target = nullptr;
+		else if (action == IdleBowAction::Normal)
+			m_attackState = AttackState::None;
+	}
 	if (!target && m_attackTarget != INVALID_ID)
 	{
 		m_freshOrderAdvance = m_order == AICMD_ATTACKMOVE_TO_POSITION;
@@ -998,14 +1027,20 @@ UpdateSleepTime HordeAIUpdate::update()
 	const Bool mixedRanged = ranks.engageAtRange(rangedFinder, finderInRange);
 	if (m_attackState == AttackState::MixedRanged && !mixedRanged)
 		m_attackState = AttackState::None;
-	const Bool wasEngaging = isEngaging();
+	const Bool idleBow = m_attackState == AttackState::IdleBow;
+	const Bool wasEngaging = isEngaging() && (!idleBow || checkedTarget == m_attackTarget);
 	const Bool wasOpening = isOpeningAmoebaAttack();
 	const Bool autonomousMelee = autonomous && !hold && target && hasMeleeWeapon(horde);
 	if (!autonomousMelee || !wasEngaging)
 		m_engagement = {};
 	const Bool keepEngaged = autonomousMelee && wasEngaging &&
 		m_engagement.remainsStationary(target->getID(), target->getPosition()->x, target->getPosition()->y);
-	if (mixedRanged || (target && hold))
+	if (idleBow)
+	{
+		if (isMoving())
+			privateIdle(m_attackSource);
+	}
+	else if (mixedRanged || (target && hold))
 	{
 		m_attackState = mixedRanged ? AttackState::MixedRanged : AttackState::Engaged;
 		if (isMoving())
@@ -1290,6 +1325,12 @@ UpdateSleepTime HordeAIUpdate::update()
 						ai->aiIdle(CMD_FROM_SCRIPT);
 					continue;
 				}
+				if (idleBow && attacksTarget(ai, current))
+				{
+					const Weapon* bow = member->getCurrentWeapon();
+					if (!bow || (!bow->hasCommittedAttack() && !bow->isWithinAttackRange(member, current)))
+						ai->aiIdle(CMD_FROM_SCRIPT);
+				}
 				const Bool attackingLiveVictim = attacksTarget(ai, current);
 				if (attackingLiveVictim && (!stationaryMelee || memberWeapon->isWithinAttackRange(member, current)))
 				{
@@ -1316,8 +1357,8 @@ UpdateSleepTime HordeAIUpdate::update()
 				{
 					CanAttackResult result;
 					Object* victim = chooseVictim(member, result);
-					Bool mayApproach = !hold;
-					if (!mayApproach && !formation->m_isPorcupineFormation && victim)
+					Bool mayApproach = !hold && !idleBow;
+					if (hold && !idleBow && !formation->m_isPorcupineFormation && victim)
 						mayApproach = ai->isWithinHoldGroundCloseRange(victim);
 					if (amoebaMelee && victim)
 					{

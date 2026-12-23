@@ -17,6 +17,8 @@ struct HordeEngagement
 	}
 };
 
+enum class IdleBowAction { Normal, Wait, Fire };
+
 struct HordeAttackRanks
 {
 	bool melee = false;
@@ -26,6 +28,13 @@ struct HordeAttackRanks
 	{
 		melee |= isMelee;
 		ranged |= !isMelee;
+	}
+
+	IdleBowAction idleBowAction(bool idleScan, bool human, bool battle, bool rangedFinder, bool inRange) const
+	{
+		if (!idleScan || !human || !battle || !rangedFinder || !ranged || melee)
+			return IdleBowAction::Normal;
+		return inRange ? IdleBowAction::Fire : IdleBowAction::Wait;
 	}
 
 	float attackMoveRadius(float finderRange, float anchorRadius) const
