@@ -72,6 +72,7 @@
 #include "GameLogic/Module/HordeContain.h"
 #include "GameLogic/Module/RotwkAbilityModules.h"
 #include "GameLogic/Object.h"
+#include "GameLogic/WeaponNuggetRules.h"
 #include "GameLogic/ObjectCreationList.h"
 #include "GameLogic/PartitionManager.h"
 #include "GameLogic/RetailSpawnFootprint.h"
@@ -116,6 +117,11 @@ static void adjustVector(Coord3D *vec, const Matrix3D* mtx)
 Object* ObjectCreationNugget::create( const Object* primary, const Object* secondary, UnsignedInt lifetimeFrames ) const
 {
 	return create( primary, primary ? primary->getPosition() : nullptr, secondary ? secondary->getPosition() : nullptr, INVALID_ANGLE, lifetimeFrames );
+}
+
+void ObjectCreationNugget::createFromMelee(const Object* source, const Coord3D* position) const
+{
+	create(source, position, position, source->getOrientation());
 }
 
 Object* ObjectCreationNugget::createFromImpact(const Object* source, const Coord3D* position,
@@ -518,6 +524,11 @@ public:
 		return createAt(primaryObj, primary, secondary, angle, lifetimeFrames, nullptr);
 	}
 
+	void createFromMelee(const Object* source, const Coord3D* position) const override
+	{
+		createAt(source, position, position, source->getOrientation(), 0, nullptr, TRUE);
+	}
+
 	Object* createFromImpact(const Object* source, const Coord3D* position, const Coord3D* attackerPosition,
 		const Coord3D& velocity) const override
 	{
@@ -526,7 +537,7 @@ public:
 
 private:
 	Object* createAt(const Object* primaryObj, const Coord3D* primary, const Coord3D* secondary, Real angle,
-		UnsignedInt lifetimeFrames, const Coord3D* impactVelocity) const
+		UnsignedInt lifetimeFrames, const Coord3D* impactVelocity, Bool meleeCreation = FALSE) const
 	{
 		if (primary)
 		{
@@ -543,7 +554,7 @@ private:
 				if (m_orientInPrimaryDirection)
 					angle = primaryObj->getOrientation() + m_orientationOffset;
 			}
-			return reallyCreate(primary, xfrm, angle, primaryObj, lifetimeFrames, secondary, impactVelocity);
+			return reallyCreate(primary, xfrm, angle, primaryObj, lifetimeFrames, secondary, impactVelocity, meleeCreation);
 		}
 		else
 		{
@@ -1161,7 +1172,7 @@ protected:
 	}
 
 	Object* reallyCreate(const Coord3D *pos, const Matrix3D *mtx, Real orientation, const Object *sourceObj,
-		UnsignedInt lifetimeFrames, const Coord3D* secondary = nullptr, const Coord3D* impactVelocity = nullptr) const
+		UnsignedInt lifetimeFrames, const Coord3D* secondary = nullptr, const Coord3D* impactVelocity = nullptr, Bool meleeCreation = FALSE) const
 	{
 		static const ThingTemplate* debrisTemplate = TheThingFactory->findTemplate("GenericDebris");
 
@@ -1277,6 +1288,23 @@ protected:
 				container->getContain()->addToContain(debris);
 
 			Coord3D spawnPosition = *pos;
+			if (meleeCreation && retailObject && sourceObj)
+			{
+				const ModuleInfo& modules = tmpl->getBehaviorModuleInfo();
+				Bool slaved = FALSE;
+				Bool aura = FALSE;
+				for (Int index = 0; index < modules.getCount(); ++index)
+				{
+					const AsciiString name = modules.getNthName(index);
+					slaved |= name == "SlavedUpdate";
+					aura |= name == "AttributeModifierAuraUpdate";
+				}
+				if (WeaponNuggetRules::placeAtMeleeSender(tmpl->isKindOf(KINDOF_INERT), slaved, aura))
+				{
+					spawnPosition.x = sourceObj->getPosition()->x;
+					spawnPosition.y = sourceObj->getPosition()->y;
+				}
+			}
 			if (!spawnPoints.empty())
 			{
 				const Waypoint* point = spawnPoints[GameLogicRandomValue(0, static_cast<Int>(spawnPoints.size()) - 1)];
@@ -1566,6 +1594,12 @@ Object* ObjectCreationList::createInternal( const Object* primaryObj, const Coor
 }
 
 //-------------------------------------------------------------------------------------------------
+void ObjectCreationList::createFromMelee(const Object* source, const Coord3D* position) const
+{
+	for (const ObjectCreationNugget* nugget : m_nuggets)
+		nugget->createFromMelee(source, position);
+}
+
 void ObjectCreationList::createFromImpact(const ObjectCreationList* ocl, const Object* source,
 	const Coord3D* position, const Coord3D* attackerPosition, const Coord3D& velocity)
 {

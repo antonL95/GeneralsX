@@ -546,9 +546,9 @@ public:
 protected:
 
 	// actually deal out the damage.
-	void dealDamageInternal(ObjectID sourceID, ObjectID victimID, const Coord3D *pos, const WeaponBonus& bonus, Bool isProjectileDetonation) const;
+	void dealDamageInternal(ObjectID sourceID, ObjectID victimID, const Coord3D *pos, const WeaponBonus& bonus, Bool isProjectileDetonation, Bool immediate = FALSE) const;
 	static const Object* getNuggetAttacker(const Object* source);
-	void dealNuggetsAtImpact(ObjectID sourceID, ObjectID victimID, const Coord3D* pos, const WeaponBonus& bonus, Bool contactHit) const;
+	void dealNuggetsAtImpact(ObjectID sourceID, ObjectID victimID, const Coord3D* pos, const WeaponBonus& bonus, Bool contactHit, Bool immediate) const;
 	void applyMetaImpactNugget(Int index, const Object* source, Object* primaryVictim, const Coord3D& pos,
 		const WeaponBonus& bonus, UnsignedInt impactFrame, RetailDamageFXTrigger trigger) const;
 	void applyModifierNugget(const WeaponNugget& nugget, const Object* attacker, ObjectID victimID, const Coord3D* pos) const;
@@ -558,7 +558,7 @@ protected:
 	void dealNuggetDamage(Int nuggetIndex, ObjectID sourceID, ObjectID victimID, const Coord3D* pos, const WeaponBonus& bonus,
 		Bool dotTick, Bool contactHit, const Coord3D* impactVelocity = nullptr,
 		RetailDamageFXTrigger launchTrigger = RETAIL_DAMAGE_FX_NONE, const WeaponTemplate* launchWeapon = nullptr,
-		const WeaponNuggetDamage* capturedDamage = nullptr, Bool fromQueue = FALSE) const;
+		const WeaponNuggetDamage* capturedDamage = nullptr, Bool fromQueue = FALSE, Bool meleeCreation = FALSE) const;
 	void launchNuggetProjectiles(const Object* sourceObj, WeaponSlotType wslot, Int specificBarrelToUse, Object* victimObj,
 		const Coord3D& destination, Weapon* firingWeapon, ObjectID* projectileID,
 		Real independentScatterRadius, const Object* scatterTarget, Bool hasPreFireAimPos = FALSE) const;

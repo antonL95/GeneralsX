@@ -87,6 +87,7 @@ public:
 	virtual Object* create( const Object* primaryObj, const Coord3D *primary, const Coord3D* secondary, Real angle, UnsignedInt lifetimeFrames = 0 ) const = 0;
 	virtual Object* createFromImpact(const Object* source, const Coord3D* position, const Coord3D* attackerPosition,
 		const Coord3D& velocity) const;
+	virtual void createFromMelee(const Object* source, const Coord3D* position) const;
 	virtual Bool hasStrafeSpawnOrder() const { return FALSE; }
 	virtual Bool createsKindOf(KindOfType) const { return FALSE; }
 
@@ -170,6 +171,7 @@ public:
 		return nullptr;
 	}
 
+	void createFromMelee(const Object* source, const Coord3D* position) const;
 	static void createFromImpact(const ObjectCreationList* ocl, const Object* source, const Coord3D* position,
 		const Coord3D* attackerPosition, const Coord3D& velocity);
 

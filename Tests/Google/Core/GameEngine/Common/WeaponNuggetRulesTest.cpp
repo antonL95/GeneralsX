@@ -12,6 +12,25 @@ WeaponNuggetRules::FilterFacts facts()
 }
 }
 
+TEST(WeaponNuggetRulesTest, OnlyImmediateMeleeCanPlaceAnAuraAtItsSender)
+{
+	using WeaponNuggetRules::directMeleeCreation;
+	EXPECT_TRUE(directMeleeCreation(true, true, false, 0));
+	EXPECT_FALSE(directMeleeCreation(false, true, false, 0));
+	EXPECT_FALSE(directMeleeCreation(true, false, false, 0));
+	EXPECT_FALSE(directMeleeCreation(true, true, true, 0));
+	EXPECT_FALSE(directMeleeCreation(true, true, false, 1));
+}
+
+TEST(WeaponNuggetRulesTest, OnlyInertSlavedAurasUseTheSenderPosition)
+{
+	using WeaponNuggetRules::placeAtMeleeSender;
+	EXPECT_TRUE(placeAtMeleeSender(true, true, true));
+	EXPECT_FALSE(placeAtMeleeSender(false, true, true));
+	EXPECT_FALSE(placeAtMeleeSender(true, false, true));
+	EXPECT_FALSE(placeAtMeleeSender(true, true, false));
+}
+
 TEST(WeaponNuggetRulesTest, NoneWithKindsMatchesOnlyThoseKinds)
 {
 	auto hero = facts();

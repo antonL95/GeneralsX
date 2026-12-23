@@ -1016,7 +1016,7 @@ const Object* WeaponTemplate::getNuggetAttacker(const Object* source)
 	return launcher ? launcher : source;
 }
 
-void WeaponTemplate::dealNuggetsAtImpact(ObjectID sourceID, ObjectID victimID, const Coord3D* pos, const WeaponBonus& bonus, Bool contactHit) const
+void WeaponTemplate::dealNuggetsAtImpact(ObjectID sourceID, ObjectID victimID, const Coord3D* pos, const WeaponBonus& bonus, Bool contactHit, Bool immediate) const
 {
 	const Object* impactSource = TheGameLogic->findObjectByID(sourceID);
 	const Object* attacker = getNuggetAttacker(impactSource);
@@ -1045,7 +1045,8 @@ void WeaponTemplate::dealNuggetsAtImpact(ObjectID sourceID, ObjectID victimID, c
 		if (!nugget.isImpactNugget() || !nugget.isEnabledFor(attacker))
 			continue;
 		if (nugget.m_delayFrames == 0 || nugget.dealsDamage())
-			dealNuggetDamage(static_cast<Int>(index), nuggetSourceID, victimID, pos, bonus, FALSE, contactHit, &velocity, launchTrigger, launchWeapon);
+			dealNuggetDamage(static_cast<Int>(index), nuggetSourceID, victimID, pos, bonus, FALSE, contactHit, &velocity, launchTrigger, launchWeapon,
+				nullptr, FALSE, WeaponNuggetRules::directMeleeCreation(immediate, isMeleeWeapon(), projectile != nullptr, nugget.m_delayFrames));
 		else if (TheWeaponStore && nugget.m_type == WEAPON_NUGGET_META_IMPACT)
 		{
 			const RetailDamageFXTrigger warheadTrigger = damageFXTrigger(m_fxTrigger);
@@ -1142,7 +1143,7 @@ void WeaponTemplate::applyMetaImpactNugget(Int nuggetIndex, const Object* source
 
 void WeaponTemplate::dealNuggetDamage(Int nuggetIndex, ObjectID sourceID, ObjectID victimID, const Coord3D* pos, const WeaponBonus& bonus,
 	Bool dotTick, Bool contactHit, const Coord3D* impactVelocity, RetailDamageFXTrigger launchTrigger,
-	const WeaponTemplate* launchWeapon, const WeaponNuggetDamage* capturedDamage, Bool fromQueue) const
+	const WeaponTemplate* launchWeapon, const WeaponNuggetDamage* capturedDamage, Bool fromQueue, Bool meleeCreation) const
 {
 	const WeaponNugget& nugget = m_nuggets[nuggetIndex];
 	Object* source = TheGameLogic->findObjectByID(sourceID);
@@ -1279,7 +1280,12 @@ void WeaponTemplate::dealNuggetDamage(Int nuggetIndex, ObjectID sourceID, Object
 	if (nugget.m_type == WEAPON_NUGGET_OCL)
 	{
 		if (nugget.m_ocl && source)
-			ObjectCreationList::create(nugget.m_ocl, source, pos, pos, source->getOrientation());
+		{
+			if (meleeCreation)
+				nugget.m_ocl->createFromMelee(source, pos);
+			else
+				ObjectCreationList::create(nugget.m_ocl, source, pos, pos, source->getOrientation());
+		}
 		return;
 	}
 

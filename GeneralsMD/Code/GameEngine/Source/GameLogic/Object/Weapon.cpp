@@ -1376,7 +1376,7 @@ UnsignedInt WeaponTemplate::fireWeaponTemplate
 			//DEBUG_LOG(("WeaponTemplate::fireWeaponTemplate: firing weapon immediately!"));
 			if( inflictDamage )
 			{
-				dealDamageInternal(sourceID, damageID, damagePos, bonus, isProjectileDetonation);
+				dealDamageInternal(sourceID, damageID, damagePos, bonus, isProjectileDetonation, TRUE);
 			}
 
 			//-extraLogging
@@ -1572,7 +1572,7 @@ WeaponTemplate::RadiusDamageVerdict WeaponTemplate::judgeRadiusDamageVictim(cons
 }
 
 //-------------------------------------------------------------------------------------------------
-void WeaponTemplate::dealDamageInternal(ObjectID sourceID, ObjectID victimID, const Coord3D *pos, const WeaponBonus& bonus, Bool isProjectileDetonation) const
+void WeaponTemplate::dealDamageInternal(ObjectID sourceID, ObjectID victimID, const Coord3D *pos, const WeaponBonus& bonus, Bool isProjectileDetonation, Bool immediate) const
 {
 	if (sourceID == 0)	// must have a source
 		return;
@@ -1603,7 +1603,7 @@ void WeaponTemplate::dealDamageInternal(ObjectID sourceID, ObjectID victimID, co
 
 	if (hasNuggets())
 	{
-		dealNuggetsAtImpact(sourceID, victimID, pos, bonus, !isProjectileDetonation && isContactWeapon());
+		dealNuggetsAtImpact(sourceID, victimID, pos, bonus, !isProjectileDetonation && isContactWeapon(), immediate && !isProjectileDetonation);
 		return;
 	}
 

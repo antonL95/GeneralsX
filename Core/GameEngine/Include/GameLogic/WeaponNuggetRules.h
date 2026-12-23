@@ -5,6 +5,16 @@
 
 namespace WeaponNuggetRules
 {
+inline bool directMeleeCreation(bool immediate, bool melee, bool projectile, unsigned delay)
+{
+	return immediate && melee && !projectile && delay == 0;
+}
+
+inline bool placeAtMeleeSender(bool inert, bool slaved, bool aura)
+{
+	return inert && slaved && aura;
+}
+
 struct FilterFacts
 {
 	bool ruleAll;
