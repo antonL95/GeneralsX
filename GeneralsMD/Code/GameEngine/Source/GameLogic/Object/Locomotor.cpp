@@ -2866,7 +2866,11 @@ void Locomotor::moveRetailGroundTowardsPosition(Object* obj, PhysicsBehavior* ph
 	if (distance > 0.0f)
 	{
 		if (mounted || !holdFirstStepHeading(obj, physics, goalPos))
+		{
 			physics->setTurning(rotateAroundCenter(obj, goalPos, turnRate, nullptr));
+			if (getAppearance() == LOCO_HUGE_TWO_LEGS)
+				desiredSpeed *= 1.0f - rotwkLegsTurnSlowdown(obj, goalPos, angle / (PI / 4.0f), maxSpeed);
+		}
 
 		if (mounted)
 		{
