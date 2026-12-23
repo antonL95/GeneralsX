@@ -5,6 +5,7 @@
 #include "Common/BitFlagsIO.h"
 #include "Common/HordePlacement.h"
 #include "GameLogic/Module/GeometryUpgrade.h"
+#include "GameLogic/Module/GrantUpgradeCreate.h"
 #include "Common/Player.h"
 #include "Common/ThingFactory.h"
 #include "Common/ThingTemplate.h"
@@ -1003,6 +1004,7 @@ void HordeContain::createPayload()
 		}
 		Object* member = TheThingFactory->newObject( memberTemplate, horde->getTeam() );
 		OpenContain::addToContain(member, FALSE);
+		GrantUpgradeCreate::completeInstantBuild(*member);
 		Coord3D position = getMemberPosition(member->getID(), FALSE);
 		const Coord3D& center = *horde->getPosition();
 		const int steps = initialHordeSteps({center.x, center.y}, {position.x, position.y}, obstacles);
@@ -1835,6 +1837,7 @@ Object* HordeContain::replenishMember(const BannerCarrierUpdateModuleData& banne
 			continue;
 		Object* member = TheThingFactory->newObject(type, horde->getTeam());
 		OpenContain::addToContain(member, FALSE);
+		GrantUpgradeCreate::completeInstantBuild(*member);
 		if (member->getContainedBy() != horde)
 		{
 			TheGameLogic->destroyObject(member);
