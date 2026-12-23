@@ -1782,7 +1782,6 @@ void WeaponStore::createAndFireTempWeapon(const WeaponTemplate* wt, const Object
 	deleteInstance(w);
 }
 
-//-------------------------------------------------------------------------------------------------
 void WeaponStore::createAndFireCrushRevengeWeapon(const WeaponTemplate* wt, const Object *victim, Object *crusher)
 {
 	m_firingCrushRevenge = TRUE;
