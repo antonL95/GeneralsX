@@ -905,3 +905,13 @@ TEST(RotwkLocomotorRulesTest, WheeledStartsUseTheHeadingBeforeTheTurn)
 	EXPECT_FLOAT_EQ(step(0, 0), 2.5f);
 	EXPECT_FLOAT_EQ(mountedTurnSpeed(20.0f, FULL_TURN / 16.0f, false), 10.0f);
 }
+
+TEST(RotwkLocomotorRulesTest, WheeledCreepDoesNotAddToTheFirstAcceleration)
+{
+	using namespace RotwkLocomotorRules;
+	const float speed = steeringSpeed(0.1f, 0.0f, true);
+	EXPECT_FLOAT_EQ(speed + 2.5f, 2.5f);
+	EXPECT_FLOAT_EQ(speed + 5.25f, 5.25f);
+	EXPECT_FLOAT_EQ(steeringSpeed(0.1f, 0.0f, false), 0.1f);
+	EXPECT_FLOAT_EQ(steeringSpeed(2.5f, 2.5f, true), 2.5f);
+}

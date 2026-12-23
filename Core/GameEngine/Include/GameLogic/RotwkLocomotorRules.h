@@ -13,6 +13,11 @@ inline constexpr unsigned int DEFAULT_DURATION_FRAMES = 5;
 inline constexpr float NO_GOAL_DISTANCE = -1.0f;
 inline constexpr float SLOW_DOWN_FACTOR = 1.05f;
 
+inline float steeringSpeed(float velocity, float scalarSpeed, bool mountedTravelFloor)
+{
+	return mountedTravelFloor ? scalarSpeed : velocity;
+}
+
 inline float mountedTurnSpeed(float desiredSpeed, float angle, bool starting)
 {
 	const float adjusted = starting ? 2.0f * angle : angle;

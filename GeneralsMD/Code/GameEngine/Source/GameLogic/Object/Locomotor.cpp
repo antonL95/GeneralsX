@@ -2834,7 +2834,8 @@ void Locomotor::moveRetailGroundTowardsPosition(Object* obj, PhysicsBehavior* ph
 	const Bool mounted = m_template->m_appearance == LOCO_WHEELS_FOUR;
 	const Real retailTravelFloor = LogicRate::RETAIL_TRAVEL_FLOOR_PER_STEP;
 	const Real minimumTravelSpeed = mounted && useMountedTravelFloor ? std::min(desiredSpeed, retailTravelFloor) : 0.0f;
-	const Bool startingMountedTurn = mounted && speed <= acceleration;
+	const Real steeringSpeed = RotwkLocomotorRules::steeringSpeed(speed, m_retailScalarSpeed, mounted && useMountedTravelFloor);
+	const Bool startingMountedTurn = mounted && steeringSpeed <= acceleration;
 	const Real facing = obj->getOrientation();
 	const Real goalHeading = distance > 0.0f ? WWMath::Atan2Origin(dy, dx) : facing;
 	const Real headingError = stdAngleDiff(goalHeading, facing);
@@ -2851,7 +2852,7 @@ void Locomotor::moveRetailGroundTowardsPosition(Object* obj, PhysicsBehavior* ph
 
 		if (mounted)
 		{
-			if (speed <= 0.25f * maxSpeed)
+			if (steeringSpeed <= 0.25f * maxSpeed)
 				desiredSpeed = RotwkLocomotorRules::mountedTurnSpeed(desiredSpeed, angle, startingMountedTurn);
 			const Real lateral = fabs(Sin(angle));
 			if (!travelTowardGoal && m_template->m_fastTurnRadius > 0.0f && lateral > 0.0f)
@@ -2904,7 +2905,8 @@ void Locomotor::moveRetailGroundTowardsPosition(Object* obj, PhysicsBehavior* ph
 		onPathDistToGoal < calcSlowDownDist(speed, getMinSpeed(), braking))
 		desiredSpeed = getMinSpeed();
 
-	const Real steeredSpeed = speed + std::clamp(desiredSpeed - speed, -braking, acceleration);
+	const Real baseSpeed = desiredSpeed < speed ? speed : steeringSpeed;
+	const Real steeredSpeed = baseSpeed + std::clamp(desiredSpeed - baseSpeed, -braking, acceleration);
 	const Real scalarBefore = m_retailScalarSpeed;
 	if (charging || discreteBrakingMove || holdCrushEntry)
 		m_retailScalarSpeed = steeredSpeed;
