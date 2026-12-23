@@ -2238,6 +2238,7 @@ Weapon::Weapon(const Weapon& that)
 	this->m_hasLastFirePosition = FALSE;
 	this->m_lastFireSourcePos.zero();
 	this->m_lastFireTargetPos.zero();
+	this->clearPreFireAimPosition();
 	this->m_suspendFXFrame = that.getSuspendFXFrame();
 }
 
@@ -2264,6 +2265,7 @@ Weapon& Weapon::operator=(const Weapon& that)
 		this->m_hasLastFirePosition = FALSE;
 		this->m_lastFireSourcePos.zero();
 		this->m_lastFireTargetPos.zero();
+		this->clearPreFireAimPosition();
 		this->m_suspendFXFrame = that.getSuspendFXFrame();
 		this->m_numShotsForCurBarrel = m_template->getShotsPerBarrel();
 		this->m_projectileStreamID = INVALID_ID;
@@ -3593,6 +3595,7 @@ void WeaponTemplate::playPreAttackFX(const Object& source, const Object* target,
 
 void Weapon::preFireWeapon( const Object *source, const Object *victim )
 {
+	clearPreFireAimPosition();
 	Int randomDelay = 0;
 	if (m_template->m_preAttackRandomAmount)
 	{
@@ -3618,13 +3621,42 @@ void Weapon::preFireWeapon( const Object *source, const Object *victim )
 		{
 			setLeechRangeActive(TRUE);
 		}
+		if (WeaponNuggetRules::usesPreFireAimPosition(
+			m_template->hasProjectileNuggets() != FALSE,
+			m_template->m_noVictimNeeded != FALSE,
+			m_template->m_canBeDodged != FALSE,
+			m_template->m_hitPassengerPercentage,
+			delay > 0 ? static_cast<UnsignedInt>(delay) : 0u,
+			victim != nullptr,
+			victim && victim->isKindOf(KINDOF_STRUCTURE)))
+		{
+			const Object* aimTarget = victim;
+			if (const HordeContain* enemy = HordeContain::get(aimTarget))
+			{
+				aimTarget = enemy->findAttackTarget(source, ATTACK_NEW_TARGET, CMD_FROM_AI, m_wslot);
+				if (!aimTarget && source)
+					aimTarget = enemy->findNearestLivingMember(*source->getPosition());
+			}
+			if (aimTarget)
+			{
+				m_hasPreFireAimPos = TRUE;
+				m_preFireAimTarget = victim->getID();
+				m_preFireAimPos = *aimTarget->getPosition();
+			}
+		}
 	}
 }
 
 //-------------------------------------------------------------------------------------------------
 Bool Weapon::fireWeapon(const Object *source, Object *target, ObjectID* projectileID)
 {
-	//CRCDEBUG_LOG(("Weapon::fireWeapon() for %s at %s", DescribeObject(source).str(), DescribeObject(target).str()));
+	const Bool useStoredAim = target && WeaponNuggetRules::matchesPreFireAimTarget(
+		m_hasPreFireAimPos != FALSE, static_cast<unsigned int>(m_preFireAimTarget),
+		static_cast<unsigned int>(target->getID()));
+	const Coord3D storedAimPos = m_preFireAimPos;
+	clearPreFireAimPosition();
+	if (useStoredAim)
+		return privateFireWeapon(source, nullptr, &storedAimPos, false, hasCommittedAttack(), 0, projectileID, TRUE);
 	return privateFireWeapon(source, target, nullptr, false, hasCommittedAttack(), 0, projectileID, TRUE);
 }
 
@@ -4144,6 +4176,9 @@ void Weapon::crc( Xfer *xfer )
 	xfer->xferObjectID(&m_lastShotTarget);
 	xfer->xferCoord3D(&m_lastFireSourcePos);
 	xfer->xferCoord3D(&m_lastFireTargetPos);
+	xfer->xferBool(&m_hasPreFireAimPos);
+	xfer->xferObjectID(&m_preFireAimTarget);
+	xfer->xferCoord3D(&m_preFireAimPos);
 #ifdef DEBUG_CRC
 	if (doLogging)
 	{
@@ -4398,7 +4433,8 @@ void Weapon::xfer( Xfer *xfer )
 void Weapon::xferRetailBlocks(Xfer* xfer, Bool present)
 {
 	const Bool loading = xfer->getXferMode() == XFER_LOAD;
-	if (!loading && !m_whenFollowThroughFinished && !m_hasLastFirePosition && m_lastShotTarget == INVALID_ID)
+	if (!loading && !m_whenFollowThroughFinished && !m_hasLastFirePosition && m_lastShotTarget == INVALID_ID &&
+		!m_hasPreFireAimPos)
 	{
 		RetailSaveBlocks::transferSection<Xfer>(xfer, FALSE, present, {});
 		return;
@@ -4416,6 +4452,13 @@ void Weapon::xferRetailBlocks(Xfer* xfer, Bool present)
 			m_hasLastFirePosition = FALSE;
 			m_lastFireSourcePos.zero();
 			m_lastFireTargetPos.zero();
+		}},
+		{"pre-fire-aim", [this](Xfer* x) {
+			x->xferBool(&m_hasPreFireAimPos);
+			x->xferObjectID(&m_preFireAimTarget);
+			x->xferCoord3D(&m_preFireAimPos);
+		}, [this] {
+			clearPreFireAimPosition();
 		}}
 	});
 }

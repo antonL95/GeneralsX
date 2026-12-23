@@ -75,6 +75,18 @@ inline bool damageScalarMatchesIncludedKinds(bool ruleNone, bool ruleAny, bool h
 	return damageScalarRequiresAllIncludedKinds(ruleNone, ruleAny) ? matchesAllKinds : matchesAnyKind;
 }
 
+inline bool usesPreFireAimPosition(bool hasProjectileNuggets, bool noVictimNeeded, bool canBeDodged,
+	float hitPassengerPercentage, unsigned int preAttackDelayFrames, bool hasVictim, bool victimIsStructure)
+{
+	return hasProjectileNuggets && noVictimNeeded && !canBeDodged && hitPassengerPercentage <= 0.0f &&
+		preAttackDelayFrames > 0 && hasVictim && !victimIsStructure;
+}
+
+inline bool matchesPreFireAimTarget(bool hasStoredAim, unsigned int storedTargetId, unsigned int targetId)
+{
+	return hasStoredAim && storedTargetId != 0 && storedTargetId == targetId;
+}
+
 template <typename Relationship, typename IncludedByName, typename IncludedByKind, typename Excluded>
 inline bool filterMatchesLazily(const FilterRules& rules, Relationship relationship, IncludedByName includedByName,
 	IncludedByKind includedByKind, Excluded excluded)

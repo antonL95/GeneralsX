@@ -840,7 +840,18 @@ public:
 
 	// do not ever use this unless you are weaponset.cpp
 	void setPossibleNextShotFrame( UnsignedInt frameNum ) { m_whenWeCanFireAgain = frameNum; }
-	void setPreAttackFinishedFrame( UnsignedInt frameNum ) { m_whenPreAttackFinished = frameNum; }
+	void setPreAttackFinishedFrame( UnsignedInt frameNum )
+	{
+		m_whenPreAttackFinished = frameNum;
+		if (frameNum == 0)
+			clearPreFireAimPosition();
+	}
+	void clearPreFireAimPosition()
+	{
+		m_hasPreFireAimPos = FALSE;
+		m_preFireAimTarget = INVALID_ID;
+		m_preFireAimPos.zero();
+	}
 	void setLastReloadStartedFrame( UnsignedInt frameNum ) { m_whenLastReloadStarted = frameNum; }
 
 	//Transfer the reload times and status from the passed in weapon.
@@ -988,6 +999,9 @@ private:
 	Bool										m_hasLastFirePosition = FALSE;
 	Coord3D										m_lastFireSourcePos{};
 	Coord3D										m_lastFireTargetPos{};
+	Bool										m_hasPreFireAimPos = FALSE;
+	ObjectID									m_preFireAimTarget = INVALID_ID;
+	Coord3D										m_preFireAimPos{};
 	UnsignedInt								m_suspendFXFrame;						///< The fireFX can be suspended for any delay, in frames, then they will execute as normal
 	ObjectID									m_projectileStreamID;				///< the object that is tracking our stream if we have one.  It can't go away without us.
 	Int												m_maxShotCount;							///< used for limiting consecutive firing

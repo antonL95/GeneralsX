@@ -362,3 +362,20 @@ TEST(WeaponNuggetRulesTest, DamageScalarNoneRequiresAllIncludedKinds)
 	EXPECT_TRUE(matches(true, false, infantry, 0, true, true));
 	EXPECT_FALSE(matches(true, false, infantry, 0, true, false));
 }
+
+TEST(WeaponNuggetRulesTest, SiegePreFireAimPositionSnapshotsMobileTargetsOnly)
+{
+	EXPECT_TRUE(WeaponNuggetRules::usesPreFireAimPosition(true, true, false, 0.0f, 4u, true, false));
+	EXPECT_FALSE(WeaponNuggetRules::usesPreFireAimPosition(true, true, false, 0.0f, 4u, true, true));
+	EXPECT_FALSE(WeaponNuggetRules::usesPreFireAimPosition(true, false, false, 0.0f, 4u, true, false));
+	EXPECT_FALSE(WeaponNuggetRules::usesPreFireAimPosition(true, true, true, 0.0f, 4u, true, false));
+	EXPECT_FALSE(WeaponNuggetRules::usesPreFireAimPosition(true, true, false, 0.25f, 4u, true, false));
+	EXPECT_FALSE(WeaponNuggetRules::usesPreFireAimPosition(true, true, false, 0.0f, 0u, true, false));
+	EXPECT_FALSE(WeaponNuggetRules::usesPreFireAimPosition(false, true, false, 0.0f, 4u, true, false));
+	EXPECT_FALSE(WeaponNuggetRules::usesPreFireAimPosition(true, true, false, 0.0f, 4u, false, false));
+
+	EXPECT_TRUE(WeaponNuggetRules::matchesPreFireAimTarget(true, 42u, 42u));
+	EXPECT_FALSE(WeaponNuggetRules::matchesPreFireAimTarget(true, 42u, 99u));
+	EXPECT_FALSE(WeaponNuggetRules::matchesPreFireAimTarget(false, 42u, 42u));
+	EXPECT_FALSE(WeaponNuggetRules::matchesPreFireAimTarget(true, 0u, 0u));
+}
