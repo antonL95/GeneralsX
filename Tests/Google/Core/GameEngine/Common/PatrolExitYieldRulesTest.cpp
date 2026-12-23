@@ -8,13 +8,13 @@ using namespace PatrolExitYieldRules;
 
 TEST(PatrolExitYieldRulesTest, DropsExitOnlyForSpawnedSingleSiblingOnExitPath)
 {
-	EXPECT_TRUE(shouldDropProductionExitOnYield(true, 93, 93, true, false, false));
-	EXPECT_FALSE(shouldDropProductionExitOnYield(false, 93, 93, true, false, false));
-	EXPECT_FALSE(shouldDropProductionExitOnYield(true, 0, 0, true, false, false));
-	EXPECT_FALSE(shouldDropProductionExitOnYield(true, 93, 94, true, false, false));
-	EXPECT_FALSE(shouldDropProductionExitOnYield(true, 93, 93, false, false, false));
-	EXPECT_FALSE(shouldDropProductionExitOnYield(true, 93, 93, true, true, false));
-	EXPECT_FALSE(shouldDropProductionExitOnYield(true, 93, 93, true, false, true));
+	EXPECT_TRUE(shouldDropProductionExitOnYield(true, 93, 93, true, true, false, false));
+	EXPECT_FALSE(shouldDropProductionExitOnYield(false, 93, 93, true, true, false, false));
+	EXPECT_FALSE(shouldDropProductionExitOnYield(true, 0, 0, true, true, false, false));
+	EXPECT_FALSE(shouldDropProductionExitOnYield(true, 93, 94, true, true, false, false));
+	EXPECT_FALSE(shouldDropProductionExitOnYield(true, 93, 93, false, true, false, false));
+	EXPECT_FALSE(shouldDropProductionExitOnYield(true, 93, 93, true, true, true, false));
+	EXPECT_FALSE(shouldDropProductionExitOnYield(true, 93, 93, true, true, false, true));
 }
 
 TEST(PatrolExitYieldRulesTest, CompletesYieldByDroppingExitOnceOrResumingMove)
@@ -37,19 +37,25 @@ TEST(PatrolExitYieldRulesTest, DetectsSiblingOverlappingBirthOrExitLine)
 
 TEST(PatrolExitYieldRulesTest, AsksPreviousSpawnSiblingOnlyWhenEligibleAndOutdoor)
 {
-	EXPECT_TRUE(shouldAskPreviousSpawnSibling(false, false, false, true, false, true, true, true, false, false, true, false, true));
-	EXPECT_FALSE(shouldAskPreviousSpawnSibling(true, false, false, true, false, true, true, true, false, false, true, false, true));
-	EXPECT_FALSE(shouldAskPreviousSpawnSibling(false, true, false, true, false, true, true, true, false, false, true, false, true));
-	EXPECT_FALSE(shouldAskPreviousSpawnSibling(false, false, true, true, false, true, true, true, false, false, true, false, true));
-	EXPECT_FALSE(shouldAskPreviousSpawnSibling(false, false, false, false, false, true, true, true, false, false, true, false, true));
-	EXPECT_FALSE(shouldAskPreviousSpawnSibling(false, false, false, true, true, true, true, true, false, false, true, false, true));
-	EXPECT_FALSE(shouldAskPreviousSpawnSibling(false, false, false, true, false, false, true, true, false, false, true, false, true));
-	EXPECT_FALSE(shouldAskPreviousSpawnSibling(false, false, false, true, false, true, false, true, false, false, true, false, true));
-	EXPECT_FALSE(shouldAskPreviousSpawnSibling(false, false, false, true, false, true, true, false, false, false, true, false, true));
-	EXPECT_FALSE(shouldAskPreviousSpawnSibling(false, false, false, true, false, true, true, true, true, false, true, false, true));
-	EXPECT_FALSE(shouldAskPreviousSpawnSibling(false, false, false, true, false, true, true, true, false, true, true, false, true));
-	EXPECT_FALSE(shouldAskPreviousSpawnSibling(false, false, false, true, false, true, true, true, false, false, false, false, true));
-	EXPECT_FALSE(shouldAskPreviousSpawnSibling(false, false, false, true, false, true, true, true, false, false, true, true, true));
-	EXPECT_FALSE(shouldAskPreviousSpawnSibling(false, false, false, true, false, true, true, true, false, false, true, false, false));
+	EXPECT_TRUE(shouldAskPreviousSpawnSibling(true, false, false, false, true, false, true, true, true, false, false, true, false, true));
+	EXPECT_FALSE(shouldAskPreviousSpawnSibling(true, true, false, false, true, false, true, true, true, false, false, true, false, true));
+	EXPECT_FALSE(shouldAskPreviousSpawnSibling(true, false, true, false, true, false, true, true, true, false, false, true, false, true));
+	EXPECT_FALSE(shouldAskPreviousSpawnSibling(true, false, false, true, true, false, true, true, true, false, false, true, false, true));
+	EXPECT_FALSE(shouldAskPreviousSpawnSibling(true, false, false, false, false, false, true, true, true, false, false, true, false, true));
+	EXPECT_FALSE(shouldAskPreviousSpawnSibling(true, false, false, false, true, true, true, true, true, false, false, true, false, true));
+	EXPECT_FALSE(shouldAskPreviousSpawnSibling(true, false, false, false, true, false, false, true, true, false, false, true, false, true));
+	EXPECT_FALSE(shouldAskPreviousSpawnSibling(true, false, false, false, true, false, true, false, true, false, false, true, false, true));
+	EXPECT_FALSE(shouldAskPreviousSpawnSibling(true, false, false, false, true, false, true, true, false, false, false, true, false, true));
+	EXPECT_FALSE(shouldAskPreviousSpawnSibling(true, false, false, false, true, false, true, true, true, true, false, true, false, true));
+	EXPECT_FALSE(shouldAskPreviousSpawnSibling(true, false, false, false, true, false, true, true, true, false, true, true, false, true));
+	EXPECT_FALSE(shouldAskPreviousSpawnSibling(true, false, false, false, true, false, true, true, true, false, false, false, false, true));
+	EXPECT_FALSE(shouldAskPreviousSpawnSibling(true, false, false, false, true, false, true, true, true, false, false, true, true, true));
+	EXPECT_FALSE(shouldAskPreviousSpawnSibling(true, false, false, false, true, false, true, true, true, false, false, true, false, false));
+}
+
+TEST(PatrolExitYieldRulesTest, FollowersOfAMobileSpawnerKeepTheirExitPath)
+{
+	EXPECT_FALSE(shouldDropProductionExitOnYield(true, 93, 93, true, false, false, false));
+	EXPECT_FALSE(shouldAskPreviousSpawnSibling(false, false, false, false, true, false, true, true, true, false, false, true, false, true));
 }
 }

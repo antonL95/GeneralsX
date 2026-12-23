@@ -14,6 +14,7 @@ inline bool shouldDropProductionExitOnYield(
 	unsigned int selfProducerId,
 	unsigned int requesterProducerId,
 	bool producerIsSpawner,
+	bool producerIsStructure,
 	bool selfIsHordeOrMember,
 	bool requesterIsHordeOrMember)
 {
@@ -21,6 +22,7 @@ inline bool shouldDropProductionExitOnYield(
 		selfProducerId != 0u &&
 		selfProducerId == requesterProducerId &&
 		producerIsSpawner &&
+		producerIsStructure &&
 		!selfIsHordeOrMember &&
 		!requesterIsHordeOrMember;
 }
@@ -70,6 +72,7 @@ inline bool isSiblingBlockingExitLine(
 }
 
 inline bool shouldAskPreviousSpawnSibling(
+	bool producerIsStructure,
 	bool reclaimedOrphan,
 	bool exitByBudding,
 	bool containedInBuilding,
@@ -84,7 +87,8 @@ inline bool shouldAskPreviousSpawnSibling(
 	bool prevAlreadyMovingAway,
 	bool prevBlockingExitLine)
 {
-	return !reclaimedOrphan &&
+	return producerIsStructure &&
+		!reclaimedOrphan &&
 		!exitByBudding &&
 		!containedInBuilding &&
 		newSpawnHasExitPath &&

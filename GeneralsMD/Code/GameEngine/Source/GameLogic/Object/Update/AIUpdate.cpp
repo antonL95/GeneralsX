@@ -1996,6 +1996,7 @@ Bool AIUpdateInterface::computePath( PathfindServicesInterface *pathServices, Co
 						from->x, from->y, to->x, to->y, sibPos->x, sibPos->y, clearance);
 				}
 				if (prevAI && PatrolExitYieldRules::shouldAskPreviousSpawnSibling(
+					producer->isKindOf(KINDOF_STRUCTURE),
 					false,
 					false,
 					self->getContainedBy() != nullptr || prevSibling->getContainedBy() != nullptr,
@@ -3840,6 +3841,7 @@ void AIUpdateInterface::privateMoveAwayFromUnit( Object *unit, CommandSourceType
 			static_cast<unsigned int>(selfProducerId),
 			static_cast<unsigned int>(reqProducerId),
 			producer && producer->getSpawnBehaviorInterface() != nullptr,
+			producer && producer->isKindOf(KINDOF_STRUCTURE),
 			self->isKindOf(KINDOF_HORDE) || HordeContain::isHordeMember(self),
 			unit->isKindOf(KINDOF_HORDE) || HordeContain::isHordeMember(unit));
 		destroyPath();
