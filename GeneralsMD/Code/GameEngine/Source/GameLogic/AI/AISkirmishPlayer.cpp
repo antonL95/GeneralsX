@@ -64,6 +64,7 @@
 #include "GameLogic/HeroRoster.h"
 #include "GameLogic/SidesList.h"
 #include "GameLogic/AI.h"
+#include "GameLogic/HeldAttackRules.h"
 #include "GameLogic/AIPathfind.h"
 #include "GameLogic/TerrainLogic.h"
 #include "GameLogic/Weapon.h"
@@ -839,7 +840,8 @@ Object* findRetailRingCitadel(Object& courier, const std::vector<Object*>& owned
 
 Bool isRetailDefenseRecruit(const Object& object)
 {
-	return !object.isKindOf(KINDOF_UNATTACKABLE) && !object.isKindOf(KINDOF_STRUCTURE) &&
+	return HeldAttackRules::availableToPlanner(object, TheGameLogic->getFrame()) &&
+		!object.isKindOf(KINDOF_UNATTACKABLE) && !object.isKindOf(KINDOF_STRUCTURE) &&
 		(object.isKindOf(KINDOF_SHIP) || (!object.isKindOf(KINDOF_IMMOBILE) &&
 			(object.isKindOf(KINDOF_CAN_ATTACK) || object.isKindOf(KINDOF_HERO) || object.isKindOf(KINDOF_SUPPORT))));
 }
@@ -4309,7 +4311,8 @@ void AISkirmishPlayer::updateRetail()
 				Object* courier = HordeContain::getAnchor(carrier);
 				if (!courier)
 					courier = carrier;
-				if (AIUpdateInterface* ai = courier->getAI(); ai && ai->getEnterTarget() == nullptr)
+				if (AIUpdateInterface* ai = courier->getAI(); ai && ai->getEnterTarget() == nullptr &&
+					HeldAttackRules::availableToPlanner(*courier, frame))
 				{
 					if (Object* citadel = findRetailRingCitadel(*courier, owned))
 					{
@@ -4656,7 +4659,7 @@ void AISkirmishPlayer::updateRetail()
 	for (Object* unit : soldiers)
 	{
 		if (unit->getTeam() != m_player->getDefaultTeam() || !unit->isMobile() || !unit->isAbleToAttack() ||
-			collectingRing.contains(unit->getID()))
+			collectingRing.contains(unit->getID()) || !HeldAttackRules::availableToPlanner(*unit, frame))
 			continue;
 		const AIUpdateInterface* ai = unit->getAI();
 		const auto* horde = static_cast<const HordeAIUpdate*>(unit->findUpdateModule(NAMEKEY("HordeAIUpdate")));
@@ -5325,7 +5328,7 @@ void AISkirmishPlayer::updateRetail()
 			std::vector<const Object*> members;
 			for (ObjectID id : request.members)
 				if (const Object* unit = TheGameLogic->findObjectByID(id);
-					unit && !unit->testStatus(OBJECT_STATUS_IS_LEAVING_FACTORY))
+					unit && !unit->testStatus(OBJECT_STATUS_IS_LEAVING_FACTORY) && HeldAttackRules::availableToPlanner(*unit, frame))
 					members.push_back(unit);
 			if (members.size() < static_cast<size_t>(request.minimum))
 			{

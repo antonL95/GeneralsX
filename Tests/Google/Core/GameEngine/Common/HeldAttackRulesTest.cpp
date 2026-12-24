@@ -7,20 +7,18 @@ enum Command { Stop, Move, Guard, Attack, AICMD_GUARD_RETALIATE, AICMD_MOVE_AWAY
 struct Order
 {
 	int m_cmdSource = 0;
-	bool m_retailPlannerOrder = false;
 	bool m_idleStructureAttack = false;
 };
 struct Transfer
 {
 	int source = 0;
-	bool flags[2]{};
-	int index = 0;
+	bool flag = false;
 	void xferUser(void* value, unsigned size)
 	{
 		ASSERT_EQ(sizeof(source), size);
 		std::swap(source, *static_cast<int*>(value));
 	}
-	void xferBool(bool* value) { std::swap(flags[index++], *value); }
+	void xferBool(bool* value) { std::swap(flag, *value); }
 };
 }
 
@@ -33,29 +31,19 @@ TEST(HeldAttackRules, OnlyReactionsAreIgnoredWhileAnAttackIsPending)
 	}
 }
 
-TEST(HeldAttackRules, DeferredPlannerAttackRetainsItsObjective)
-{
-	EXPECT_TRUE(HeldAttackRules::accepted(true, true, false));
-	EXPECT_FALSE(HeldAttackRules::accepted(true, false, false));
-	EXPECT_FALSE(HeldAttackRules::accepted(false, true, false));
-	EXPECT_TRUE(HeldAttackRules::accepted(true, false, true));
-}
-
 TEST(HeldAttackRules, SourceAndFlagsSurviveDeferralAndTransfer)
 {
-	for (Order original : {Order{1, true, false}, Order{2, false, true}, Order{0, false, false}})
+	for (Order original : {Order{1, false}, Order{2, true}, Order{0, false}})
 	{
 		HeldAttackRules::Context<int, bool> saved, loaded;
 		saved.store(original);
 		Transfer stream;
 		saved.xfer(stream);
 		EXPECT_EQ(original.m_cmdSource, stream.source);
-		stream.index = 0;
 		loaded.xfer(stream);
 		Order restored;
 		loaded.restore(restored);
 		EXPECT_EQ(original.m_cmdSource, restored.m_cmdSource);
-		EXPECT_EQ(original.m_retailPlannerOrder, restored.m_retailPlannerOrder);
 		EXPECT_EQ(original.m_idleStructureAttack, restored.m_idleStructureAttack);
 	}
 }
@@ -66,4 +54,19 @@ TEST(HeldAttackRules, OldIdleDeadlineCannotFinishNewFirstReload)
 	EXPECT_FALSE(HeldAttackRules::applyIdleDeadline(true, 26, 10, 30));
 	EXPECT_TRUE(HeldAttackRules::applyIdleDeadline(true, 20, 10, 30));
 	EXPECT_TRUE(HeldAttackRules::applyIdleDeadline(false, 0, 1, 10));
+}
+
+TEST(HeldAttackRules, PlannerWaitsOnlyForTheFirstHoldingReload)
+{
+	struct Unit
+	{
+		bool holds;
+		unsigned shot;
+		bool isHoldingForFirstReload(unsigned frame) const { return holds && !shot && frame < 26; }
+	};
+	EXPECT_FALSE(HeldAttackRules::availableToPlanner(Unit{true, 0}, 11));
+	EXPECT_FALSE(HeldAttackRules::availableToPlanner(Unit{true, 0}, 25));
+	EXPECT_TRUE(HeldAttackRules::availableToPlanner(Unit{true, 0}, 26));
+	EXPECT_TRUE(HeldAttackRules::availableToPlanner(Unit{false, 0}, 11));
+	EXPECT_TRUE(HeldAttackRules::availableToPlanner(Unit{true, 12}, 20));
 }

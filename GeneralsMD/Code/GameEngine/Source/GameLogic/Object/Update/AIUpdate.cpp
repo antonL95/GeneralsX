@@ -1285,10 +1285,7 @@ UpdateSleepTime AIUpdateInterface::update()
 		m_hasHeldAttack = FALSE;
 		AICommandParms held(AICMD_NO_COMMAND, CMD_FROM_AI);
 		m_heldAttack.reconstitute(held);
-		const UnsignedInt issued = m_retailPlannerIssuedFrame;
 		aiDoCommand(&held);
-		if (held.m_retailPlannerOrder)
-			m_retailPlannerIssuedFrame = issued;
 	}
 
 	StateReturnType stRet = getStateMachine()->updateStateMachine();
@@ -3193,21 +3190,19 @@ void AIUpdateInterface::aiDoCommand(const AICommandParms* parms)
 	m_retailPlannerAttackTarget = INVALID_ID;
 	m_retailPlannerOrderActive = FALSE;
 	m_retailRingReturn = FALSE;
+	m_hasHeldAttack = isAttackCommand(parms->m_cmd) && waitsForFirstReload();
+	if (m_hasHeldAttack)
+	{
+		m_heldAttack.store(*parms);
+		wakeUpNow();
+		return;
+	}
 	if (parms->m_retailPlannerOrder)
 	{
 		m_retailPlannerOrderActive = TRUE;
 		m_retailPlannerIssuedFrame = TheGameLogic->getFrame();
 		m_retailPlannerPathRevision = 0;
 		m_retailPlannerBlockedRevision = 0;
-	}
-	m_hasHeldAttack = isAttackCommand(parms->m_cmd) && waitsForFirstReload();
-	if (m_hasHeldAttack)
-	{
-		m_heldAttack.store(*parms);
-		if (parms->m_retailPlannerOrder && parms->m_obj)
-			m_retailPlannerAttackTarget = parms->m_obj->getID();
-		wakeUpNow();
-		return;
 	}
 	if (parms->m_cmdSource != CMD_FROM_AI && !isFollowingRetailGroupRoute())
 		clearRetailGroupIdentity();
@@ -6616,8 +6611,7 @@ Bool AIUpdateInterface::issueRetailPlannerAttack(Object* target)
 	parms.m_intValue = NO_MAX_SHOTS_LIMIT;
 	parms.m_retailPlannerOrder = TRUE;
 	aiDoCommand(&parms);
-	const Bool accepted = HeldAttackRules::accepted(hasRetailPlannerAttack(target), m_hasHeldAttack,
-		isAttacking() && getGoalObject() == target);
+	const Bool accepted = hasRetailPlannerAttack(target) && isAttacking() && getGoalObject() == target;
 	if (!accepted && hasRetailPlannerAttack(target))
 	{
 		m_retailPlannerAttackTarget = INVALID_ID;
@@ -6672,7 +6666,7 @@ Bool AIUpdateInterface::isScriptIdled() const
 
 Bool AIUpdateInterface::canAcceptRetailPlannerOrder(Bool attackObject) const
 {
-	if (isScriptIdled())
+	if (isScriptIdled() || !HeldAttackRules::availableToPlanner(*getObject(), TheGameLogic->getFrame()))
 		return FALSE;
 	const AICommandParms parms(attackObject ? AICMD_ATTACK_OBJECT : AICMD_ATTACKMOVE_TO_POSITION, CMD_FROM_AI);
 	return isAllowedToRespondToAiCommands(&parms);

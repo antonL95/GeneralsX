@@ -8,23 +8,22 @@ constexpr bool ignoreReaction(bool held, Command cmd)
 	return held && (cmd == Command::AICMD_GUARD_RETALIATE || cmd == Command::AICMD_MOVE_AWAY_FROM_UNIT);
 }
 
-constexpr bool accepted(bool matchesTarget, bool held, bool attackingTarget)
+template<class Unit>
+bool availableToPlanner(const Unit& unit, unsigned frame)
 {
-	return matchesTarget && (held || attackingTarget);
+	return !unit.isHoldingForFirstReload(frame);
 }
 
 template<class Source, class Flag>
 struct Context
 {
 	Source source{};
-	Flag planner{};
 	Flag idleStructure{};
 
 	template<class Order>
 	void store(const Order& order)
 	{
 		source = order.m_cmdSource;
-		planner = order.m_retailPlannerOrder;
 		idleStructure = order.m_idleStructureAttack;
 	}
 
@@ -32,7 +31,6 @@ struct Context
 	void restore(Order& order) const
 	{
 		order.m_cmdSource = source;
-		order.m_retailPlannerOrder = planner;
 		order.m_idleStructureAttack = idleStructure;
 	}
 
@@ -40,7 +38,6 @@ struct Context
 	void xfer(Transfer& stream)
 	{
 		stream.xferUser(&source, sizeof(source));
-		stream.xferBool(&planner);
 		stream.xferBool(&idleStructure);
 	}
 };
