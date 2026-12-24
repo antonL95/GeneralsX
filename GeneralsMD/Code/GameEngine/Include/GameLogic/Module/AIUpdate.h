@@ -270,6 +270,8 @@ protected:
 	virtual void privateFollowPathAppend( const Coord3D *pos, CommandSourceType cmdSource );
 	virtual void privateAttackObject( Object *victim, Int maxShotsToFire, CommandSourceType cmdSource );					///< attack given object
 	void privateRetailHordeAttack(const AICommandParms& parms);
+	Bool isPanickingAflame() const;
+	Bool waitsForFirstReload() const;
 	virtual void privateForceAttackObject( Object *victim, Int maxShotsToFire, CommandSourceType cmdSource );					///< attack given object
 	virtual void privateGuardRetaliate( Object *victim, const Coord3D *pos, Int maxShotsToFire, CommandSourceType cmdSource );				///< retaliate and attack attacker -- but with guard restrictions
 	virtual void privateAttackTeam( const Team *team, Int maxShotsToFire, CommandSourceType cmdSource );							///< attack the given team
@@ -902,6 +904,8 @@ private:
 	Bool m_hasArrivalFacing = FALSE;
 	Bool m_orientingAfterMove = FALSE;
 	UnsignedInt m_weaponMovementHoldUntil = 0;
+	AICommandParmsStorage m_heldAttack;
+	Bool m_hasHeldAttack = FALSE;
 	UnsignedInt m_approachWaitUntil = 0;
 	Coord3D m_approachStart = {0.0f, 0.0f, 0.0f};
 	Bool m_enterStandBack = FALSE;

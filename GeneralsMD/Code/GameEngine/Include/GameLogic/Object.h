@@ -559,6 +559,7 @@ public:
 	void setFiringConditionForCurrentWeapon();
 	void holdForWeaponUntil(UnsignedInt frame) const;
 	Bool isHoldingMovementForReload(UnsignedInt frame) const { return m_weaponSet.isHoldingMovementForReload(frame); }
+	Bool isHoldingForFirstReload(UnsignedInt frame) const { return m_weaponSet.isHoldingForFirstReload(frame); }
 	void adjustModelConditionForWeaponStatus();	///< Check to see if I should change my model condition.
 	void fireCurrentWeapon(Object *target);
 	void fireCurrentWeapon(const Coord3D* pos, WeaponCadenceRules::FireOrigin origin);

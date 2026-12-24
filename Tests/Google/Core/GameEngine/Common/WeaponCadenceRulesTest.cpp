@@ -419,3 +419,28 @@ TEST(WeaponCadenceRules, TimedPayloadsRepeatWithoutAnAttackState)
 	EXPECT_EQ(10u, timedRepeatFrames(2000));
 	EXPECT_EQ(30u, timedRepeatFrames(6000));
 }
+
+TEST(WeaponCadenceRules, FirstReloadOfAHoldingWeaponHasTheRoundedLength)
+{
+	using namespace WeaponCadenceRules;
+	const auto first = [](unsigned msecs, bool holds) {
+		return RotwkDuration::clipReloadFrames(RotwkDuration::retailFrames(msecs), usesInitialReloadLength(holds, 0));
+	};
+	EXPECT_EQ(15u, first(3000, true));
+	EXPECT_EQ(9u, first(2000, true));
+	EXPECT_EQ(21u, first(4250, true));
+	EXPECT_EQ(10u, first(2000, false));
+	EXPECT_EQ(22u, first(4250, false));
+	EXPECT_FALSE(usesInitialReloadLength(false, 40));
+	EXPECT_FALSE(usesInitialReloadLength(true, 40));
+}
+
+TEST(WeaponCadenceRules, AHoldingWeaponHoldsFromItsFirstReloadUntilItCanFire)
+{
+	using namespace WeaponCadenceRules;
+	EXPECT_TRUE(holdsForReload(true, true, 11, 26));
+	EXPECT_TRUE(holdsForReload(true, true, 25, 26));
+	EXPECT_FALSE(holdsForReload(true, true, 26, 26));
+	EXPECT_FALSE(holdsForReload(true, false, 11, 26));
+	EXPECT_FALSE(holdsForReload(false, true, 11, 26));
+}

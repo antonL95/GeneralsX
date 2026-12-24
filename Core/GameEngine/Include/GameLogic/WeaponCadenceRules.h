@@ -154,6 +154,16 @@ inline constexpr unsigned reloadReadyFrames(unsigned snappedReloadFrames)
 	return snappedReloadFrames == 0 ? 0 : (snappedReloadFrames | 1u);
 }
 
+inline constexpr bool usesInitialReloadLength(bool holdsDuringReload, unsigned lastFireFrame)
+{
+	return !holdsDuringReload && lastFireFrame == 0;
+}
+
+inline constexpr bool holdsForReload(bool holdsDuringReload, bool reloading, unsigned frame, unsigned possibleNextShotFrame)
+{
+	return holdsDuringReload && reloading && frame < possibleNextShotFrame;
+}
+
 inline constexpr unsigned reloadFireDelayFrames()
 {
 	return STATE_CHANGE_FRAMES;

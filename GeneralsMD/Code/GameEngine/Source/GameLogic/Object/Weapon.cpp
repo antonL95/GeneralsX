@@ -2483,7 +2483,7 @@ Int Weapon::getClipReloadTime(const Object *source) const
 	WeaponBonus bonus;
 	computeBonus(source, 0, bonus);
 	const Bool applyCadence = m_lastFireFrame != 0 && m_template->usesFixedPerPositionReloadCadence(source);
-	return m_template->getClipReloadTime(bonus, FALSE, applyCadence, m_lastFireFrame == 0);
+	return m_template->getClipReloadTime(bonus, FALSE, applyCadence, usesInitialReloadLength());
 }
 
 //-------------------------------------------------------------------------------------------------
@@ -2532,7 +2532,7 @@ void Weapon::reloadWithBonus(const Object *sourceObj, const WeaponBonus& bonus, 
 
 	m_status = RELOADING_CLIP;
 	const Bool applyCadence = m_lastFireFrame != 0 && m_template->usesFixedPerPositionReloadCadence(sourceObj);
-	Real reloadTime = loadInstantly ? 0 : m_template->getClipReloadTime(bonus, TRUE, applyCadence, m_lastFireFrame == 0);
+	Real reloadTime = loadInstantly ? 0 : m_template->getClipReloadTime(bonus, TRUE, applyCadence, usesInitialReloadLength());
 	if (!loadInstantly && usesMemberReloadTimer(sourceObj))
 		reloadTime = WeaponCadenceRules::memberClipReloadFrames(static_cast<unsigned>(reloadTime));
 	m_whenLastReloadStarted = TheGameLogic->getFrame();
@@ -2603,7 +2603,7 @@ void Weapon::onWeaponBonusChange(const Object *source)
 	if( getStatus() == RELOADING_CLIP )
 	{
 		const Bool applyCadence = m_lastFireFrame != 0 && m_template->usesFixedPerPositionReloadCadence(source);
-		newDelay = m_template->getClipReloadTime(bonus, TRUE, applyCadence, m_lastFireFrame == 0);
+		newDelay = m_template->getClipReloadTime(bonus, TRUE, applyCadence, usesInitialReloadLength());
 		if (usesMemberReloadTimer(source))
 			newDelay = WeaponCadenceRules::memberClipReloadFrames(newDelay);
 		needUpdate = TRUE;
@@ -3873,8 +3873,18 @@ Bool Weapon::isInFollowThrough(UnsignedInt frame) const
 
 Bool Weapon::isHoldingMovementForReload(UnsignedInt frame) const
 {
-	return m_template->holdsDuringReload() && m_lastFireFrame != 0 && m_status == RELOADING_CLIP &&
-		frame < m_whenWeCanFireAgain;
+	return WeaponCadenceRules::holdsForReload(m_template->holdsDuringReload(), m_status == RELOADING_CLIP,
+		frame, m_whenWeCanFireAgain);
+}
+
+Bool Weapon::isHoldingForFirstReload(UnsignedInt frame) const
+{
+	return m_lastFireFrame == 0 && isHoldingMovementForReload(frame);
+}
+
+bool Weapon::usesInitialReloadLength() const
+{
+	return WeaponCadenceRules::usesInitialReloadLength(m_template->holdsDuringReload(), m_lastFireFrame);
 }
 
 Bool Weapon::hasCommittedAttack() const

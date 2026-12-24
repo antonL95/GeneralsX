@@ -1374,6 +1374,14 @@ Bool WeaponSet::isHoldingMovementForReload(UnsignedInt frame) const
 	return FALSE;
 }
 
+Bool WeaponSet::isHoldingForFirstReload(UnsignedInt frame) const
+{
+	for (const Weapon* weapon : m_weapons)
+		if (weapon && weapon->isHoldingForFirstReload(frame))
+			return TRUE;
+	return FALSE;
+}
+
 Bool WeaponSet::isOutOfAmmo() const
 {
 	for( Int i = 0; i < WEAPONSLOT_COUNT;	i++ )

@@ -1280,6 +1280,14 @@ UpdateSleepTime AIUpdateInterface::update()
 			subMachineSleep = UPDATE_SLEEP_NONE;
 	}
 
+	if (m_hasHeldAttack && !waitsForFirstReload())
+	{
+		m_hasHeldAttack = FALSE;
+		AICommandParms held(AICMD_NO_COMMAND, CMD_FROM_AI);
+		m_heldAttack.reconstitute(held);
+		aiDoCommand(&held);
+	}
+
 	StateReturnType stRet = getStateMachine()->updateStateMachine();
 
 	if (IS_STATE_SLEEP(stRet))
@@ -1294,6 +1302,9 @@ UpdateSleepTime AIUpdateInterface::update()
 		// any of which will probably require next frame
 		subMachineSleep = UPDATE_SLEEP_NONE;
 	}
+
+	if (m_hasHeldAttack)
+		subMachineSleep = UPDATE_SLEEP_NONE;
 
 	// note that this is all OK with sleepiness, since m_movementComplete can
 	// only be set via our statemachine (via friend_startingMove or friend_endMove),
@@ -2614,7 +2625,8 @@ UpdateSleepTime AIUpdateInterface::doLocomotor()
 			// or, I'm still alive, and there's nothing I want to do
 		}
 		else if (!m_burningDeathUntil &&
-			(now < m_weaponMovementHoldUntil || getObject()->isHoldingMovementForReload(now)))
+			(now < m_weaponMovementHoldUntil || (getObject()->isHoldingMovementForReload(now) &&
+				!(isPanickingAflame() && getObject()->isHoldingForFirstReload(now)))))
 		{
 			m_curLocomotor->locoUpdate_maintainCurrentPosition(getObject());
 			if (m_locomotorGoalType == ANGLE && m_curLocomotor->getMinSpeed() == 0.0f)
@@ -3137,6 +3149,32 @@ Bool AIUpdateInterface::isAllowedToRespondToAiCommands(const AICommandParms* par
 }
 
 //-------------------------------------------------------------------------------------------------
+static Bool isAttackCommand(AICommandType command)
+{
+	switch (command)
+	{
+		case AICMD_ATTACK_OBJECT:
+		case AICMD_FORCE_ATTACK_OBJECT:
+		case AICMD_ATTACK_TEAM:
+		case AICMD_ATTACK_POSITION:
+		case AICMD_RETAIL_HORDE_ATTACK_OBJECT:
+		case AICMD_RETAIL_HORDE_ATTACK_POSITION:
+			return TRUE;
+		default:
+			return FALSE;
+	}
+}
+
+Bool AIUpdateInterface::isPanickingAflame() const
+{
+	return m_curLocomotorSet == LOCOMOTORSET_PANIC && getObject()->testStatus(OBJECT_STATUS_AFLAME);
+}
+
+Bool AIUpdateInterface::waitsForFirstReload() const
+{
+	return !isPanickingAflame() && getObject()->isHoldingForFirstReload(TheGameLogic->getFrame());
+}
+
 void AIUpdateInterface::aiDoCommand(const AICommandParms* parms)
 {
 	// TheSuperHackers @info The AiCommandParms for m_obj, m_otherObj and m_team should be null tested before use.
@@ -3147,6 +3185,13 @@ void AIUpdateInterface::aiDoCommand(const AICommandParms* parms)
 	if (!StrafeAreaUpdate::acceptsCommand(*getObject(), parms->m_cmdSource))
 		return;
 	EmotionTrackerUpdate::interruptScriptedFear(getObject());
+	m_hasHeldAttack = isAttackCommand(parms->m_cmd) && waitsForFirstReload();
+	if (m_hasHeldAttack)
+	{
+		m_heldAttack.store(*parms);
+		wakeUpNow();
+		return;
+	}
 	if (parms->m_cmdSource != CMD_FROM_AI && !isFollowingRetailGroupRoute())
 		clearRetailGroupIdentity();
 	m_idleStructureTarget = INVALID_ID;
@@ -5332,7 +5377,7 @@ Bool AIUpdateInterface::canAutoAcquireWhileStealthed() const
 Object* AIUpdateInterface::getNextMoodTarget( Bool calledByAI, Bool calledDuringIdle, Bool pursueBeyondWeaponRange,
 	Real attackMoveRadius, Bool afterAttack )
 {
-	if (m_rampageUntil || m_fearUntil > TheGameLogic->getFrame())
+	if (m_rampageUntil || m_fearUntil > TheGameLogic->getFrame() || waitsForFirstReload())
 		return nullptr;
 
 	Object *obj = getObject();
@@ -6146,6 +6191,9 @@ void AIUpdateInterface::xfer( Xfer *xfer )
 		xfer->xferUnsignedInt(&m_weaponMovementHoldUntil);
 	else if (xfer->getXferMode() == XFER_LOAD)
 		m_weaponMovementHoldUntil = 0;
+	xfer->xferBool(&m_hasHeldAttack);
+	if (m_hasHeldAttack)
+		m_heldAttack.doXfer(xfer);
 	if (version >= 13 && xfer->getXferMode() != XFER_CRC)
 		xfer->xferBool(&m_fadedInPortal);
 	else if (xfer->getXferMode() == XFER_LOAD)

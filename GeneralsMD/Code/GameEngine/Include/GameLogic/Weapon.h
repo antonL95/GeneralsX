@@ -832,6 +832,7 @@ public:
 
 	WeaponStatus getStatus() const;
 	Bool isHoldingMovementForReload(UnsignedInt frame) const;
+	Bool isHoldingForFirstReload(UnsignedInt frame) const;
 
 	/// Some AI needs to know when the soonest I can possibly next shoot.  Bonuses have been figured into this number already.
 	UnsignedInt getPossibleNextShotFrame() const;
@@ -915,6 +916,7 @@ public:
 	Bool isChaseWeapon() const { return m_template->isChaseWeapon(); }
 
 	Int getClipReloadTime(const Object *source) const;
+	bool usesInitialReloadLength() const;
 
 	Real getPrimaryDamageRadius(const Object *source) const;
 
