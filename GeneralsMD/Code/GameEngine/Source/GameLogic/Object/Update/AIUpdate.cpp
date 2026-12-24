@@ -1280,12 +1280,15 @@ UpdateSleepTime AIUpdateInterface::update()
 			subMachineSleep = UPDATE_SLEEP_NONE;
 	}
 
-	if (m_hasHeldAttack && !waitsForFirstReload())
+	if (m_hasHeldAttack)
 	{
-		m_hasHeldAttack = FALSE;
 		AICommandParms held(AICMD_NO_COMMAND, CMD_FROM_AI);
 		m_heldAttack.reconstitute(held);
-		aiDoCommand(&held);
+		if (HeldAttackRules::mayRelease(waitsForFirstReload(), isAllowedToRespondToAiCommands(&held)))
+		{
+			m_hasHeldAttack = FALSE;
+			aiDoCommand(&held);
+		}
 	}
 
 	StateReturnType stRet = getStateMachine()->updateStateMachine();
@@ -1859,13 +1862,13 @@ Bool AIUpdateInterface::processCollision(PhysicsBehavior *physics, Object *other
 			}
 			// jba intense debug
 			//DEBUG_LOG(("*****Units ended up on top of each other.  Shouldn't happen."));
-			if (isIdle()) {
+			if (HeldAttackRules::idleForOthers(isIdle(), m_hasHeldAttack)) {
 				Coord3D safePosition = *getObject()->getPosition();
 
 				TheAI->pathfinder()->adjustToPossibleDestination(getObject(), getLocomotorSet(), &safePosition);
 				aiMoveToPosition( &safePosition, CMD_FROM_AI );
 			}
-			if (aiOther->isIdle()) {
+			if (HeldAttackRules::idleForOthers(aiOther->isIdle(), aiOther->hasHeldAttack())) {
 				TheAI->pathfinder()->adjustToPossibleDestination(other, aiOther->getLocomotorSet(),
 					&otherPos);
 				aiOther->aiMoveToPosition( &otherPos, CMD_FROM_AI);
@@ -6666,7 +6669,8 @@ Bool AIUpdateInterface::isScriptIdled() const
 
 Bool AIUpdateInterface::canAcceptRetailPlannerOrder(Bool attackObject) const
 {
-	if (isScriptIdled() || !HeldAttackRules::availableToPlanner(*getObject(), TheGameLogic->getFrame()))
+	if (isScriptIdled() || m_hasHeldAttack ||
+		!HeldAttackRules::availableToPlanner(*getObject(), TheGameLogic->getFrame()))
 		return FALSE;
 	const AICommandParms parms(attackObject ? AICMD_ATTACK_OBJECT : AICMD_ATTACKMOVE_TO_POSITION, CMD_FROM_AI);
 	return isAllowedToRespondToAiCommands(&parms);

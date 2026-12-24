@@ -2364,8 +2364,8 @@ Bool AISkirmishPlayer::isRetailRecruitReserved(ObjectID unit, ObjectID allowedTa
 Bool AISkirmishPlayer::isRetailTacticRecruit(const Object& object) const
 {
 	const AIUpdateInterface* ai = object.getAI();
-	if (object.getTeam() != m_player->getDefaultTeam() || !object.isMobile() || !ai || !ai->isIdle() ||
-		ai->isScriptIdled() || object.isDisabled() || object.getContainedBy() || !isRetailDefenseRecruit(object) ||
+	if (object.getTeam() != m_player->getDefaultTeam() || !object.isMobile() || !ai ||
+		!HeldAttackRules::idleForOthers(ai->isIdle(), ai->hasHeldAttack()) || ai->isScriptIdled() || object.isDisabled() || object.getContainedBy() || !isRetailDefenseRecruit(object) ||
 		object.testStatus(OBJECT_STATUS_IS_LEAVING_FACTORY) ||
 		isRetailRecruitReserved(object.getID()))
 		return FALSE;

@@ -70,3 +70,19 @@ TEST(HeldAttackRules, PlannerWaitsOnlyForTheFirstHoldingReload)
 	EXPECT_TRUE(HeldAttackRules::availableToPlanner(Unit{false, 0}, 11));
 	EXPECT_TRUE(HeldAttackRules::availableToPlanner(Unit{true, 12}, 20));
 }
+
+TEST(HeldAttackRules, HeldAttackOutlivesFearThatOutlastsTheHold)
+{
+	EXPECT_FALSE(HeldAttackRules::mayRelease(true, false));
+	EXPECT_FALSE(HeldAttackRules::mayRelease(true, true));
+	EXPECT_FALSE(HeldAttackRules::mayRelease(false, false));
+	EXPECT_TRUE(HeldAttackRules::mayRelease(false, true));
+}
+
+TEST(HeldAttackRules, UnitWithAHeldAttackIsNotIdle)
+{
+	EXPECT_TRUE(HeldAttackRules::idleForOthers(true, false));
+	EXPECT_FALSE(HeldAttackRules::idleForOthers(true, true));
+	EXPECT_FALSE(HeldAttackRules::idleForOthers(false, false));
+	EXPECT_FALSE(HeldAttackRules::idleForOthers(false, true));
+}

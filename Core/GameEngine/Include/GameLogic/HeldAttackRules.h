@@ -8,6 +8,16 @@ constexpr bool ignoreReaction(bool held, Command cmd)
 	return held && (cmd == Command::AICMD_GUARD_RETALIATE || cmd == Command::AICMD_MOVE_AWAY_FROM_UNIT);
 }
 
+constexpr bool mayRelease(bool holdsForReload, bool acceptsOrders)
+{
+	return !holdsForReload && acceptsOrders;
+}
+
+constexpr bool idleForOthers(bool idle, bool held)
+{
+	return idle && !held;
+}
+
 template<class Unit>
 bool availableToPlanner(const Unit& unit, unsigned frame)
 {
