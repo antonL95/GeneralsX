@@ -5792,7 +5792,8 @@ static Bool isMeleeHordeMember(const Object* source, const Weapon* weapon)
 
 static Bool isRangedPerShotHordeMember(const Object* source, const Weapon* weapon)
 {
-	return weapon && !weapon->getTemplate()->isMeleeWeapon() && weapon->usesMemberRepeat(source);
+	return weapon && !weapon->getTemplate()->isMeleeWeapon() &&
+		(weapon->usesMemberRepeat(source) || weapon->usesMemberClipReload(source));
 }
 
 static Real hordeMemberTurnPerFrame(const Object* source)

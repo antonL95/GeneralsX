@@ -374,10 +374,27 @@ TEST(WeaponCadenceRulesTest, HordeMemberRepeatGapsMatchTheOriginal)
 	EXPECT_EQ(gaps(true, 1200, 700, 3, 0), (Gaps{{10, 1}}));
 }
 
+TEST(WeaponCadenceRulesTest, HordeMemberClipRepeatGapsMatchTheOriginal)
+{
+	using Gaps = std::map<unsigned, unsigned>;
+	const auto gaps = [](unsigned reloadMsecs, unsigned windup, unsigned randomWindup) {
+		const unsigned reload = RotwkDuration::clipReloadFrames(WeaponCadenceRules::preAttackFrames(reloadMsecs), false);
+		return repeatGaps(WeaponCadenceRules::memberClipReloadFrames(reload), windup, randomWindup);
+	};
+	EXPECT_EQ(gaps(0, 5, 2), (Gaps{{7, 1}, {8, 3}, {9, 3}, {10, 2}}));
+	EXPECT_EQ(gaps(1600, 4, 1), (Gaps{{10, 1}, {11, 2}, {12, 1}}));
+	EXPECT_EQ(gaps(2600, 5, 0), (Gaps{{18, 1}}));
+	EXPECT_EQ(gaps(1500, 4, 0), (Gaps{{10, 1}}));
+}
+
 TEST(WeaponCadenceRulesTest, OnlyContainedNonHeroMembersUseMemberCadence)
 {
 	EXPECT_TRUE(WeaponCadenceRules::usesMemberCadence(false, false, true));
 	EXPECT_FALSE(WeaponCadenceRules::usesMemberCadence(true, false, true));
 	EXPECT_FALSE(WeaponCadenceRules::usesMemberCadence(false, true, true));
 	EXPECT_FALSE(WeaponCadenceRules::usesMemberCadence(false, false, false));
+	EXPECT_TRUE(WeaponCadenceRules::appliesToMemberClip(true, 1, true));
+	EXPECT_FALSE(WeaponCadenceRules::appliesToMemberClip(false, 1, true));
+	EXPECT_FALSE(WeaponCadenceRules::appliesToMemberClip(true, 0, true));
+	EXPECT_FALSE(WeaponCadenceRules::appliesToMemberClip(true, 1, false));
 }

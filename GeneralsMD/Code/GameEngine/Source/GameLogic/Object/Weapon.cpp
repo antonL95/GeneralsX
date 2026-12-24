@@ -796,6 +796,13 @@ Bool Weapon::usesMemberRepeat(const Object* source) const
 	return m_template->usesPerShotCooldown() && usesMemberCadence(source);
 }
 
+Bool Weapon::usesMemberClipReload(const Object* source) const
+{
+	return !m_template->isMeleeWeapon() && WeaponCadenceRules::appliesToMemberClip(
+		m_template->getPrefireType() == PREFIRE_PER_SHOT, m_template->getClipSize(),
+		m_template->getAutoReloadsClip()) && usesMemberCadence(source);
+}
+
 Int Weapon::repeatDelay(const Object* source, const WeaponBonus& bonus) const
 {
 	if (usesMemberRepeat(source))
@@ -808,7 +815,7 @@ Int Weapon::repeatDelay(const Object* source, const WeaponBonus& bonus) const
 
 Bool Weapon::requiresCurrentFrameReloadDeadline(const Object* source) const
 {
-	if (usesSiegeRepeat(source))
+	if (usesSiegeRepeat(source) || (m_lastFireFrame != 0 && usesMemberClipReload(source)))
 		return TRUE;
 	const Bool mobileSiegeLauncher = source && source->isMobile() && !source->isStructure() &&
 		source->isKindOf(KINDOF_SIEGEENGINE) && !source->isKindOf(KINDOF_MONSTER);
@@ -2516,6 +2523,8 @@ void Weapon::reloadWithBonus(const Object *sourceObj, const WeaponBonus& bonus, 
 	m_status = RELOADING_CLIP;
 	const Bool applyCadence = m_lastFireFrame != 0 && m_template->usesFixedPerPositionReloadCadence(sourceObj);
 	Real reloadTime = loadInstantly ? 0 : m_template->getClipReloadTime(bonus, TRUE, applyCadence, m_lastFireFrame == 0);
+	if (!loadInstantly && m_lastFireFrame != 0 && usesMemberClipReload(sourceObj))
+		reloadTime = WeaponCadenceRules::memberClipReloadFrames(static_cast<unsigned>(reloadTime));
 	m_whenLastReloadStarted = TheGameLogic->getFrame();
 	m_whenWeCanFireAgain = m_whenLastReloadStarted + reloadTime;
 	if (!loadInstantly && RetailTestCommands::tracesCombat())
@@ -2585,6 +2594,8 @@ void Weapon::onWeaponBonusChange(const Object *source)
 	{
 		const Bool applyCadence = m_lastFireFrame != 0 && m_template->usesFixedPerPositionReloadCadence(source);
 		newDelay = m_template->getClipReloadTime(bonus, TRUE, applyCadence, m_lastFireFrame == 0);
+		if (m_lastFireFrame != 0 && usesMemberClipReload(source))
+			newDelay = WeaponCadenceRules::memberClipReloadFrames(newDelay);
 		needUpdate = TRUE;
 	}
 	else if( getStatus() == BETWEEN_FIRING_SHOTS )

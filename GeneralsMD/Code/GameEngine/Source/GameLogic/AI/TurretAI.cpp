@@ -45,6 +45,7 @@
 #include "GameLogic/TerrainLogic.h"
 #include "GameLogic/TurretAI.h"
 #include "GameLogic/Weapon.h"
+#include "GameLogic/WeaponCadenceRules.h"
 #include "GameLogic/WeaponSet.h"
 
 const UnsignedInt WAIT_INDEFINITELY = 0xffffffff;
@@ -1202,7 +1203,9 @@ StateReturnType TurretAIAimTurretState::update()
 			return STATE_CONTINUE;
 		}
 #endif
-		if (preventing || nothingInRange)
+		const Bool reloading = curWeapon->usesMemberClipReload(obj) && curWeapon->requiresCurrentFrameReloadDeadline(obj) &&
+			!WeaponCadenceRules::isReadyForPreAttack(TheGameLogic->getFrame(), curWeapon->getPossibleNextShotFrame(), true);
+		if (preventing || nothingInRange || reloading)
 		{
 			return STATE_CONTINUE;
 		}

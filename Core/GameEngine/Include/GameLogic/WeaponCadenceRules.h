@@ -50,6 +50,16 @@ inline constexpr bool usesMemberCadence(bool hordeAnchor, bool hero, bool contai
 	return !hordeAnchor && !hero && containedInHorde;
 }
 
+inline constexpr bool appliesToMemberClip(bool preAttackPerShot, int clipSize, bool autoReloadsClip)
+{
+	return preAttackPerShot && clipSize > 0 && autoReloadsClip;
+}
+
+inline constexpr unsigned memberClipReloadFrames(unsigned snappedReloadFrames)
+{
+	return std::max(snappedReloadFrames, STATE_CHANGE_FRAMES);
+}
+
 inline constexpr bool appliesTo(bool preAttackPerShot, int clipSize, unsigned delayMsecs)
 {
 	return preAttackPerShot && clipSize == 0 && delayMsecs > 0;

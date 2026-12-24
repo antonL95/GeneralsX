@@ -833,6 +833,7 @@ public:
 	UnsignedInt getPossibleNextShotFrame() const;
 	Bool requiresCurrentFrameReloadDeadline(const Object* source) const;
 	Bool usesMemberRepeat(const Object* source) const;
+	Bool usesMemberClipReload(const Object* source) const;
 	Bool canFireInCurrentMovement(const Object* source) const;
 	Bool hasCommittedAttack() const;
 	void inheritSharedTimer(const Weapon& previous);
