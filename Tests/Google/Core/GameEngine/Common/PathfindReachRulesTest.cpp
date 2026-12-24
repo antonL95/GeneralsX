@@ -215,4 +215,17 @@ TEST(PathfindReachRulesTest, ProbesEightDirectionsIncludingDiagonals)
 	EXPECT_EQ(cardinalCount, 4);
 	EXPECT_EQ(diagonalCount, 4);
 }
+
+TEST(PathfindReachRulesTest, GiantBirdDestinationFootprintUsesCapFour)
+{
+	const auto bat = flightDestinationFootprint(12.0f, 0.0f, 10.0f);
+	EXPECT_EQ(bat.radius, 1);
+	EXPECT_FALSE(bat.centered);
+	const auto arcah = flightDestinationFootprint(30.0f, 0.0f, 10.0f);
+	EXPECT_EQ(arcah.radius, 3);
+	EXPECT_FALSE(arcah.centered);
+	const auto smaug = flightDestinationFootprint(59.0f, 0.0f, 10.0f);
+	EXPECT_EQ(smaug.radius, 4);
+	EXPECT_TRUE(smaug.centered);
+}
 }

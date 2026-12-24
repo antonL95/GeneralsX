@@ -1699,6 +1699,29 @@ struct Pathfinder::DestinationClaims
 	}
 };
 
+namespace
+{
+Bool isGiantBirdMover(const Object* obj)
+{
+	const AIUpdateInterface* ai = obj ? obj->getAI() : nullptr;
+	const Locomotor* locomotor = ai ? ai->getCurLocomotor() : nullptr;
+	return locomotor && locomotor->getAppearance() == LOCO_GIANT_BIRD;
+}
+
+Bool getGiantBirdDestinationRadiusAndCenter(const Object* obj, Int& iRadius, Bool& center)
+{
+	if (!isGiantBirdMover(obj))
+		return FALSE;
+	const auto shape = PathfindReachRules::flightDestinationFootprint(
+		obj->getGeometryInfo().getBoundingCircleRadius(),
+		obj->getTemplate()->getRotWKObjectData().pathfindDiameter,
+		PATHFIND_CELL_SIZE_F);
+	iRadius = shape.radius;
+	center = shape.centered;
+	return TRUE;
+}
+}
+
 /**
  * Checks to see if obj can occupy the pathfind cell at x,y.
  * Returns false if there is another unit's goal already there.
@@ -1718,7 +1741,7 @@ Bool Pathfinder::checkDestination(const Object *obj, Int cellX, Int cellY, Pathf
 	ObjectID objID = INVALID_ID;
 	if (obj && obj->getAIUpdateInterface()) {
 		ignoreId =  obj->getAIUpdateInterface()->getIgnoredObstacleID();
-		checkForAircraft = obj->getAI()->isAircraftThatAdjustsDestination();
+		checkForAircraft = obj->getAI()->isAircraftThatAdjustsDestination() || isGiantBirdMover(obj);
 		objID = obj->getID();
 	}
 	for (i=cellX-iRadius; i<cellX+numCellsAbove; i++) {
@@ -2292,7 +2315,9 @@ Bool Pathfinder::adjustDestination(Object *obj, const LocomotorSet& locomotorSet
 	}
 	Int iRadius;
 	Bool center;
-	getRadiusAndCenter(obj, iRadius, center);
+	const Bool giantBird = isGiantBirdMover(obj);
+	if (!getGiantBirdDestinationRadiusAndCenter(obj, iRadius, center))
+		getRadiusAndCenter(obj, iRadius, center);
 	ICoord2D cell;
 	Coord3D cellDest = *dest;
 	if (!center) {
@@ -2322,7 +2347,7 @@ Bool Pathfinder::adjustDestination(Object *obj, const LocomotorSet& locomotorSet
 		// can be skipped in order to provide more accurate movement, which is especially noticeable for chinooks.
 		const Bool singleUnit = obj && obj->getGroup() && obj->getGroup()->getCount() == 1;
 		const Bool plainMove = search == DestinationSearch::NearestInFirstRing && obj->getAI() && obj->getAI()->isPlainGroundMove();
-		const Bool useExactDestination = isHuman && singleUnit && !plainMove;
+		const Bool useExactDestination = isHuman && singleUnit && !plainMove && !giantBird;
 		if (!useExactDestination) {
 			*dest = adjustDest;
 		}
@@ -7075,14 +7100,15 @@ void Pathfinder::updateAircraftGoal( Object *obj, const Coord3D *newGoalPos)
 	}
 
 	// For now, we are only doing HOVER, and WINGS.
-	if (!ai->isAircraftThatAdjustsDestination()) return;
+	if (!ai->isAircraftThatAdjustsDestination() && !isGiantBirdMover(obj)) return;
 
 	ICoord2D goalCell = *ai->getPathfindGoalCell();
 
 	Bool centerInCell;
 	Int radius;
 	ICoord2D newCell;
-	getRadiusAndCenter(obj, radius, centerInCell);
+	if (!getGiantBirdDestinationRadiusAndCenter(obj, radius, centerInCell))
+		getRadiusAndCenter(obj, radius, centerInCell);
 	Int numCellsAbove = radius;
 	if (centerInCell) numCellsAbove++;
 	if (centerInCell) {
@@ -7132,7 +7158,8 @@ void Pathfinder::removeGoal( Object *obj)
 	Bool centerInCell;
 	Int radius;
 	ICoord2D newCell;
-	getRadiusAndCenter(obj, radius, centerInCell);
+	if (!getGiantBirdDestinationRadiusAndCenter(obj, radius, centerInCell))
+		getRadiusAndCenter(obj, radius, centerInCell);
 	if (radius==0) {
 		radius++;
 	}

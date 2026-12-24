@@ -32,6 +32,11 @@ inline Footprint movementFootprint(float radius, float pathDiameter, float cellS
 	return shape;
 }
 
+inline Footprint flightDestinationFootprint(float radius, float pathDiameter, float cellSize)
+{
+	return footprint(radius, pathDiameter, cellSize, 4);
+}
+
 struct ClaimPoint
 {
 	float x;
