@@ -1,4 +1,5 @@
 #include <gtest/gtest.h>
+#include <array>
 #include <map>
 #include <sstream>
 
@@ -460,4 +461,19 @@ TEST(WeaponCadenceRulesTest, IdleReloadHoldsThroughTheDeadlineAndRestartsEvenFor
 	EXPECT_FALSE(holdsForIdleReload(false, 36, 10, 40));
 	EXPECT_FALSE(holdsForIdleReload(true, 0, 10, 1));
 	EXPECT_FALSE(holdsForIdleReload(true, 36, 1, 37));
+}
+
+TEST(WeaponCadenceRulesTest, RepeatWindupStartsOneFrameAfterTimedIdleReload)
+{
+	using namespace WeaponCadenceRules;
+	for (auto [shot, idle, reload, windup, gap] : {std::array<unsigned, 5>{47, 10, 15, 11, 37},
+		{36, 9, 9, 6, 25}, {32, 8, 9, 7, 25}})
+	{
+		const auto ready = shot + idle + reload;
+		EXPECT_TRUE(waitForIdleReloadAim(shot, idle, ready - 1, ready));
+		EXPECT_TRUE(waitForIdleReloadAim(shot, idle, ready, ready));
+		EXPECT_FALSE(waitForIdleReloadAim(shot, idle, shot + gap - windup, ready));
+	}
+	EXPECT_FALSE(waitForIdleReloadAim(0, 10, 15, 15));
+	EXPECT_FALSE(waitForIdleReloadAim(32, 1, 41, 41));
 }

@@ -164,6 +164,11 @@ inline constexpr bool timedIdleReload(unsigned idle)
 	return idle > 1;
 }
 
+inline constexpr bool waitForIdleReloadAim(unsigned shot, unsigned idle, unsigned frame, unsigned ready)
+{
+	return shot != 0 && timedIdleReload(idle) && frame <= ready;
+}
+
 inline constexpr bool holdsForIdleReload(bool holds, unsigned shot, unsigned idle, unsigned frame)
 {
 	return holds && shot != 0 && timedIdleReload(idle) && frame - shot <= idle;

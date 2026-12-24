@@ -5992,6 +5992,9 @@ static Bool holdsAimUntilNextShot(const Object* source, const Weapon* weapon, Un
 {
 	if (!weapon)
 		return FALSE;
+	if (WeaponCadenceRules::waitForIdleReloadAim(weapon->getLastShotFrame(), weapon->getAutoReloadWhenIdleFrames(),
+		frame, weapon->getPossibleNextShotFrame()))
+		return TRUE;
 	if (weapon->requiresCurrentFrameReloadDeadline(source))
 		return !WeaponCadenceRules::isReadyForPreAttack(frame, weapon->getPossibleNextShotFrame(), true);
 	if (!weapon->getTemplate()->isMeleeWeapon())
