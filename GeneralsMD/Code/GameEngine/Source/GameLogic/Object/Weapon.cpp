@@ -3083,7 +3083,7 @@ Bool Weapon::findContactGoal(const Object* source, const Object* target, Coord3D
 		{
 			probe.x = x;
 			probe.y = y;
-			return footprintsTouch(probe, target, isWheeledRam(*source));
+			return footprintsTouch(probe, target);
 		});
 	if (!contact.found)
 		return FALSE;
