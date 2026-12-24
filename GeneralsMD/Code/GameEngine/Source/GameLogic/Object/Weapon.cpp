@@ -3046,7 +3046,10 @@ MeleeApproachRules::HugeWalk Weapon::hugeWalkOf(const Object& source, const Obje
 
 Bool Weapon::standsOnContactCell(const Object& source, const Object& victim)
 {
-	return footprintsTouch(TheAI->pathfinder()->getCellFootprint(&source), &victim);
+	CellReach::Footprint probe = TheAI->pathfinder()->getCellFootprint(&source);
+	probe.x = REAL_TO_INT_FLOOR(source.getPosition()->x / PATHFIND_CELL_SIZE_F + 0.5f);
+	probe.y = REAL_TO_INT_FLOOR(source.getPosition()->y / PATHFIND_CELL_SIZE_F + 0.5f);
+	return footprintsTouch(probe, &victim);
 }
 
 Bool Weapon::walksToContactCell(const Object* source, const Object* target) const
