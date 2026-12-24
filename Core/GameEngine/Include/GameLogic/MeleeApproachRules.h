@@ -55,6 +55,42 @@ inline bool advanceCrushApproachHold(bool active, Id currentVictim, Id invalidId
 	return true;
 }
 
+enum class Gait { TwoLegs, ForwardWheels, Other };
+
+struct ContactWalker
+{
+	bool onFoot = false;
+	bool mountedHero = false;
+	bool monster = false;
+	bool infantry = false;
+	bool siegeEngine = false;
+	bool singleCell = false;
+	bool withinCap = true;
+	bool crushes = false;
+	Gait gait = Gait::Other;
+};
+
+enum class ContactWalk { No, IfTargetFits, Always };
+
+inline ContactWalk contactWalk(const ContactWalker& walker, bool structure)
+{
+	if (!walker.onFoot && !walker.mountedHero && !walker.monster)
+		return ContactWalk::No;
+	if (!walker.monster)
+	{
+		if (walker.onFoot && !walker.infantry && walker.gait != Gait::TwoLegs)
+			return ContactWalk::No;
+		if (walker.mountedHero && structure)
+			return ContactWalk::Always;
+		if (walker.singleCell)
+			return ContactWalk::IfTargetFits;
+	}
+	const bool brakingGait = walker.gait == Gait::ForwardWheels || (!walker.monster && walker.gait == Gait::TwoLegs);
+	if (!brakingGait || walker.siegeEngine || walker.crushes || !walker.withinCap)
+		return ContactWalk::No;
+	return ContactWalk::IfTargetFits;
+}
+
 inline bool facesApproach(float forwardDistance)
 {
 	return forwardDistance > 0.0f;

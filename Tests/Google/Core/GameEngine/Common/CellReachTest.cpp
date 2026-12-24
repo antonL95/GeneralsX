@@ -271,3 +271,10 @@ TEST(CellReachTest, CoveredCellsExcludesUpperEdgeOnGridLine)
 	EXPECT_FALSE(singleCellAt(225.0f - 65.0f, 200.0f + 60.0f).withinCellBounds(xs.first, xs.last, ys.first, ys.last, 2));
 	EXPECT_TRUE(singleCellAt(225.0f - 55.0f, 200.0f + 60.0f).withinCellBounds(xs.first, xs.last, ys.first, ys.last, 2));
 }
+
+TEST(CellReachTest, UnitsUpToRadiusTwentyFiveStayWithinTheUnitCap)
+{
+	EXPECT_FALSE(CellReach::exceedsFootprintCap(16.0f, 10.0f, &testFloor, CellReach::kUnitFootprintCap));
+	EXPECT_FALSE(CellReach::exceedsFootprintCap(25.0f, 10.0f, &testFloor, CellReach::kUnitFootprintCap));
+	EXPECT_TRUE(CellReach::exceedsFootprintCap(150.0f, 10.0f, &testFloor, CellReach::kUnitFootprintCap));
+}

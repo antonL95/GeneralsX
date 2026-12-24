@@ -2937,6 +2937,15 @@ static Bool ridesToTrample(const Object* source, const Object* target)
 	return physics && physics->hasCrushSpeed() && source->canCrushOrSquish(const_cast<Object*>(target));
 }
 
+static MeleeApproachRules::Gait gaitOf(const Locomotor& loco)
+{
+	if (loco.getAppearance() == LOCO_LEGS_TWO)
+		return MeleeApproachRules::Gait::TwoLegs;
+	if (loco.getAppearance() == LOCO_WHEELS_FOUR && !loco.canMoveBackwards())
+		return MeleeApproachRules::Gait::ForwardWheels;
+	return MeleeApproachRules::Gait::Other;
+}
+
 Bool Weapon::isSingleMeleeCellApproach(const Object* source, const Object* target) const
 {
 	if (!source || !target || !m_template->isMeleeWeapon() || m_template->hasHeightRangeBonus() ||
@@ -2945,9 +2954,8 @@ Bool Weapon::isSingleMeleeCellApproach(const Object* source, const Object* targe
 	const Bool structure = target->isKindOf(KINDOF_STRUCTURE);
 	const Bool onFoot = (source->isKindOf(KINDOF_INFANTRY) || source->isKindOf(KINDOF_HERO)) &&
 		!source->isKindOf(KINDOF_CAVALRY);
-	const Bool mountedHero = isMountedHero(source);
-	if ((!onFoot && !mountedHero) || source->isKindOf(KINDOF_HORDE) || source->isKindOf(KINDOF_MONSTER) ||
-		HordeContain::isHordeMember(source) || HordeContain::getAnchor(const_cast<Object*>(source)) ||
+	if (source->isKindOf(KINDOF_HORDE) || HordeContain::isHordeMember(source) ||
+		HordeContain::getAnchor(const_cast<Object*>(source)) ||
 		source->getContainedBy() || source->isAirborneTarget() || source->getLayer() != LAYER_GROUND ||
 		target->getContainedBy() || target->isAirborneTarget() || target->getLayer() != LAYER_GROUND)
 		return FALSE;
@@ -2956,13 +2964,21 @@ Bool Weapon::isSingleMeleeCellApproach(const Object* source, const Object* targe
 	if (!loco || loco->isChargeApproach() || loco->requestsMonsterContact() ||
 		ridesToTrample(source, target))
 		return FALSE;
-	if (onFoot && !source->isKindOf(KINDOF_INFANTRY) && loco->getAppearance() != LOCO_LEGS_TWO)
-		return FALSE;
-	if (mountedHero && structure)
-		return TRUE;
 	Pathfinder* pathfinder = TheAI->pathfinder();
-	if (!pathfinder->getCellFootprint(source).isSingleCell())
-		return FALSE;
+	MeleeApproachRules::ContactWalker walker;
+	walker.onFoot = onFoot;
+	walker.mountedHero = isMountedHero(source);
+	walker.monster = source->isKindOf(KINDOF_MONSTER);
+	walker.infantry = source->isKindOf(KINDOF_INFANTRY);
+	walker.siegeEngine = source->isKindOf(KINDOF_SIEGEENGINE);
+	walker.singleCell = pathfinder->getCellFootprint(source).isSingleCell();
+	walker.withinCap = !CellReach::exceedsFootprintCap(source->getGeometryInfo().getBoundingCircleRadius(),
+		PATHFIND_CELL_SIZE_F, &WWMath::Floor, CellReach::kUnitFootprintCap);
+	walker.crushes = source->canCrushOrSquish(const_cast<Object*>(target));
+	walker.gait = gaitOf(*loco);
+	const MeleeApproachRules::ContactWalk walk = MeleeApproachRules::contactWalk(walker, structure);
+	if (walk != MeleeApproachRules::ContactWalk::IfTargetFits)
+		return walk == MeleeApproachRules::ContactWalk::Always;
 	return structure ||
 		(!target->isKindOf(KINDOF_HORDE) && target->isMobile() && pathfinder->getCellFootprint(target).isSingleCell());
 }
@@ -2995,7 +3011,7 @@ Bool Weapon::isWithinStationaryMeleeRange(const Object* source, const Object* ta
 
 Bool Weapon::brakesIntoContact(const Object* source, const Object* target) const
 {
-	return source && !source->isKindOf(KINDOF_CAVALRY) && isSingleMeleeCellApproach(source, target) &&
+	return source && isSingleMeleeCellApproach(source, target) &&
 		!source->canCrushOrSquish(const_cast<Object*>(target));
 }
 

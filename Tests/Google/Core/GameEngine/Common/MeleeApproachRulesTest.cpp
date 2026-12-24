@@ -250,3 +250,70 @@ TEST(MeleeApproachRulesTest, EnteringCrushApproachHoldsSpeedForOneStepOnly)
 	EXPECT_FLOAT_EQ(khamul[3], 15.75f);
 	EXPECT_FLOAT_EQ(khamul[4], 21.0f);
 }
+
+namespace
+{
+using MeleeApproachRules::ContactWalk;
+using MeleeApproachRules::ContactWalker;
+using MeleeApproachRules::Gait;
+
+ContactWalker footHero(bool singleCell, Gait gait = Gait::TwoLegs)
+{
+	ContactWalker walker;
+	walker.onFoot = true;
+	walker.gait = gait;
+	walker.singleCell = singleCell;
+	return walker;
+}
+}
+
+TEST(MeleeApproachRulesTest, SingleCellWalkersKeepTheirContactCell)
+{
+	ContactWalker infantry = footHero(true, Gait::Other);
+	infantry.infantry = true;
+	EXPECT_EQ(ContactWalk::IfTargetFits, MeleeApproachRules::contactWalk(infantry, false));
+	infantry.crushes = true;
+	EXPECT_EQ(ContactWalk::IfTargetFits, MeleeApproachRules::contactWalk(infantry, false));
+	EXPECT_EQ(ContactWalk::No, MeleeApproachRules::contactWalk(footHero(true, Gait::Other), false));
+	ContactWalker mounted = footHero(false, Gait::Other);
+	mounted.onFoot = false;
+	mounted.mountedHero = true;
+	mounted.withinCap = false;
+	EXPECT_EQ(ContactWalk::Always, MeleeApproachRules::contactWalk(mounted, true));
+}
+
+TEST(MeleeApproachRulesTest, LargerUnitsWalkToContactOnlyWhenTheyCannotCrush)
+{
+	for (Gait gait : {Gait::TwoLegs, Gait::ForwardWheels})
+	{
+		ContactWalker large = footHero(false, gait);
+		large.infantry = true;
+		EXPECT_EQ(ContactWalk::IfTargetFits, MeleeApproachRules::contactWalk(large, false));
+		large.crushes = true;
+		EXPECT_EQ(ContactWalk::No, MeleeApproachRules::contactWalk(large, false));
+		large.crushes = false;
+		large.withinCap = false;
+		EXPECT_EQ(ContactWalk::No, MeleeApproachRules::contactWalk(large, false));
+		large.withinCap = true;
+		large.siegeEngine = true;
+		EXPECT_EQ(ContactWalk::No, MeleeApproachRules::contactWalk(large, false));
+	}
+	ContactWalker huge = footHero(false, Gait::Other);
+	huge.infantry = true;
+	EXPECT_EQ(ContactWalk::No, MeleeApproachRules::contactWalk(huge, false));
+}
+
+TEST(MeleeApproachRulesTest, MonstersWalkToContactOnForwardWheelsWithoutCrushing)
+{
+	ContactWalker monster = footHero(false, Gait::ForwardWheels);
+	monster.monster = true;
+	EXPECT_EQ(ContactWalk::IfTargetFits, MeleeApproachRules::contactWalk(monster, false));
+	monster.onFoot = false;
+	monster.singleCell = true;
+	EXPECT_EQ(ContactWalk::IfTargetFits, MeleeApproachRules::contactWalk(monster, false));
+	monster.crushes = true;
+	EXPECT_EQ(ContactWalk::No, MeleeApproachRules::contactWalk(monster, false));
+	monster.crushes = false;
+	monster.gait = Gait::TwoLegs;
+	EXPECT_EQ(ContactWalk::No, MeleeApproachRules::contactWalk(monster, false));
+}
