@@ -159,6 +159,16 @@ inline constexpr bool usesInitialReloadLength(bool holdsDuringReload, unsigned l
 	return !holdsDuringReload && lastFireFrame == 0;
 }
 
+inline constexpr bool timedIdleReload(unsigned idle)
+{
+	return idle > 1;
+}
+
+inline constexpr bool holdsForIdleReload(bool holds, unsigned shot, unsigned idle, unsigned frame)
+{
+	return holds && shot != 0 && timedIdleReload(idle) && frame - shot <= idle;
+}
+
 inline constexpr bool holdsForReload(bool holdsDuringReload, bool reloading, unsigned frame, unsigned possibleNextShotFrame)
 {
 	return holdsDuringReload && reloading && frame < possibleNextShotFrame;

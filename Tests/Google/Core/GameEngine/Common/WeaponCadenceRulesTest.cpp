@@ -444,3 +444,20 @@ TEST(WeaponCadenceRules, AHoldingWeaponHoldsFromItsFirstReloadUntilItCanFire)
 	EXPECT_FALSE(holdsForReload(true, false, 11, 26));
 	EXPECT_FALSE(holdsForReload(false, true, 11, 26));
 }
+
+TEST(WeaponCadenceRulesTest, IdleReloadHoldsThroughTheDeadlineAndRestartsEvenForOneShotClips)
+{
+	using namespace WeaponCadenceRules;
+	EXPECT_FALSE(timedIdleReload(0));
+	EXPECT_FALSE(timedIdleReload(1));
+	for (unsigned idle : {8u, 9u, 10u})
+	{
+		EXPECT_TRUE(timedIdleReload(idle));
+		EXPECT_TRUE(holdsForIdleReload(true, 36, idle, 36 + idle - 1));
+		EXPECT_TRUE(holdsForIdleReload(true, 36, idle, 36 + idle));
+		EXPECT_FALSE(holdsForIdleReload(true, 36, idle, 37 + idle));
+	}
+	EXPECT_FALSE(holdsForIdleReload(false, 36, 10, 40));
+	EXPECT_FALSE(holdsForIdleReload(true, 0, 10, 1));
+	EXPECT_FALSE(holdsForIdleReload(true, 36, 1, 37));
+}

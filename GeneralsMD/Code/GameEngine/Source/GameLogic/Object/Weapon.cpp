@@ -2469,12 +2469,12 @@ void Weapon::loadAmmoNow(const Object *sourceObj)
 }
 
 //-------------------------------------------------------------------------------------------------
-void Weapon::reloadAmmo(const Object *sourceObj)
+void Weapon::reloadAmmo(const Object *sourceObj, Bool restart)
 {
 
 	WeaponBonus bonus;
 	computeBonus(sourceObj, 0, bonus);
-	reloadWithBonus(sourceObj, bonus, false);
+	reloadWithBonus(sourceObj, bonus, false, TRUE, restart);
 }
 
 //-------------------------------------------------------------------------------------------------
@@ -2519,9 +2519,9 @@ void Weapon::rebuildScatterTargets()
 }
 
 //-------------------------------------------------------------------------------------------------
-void Weapon::reloadWithBonus(const Object *sourceObj, const WeaponBonus& bonus, Bool loadInstantly, Bool shareReload)
+void Weapon::reloadWithBonus(const Object *sourceObj, const WeaponBonus& bonus, Bool loadInstantly, Bool shareReload, Bool restart)
 {
-	if (m_template->getClipSize() > 0 &&
+	if (!restart && m_template->getClipSize() > 0 &&
 			m_ammoInClip == m_template->getClipSize() &&
 			!sourceObj->isReloadTimeShared())
 		return;	// don't restart our reload delay.
@@ -3873,6 +3873,8 @@ Bool Weapon::isInFollowThrough(UnsignedInt frame) const
 
 Bool Weapon::isHoldingMovementForReload(UnsignedInt frame) const
 {
+	if (WeaponCadenceRules::holdsForIdleReload(m_template->holdsDuringReload(), m_lastFireFrame, getAutoReloadWhenIdleFrames(), frame))
+		return TRUE;
 	return WeaponCadenceRules::holdsForReload(m_template->holdsDuringReload(), m_status == RELOADING_CLIP,
 		frame, m_whenWeCanFireAgain);
 }

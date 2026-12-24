@@ -828,7 +828,7 @@ public:
 	*/
 	void activate(const Object* source);
 	void loadAmmoNow(const Object *source);
-	void reloadAmmo(const Object *source);
+	void reloadAmmo(const Object *source, Bool restart = FALSE);
 
 	WeaponStatus getStatus() const;
 	Bool isHoldingMovementForReload(UnsignedInt frame) const;
@@ -994,7 +994,7 @@ protected:
 	Bool finishShot(const Object* sourceObj, const WeaponBonus& bonus, UnsignedInt now, Int linearDelay);
 	void recordLastFirePosition(const Coord3D& sourcePos, const Coord3D* targetPos);
 	Real estimateWeaponDamage(const Object *sourceObj, const Object *victimObj, const Coord3D* victimPos);
-	void reloadWithBonus(const Object *source, const WeaponBonus& bonus, Bool loadInstantly, Bool shareReload = TRUE);
+	void reloadWithBonus(const Object *source, const WeaponBonus& bonus, Bool loadInstantly, Bool shareReload = TRUE, Bool restart = FALSE);
 
 
 	void getFiringLineOfSightOrigin(const Object* source, Coord3D& origin) const;

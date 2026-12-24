@@ -37,6 +37,7 @@
 #include "Common/Xfer.h"
 
 #include "GameLogic/FiringTracker.h"
+#include "GameLogic/WeaponCadenceRules.h"
 #include "GameLogic/GameLogic.h"
 #include "GameLogic/Module/ObjectHelper.h"
 #include "GameLogic/Object.h"
@@ -191,7 +192,18 @@ UpdateSleepTime FiringTracker::update()
  	// I have been idle long enough that I should reload, so I do not hang around with a near empty clip forever.
  	if( m_frameToForceReload != 0  &&  now >= m_frameToForceReload )
  	{
- 		getObject()->reloadAllAmmo(TRUE);
+		Object* source = getObject();
+		for (Int slot = 0; slot < WEAPONSLOT_COUNT; ++slot)
+		{
+			Weapon* weapon = source->getWeaponInWeaponSlot(static_cast<WeaponSlotType>(slot));
+			if (!weapon)
+				continue;
+			const UnsignedInt idle = weapon->getAutoReloadWhenIdleFrames();
+			if (WeaponCadenceRules::timedIdleReload(idle) && weapon->getLastShotFrame() + idle == m_frameToForceReload)
+				weapon->reloadAmmo(source, TRUE);
+			else
+				weapon->loadAmmoNow(source);
+		}
  		m_frameToForceReload = 0;
  	}
 
