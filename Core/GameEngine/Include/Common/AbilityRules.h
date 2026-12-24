@@ -152,6 +152,14 @@ inline CommandSetChoice monitorCommandSet(bool conditionMet, bool usingToggleSet
 	return CommandSetChoice::Keep;
 }
 
+inline constexpr unsigned SIEGE_TOGGLE_FIRST_CHECK_FRAMES = 64;
+inline constexpr unsigned SIEGE_TOGGLE_FIRST_CHECK_SPREAD = 8;
+
+inline constexpr unsigned siegeToggleFirstCheckDelay(unsigned draw)
+{
+	return SIEGE_TOGGLE_FIRST_CHECK_FRAMES + draw;
+}
+
 inline bool mountButtonAllowed(bool mountedOnly, bool unmountedOnly, bool mounted)
 {
 	if (mountedOnly && !mounted)

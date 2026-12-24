@@ -127,3 +127,9 @@ TEST(AbilityRules, MultiSelectPowerSourceIsTheLowestIdThatCarriesIt)
 	EXPECT_EQ(multiSelectPowerSourceIndex({}, {}), -1);
 	EXPECT_EQ(multiSelectPowerSourceIndex({54, 70, 69}, {false, true, true}), 2);
 }
+
+TEST(AbilityRules, ComputerPlayerFirstChecksTheSiegeToggleLongAfterBirth)
+{
+	EXPECT_EQ(64u, siegeToggleFirstCheckDelay(0));
+	EXPECT_EQ(72u, siegeToggleFirstCheckDelay(SIEGE_TOGGLE_FIRST_CHECK_SPREAD));
+}

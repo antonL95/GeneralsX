@@ -1171,6 +1171,9 @@ AISpecialPowerUpdate::AISpecialPowerUpdate(Thing* thing, const ModuleData* data)
 		policy == "AI_SPELLBOOK_TREE_KILLER" || policy == "AI_SPECIAL_POWER_TAME_THE_BEAST" ||
 		policy == "AI_SPECIAL_POWER_LEGOLAS_ARROWWIND")
 		setWakeFrame(getObject(), retailPolicyCooldown);
+	else if (policy == "AI_SPECIAL_POWER_TOGGLE_SIEGE")
+		setWakeFrame(getObject(), UPDATE_SLEEP(AbilityRules::siegeToggleFirstCheckDelay(
+			GameLogicRandomValue(0, AbilityRules::SIEGE_TOGGLE_FIRST_CHECK_SPREAD))));
 }
 
 AISpecialPowerUpdate::~AISpecialPowerUpdate() = default;
@@ -1204,9 +1207,10 @@ UpdateSleepTime AISpecialPowerUpdate::update()
 	if (weaponToggle && (formationButton || button->getCommandType() == GUI_COMMAND_TOGGLE_WEAPONSET))
 	{
 		const Object* victim = combatVictim(*source);
-		if (!victim || !canToggleWeapon(*source, *victim, siege) || !button->canUseRetailToggle(source, -1) ||
-			!rollRetailPolicyActivation(*player))
+		if (!victim || !canToggleWeapon(*source, *victim, siege) || !button->canUseRetailToggle(source, -1))
 			return retailPolicyPoll;
+		if (!rollRetailPolicyActivation(*player))
+			return siege ? retailPolicyCooldown : retailPolicyPoll;
 		if (formationButton)
 		{
 			auto* horde = const_cast<HordeContain*>(HordeContain::get(source));
@@ -1251,8 +1255,10 @@ UpdateSleepTime AISpecialPowerUpdate::update()
 		const UnsignedInt options = button->getOptions();
 		const Coord3D* location = BitIsSet(options, NEED_TARGET_POS) ? source->getPosition() : nullptr;
 		if (!button->isValidToUseOn(source, nullptr, location, CMD_FROM_AI) ||
-			!power->isValidRetailTarget(source, nullptr, location, CMD_FROM_AI) || !rollRetailPolicyActivation(*player))
+			!power->isValidRetailTarget(source, nullptr, location, CMD_FROM_AI))
 			return retailPolicyPoll;
+		if (!rollRetailPolicyActivation(*player))
+			return siege ? retailPolicyCooldown : retailPolicyPoll;
 		if (location)
 			source->doSpecialPowerAtLocation(power, location, INVALID_ANGLE, options);
 		else
