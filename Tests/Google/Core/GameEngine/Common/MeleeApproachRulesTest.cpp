@@ -317,3 +317,18 @@ TEST(MeleeApproachRulesTest, MonstersWalkToContactOnForwardWheelsWithoutCrushing
 	monster.gait = Gait::TwoLegs;
 	EXPECT_EQ(ContactWalk::No, MeleeApproachRules::contactWalk(monster, false));
 }
+
+TEST(MeleeApproachRulesTest, RamsWalkToContactOnlyAtStructures)
+{
+	ContactWalker ram;
+	ram.siegeEngine = true;
+	ram.gait = Gait::ForwardWheels;
+	EXPECT_EQ(ContactWalk::Always, MeleeApproachRules::contactWalk(ram, true));
+	EXPECT_EQ(ContactWalk::No, MeleeApproachRules::contactWalk(ram, false));
+	ram.gait = Gait::Other;
+	EXPECT_EQ(ContactWalk::No, MeleeApproachRules::contactWalk(ram, true));
+	ram.gait = Gait::ForwardWheels;
+	ram.monster = true;
+	ram.singleCell = false;
+	EXPECT_EQ(ContactWalk::No, MeleeApproachRules::contactWalk(ram, true));
+}

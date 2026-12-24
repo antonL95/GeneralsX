@@ -74,6 +74,8 @@ enum class ContactWalk { No, IfTargetFits, Always };
 
 inline ContactWalk contactWalk(const ContactWalker& walker, bool structure)
 {
+	if (walker.siegeEngine && !walker.monster && structure && walker.gait == Gait::ForwardWheels)
+		return ContactWalk::Always;
 	if (!walker.onFoot && !walker.mountedHero && !walker.monster)
 		return ContactWalk::No;
 	if (!walker.monster)
