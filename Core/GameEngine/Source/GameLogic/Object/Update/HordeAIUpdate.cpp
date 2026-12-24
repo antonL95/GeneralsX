@@ -1498,7 +1498,7 @@ UpdateSleepTime HordeAIUpdate::update()
 					if (!amoebaPaused)
 					{
 						const Bool canStrike = result == ATTACKRESULT_POSSIBLE &&
-							(!stationaryMelee || (victim && memberWeapon->isWithinAttackRange(member, victim)));
+							(!stationaryMelee || (victim && memberWeapon->isWithinStationaryMeleeRange(member, victim)));
 						if (canStrike || (!stationaryMelee && mayApproach && result == ATTACKRESULT_POSSIBLE_AFTER_MOVING))
 						{
 							if (useAmoebaPause)

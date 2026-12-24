@@ -95,6 +95,11 @@ inline bool memberMeleeContact(const Footprint& member, const Footprint& victim,
 	return member.within(victim, meleeCellReach(rawAttackRange, cellSize, ceilFn));
 }
 
+inline bool memberStationaryMeleeContact(const Footprint& member, const Footprint& victim)
+{
+	return member.within(victim, 0);
+}
+
 inline bool slowRiderContact(const Footprint& rider, const Footprint& victim)
 {
 	return rider.within(victim, 1);

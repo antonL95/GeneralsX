@@ -2982,6 +2982,17 @@ Bool Weapon::isMemberMeleeCellApproach(const Object* source, const Object* targe
 	return loco && !loco->isChargeApproach() && !loco->requestsMonsterContact();
 }
 
+Bool Weapon::isWithinStationaryMeleeRange(const Object* source, const Object* target) const
+{
+	if (isMemberMeleeCellApproach(source, target))
+	{
+		Pathfinder* pathfinder = TheAI->pathfinder();
+		return CellReach::memberStationaryMeleeContact(pathfinder->getCellFootprint(source),
+			pathfinder->getMemberVictimFootprint(target));
+	}
+	return isWithinAttackRange(source, target);
+}
+
 Bool Weapon::brakesIntoContact(const Object* source, const Object* target) const
 {
 	return source && !source->isKindOf(KINDOF_CAVALRY) && isSingleMeleeCellApproach(source, target) &&

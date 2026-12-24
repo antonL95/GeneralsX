@@ -202,6 +202,17 @@ TEST(CellReachTest, AHordeMemberEntersReachByCells)
 	EXPECT_TRUE((CellReach::memberMeleeContact(Footprint{32, 245, 1, false}, Footprint{30, 250, 1, false}, 35.0f, 10.0f, &testCeil)));
 }
 
+TEST(CellReachTest, StationaryMixedMeleeRequiresTouchingFootprints)
+{
+	const Footprint victim{30, 130, 1, false};
+	EXPECT_TRUE((CellReach::memberStationaryMeleeContact(Footprint{32, 132, 1, false}, victim)));
+	EXPECT_FALSE((CellReach::memberStationaryMeleeContact(Footprint{33, 130, 1, false}, victim)));
+	EXPECT_FALSE((CellReach::memberStationaryMeleeContact(Footprint{30, 133, 1, false}, victim)));
+	EXPECT_TRUE((CellReach::memberMeleeContact(Footprint{33, 130, 1, false}, victim, 11.5f, 10.0f, &testCeil)));
+	EXPECT_TRUE((CellReach::memberStationaryMeleeContact(Footprint{94, 190, 1, false}, Footprint{99, 190, CellReach::kMemberVictimCap, true})));
+	EXPECT_FALSE((CellReach::memberStationaryMeleeContact(Footprint{93, 190, 1, false}, Footprint{99, 190, CellReach::kMemberVictimCap, true})));
+}
+
 TEST(CellReachTest, LargeVictimsStillAllowGeometricWeaponReach)
 {
 	const auto exceeds = [](float boundingRadius) {
