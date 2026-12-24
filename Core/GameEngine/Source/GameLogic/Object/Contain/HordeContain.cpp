@@ -1959,26 +1959,40 @@ Object* HordeContain::findAttackTarget(const Object* attacker, AbleToAttackType 
 	Object* nearest = nullptr;
 	Real nearestDistance = 0.0f;
 	const Coord3D& pos = *attacker->getPosition();
-	for (Object* candidate : *getContainedItemsList())
+	bool hasUnskippedCandidate = false;
+	bool skippedFlyer = false;
+	const auto pick = [&](bool allowFlying)
 	{
-		if (candidate->isEffectivelyDead() || get(candidate) || skipsVictimInFlight(attacker, candidate, attackType))
-			continue;
-		const Coord3D& targetPos = *candidate->getPosition();
-		const Real x = pos.x - targetPos.x;
-		const Real y = pos.y - targetPos.y;
-		const Real distance = x * x + y * y;
-		if (nearest && (distance > nearestDistance ||
-			(distance == nearestDistance && candidate->getID() >= nearest->getID())))
-			continue;
-		const auto result = attacker->getAbleToAttackSpecificObject(attackType, candidate, source, slot);
-		if (result == ATTACKRESULT_POSSIBLE || result == ATTACKRESULT_POSSIBLE_AFTER_MOVING)
+		for (Object* candidate : *getContainedItemsList())
 		{
-			nearest = candidate;
-			nearestDistance = distance;
-			if (attackResult)
-				*attackResult = result;
+			if (candidate->isEffectivelyDead() || get(candidate))
+				continue;
+			if (!allowFlying && skipsVictimInFlight(attacker, candidate, attackType))
+			{
+				skippedFlyer = true;
+				continue;
+			}
+			hasUnskippedCandidate = true;
+			const Coord3D& targetPos = *candidate->getPosition();
+			const Real x = pos.x - targetPos.x;
+			const Real y = pos.y - targetPos.y;
+			const Real distance = x * x + y * y;
+			if (nearest && (distance > nearestDistance ||
+				(distance == nearestDistance && candidate->getID() >= nearest->getID())))
+				continue;
+			const auto result = attacker->getAbleToAttackSpecificObject(attackType, candidate, source, slot);
+			if (result == ATTACKRESULT_POSSIBLE || result == ATTACKRESULT_POSSIBLE_AFTER_MOVING)
+			{
+				nearest = candidate;
+				nearestDistance = distance;
+				if (attackResult)
+					*attackResult = result;
+			}
 		}
-	}
+	};
+	pick(false);
+	if (skippedFlyer && KnockbackRules::retryFlyingTargets(isHordeMember(attacker), hasUnskippedCandidate, skippedFlyer))
+		pick(true);
 	return nearest;
 }
 

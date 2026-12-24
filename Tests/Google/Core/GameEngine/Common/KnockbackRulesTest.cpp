@@ -128,3 +128,11 @@ TEST(KnockbackRulesTest, NestedAttackKeepsGuardOrAttackMoveAfterThrow)
 {
 	EXPECT_FALSE(KnockbackRules::endsAttackAfterTrampleThrow(false, true, false, true, true, false));
 }
+
+TEST(KnockbackRulesTest, OnlyIndependentAttackersRetryWhenEveryCandidateFlies)
+{
+	EXPECT_TRUE(KnockbackRules::retryFlyingTargets(false, false, true));
+	EXPECT_FALSE(KnockbackRules::retryFlyingTargets(true, false, true));
+	EXPECT_FALSE(KnockbackRules::retryFlyingTargets(false, true, true));
+	EXPECT_FALSE(KnockbackRules::retryFlyingTargets(false, false, false));
+}

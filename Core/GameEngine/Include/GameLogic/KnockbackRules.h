@@ -62,6 +62,11 @@ inline bool endsAttackAfterTrampleThrow(bool inHorde, bool launchedVictim, bool 
 	return !inHorde && launchedVictim && !victimDead && isAttacking && victimIsTarget && directObjectAttack;
 }
 
+inline bool retryFlyingTargets(bool hordeMember, bool hasUnskippedCandidate, bool skippedFlyer)
+{
+	return !hordeMember && !hasUnskippedCandidate && skippedFlyer;
+}
+
 inline bool skipsNewVictimInFlight(bool enginePicks, bool newTarget, bool victimInImpactFlight, bool alreadyHeld)
 {
 	return enginePicks && newTarget && victimInImpactFlight && !alreadyHeld;
