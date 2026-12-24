@@ -231,6 +231,12 @@ static HordeLayout isengardCombo(const std::vector<std::vector<HordePoint>>& ran
 	return layout;
 }
 
+static HordeLayout withPayload(HordeLayout layout, int count)
+{
+	layout.addPayload("Member", count);
+	return layout;
+}
+
 static std::vector<bool> occupiedSlots(std::size_t count, std::initializer_list<std::pair<int, int>> ranges)
 {
 	std::vector<bool> occupied(count, false);
@@ -250,7 +256,7 @@ TEST(HordeFormation, FillsFreeSlotsBelowCapacityWithTheNearestOverflowingMember)
 		{ { -10, 0 }, { -10, 20 }, { -10, -20 }, { -10, 40 }, { -10, -40 } },
 		{ { 50, 60 }, { 30, 60 }, { 10, 60 }, { -10, 60 }, { -30, 60 } } });
 	const std::vector<std::pair<int, int>> expected = { { 27, 15 }, { 26, 16 }, { 28, 17 }, { 25, 18 }, { 29, 19 } };
-	EXPECT_EQ(layout.overflowMoves(occupiedSlots(30, { { 0, 14 }, { 25, 29 } }), 20), expected);
+	EXPECT_EQ(withPayload(layout, 30).overflowMoves(occupiedSlots(30, { { 0, 14 }, { 25, 29 } }), 20), expected);
 }
 
 TEST(HordeFormation, LeavesTheSlotAtCapacityFreeWhenItClosesRanks)
@@ -263,9 +269,10 @@ TEST(HordeFormation, LeavesTheSlotAtCapacityFreeWhenItClosesRanks)
 		{ { -10, 0 }, { -10, 20 } },
 		{ { 50, 60 }, { 30, 60 }, { 10, 60 } } });
 	const std::vector<std::pair<int, int>> expected = { { 23, 17 }, { 22, 18 }, { 21, 19 } };
-	EXPECT_EQ(layout.overflowMoves(occupiedSlots(24, { { 0, 16 }, { 21, 23 } }), 20), expected);
-	EXPECT_TRUE(layout.overflowMoves(occupiedSlots(24, { { 0, 16 } }), 20).empty());
-	EXPECT_TRUE(layout.overflowMoves(occupiedSlots(24, { { 0, 23 } }), 24).empty());
+	EXPECT_EQ(withPayload(layout, 24).overflowMoves(occupiedSlots(24, { { 0, 16 }, { 21, 23 } }), 20), expected);
+	EXPECT_TRUE(withPayload(layout, 24).overflowMoves(occupiedSlots(24, { { 0, 16 } }), 20).empty());
+	EXPECT_TRUE(withPayload(layout, 24).overflowMoves(occupiedSlots(24, { { 0, 23 } }), 24).empty());
+	EXPECT_TRUE(withPayload(layout, 20).overflowMoves(occupiedSlots(24, { { 0, 16 }, { 21, 23 } }), 20).empty());
 }
 
 TEST(HordeFormation, CapacityLimitsTheInitialMembers)

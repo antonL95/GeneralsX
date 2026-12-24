@@ -314,6 +314,11 @@ std::vector<HordeMemberSlot> HordeLayout::initialMembers(int capacity) const
 
 std::vector<std::pair<int, int>> HordeLayout::overflowMoves(const std::vector<bool>& occupied, int capacity) const
 {
+	int payloadCount = 0;
+	for (const HordePayload& payload : m_payloads)
+		payloadCount += payload.count;
+	if (payloadCount <= capacity)
+		return {};
 	std::vector<std::size_t> overflow;
 	for (std::size_t slot = std::max(0, capacity); slot < m_slots.size() && slot < occupied.size(); ++slot)
 	{
