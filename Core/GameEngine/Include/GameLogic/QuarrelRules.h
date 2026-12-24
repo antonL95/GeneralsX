@@ -10,6 +10,11 @@ inline constexpr int kFarRadius = 59;
 inline constexpr unsigned kFirstQuarrelFrames = 50u;
 inline constexpr float kFacingTolerance = 0.087f;
 
+inline bool hasRing(unsigned center, unsigned partner)
+{
+	return center != 0 && partner != 0;
+}
+
 struct Spot
 {
 	unsigned id;

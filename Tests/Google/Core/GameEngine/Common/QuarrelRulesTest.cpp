@@ -45,3 +45,10 @@ TEST(QuarrelRulesTest, FewerThanThreeMembersDrawNothing)
 	EXPECT_TRUE(ring.places.empty());
 	EXPECT_EQ(draws, 0);
 }
+
+TEST(QuarrelRulesTest, AnEmotionWithoutARingKeepsFormationGoals)
+{
+	EXPECT_FALSE(QuarrelRules::hasRing(0, 0));
+	EXPECT_FALSE(QuarrelRules::hasRing(11, 0));
+	EXPECT_TRUE(QuarrelRules::hasRing(11, 12));
+}

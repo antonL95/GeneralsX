@@ -958,13 +958,15 @@ Bool EmotionTrackerUpdate::activeIsQuarrel() const
 Bool EmotionTrackerUpdate::isQuarrelling(const Object* object)
 {
 	const auto* tracker = static_cast<const EmotionTrackerUpdate*>(object->findUpdateModule(NAMEKEY("EmotionTrackerUpdate")));
-	return tracker && tracker->activeIsQuarrel();
+	return tracker && tracker->activeIsQuarrel() &&
+		QuarrelRules::hasRing(tracker->m_quarrelCenter, tracker->m_quarrelPartner);
 }
 
 ObjectID EmotionTrackerUpdate::quarrelFacing(const Object* horde, ObjectID member)
 {
 	const auto* tracker = static_cast<const EmotionTrackerUpdate*>(horde->findUpdateModule(NAMEKEY("EmotionTrackerUpdate")));
-	if (!tracker || !tracker->activeIsQuarrel())
+	if (!tracker || !tracker->activeIsQuarrel() ||
+		!QuarrelRules::hasRing(tracker->m_quarrelCenter, tracker->m_quarrelPartner))
 		return INVALID_ID;
 	return member == tracker->m_quarrelCenter ? tracker->m_quarrelPartner : tracker->m_quarrelCenter;
 }
