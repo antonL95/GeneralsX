@@ -74,7 +74,6 @@
 #include "GameLogic/WeaponNuggetRules.h"
 #include "GameLogic/WeaponNugget.h"
 #include "GameLogic/BuildingReachRules.h"
-#include "GameLogic/Module/RetailSiegeContain.h"
 #include "Common/ApproachTarget.h"
 #include "GameLogic/MeleeApproachRules.h"
 #include "GameLogic/WeaponSlotSelectionRules.h"
@@ -1660,7 +1659,6 @@ StateReturnType AIIdleState::update()
 					AICommandParms attack(AICMD_ATTACK_OBJECT, CMD_FROM_AI);
 					attack.m_obj = enemy;
 					attack.m_intValue = NO_MAX_SHOTS_LIMIT;
-					attack.m_acquiredWhileIdle = TRUE;
 					attack.m_idleStructureAttack = canPursue && ai->getCurrentStateID() == AI_IDLE &&
 						(obj->isKindOf(KINDOF_HERO) || afterAttack) &&
 						obj->getControllingPlayer()->getPlayerType() == PLAYER_HUMAN &&
@@ -5792,14 +5790,6 @@ static Bool isMeleeHordeMember(const Object* source, const Weapon* weapon)
 		HordeContain::isHordeMember(source);
 }
 
-static Bool ramAwaitsOrder(const Object* source, const Weapon* weapon, const Object* victim)
-{
-	return weapon && victim && BuildingReachRules::ramAwaitsOrder(
-		source->getAI()->isAttackAcquiredWhileIdle(),
-		source->isKindOf(KINDOF_MACHINE) && SiegeEngineContain::find(source) != nullptr,
-		weapon->getTemplate()->hasProjectileNuggets(), victim->isKindOf(KINDOF_STRUCTURE));
-}
-
 static Real hordeMemberTurnPerFrame(const Object* source)
 {
 	const Locomotor* loco = source->getAI()->getCurLocomotor();
@@ -5925,7 +5915,7 @@ StateReturnType AIAttackAimAtTargetState::onEnter()
 			Bool skipInitialHold = canAim && isMeleeWeapon && weapon->getStatus() == READY_TO_FIRE &&
 				curLoco && curLoco->hasRearMonsterReach(source, victim);
 			const Bool memberAims = m_canTurnInPlace && isMeleeHordeMember(source, weapon);
-			if (canAim && !deferForCondition && !memberAims && !ramAwaitsOrder(source, weapon, victim))
+			if (canAim && !deferForCondition && !memberAims)
 			{
 				Bool needsTurn = FALSE;
 				if (isMeleeWeapon && arcLoco && !rotatesInPlace)
@@ -6099,7 +6089,7 @@ StateReturnType AIAttackAimAtTargetState::update()
 		if (fabs(relAngle) < aimDelta /*&& !m_preAttackFrames*/ )
 		{
 			const UnsignedInt frame = TheGameLogic->getFrame();
-			if (missesArcs || ramAwaitsOrder(source, weapon, victim) || (m_aimReadyFrame != 0 && frame < m_aimReadyFrame) ||
+			if (missesArcs || (m_aimReadyFrame != 0 && frame < m_aimReadyFrame) ||
 				(m_aimReadyFrame == 0 && needsRangedMemberAim(source, weapon) &&
 					BuildingReachRules::waitingForInitialClipAim(frame, weapon->getPossibleNextShotFrame())) ||
 				holdsAimUntilNextShot(source, weapon, frame))

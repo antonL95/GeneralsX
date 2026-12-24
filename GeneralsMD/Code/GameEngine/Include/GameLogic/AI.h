@@ -472,7 +472,6 @@ struct AICommandParms
 	Real m_angle = 0.0f;
 	Bool m_retailPlannerOrder = FALSE;
 	Bool m_idleStructureAttack = FALSE;
-	Bool m_acquiredWhileIdle = FALSE;
 
 	AICommandParms(AICommandType cmd, CommandSourceType cmdSource);
 };

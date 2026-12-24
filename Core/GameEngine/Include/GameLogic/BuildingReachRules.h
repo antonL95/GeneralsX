@@ -32,11 +32,6 @@ inline bool holdAfterShot(unsigned frame, unsigned lastShot, unsigned duration, 
 	return dead && frame == lastShot && finishingBlow(frame, lastShot, duration, member);
 }
 
-inline bool ramAwaitsOrder(bool acquiredWhileIdle, bool crewedMachine, bool firesProjectile, bool targetIsStructure)
-{
-	return acquiredWhileIdle && crewedMachine && !firesProjectile && targetIsStructure;
-}
-
 struct MathOps
 {
 	float (*sqrt)(float);
