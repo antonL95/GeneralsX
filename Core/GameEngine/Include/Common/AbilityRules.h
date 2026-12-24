@@ -160,6 +160,19 @@ inline constexpr unsigned siegeToggleFirstCheckDelay(unsigned draw)
 	return SIEGE_TOGGLE_FIRST_CHECK_FRAMES + draw;
 }
 
+inline constexpr unsigned SIEGE_TOGGLE_RETRY_SPREAD = 8;
+
+inline constexpr unsigned siegeToggleRetryDelay(unsigned draw)
+{
+	return 32 + draw;
+}
+
+template<class DifficultyRoll>
+inline bool toggleActivated(bool siege, bool melee, float coin, DifficultyRoll difficultyRoll)
+{
+	return coin > 0.5f && ((siege && !melee) || difficultyRoll());
+}
+
 inline bool mountButtonAllowed(bool mountedOnly, bool unmountedOnly, bool mounted)
 {
 	if (mountedOnly && !mounted)

@@ -241,6 +241,17 @@ Bool canToggleWeapon(const Object& source, const Object& victim, Bool siege)
 	return melee ? distance >= rangedDistanceSquared : distance <= meleeDistanceSquared;
 }
 
+UpdateSleepTime toggleRetry(const Object& source, const Player& player, Bool siege)
+{
+	const Bool melee = siege && source.getCurrentWeapon()->getTemplate()->isMeleeWeapon();
+	if (AbilityRules::toggleActivated(siege, melee, GameLogicRandomValueReal(0.0f, 1.0f),
+		[&player] { return AISkirmishPlayer::rollRetailSpecialPowerActivation(player); }))
+		return UPDATE_SLEEP(0);
+	if (siege && !melee)
+		return UPDATE_SLEEP(AbilityRules::siegeToggleRetryDelay(GameLogicRandomValue(0, AbilityRules::SIEGE_TOGGLE_RETRY_SPREAD)));
+	return siege ? retailPolicyCooldown : retailPolicyPoll;
+}
+
 Bool shouldToggleMount(Object& source, const Player& player)
 {
 	Team* team = source.getTeam();
@@ -1209,8 +1220,8 @@ UpdateSleepTime AISpecialPowerUpdate::update()
 		const Object* victim = combatVictim(*source);
 		if (!victim || !canToggleWeapon(*source, *victim, siege) || !button->canUseRetailToggle(source, -1))
 			return retailPolicyPoll;
-		if (!rollRetailPolicyActivation(*player))
-			return siege ? retailPolicyCooldown : retailPolicyPoll;
+		if (const auto retry = toggleRetry(*source, *player, siege))
+			return retry;
 		if (formationButton)
 		{
 			auto* horde = const_cast<HordeContain*>(HordeContain::get(source));
@@ -1257,8 +1268,8 @@ UpdateSleepTime AISpecialPowerUpdate::update()
 		if (!button->isValidToUseOn(source, nullptr, location, CMD_FROM_AI) ||
 			!power->isValidRetailTarget(source, nullptr, location, CMD_FROM_AI))
 			return retailPolicyPoll;
-		if (!rollRetailPolicyActivation(*player))
-			return siege ? retailPolicyCooldown : retailPolicyPoll;
+		if (const auto retry = toggleRetry(*source, *player, siege))
+			return retry;
 		if (location)
 			source->doSpecialPowerAtLocation(power, location, INVALID_ANGLE, options);
 		else

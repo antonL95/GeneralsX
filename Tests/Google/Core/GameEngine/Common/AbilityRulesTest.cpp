@@ -133,3 +133,17 @@ TEST(AbilityRules, ComputerPlayerFirstChecksTheSiegeToggleLongAfterBirth)
 	EXPECT_EQ(64u, siegeToggleFirstCheckDelay(0));
 	EXPECT_EQ(72u, siegeToggleFirstCheckDelay(SIEGE_TOGGLE_FIRST_CHECK_SPREAD));
 }
+
+TEST(AbilityRules, OnlyRangedSiegeTogglesSkipTheDifficultyRoll)
+{
+	int rolls = 0;
+	auto easyFailure = [&] { ++rolls; return false; };
+	EXPECT_TRUE(toggleActivated(true, false, 0.51f, easyFailure));
+	EXPECT_FALSE(toggleActivated(true, false, 0.5f, easyFailure));
+	EXPECT_EQ(0, rolls);
+	EXPECT_FALSE(toggleActivated(true, true, 0.51f, easyFailure));
+	EXPECT_FALSE(toggleActivated(false, false, 0.51f, easyFailure));
+	EXPECT_EQ(2, rolls);
+	EXPECT_EQ(32u, siegeToggleRetryDelay(0));
+	EXPECT_EQ(40u, siegeToggleRetryDelay(SIEGE_TOGGLE_RETRY_SPREAD));
+}
