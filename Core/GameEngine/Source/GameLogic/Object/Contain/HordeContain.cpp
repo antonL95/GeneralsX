@@ -20,6 +20,7 @@
 #include "GameLogic/Locomotor.h"
 #include "GameLogic/LogicRandomValue.h"
 #include "GameLogic/KnockbackRules.h"
+#include "GameLogic/QuarrelRules.h"
 #include "GameLogic/Module/AIUpdate.h"
 #include "GameLogic/Module/BodyModule.h"
 #include "GameLogic/Module/HordeAIUpdate.h"
@@ -2230,10 +2231,33 @@ Bool HordeContain::usesCavalryStart() const
 	return cavalry && riderRanks().usesCavalryStart(cavalry);
 }
 
+void HordeContain::startQuarrel()
+{
+	std::vector<Object*> members;
+	std::vector<QuarrelRules::Spot> spots;
+	for (Object* member : *getContainedItemsList())
+	{
+		if (member->isEffectivelyDead() || !member->getAI() || isPendingMember(member->getID()))
+			continue;
+		members.push_back(member);
+		spots.push_back({static_cast<unsigned>(member->getID()), member->getPosition()->x, member->getPosition()->y});
+	}
+	const QuarrelRules::Ring ring = QuarrelRules::ring(spots,
+		[](int low, int high) { return GameLogicRandomValue(low, high); },
+		[](float value) { return WWMath::SqrtfOrigin(value); });
+	for (const QuarrelRules::Place& place : ring.places)
+	{
+		Object* member = members[place.member];
+		const Coord3D position = {place.x, place.y, member->getPosition()->z};
+		member->getAI()->aiMoveToPosition(&position, CMD_FROM_SCRIPT);
+	}
+}
+
 Bool HordeContain::getFormationGoal(const Object* member, FormationGoal& goal) const
 {
 	const Object* horde = getObject();
-	if (horde->isEffectivelyDead() || (getMemberSlot(member->getID()) < 0 && !isBannerCarrier(member)))
+	if (horde->isEffectivelyDead() || (getMemberSlot(member->getID()) < 0 && !isBannerCarrier(member)) ||
+		EmotionTrackerUpdate::isQuarrelling(horde))
 		return FALSE;
 	if (HordeWorkerAIUpdate::find(horde))
 	{

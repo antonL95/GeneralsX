@@ -31,6 +31,7 @@ public:
 	static void retaliate(Object* victim, Object* attacker);
 	Bool hasAttackOrder() const { return m_attackTarget != INVALID_ID || m_order == AICMD_ATTACKMOVE_TO_POSITION; }
 	Bool isMovingToPlainDestination() const { return m_order == NO_ORDER && m_attackTarget == INVALID_ID && getLastCommandSource() != CMD_FROM_AI && !isEnteringAtPoint(); }
+	Bool isAtRest() const { return isIdle() && m_order == NO_ORDER && m_attackTarget == INVALID_ID; }
 	Bool isRestingForClaim() const
 	{
 		return isIdle() && m_order == NO_ORDER && m_attackTarget == INVALID_ID && m_attackState == AttackState::None &&

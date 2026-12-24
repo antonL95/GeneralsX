@@ -450,6 +450,8 @@ void HordeAIUpdate::aiDoCommand(const AICommandParms* parms)
 
 	const Bool external = !m_updatingAnchor &&
 		(parms->m_cmdSource == CMD_FROM_PLAYER || parms->m_cmdSource == CMD_FROM_SCRIPT);
+	if (external)
+		EmotionTrackerUpdate::endQuarrel(getObject());
 	const Bool objectAttack = command == AICMD_ATTACK_OBJECT || command == AICMD_FORCE_ATTACK_OBJECT;
 	const Bool anchorAttack = objectAttack && firesOwnRangedWeapon(getObject());
 	if (anchorAttack && m_updatingAnchor && m_order != NO_ORDER)
@@ -1025,6 +1027,8 @@ UpdateSleepTime HordeAIUpdate::update()
 	target = updateOrder(horde, target, refresh);
 	if (m_order == NO_ORDER)
 		m_plannerOrder = FALSE;
+	if (!isAtRest())
+		EmotionTrackerUpdate::endQuarrel(horde);
 	const auto* stances = StancesBehavior::find(horde);
 	const Bool autonomous = stances && m_order == NO_ORDER && m_attackSource == CMD_FROM_AI;
 	const auto* formation = contain->getActiveFormation();

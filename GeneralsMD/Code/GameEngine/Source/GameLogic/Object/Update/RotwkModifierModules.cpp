@@ -1,5 +1,7 @@
 #include "PreRTS.h"
 
+#include "GameLogic/QuarrelRules.h"
+#include "GameLogic/Module/HordeAIUpdate.h"
 #include "GameLogic/Module/RotwkModifierModules.h"
 
 #include <cstdio>
@@ -858,6 +860,29 @@ UpdateSleepTime EmotionTrackerUpdate::update()
 
 	Object* anchor = HordeContain::getAnchor(self);
 	Object* subject = anchor ? anchor : self;
+	const HordeContain* group = data->m_quarrelChance > 0.0f ? HordeContain::get(self) : nullptr;
+	const auto mayQuarrel = [&]
+	{
+		if (data->m_quarrelChance <= 0.0f)
+			return false;
+		if (!group)
+			return !subject->getAI() || subject->getAI()->isIdle();
+		const auto* horde = static_cast<const HordeAIUpdate*>(self->findUpdateModule(NAMEKEY("HordeAIUpdate")));
+		return horde && horde->isAtRest() && !self->getContainedBy() &&
+			now >= group->getPayloadFrame() + QuarrelRules::kFirstQuarrelFrames;
+	};
+	const auto quarrels = [&](Real threat)
+	{
+		return mayQuarrel() && GameLogicRandomValueReal(0.0f, 1.0f) < data->m_quarrelChance &&
+			startEmotion(EMOTION_QUARRELSOME, nullptr, threat);
+	};
+	if (group && m_scanFrame > now)
+	{
+		if (quarrels(-1.0f))
+			return UPDATE_SLEEP(m_endFrame - now);
+		return UPDATE_SLEEP_NONE;
+	}
+	m_scanFrame = now + interval;
 	const Bool veteranImmune = EmotionFearRules::veteranFearImmune(data->m_ignoreVeterancy, data->m_immuneRank, rankOf(subject));
 	Real enemyThreat = 0.0f;
 	Object* fearSource = nullptr;
@@ -913,11 +938,40 @@ UpdateSleepTime EmotionTrackerUpdate::update()
 		if (startEmotion(static_cast<EmotionType>(opportunity.type), opportunity.source, enemyThreat))
 			return UPDATE_SLEEP(m_modifierFrame ? std::max(1u, m_modifierFrame - now) : m_endFrame - now);
 	}
-	if (data->m_quarrelChance > 0.0f && (!subject->getAI() || subject->getAI()->isIdle()) &&
-		GameLogicRandomValueReal(0.0f, 1.0f) < data->m_quarrelChance &&
-		startEmotion(EMOTION_QUARRELSOME, nullptr, enemyThreat))
+	if (quarrels(enemyThreat))
 		return UPDATE_SLEEP(m_endFrame - now);
+	if (group)
+		return UPDATE_SLEEP_NONE;
 	return UPDATE_SLEEP(interval);
+}
+
+Bool EmotionTrackerUpdate::activeIsQuarrel() const
+{
+	if (m_activeEntry < 0)
+		return FALSE;
+	const auto& entry = getEmotionTrackerUpdateModuleData()->m_emotions[m_activeEntry];
+	return configuredEmotionType(entry, findEmotionNugget(entry.m_name)) == EMOTION_QUARRELSOME;
+}
+
+Bool EmotionTrackerUpdate::isQuarrelling(const Object* object)
+{
+	const auto* tracker = static_cast<const EmotionTrackerUpdate*>(object->findUpdateModule(NAMEKEY("EmotionTrackerUpdate")));
+	return tracker && tracker->activeIsQuarrel();
+}
+
+void EmotionTrackerUpdate::endQuarrel(Object* object)
+{
+	auto* tracker = static_cast<EmotionTrackerUpdate*>(object->findUpdateModule(NAMEKEY("EmotionTrackerUpdate")));
+	if (!tracker || !tracker->activeIsQuarrel())
+		return;
+	const auto* data = tracker->getEmotionTrackerUpdateModuleData();
+	const auto* nugget = findEmotionNugget(data->m_emotions[tracker->m_activeEntry].m_name);
+	const UnsignedInt now = TheGameLogic->getFrame();
+	tracker->m_recheckFrame = now + std::max({std::max(data->m_tauntInterval, 1u),
+		nugget->m_inactive, nugget->m_inactiveSameObject, nugget->m_inactiveSameType});
+	tracker->m_endFrame = now;
+	tracker->finishEmotion();
+	tracker->setWakeFrame(object, UPDATE_SLEEP_NONE);
 }
 
 Bool EmotionTrackerUpdate::signal(Object* victim, EmotionType type, const Object* source)
@@ -1181,6 +1235,9 @@ Bool EmotionTrackerUpdate::startEmotion(EmotionType type, const Object* source, 
 		applyEmotionConditions(self, nugget->m_clearConditions, nugget->m_conditions);
 		if (nugget->m_startFX)
 			TheGameLogic->playFXObj(nugget->m_startFX, self);
+		if (type == EMOTION_QUARRELSOME)
+			if (auto* horde = const_cast<HordeContain*>(HordeContain::get(self)))
+				horde->startQuarrel();
 		if (entry.m_modifier.isNotEmpty() && nugget->m_modifierDelay < duration)
 			m_modifierFrame = std::max(1u, now + nugget->m_modifierDelay);
 		if (traces())
@@ -1198,6 +1255,7 @@ void EmotionTrackerUpdate::xferEmotionState(Xfer* xfer)
 	xfer->xferUnsignedInt(&m_endFrame);
 	xfer->xferUnsignedInt(&m_recheckFrame);
 	xfer->xferUnsignedInt(&m_modifierFrame);
+	xfer->xferUnsignedInt(&m_scanFrame);
 	m_appliedConditions.xfer(xfer);
 }
 

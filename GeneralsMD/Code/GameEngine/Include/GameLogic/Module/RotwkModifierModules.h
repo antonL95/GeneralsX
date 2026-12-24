@@ -181,6 +181,8 @@ public:
 	static Bool blocksPlayerCommands(const Object* object);
 	static Bool blocksOrders(const Object* object);
 	static void interruptScriptedFear(Object* object);
+	static Bool isQuarrelling(const Object* object);
+	static void endQuarrel(Object* object);
 	UpdateSleepTime update() override;
 	void xferEmotionState(Xfer* xfer);
 	Bool hasPromotionEmotions() const { return m_promotionEmotions != 0; }
@@ -191,6 +193,7 @@ private:
 	Bool startEmotion(EmotionType type, const Object* source, Real enemyThreat, UnsignedInt forcedDuration = 0,
 		UnsignedInt weaponDuration = 0, Bool scriptedFear = FALSE);
 	void finishEmotion();
+	Bool activeIsQuarrel() const;
 	void xferRetailBlocks(Xfer* xfer, Bool present);
 
 	Int m_activeEntry = -1;
@@ -198,6 +201,7 @@ private:
 	UnsignedInt m_recheckFrame = 0;
 	UnsignedInt m_modifierFrame = 0;
 	UnsignedInt m_promotionEmotions = 0;
+	UnsignedInt m_scanFrame = 0;
 	ModelConditionFlags m_appliedConditions;
 	Int m_pendingForcedType = -1;
 	Bool m_forced = FALSE;
