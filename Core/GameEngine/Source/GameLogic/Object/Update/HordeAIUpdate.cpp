@@ -926,13 +926,13 @@ UpdateSleepTime HordeAIUpdate::update()
 		if (!victim || isEngaging() || !hasMeleeWeapon(horde) || horde->getContainedBy() || horde->isEffectivelyDead())
 			return Release::Legacy;
 		const HordeContain* group = HordeContain::get(horde);
-		if (!group || group->isAodFormation() || !group->getActiveFormation()->m_ranksThatStopAdvance.empty())
+		if (!group || group->isAodFormation())
 			return Release::Legacy;
 		const auto& members = *group->getContainedItemsList();
 		const Bool enemyHorde = HordeContain::get(victim) != nullptr;
 		if (enemyHorde && horde->isKindOf(KINDOF_CAVALRY) && canTrample(members, *horde, victim))
 			return Release::Legacy;
-		if (!attackRanks(*group).melee)
+		if (!attackRanks(*group).usesMeleeRelease(!group->getActiveFormation()->m_ranksThatStopAdvance.empty()))
 			return Release::Legacy;
 		const Bool crush = m_attackState == AttackState::None && !enemyHorde && !victim->isKindOf(KINDOF_STRUCTURE) &&
 			group->riderRanks().usesCrushApproach(horde->getTemplate()->getRotWKObjectData().useCrushAttack,

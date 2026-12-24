@@ -90,6 +90,11 @@ struct HordeAttackRanks
 		ranged |= !isMelee;
 	}
 
+	bool usesMeleeRelease(bool hasStoppingRanks) const
+	{
+		return melee && !(ranged && hasStoppingRanks);
+	}
+
 	IdleBowAction idleBowAction(bool idleScan, bool human, bool battle, bool rangedFinder, bool inRange, bool ordered = false) const
 	{
 		if (!idleScan || !human || !battle || !rangedFinder || !ranged || melee)

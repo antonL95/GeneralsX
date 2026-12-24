@@ -1230,3 +1230,12 @@ TEST(HordeFormation, UnitLocomotorAnchorDefersOnlyTheDistantFirstCrush)
 	EXPECT_EQ(release(31.1f, true), HordeLayout::MeleeRelease::Engage);
 	EXPECT_FALSE(ranks.usesCrushApproach(false, true));
 }
+
+TEST(HordeAttackRanks, OnlyRangedHordesKeepTheirStoppingRanks)
+{
+	EXPECT_TRUE((HordeAttackRanks{true, false}.usesMeleeRelease(true)));
+	EXPECT_TRUE((HordeAttackRanks{true, false}.usesMeleeRelease(false)));
+	EXPECT_FALSE((HordeAttackRanks{true, true}.usesMeleeRelease(true)));
+	EXPECT_TRUE((HordeAttackRanks{true, true}.usesMeleeRelease(false)));
+	EXPECT_FALSE((HordeAttackRanks{false, true}.usesMeleeRelease(false)));
+}
