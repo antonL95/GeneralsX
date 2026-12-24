@@ -86,3 +86,24 @@ TEST(HeldAttackRules, UnitWithAHeldAttackIsNotIdle)
 	EXPECT_FALSE(HeldAttackRules::idleForOthers(false, false));
 	EXPECT_FALSE(HeldAttackRules::idleForOthers(false, true));
 }
+
+namespace
+{
+bool attacksAfterFear(int ownerBefore, int ownerDuringFear)
+{
+	bool held = true;
+	EXPECT_FALSE(HeldAttackRules::mayRelease(false, false));
+	held = held && HeldAttackRules::survivesOwnerChange(ownerBefore, ownerDuringFear);
+	return held && HeldAttackRules::mayRelease(false, true);
+}
+}
+
+TEST(HeldAttackRules, ChangeOfOwnerDuringFearDropsTheHeldAttack)
+{
+	EXPECT_FALSE(attacksAfterFear(1, 2));
+}
+
+TEST(HeldAttackRules, HeldAttackGoesOffAfterFearUnderTheSameOwner)
+{
+	EXPECT_TRUE(attacksAfterFear(1, 1));
+}

@@ -13,6 +13,12 @@ constexpr bool mayRelease(bool holdsForReload, bool acceptsOrders)
 	return !holdsForReload && acceptsOrders;
 }
 
+template<class Owner>
+constexpr bool survivesOwnerChange(const Owner& before, const Owner& after)
+{
+	return before == after;
+}
+
 constexpr bool idleForOthers(bool idle, bool held)
 {
 	return idle && !held;

@@ -351,6 +351,7 @@ public:
 	// AI Interface implementation -----------------------------------------------------------------------
 	virtual Bool isIdle() const;
 	Bool hasHeldAttack() const { return m_hasHeldAttack; }
+	void dropHeldAttack() { m_hasHeldAttack = FALSE; }
 	virtual Bool isAttacking() const;
 	virtual Bool isClearingMines() const;
 	virtual Bool isTaxiingToParking() const { return FALSE; } //only applies to jets interacting with runways.

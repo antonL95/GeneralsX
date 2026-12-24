@@ -64,6 +64,7 @@
 #include "GameLogic/Module/RotwkParseOnlyModules.h"
 #include "GameLogic/Module/RunOffMapBehavior.h"
 #include "GameLogic/ExperienceLevelStore.h"
+#include "GameLogic/HeldAttackRules.h"
 #include "Common/SpecialPower.h"
 #include "Common/Team.h"
 #include "Common/ThingFactory.h"
@@ -5812,6 +5813,8 @@ void Object::onCapture( Player *oldOwner, Player *newOwner )
 	refreshRetailAIDifficultyUpgrade(oldOwner);
 	if (m_attributeModifierHelper && oldOwner != newOwner)
 		m_attributeModifierHelper->removeTimed();
+	if (getAIUpdateInterface() && !HeldAttackRules::survivesOwnerChange(oldOwner, newOwner))
+		getAIUpdateInterface()->dropHeldAttack();
 
 	// Everybody chills when they captured so they don't keep doing something the new player might not want him to be doing
 	// TheSuperHackers @tweak Stubbjax 19/11/2025 Except when the new owner is an ally, so that Hackers keep on hacking, etc.
