@@ -57,6 +57,8 @@
 #include "GameLogic/Module/SpawnBehavior.h"
 
 #include "GameLogic/Weapon.h"
+#include "GameLogic/GameLogic.h"
+#include "GameLogic/WeaponCadenceRules.h"
 #include "GameLogic/WeaponSlotSelectionRules.h"
 #include "GameLogic/Module/HordeContain.h"
 #include "WWMath/wwmath.h"
@@ -1100,7 +1102,7 @@ Bool WeaponSet::chooseBestWeaponForTarget(const Object* obj, const Object* victi
 		then choose the gun and go back to wanting to choose the missile, etc
 	*/
 
-	if( isCurWeaponLocked() )
+	if( isCurWeaponLocked() || WeaponCadenceRules::keepWeaponForReload(getCurWeapon(), TheGameLogic->getFrame()) )
 		return TRUE;
 
 	Bool sharedBusy = FALSE;

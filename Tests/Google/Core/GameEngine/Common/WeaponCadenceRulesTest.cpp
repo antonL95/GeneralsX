@@ -477,3 +477,27 @@ TEST(WeaponCadenceRulesTest, RepeatWindupStartsOneFrameAfterTimedIdleReload)
 	EXPECT_FALSE(waitForIdleReloadAim(0, 10, 15, 15));
 	EXPECT_FALSE(waitForIdleReloadAim(32, 1, 41, 41));
 }
+
+TEST(WeaponCadenceRules, SelectionKeepsOnlyTheCurrentHoldingWeapon)
+{
+	using namespace WeaponCadenceRules;
+	struct Weapon
+	{
+		bool holds;
+		unsigned shot;
+		bool isHoldingMovementForReload(unsigned frame) const
+		{
+			return holdsForIdleReload(holds, shot, 10, frame) ||
+				holdsForReload(holds, frame >= shot + 10 || !shot, frame, shot + (shot ? 25 : 15));
+		}
+	};
+	Weapon first{true, 0}, thrown{true, 48}, fists{false, 0};
+	EXPECT_TRUE(keepWeaponForReload(&first, 14));
+	EXPECT_FALSE(keepWeaponForReload(&first, 15));
+	EXPECT_TRUE(keepWeaponForReload(&thrown, 49));
+	EXPECT_TRUE(keepWeaponForReload(&thrown, 58));
+	EXPECT_TRUE(keepWeaponForReload(&thrown, 72));
+	EXPECT_FALSE(keepWeaponForReload(&thrown, 73));
+	EXPECT_FALSE(keepWeaponForReload(&fists, 1));
+	EXPECT_FALSE(keepWeaponForReload<Weapon>(nullptr, 1));
+}

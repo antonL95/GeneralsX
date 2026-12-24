@@ -208,4 +208,10 @@ inline bool sameAttackPosition(bool hasPrevious, float prevSrcX, float prevSrcY,
 	}
 	return true;
 }
+
+template<class Weapon>
+bool keepWeaponForReload(const Weapon* current, unsigned frame)
+{
+	return current && current->isHoldingMovementForReload(frame);
+}
 }
