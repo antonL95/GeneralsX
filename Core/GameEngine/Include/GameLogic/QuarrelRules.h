@@ -21,6 +21,15 @@ inline bool lostParticipant(Id center, Id partner, LivingMember livingMember)
 	return hasRing(center, partner) && (!livingMember(center) || !livingMember(partner));
 }
 
+template<typename EndQuarrel>
+inline bool beginFormationChange(bool current, bool requested, bool allowed, EndQuarrel endQuarrel)
+{
+	if (current == requested || !allowed)
+		return false;
+	endQuarrel();
+	return true;
+}
+
 struct Spot
 {
 	unsigned id;

@@ -62,3 +62,16 @@ TEST(QuarrelRulesTest, LosingEitherDuelistEndsOnlyAnExistingRing)
 		EXPECT_FALSE(QuarrelRules::lostParticipant(0u, 0u, livingMember));
 	}
 }
+
+TEST(QuarrelRulesTest, OnlyAcceptedFormationChangesEndTheQuarrel)
+{
+	int ends = 0;
+	auto end = [&] { ++ends; };
+	EXPECT_FALSE(QuarrelRules::beginFormationChange(false, false, true, end));
+	EXPECT_FALSE(QuarrelRules::beginFormationChange(false, true, false, end));
+	EXPECT_EQ(0, ends);
+	EXPECT_TRUE(QuarrelRules::beginFormationChange(false, true, true, end));
+	EXPECT_EQ(1, ends);
+	EXPECT_TRUE(QuarrelRules::beginFormationChange(true, false, true, end));
+	EXPECT_EQ(2, ends);
+}

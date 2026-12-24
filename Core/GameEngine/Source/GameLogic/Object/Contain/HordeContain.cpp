@@ -2982,7 +2982,8 @@ void HordeContain::updateFormationModelConditions(Object* object) const
 
 void HordeContain::setAlternateFormation(Bool alternate)
 {
-	if (alternate == isAlternateFormation() || !canSetAlternateFormation(alternate))
+	if (!QuarrelRules::beginFormationChange(isAlternateFormation(), alternate, canSetAlternateFormation(alternate),
+		[this] { EmotionTrackerUpdate::endQuarrel(getObject()); }))
 		return;
 
 	RotwkModifierModules::removeHordeFormationModifiers( getObject() );
