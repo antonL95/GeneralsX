@@ -1948,11 +1948,13 @@ Object* HordeContain::replenishMember(const BannerCarrierUpdateModuleData& banne
 				presentTypes.push_back(seatTypeOf(layout, member));
 		}
 	}
-	const HordeMemberSlot entry = layout.nextReplacement(getContainMax(), occupied, presentTypes);
-	if (entry.payload >= layout.payloads().size() || entry.slot < 0 || static_cast<size_t>(entry.slot) >= m_slotMembers.size())
-		return nullptr;
-	const auto* type = TheThingFactory->findTemplate(layout.payloads()[entry.payload].name.c_str(), FALSE);
-	if (!type)
+	const ThingTemplate* type = nullptr;
+	const auto resolveType = [&type](const std::string& name) {
+		type = TheThingFactory->findTemplate(name.c_str(), FALSE);
+		return type != nullptr;
+	};
+	const HordeMemberSlot entry = layout.nextReplacement(getContainMax(), occupied, presentTypes, resolveType);
+	if (!type || entry.slot < 0 || static_cast<size_t>(entry.slot) >= m_slotMembers.size())
 		return nullptr;
 	Object* member = TheThingFactory->newObject(type, horde->getTeam());
 	OpenContain::addToContain(member, FALSE);

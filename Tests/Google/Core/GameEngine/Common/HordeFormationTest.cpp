@@ -291,6 +291,7 @@ TEST(HordeFormation, ReformsAMovedMemberOnItsOwnUnitType)
 
 TEST(HordeFormation, ReplacesMissingUnitTypeAfterOverfilledRanksClose)
 {
+	const auto knownType = [](const std::string&) { return true; };
 	HordeLayout layout;
 	const auto addTypedRank = [&](int number, const char* type, int count) {
 		HordeRankInfo info;
@@ -322,7 +323,7 @@ TEST(HordeFormation, ReplacesMissingUnitTypeAfterOverfilledRanksClose)
 	bowLost[12] = false;
 	std::vector<std::string> fifteenPikesFourBows(15, "Pike");
 	fifteenPikesFourBows.insert(fifteenPikesFourBows.end(), 4, "Bow");
-	const HordeMemberSlot bowReplacement = layout.nextReplacement(20, bowLost, fifteenPikesFourBows);
+	const HordeMemberSlot bowReplacement = layout.nextReplacement(20, bowLost, fifteenPikesFourBows, knownType);
 	EXPECT_EQ(bowReplacement.payload, 1u);
 	EXPECT_EQ(bowReplacement.slot, 12);
 
@@ -330,7 +331,7 @@ TEST(HordeFormation, ReplacesMissingUnitTypeAfterOverfilledRanksClose)
 	pikeLost[18] = false;
 	std::vector<std::string> fourteenPikesFiveBows(14, "Pike");
 	fourteenPikesFiveBows.insert(fourteenPikesFiveBows.end(), 5, "Bow");
-	const HordeMemberSlot pikeReplacement = layout.nextReplacement(20, pikeLost, fourteenPikesFiveBows);
+	const HordeMemberSlot pikeReplacement = layout.nextReplacement(20, pikeLost, fourteenPikesFiveBows, knownType);
 	EXPECT_EQ(pikeReplacement.payload, 0u);
 	EXPECT_EQ(pikeReplacement.slot, 25);
 
@@ -339,12 +340,30 @@ TEST(HordeFormation, ReplacesMissingUnitTypeAfterOverfilledRanksClose)
 	normal.addRank(rank("RankNumber:2 UnitType:Bow Position:X:0 Y:0 Position:X:0 Y:10"));
 	normal.addPayload("Pike", 2);
 	normal.addPayload("Bow", 2);
-	const HordeMemberSlot firstMissing = normal.nextReplacement(4, { true, false, false, true }, { "Pike", "Bow" });
+	const HordeMemberSlot firstMissing = normal.nextReplacement(4, { true, false, false, true }, { "Pike", "Bow" }, knownType);
 	EXPECT_EQ(firstMissing.payload, 0u);
 	EXPECT_EQ(firstMissing.slot, 1);
-	const HordeMemberSlot secondMissing = normal.nextReplacement(4, { true, true, false, true }, { "Pike", "Pike", "Bow" });
+	const HordeMemberSlot secondMissing = normal.nextReplacement(4, { true, true, false, true }, { "Pike", "Pike", "Bow" }, knownType);
 	EXPECT_EQ(secondMissing.payload, 1u);
 	EXPECT_EQ(secondMissing.slot, 2);
+}
+
+TEST(HordeFormation, ReplacementSkipsUnknownBirthTypesWithoutMovingLaterSeats)
+{
+	HordeLayout layout;
+	layout.addRank(rank("RankNumber:1 UnitType:Unknown Position:X:10 Y:0"));
+	layout.addRank(rank("RankNumber:2 UnitType:Bow Position:X:0 Y:0 Position:X:0 Y:10"));
+	layout.addPayload("Unknown", 1);
+	layout.addPayload("Bow", 2);
+	const auto knownType = [](const std::string& name) { return name == "Bow"; };
+	for (int capacity : { 3, 2 })
+	{
+		const auto replacement = layout.nextReplacement(capacity, { false, false, false }, {}, knownType);
+		EXPECT_EQ(replacement.payload, 1u);
+		EXPECT_EQ(replacement.slot, 1);
+	}
+	EXPECT_EQ(layout.nextReplacement(3, { false, true, true }, { "Bow", "Bow" }, knownType).slot, -1);
+	EXPECT_EQ(layout.nextReplacement(2, { false, true, false }, { "Bow" }, knownType).slot, -1);
 }
 
 TEST(HordeFormation, CapacityLimitsTheInitialMembers)
