@@ -96,19 +96,24 @@ inline ContactWalk contactWalk(const ContactWalker& walker, bool structure)
 struct HugeWalk
 {
 	bool hugeWalker;
+	bool monster;
+	bool siegeEngine;
+	bool hero;
 	bool ordered;
 	bool standingSingleVictim;
 	bool walking;
+	bool touching;
 };
 
 inline bool endsAtContactCell(const HugeWalk& walk)
 {
-	return walk.hugeWalker && walk.ordered && walk.standingSingleVictim;
+	return walk.hugeWalker && walk.monster && !walk.siegeEngine && !walk.hero && walk.ordered &&
+		walk.standingSingleVictim;
 }
 
 inline bool finishesWalkToContact(const HugeWalk& walk)
 {
-	return endsAtContactCell(walk) && walk.walking;
+	return endsAtContactCell(walk) && walk.walking && !walk.touching;
 }
 
 inline bool facesApproach(float forwardDistance)

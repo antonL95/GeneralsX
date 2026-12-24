@@ -335,13 +335,22 @@ TEST(MeleeApproachRulesTest, RamsWalkToContactOnlyAtStructures)
 
 TEST(MeleeApproachRulesTest, OrderedHugeWalkersFinishTheWalkToAStandingVictim)
 {
-	const MeleeApproachRules::HugeWalk walking{true, true, true, true};
+	MeleeApproachRules::HugeWalk walking{};
+	walking.hugeWalker = walking.monster = walking.ordered = walking.standingSingleVictim = walking.walking = true;
 	EXPECT_TRUE(MeleeApproachRules::finishesWalkToContact(walking));
-	for (auto change : {&MeleeApproachRules::HugeWalk::hugeWalker, &MeleeApproachRules::HugeWalk::ordered,
-		&MeleeApproachRules::HugeWalk::standingSingleVictim, &MeleeApproachRules::HugeWalk::walking})
+	for (auto change : {&MeleeApproachRules::HugeWalk::hugeWalker, &MeleeApproachRules::HugeWalk::monster,
+		&MeleeApproachRules::HugeWalk::ordered, &MeleeApproachRules::HugeWalk::standingSingleVictim,
+		&MeleeApproachRules::HugeWalk::walking})
 	{
 		MeleeApproachRules::HugeWalk other = walking;
 		other.*change = false;
+		EXPECT_FALSE(MeleeApproachRules::finishesWalkToContact(other));
+	}
+	for (auto change : {&MeleeApproachRules::HugeWalk::hero, &MeleeApproachRules::HugeWalk::siegeEngine,
+		&MeleeApproachRules::HugeWalk::touching})
+	{
+		MeleeApproachRules::HugeWalk other = walking;
+		other.*change = true;
 		EXPECT_FALSE(MeleeApproachRules::finishesWalkToContact(other));
 	}
 	MeleeApproachRules::HugeWalk notYetMoving = walking;

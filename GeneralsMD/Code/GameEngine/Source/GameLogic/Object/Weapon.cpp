@@ -3031,12 +3031,23 @@ MeleeApproachRules::HugeWalk Weapon::hugeWalkOf(const Object& source, const Obje
 	walk.hugeWalker = loco && loco->getAppearance() == LOCO_HUGE_TWO_LEGS;
 	if (!walk.hugeWalker)
 		return walk;
+	walk.monster = source.isKindOf(KINDOF_MONSTER);
+	walk.siegeEngine = source.isKindOf(KINDOF_SIEGEENGINE);
+	walk.hero = source.isKindOf(KINDOF_HERO);
 	walk.ordered = ai->getLastCommandSource() != CMD_FROM_AI;
 	walk.standingSingleVictim = victim.isMobile() && !victim.isKindOf(KINDOF_STRUCTURE) &&
 		!victim.isKindOf(KINDOF_HORDE) && !HordeContain::isHordeMember(&victim) && !victim.isAirborneTarget() &&
 		source.getLayer() == LAYER_GROUND && victim.getLayer() == LAYER_GROUND &&
 		(!victim.getPhysics() || victim.getPhysics()->getVelocityMagnitude() == 0.0f);
 	return walk;
+}
+
+Bool Weapon::standsOnContactCell(const Object& source, const Object& victim)
+{
+	CellReach::Footprint probe = TheAI->pathfinder()->getCellFootprint(&source);
+	probe.x = REAL_TO_INT_FLOOR(source.getPosition()->x / PATHFIND_CELL_SIZE_F + 0.5f);
+	probe.y = REAL_TO_INT_FLOOR(source.getPosition()->y / PATHFIND_CELL_SIZE_F + 0.5f);
+	return footprintsTouch(probe, &victim);
 }
 
 Bool Weapon::walksToContactCell(const Object* source, const Object* target) const

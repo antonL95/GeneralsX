@@ -3318,6 +3318,7 @@ static Bool stillWalksToContact(const Object& source, const Object& victim)
 	if (!MeleeApproachRules::endsAtContactCell(walk))
 		return FALSE;
 	walk.walking = source.getPhysics() && source.getPhysics()->getVelocityMagnitude() > 0.0f;
+	walk.touching = Weapon::standsOnContactCell(source, victim);
 	return MeleeApproachRules::finishesWalkToContact(walk);
 }
 
