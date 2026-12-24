@@ -256,6 +256,21 @@ void HordeLayout::addPayload(const std::string& name, int count)
 	m_payloads.push_back({ name, count });
 }
 
+std::string HordeLayout::seatType(const std::string& born, const std::function<bool(const std::string&)>& listsBorn) const
+{
+	for (const HordeSlot& slot : m_slots)
+	{
+		if (sameName(slot.unitType, born))
+			return born;
+	}
+	for (const HordePayload& payload : m_payloads)
+	{
+		if (listsBorn(payload.name))
+			return payload.name;
+	}
+	return born;
+}
+
 int HordeLayout::findSlot(const std::string& unitType, const std::vector<bool>& occupied) const
 {
 	const auto isFree = [&occupied](std::size_t index)

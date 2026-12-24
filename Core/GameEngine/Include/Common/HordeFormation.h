@@ -1,6 +1,7 @@
 #pragma once
 
 #include <cstddef>
+#include <functional>
 #include <string>
 #include <vector>
 
@@ -120,6 +121,7 @@ public:
 	static float bowReach(float finder, float forwardRadius, float targetRadius);
 	static bool idleBowInRange(float distanceSquared, float reach, bool finderInRange);
 
+	std::string seatType(const std::string& born, const std::function<bool(const std::string&)>& listsBorn) const;
 	int findSlot(const std::string& unitType, const std::vector<bool>& occupied) const;
 	std::vector<HordeMemberSlot> initialMembers(int capacity) const;
 	std::vector<int> nearestSlots(const std::vector<int>& currentSlots, const std::vector<HordePoint>& positions,

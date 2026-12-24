@@ -1121,6 +1121,20 @@ static Coord2D drawSlotOffset(const Coord2D& extent)
 		extent.y > 0.0f ? GameLogicRandomValueReal(-extent.y, extent.y) : 0.0f};
 }
 
+static std::string seatTypeOf(const HordeLayout& layout, const Object* member)
+{
+	const AsciiString born = member->getTemplate()->getName();
+	return layout.seatType(born.str(), [&born](const std::string& payload)
+	{
+		const ThingTemplate* listed = TheThingFactory->findTemplate(payload.c_str(), FALSE);
+		if (!listed)
+			return false;
+		const auto& variations = listed->getBuildVariations();
+		return std::any_of(variations.begin(), variations.end(),
+			[&born](const AsciiString& variation) { return variation.compareNoCase(born) == 0; });
+	});
+}
+
 void HordeContain::assignMemberSlot( Object *rider )
 {
 	if (isBannerCarrier(rider) || getMemberSlot( rider->getID() ) >= 0)
@@ -1140,7 +1154,7 @@ void HordeContain::assignMemberSlot( Object *rider )
 	std::vector<bool> occupied( m_slotMembers.size(), false );
 	for (size_t index = 0; index < m_slotMembers.size(); ++index)
 		occupied[index] = m_slotMembers[index] != INVALID_ID;
-	const Int slot = layout.findSlot( rider->getTemplate()->getName().str(), occupied );
+	const Int slot = layout.findSlot( seatTypeOf(layout, rider), occupied );
 	if (slot >= 0)
 	{
 		m_slotMembers[slot] = rider->getID();
@@ -3005,7 +3019,7 @@ void HordeContain::setAlternateFormation(Bool alternate)
 	{
 		if (member->isEffectivelyDead())
 			continue;
-		const Int slot = isBannerCarrier(member) ? -1 : layout.findSlot(member->getTemplate()->getName().str(), occupied);
+		const Int slot = isBannerCarrier(member) ? -1 : layout.findSlot(seatTypeOf(layout, member), occupied);
 		if (slot >= 0)
 		{
 			members[slot] = member->getID();

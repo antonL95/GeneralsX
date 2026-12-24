@@ -197,6 +197,26 @@ TEST(HordeFormation, AssignsMembersToMatchingSlotsThenAnyFreeSlot)
 	EXPECT_EQ(layout.findSlot("Other", occupied), 1);
 }
 
+TEST(HordeFormation, SeatsABuildVariantAsTheUnitThatListsIt)
+{
+	HordeLayout layout;
+	layout.addRank(rank("RankNumber:1 UnitType:MordorArcher Position:X:25 Y:0"));
+	layout.addRank(rank("RankNumber:2 UnitType:MordorFighter Position:X:0 Y:0"));
+	layout.addPayload("MordorFighter", 1);
+	layout.addPayload("MordorArcher", 1);
+	const auto lists = [](const std::string& born)
+	{
+		return [born](const std::string& payload)
+		{
+			return payload == "MordorFighter" && (born == "MordorFighter1" || born == "MordorFighter2");
+		};
+	};
+	EXPECT_EQ(layout.seatType("MordorFighter1", lists("MordorFighter1")), "MordorFighter");
+	EXPECT_EQ(layout.seatType("MordorArcher", lists("MordorArcher")), "MordorArcher");
+	EXPECT_EQ(layout.seatType("Other", lists("Other")), "Other");
+	EXPECT_EQ(layout.findSlot(layout.seatType("MordorFighter2", lists("MordorFighter2")), { false, false }), 1);
+}
+
 TEST(HordeFormation, CapacityLimitsTheInitialMembers)
 {
 	HordeLayout layout;
