@@ -441,6 +441,7 @@ public:
 	Real getUnmodifiedMinimumAttackRange() const { return m_minimumAttackRange; }
 	Real getMinimumAttackRange() const;
 	Int getDelayBetweenShots(const WeaponBonus& bonus) const;
+	Int getMemberDelayBetweenShots(const WeaponBonus& bonus) const;
 	Int getMinDelayBetweenShots() const { return m_minDelayBetweenShots; }
 	Int getMaxDelayBetweenShots() const { return m_maxDelayBetweenShots; }
 	Int getRawPreAttackDelay() const { return m_preAttackDelay; }
@@ -831,6 +832,7 @@ public:
 	/// Some AI needs to know when the soonest I can possibly next shoot.  Bonuses have been figured into this number already.
 	UnsignedInt getPossibleNextShotFrame() const;
 	Bool requiresCurrentFrameReloadDeadline(const Object* source) const;
+	Bool usesMemberRepeat(const Object* source) const;
 	Bool canFireInCurrentMovement(const Object* source) const;
 	Bool hasCommittedAttack() const;
 	void inheritSharedTimer(const Weapon& previous);

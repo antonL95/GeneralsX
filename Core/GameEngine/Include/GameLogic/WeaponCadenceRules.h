@@ -37,6 +37,19 @@ inline constexpr unsigned shotCooldownFrames(unsigned delayMsecs, unsigned firin
 	return std::max(wholeFrames(delayMsecs), preAttackFrames(firingDurationMsecs)) + STATE_CHANGE_FRAMES;
 }
 
+inline constexpr unsigned memberShotCooldownFrames(bool melee, unsigned delayMsecs, unsigned firingDurationMsecs)
+{
+	const unsigned delay = preAttackFrames(delayMsecs);
+	const unsigned firing = preAttackFrames(firingDurationMsecs);
+	const unsigned earliestStart = melee ? std::max(delay, firing + 1) : delay > firing ? delay + 2 : firing + 1;
+	return earliestStart + PRE_ATTACK_HEAD_START;
+}
+
+inline constexpr bool usesMemberCadence(bool hordeAnchor, bool hero, bool containedInHorde)
+{
+	return !hordeAnchor && !hero && containedInHorde;
+}
+
 inline constexpr bool appliesTo(bool preAttackPerShot, int clipSize, unsigned delayMsecs)
 {
 	return preAttackPerShot && clipSize == 0 && delayMsecs > 0;

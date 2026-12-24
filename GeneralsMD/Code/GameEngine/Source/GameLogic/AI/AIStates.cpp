@@ -5790,6 +5790,11 @@ static Bool isMeleeHordeMember(const Object* source, const Weapon* weapon)
 		HordeContain::isHordeMember(source);
 }
 
+static Bool isRangedPerShotHordeMember(const Object* source, const Weapon* weapon)
+{
+	return weapon && !weapon->getTemplate()->isMeleeWeapon() && weapon->usesMemberRepeat(source);
+}
+
 static Real hordeMemberTurnPerFrame(const Object* source)
 {
 	const Locomotor* loco = source->getAI()->getCurLocomotor();
@@ -6200,6 +6205,7 @@ StateReturnType AIAttackFireWeaponState::onEnter()
 	const UnsignedInt frame = TheGameLogic->getFrame();
 	m_preparedSet = obj->getWeaponSetGeneration();
 	m_preFireDeferred = (isMeleeHordeMember(obj, obj->getCurrentWeapon()) ||
+			isRangedPerShotHordeMember(obj, obj->getCurrentWeapon()) ||
 			static_cast<AttackStateMachine*>(getMachine())->shotStartsOnEvenFrame()) &&
 		BuildingReachRules::hordeMemberFireStartFrame(frame) != frame;
 	if (!m_preFireDeferred)

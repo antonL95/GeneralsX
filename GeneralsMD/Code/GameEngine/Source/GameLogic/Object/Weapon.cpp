@@ -748,6 +748,14 @@ Int WeaponTemplate::getDelayBetweenShots(const WeaponBonus& bonus) const
 }
 
 //-------------------------------------------------------------------------------------------------
+Int WeaponTemplate::getMemberDelayBetweenShots(const WeaponBonus& bonus) const
+{
+	const Int frames = WeaponCadenceRules::memberShotCooldownFrames(isMeleeWeapon(), m_delayBetweenShotsMsecs,
+		m_firingDuration * WeaponCadenceRules::MSECS_PER_FRAME);
+	return retailWeaponDelayInEngineFrames(frames, bonus.getField(WeaponBonus::RATE_OF_FIRE));
+}
+
+//-------------------------------------------------------------------------------------------------
 static Bool isHordeMemberObject(const Object* source)
 {
 	if (!source)
@@ -777,8 +785,21 @@ Bool Weapon::usesSiegeRepeat(const Object* source) const
 		source->isKindOf(KINDOF_HORDE) || isHordeMemberObject(source), m_template->usesPerShotCooldown(), m_lastFireFrame);
 }
 
+static Bool usesMemberCadence(const Object* source)
+{
+	return source && WeaponCadenceRules::usesMemberCadence(source->isKindOf(KINDOF_HORDE),
+		source->isKindOf(KINDOF_HERO), HordeContain::get(source->getContainedBy()) != nullptr);
+}
+
+Bool Weapon::usesMemberRepeat(const Object* source) const
+{
+	return m_template->usesPerShotCooldown() && usesMemberCadence(source);
+}
+
 Int Weapon::repeatDelay(const Object* source, const WeaponBonus& bonus) const
 {
+	if (usesMemberRepeat(source))
+		return m_template->getMemberDelayBetweenShots(bonus);
 	if (!usesSiegeRepeat(source))
 		return m_template->getDelayBetweenShots(bonus);
 	return WeaponCadenceRules::siegeRepeatDelay(m_template->m_delayBetweenShotsMsecs,

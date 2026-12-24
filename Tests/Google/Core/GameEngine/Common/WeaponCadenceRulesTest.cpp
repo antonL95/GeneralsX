@@ -1,4 +1,5 @@
 #include <gtest/gtest.h>
+#include <map>
 #include <sstream>
 
 #include "GameLogic/WeaponCadenceRules.h"
@@ -17,6 +18,18 @@ unsigned firstStrikeAfterSpear(unsigned activeSet, float distance)
 		return 0;
 	return BuildingReachRules::hordeMemberFireStartFrame(fireUpdate + 1) +
 		WeaponCadenceRules::preAttackFrames(500);
+}
+
+std::map<unsigned, unsigned> repeatGaps(unsigned earliestStart, unsigned windup, unsigned randomWindup)
+{
+	std::map<unsigned, unsigned> gaps;
+	for (unsigned previous = 0; previous <= randomWindup; ++previous)
+	{
+		const unsigned shot = windup + previous;
+		for (unsigned next = 0; next <= randomWindup; ++next)
+			++gaps[BuildingReachRules::hordeMemberFireStartFrame(shot + earliestStart) + windup + next - shot];
+	}
+	return gaps;
 }
 }
 
@@ -333,4 +346,38 @@ TEST(WeaponCadenceRulesTest, MobileSiegeLauncherWaitsForReloadDeadlineBeforeRepe
 	EXPECT_EQ(41u + preAttack, 46u);
 	EXPECT_TRUE(WeaponCadenceRules::isReadyForPreAttack(83u, 84u, false));
 	EXPECT_EQ((83u + 5u) - 46u, 42u);
+}
+
+TEST(WeaponCadenceRulesTest, HordeMemberRepeatsAfterTheEarliestStartOfTheOriginal)
+{
+	using WeaponCadenceRules::memberShotCooldownFrames;
+	EXPECT_EQ(11u, memberShotCooldownFrames(false, 1600, 900));
+	EXPECT_EQ(14u, memberShotCooldownFrames(false, 2280, 2400));
+	EXPECT_EQ(10u, memberShotCooldownFrames(false, 1000, 1500));
+	EXPECT_EQ(11u, memberShotCooldownFrames(true, 2000, 1333));
+	EXPECT_EQ(6u, memberShotCooldownFrames(true, 1000, 633));
+	EXPECT_EQ(7u, memberShotCooldownFrames(true, 1000, 1000));
+}
+
+TEST(WeaponCadenceRulesTest, HordeMemberRepeatGapsMatchTheOriginal)
+{
+	using Gaps = std::map<unsigned, unsigned>;
+	const auto gaps = [](bool melee, unsigned delayMsecs, unsigned firingMsecs, unsigned windup, unsigned randomWindup) {
+		return repeatGaps(WeaponCadenceRules::memberShotCooldownFrames(melee, delayMsecs, firingMsecs) -
+			WeaponCadenceRules::PRE_ATTACK_HEAD_START, windup, randomWindup);
+	};
+	EXPECT_EQ(gaps(false, 1600, 900, 5, 0), (Gaps{{16, 1}}));
+	EXPECT_EQ(gaps(false, 2280, 2400, 4, 0), (Gaps{{18, 1}}));
+	EXPECT_EQ(gaps(false, 1000, 1500, 3, 1), (Gaps{{12, 1}, {13, 2}, {14, 1}}));
+	EXPECT_EQ(gaps(true, 2000, 1333, 4, 0), (Gaps{{14, 1}}));
+	EXPECT_EQ(gaps(true, 1000, 633, 3, 0), (Gaps{{8, 1}}));
+	EXPECT_EQ(gaps(true, 1200, 700, 3, 0), (Gaps{{10, 1}}));
+}
+
+TEST(WeaponCadenceRulesTest, OnlyContainedNonHeroMembersUseMemberCadence)
+{
+	EXPECT_TRUE(WeaponCadenceRules::usesMemberCadence(false, false, true));
+	EXPECT_FALSE(WeaponCadenceRules::usesMemberCadence(true, false, true));
+	EXPECT_FALSE(WeaponCadenceRules::usesMemberCadence(false, true, true));
+	EXPECT_FALSE(WeaponCadenceRules::usesMemberCadence(false, false, false));
 }
