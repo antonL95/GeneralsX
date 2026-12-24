@@ -2,6 +2,7 @@
 #include <set>
 
 #include "GameLogic/PathfindReachRules.h"
+#include "GameLogic/GoalReservationRules.h"
 
 namespace
 {
@@ -261,6 +262,32 @@ TEST(PathfindReachRulesTest, ReleaseUsesSavedClaimAfterLocomotorChange)
 		active.visit(100, 100, [&](int x, int y) { cells.erase({x, y}); });
 		EXPECT_TRUE(cells.empty());
 	}
+}
+
+TEST(PathfindReachRulesTest, EqualGroundGoalSurvivesBridgeEndTransitions)
+{
+	const GoalShape deck{1, false, false, 2, false};
+	const GoalShape end{1, false, false, 2, true};
+	const GoalShape air{3, false, true, 0, false};
+	const GoalShape ground{1, false, false, 0, true};
+	EXPECT_TRUE(GoalReservationRules::keepGroundGoal(deck, end));
+	EXPECT_TRUE(GoalReservationRules::keepGroundGoal(end, deck));
+	EXPECT_FALSE(GoalReservationRules::keepGroundGoal(air, ground));
+	EXPECT_FALSE(GoalReservationRules::keepGroundGoal(deck, ground));
+}
+
+TEST(PathfindReachRulesTest, TemporaryMoveCannotInheritFlightReservation)
+{
+	EXPECT_TRUE(GoalReservationRules::plainFlight(true, false));
+	EXPECT_FALSE(GoalReservationRules::plainFlight(true, true));
+	EXPECT_FALSE(GoalReservationRules::plainFlight(false, false));
+}
+
+TEST(PathfindReachRulesTest, AttackFlightReleasesOnlyOnDeparture)
+{
+	EXPECT_FALSE(GoalReservationRules::leavesFlightGoal(true, false));
+	EXPECT_FALSE(GoalReservationRules::leavesFlightGoal(false, true));
+	EXPECT_TRUE(GoalReservationRules::leavesFlightGoal(true, true));
 }
 
 TEST(PathfindReachRulesTest, GuardKeepsExactSingleBirdDestination)

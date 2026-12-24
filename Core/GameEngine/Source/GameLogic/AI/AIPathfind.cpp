@@ -48,6 +48,7 @@
 #include "GameLogic/AI.h"
 #include "GameLogic/FeatureFence.h"
 #include "GameLogic/GameLogic.h"
+#include "GameLogic/GoalReservationRules.h"
 #include "GameLogic/Locomotor.h"
 #include "GameLogic/Module/ContainModule.h"
 #include "GameLogic/Module/GeometryUpgrade.h"
@@ -7044,7 +7045,8 @@ void Pathfinder::updateGoal( Object *obj, const Coord3D *newGoalPos, PathfindLay
 		newCell.y = REAL_TO_INT_FLOOR(0.5f+newGoalPos->y/PATHFIND_CELL_SIZE_F);
 	}
 	const PathfindReachRules::GoalShape shape{radius, bool(centerInCell), false, int(layer), bool(doGround)};
-	if (originalLayer == layer && shape == ai->getPathfindGoalShape() && newCell.x==goalCell.x && newCell.y == goalCell.y) {
+	if (originalLayer == layer && newCell.x == goalCell.x && newCell.y == goalCell.y &&
+		GoalReservationRules::keepGroundGoal(ai->getPathfindGoalShape(), shape)) {
 		return;
 	}
 	removeGoal(obj);
