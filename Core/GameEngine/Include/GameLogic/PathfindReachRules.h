@@ -37,6 +37,46 @@ inline Footprint flightDestinationFootprint(float radius, float pathDiameter, fl
 	return footprint(radius, pathDiameter, cellSize, 4);
 }
 
+struct GoalShape
+{
+	int radius = 0;
+	bool centered = false;
+	bool aircraft = false;
+	int layer = 0;
+	bool ground = false;
+
+	bool operator==(const GoalShape&) const = default;
+
+	float coordinate(int index, float cellSize) const
+	{
+		return (index + (centered ? 0.5f : 0.05f)) * cellSize;
+	}
+
+	template<class F>
+	void visit(int x, int y, F cell) const
+	{
+		const int above = radius + int(centered);
+		for (int i = x - radius; i < x + above; ++i)
+			for (int j = y - radius; j < y + above; ++j)
+				cell(i, j);
+	}
+
+	template<class F>
+	void transfer(F field)
+	{
+		field(radius);
+		field(centered);
+		field(aircraft);
+		field(layer);
+		field(ground);
+	}
+};
+
+inline bool keepExactDestination(bool human, bool single, bool plainGround, bool plainFlight)
+{
+	return human && single && !plainGround && !plainFlight;
+}
+
 struct ClaimPoint
 {
 	float x;

@@ -2138,15 +2138,15 @@ void Pathfinder::snapClosestGoalPosition(Object *obj, Coord3D *pos)
  */
 Bool Pathfinder::goalPosition(Object *obj, Coord3D *pos)
 {
-	Int iRadius;
-	Bool center;
 	AIUpdateInterface *ai = obj->getAIUpdateInterface();
 	if (!ai) return false; // only consider ai objects.
-	getRadiusAndCenter(obj, iRadius, center);
+	const auto& shape = ai->getPathfindGoalShape();
 	ICoord2D cell = *ai->getPathfindGoalCell();
 	pos->zero();
 	if (cell.x<0 || cell.y<0) return false;
-	adjustCoordToCell(cell.x, cell.y,  center, *pos, LAYER_GROUND);
+	pos->x = shape.coordinate(cell.x, PATHFIND_CELL_SIZE_F);
+	pos->y = shape.coordinate(cell.y, PATHFIND_CELL_SIZE_F);
+	pos->z = TheTerrainLogic->getLayerHeight(pos->x, pos->y, LAYER_GROUND);
 	return true;
 }
 
@@ -7020,9 +7020,7 @@ void Pathfinder::updateGoal( Object *obj, const Coord3D *newGoalPos, PathfindLay
 		}
 	}
 
-	PathfindLayerEnum originalLayer = obj->getDestinationLayer();
-
-	Bool layerChanged = originalLayer != layer;
+	const PathfindLayerEnum originalLayer = obj->getDestinationLayer();
 
 	Bool doGround=false;
 	Bool doLayer=false;
@@ -7041,8 +7039,7 @@ void Pathfinder::updateGoal( Object *obj, const Coord3D *newGoalPos, PathfindLay
 	Int radius;
 	ICoord2D newCell;
 	getRadiusAndCenter(obj, radius, centerInCell);
-	Int numCellsAbove = radius;
-	if (centerInCell) numCellsAbove++;
+
 	if (centerInCell) {
 		newCell.x = REAL_TO_INT_FLOOR(newGoalPos->x/PATHFIND_CELL_SIZE_F);
 		newCell.y = REAL_TO_INT_FLOOR(newGoalPos->y/PATHFIND_CELL_SIZE_F);
@@ -7050,15 +7047,14 @@ void Pathfinder::updateGoal( Object *obj, const Coord3D *newGoalPos, PathfindLay
 		newCell.x = REAL_TO_INT_FLOOR(0.5f+newGoalPos->x/PATHFIND_CELL_SIZE_F);
 		newCell.y = REAL_TO_INT_FLOOR(0.5f+newGoalPos->y/PATHFIND_CELL_SIZE_F);
 	}
-	if (!layerChanged && newCell.x==goalCell.x && newCell.y == goalCell.y) {
+	const PathfindReachRules::GoalShape shape{radius, bool(centerInCell), false, int(layer), bool(doGround)};
+	if (originalLayer == layer && shape == ai->getPathfindGoalShape() && newCell.x==goalCell.x && newCell.y == goalCell.y) {
 		return;
 	}
 	removeGoal(obj);
 
 	obj->setDestinationLayer(layer);
-	ai->setPathfindGoalCell(newCell);
-	Int i,j;
-	ICoord2D cellNdx;
+	ai->setPathfindGoalCell(newCell, shape);
 
 	const auto reserveCell = [&](PathfindCell* cell, const ICoord2D& index) {
 		if (!cell)
@@ -7070,17 +7066,13 @@ void Pathfinder::updateGoal( Object *obj, const Coord3D *newGoalPos, PathfindLay
 		else
 			cell->setGoalUnit(obj->getID(), index);
 	};
-	for (i=newCell.x-radius; i<newCell.x+numCellsAbove; i++) {
-		for (j=newCell.y-radius; j<newCell.y+numCellsAbove; j++) {
-			cellNdx.x = i;
-			cellNdx.y = j;
-			if (doLayer)
-				reserveCell(getCell(layer, i, j), cellNdx);
-			if (doGround)
-				reserveCell(getCell(LAYER_GROUND, i, j), cellNdx);
-		}
-	}
-
+	shape.visit(newCell.x, newCell.y, [&](Int i, Int j) {
+		const ICoord2D cellNdx{i, j};
+		if (doLayer)
+			reserveCell(getCell(layer, i, j), cellNdx);
+		if (doGround)
+			reserveCell(getCell(LAYER_GROUND, i, j), cellNdx);
+	});
 }
 
 /**
@@ -7099,18 +7091,14 @@ void Pathfinder::updateAircraftGoal( Object *obj, const Coord3D *newGoalPos)
 		return;  // shouldn't really happen, but just in case.
 	}
 
-	// For now, we are only doing HOVER, and WINGS.
 	if (!ai->isAircraftThatAdjustsDestination() && !isGiantBirdMover(obj)) return;
-
-	ICoord2D goalCell = *ai->getPathfindGoalCell();
 
 	Bool centerInCell;
 	Int radius;
 	ICoord2D newCell;
 	if (!getGiantBirdDestinationRadiusAndCenter(obj, radius, centerInCell))
 		getRadiusAndCenter(obj, radius, centerInCell);
-	Int numCellsAbove = radius;
-	if (centerInCell) numCellsAbove++;
+
 	if (centerInCell) {
 		newCell.x = REAL_TO_INT_FLOOR(newGoalPos->x/PATHFIND_CELL_SIZE_F);
 		newCell.y = REAL_TO_INT_FLOOR(newGoalPos->y/PATHFIND_CELL_SIZE_F);
@@ -7118,26 +7106,12 @@ void Pathfinder::updateAircraftGoal( Object *obj, const Coord3D *newGoalPos)
 		newCell.x = REAL_TO_INT_FLOOR(0.5f+newGoalPos->x/PATHFIND_CELL_SIZE_F);
 		newCell.y = REAL_TO_INT_FLOOR(0.5f+newGoalPos->y/PATHFIND_CELL_SIZE_F);
 	}
-	if (newCell.x==goalCell.x && newCell.y == goalCell.y) {
-		return;
-	}
-
-	ai->setPathfindGoalCell(newCell);
-	Int i,j;
-	ICoord2D cellNdx;
-
-	for (i=newCell.x-radius; i<newCell.x+numCellsAbove; i++) {
-		for (j=newCell.y-radius; j<newCell.y+numCellsAbove; j++) {
-			PathfindCell	*cell;
-			cell = getCell(LAYER_GROUND, i, j);
-			if (cell) {
-				cellNdx.x = i;
-				cellNdx.y = j;
-				cell->setGoalAircraft(obj->getID(), cellNdx);
-			}
-		}
-	}
-
+	const PathfindReachRules::GoalShape shape{radius, bool(centerInCell), true, int(LAYER_GROUND), false};
+	ai->setPathfindGoalCell(newCell, shape);
+	shape.visit(newCell.x, newCell.y, [&](Int i, Int j) {
+		if (PathfindCell* cell = getCell(LAYER_GROUND, i, j))
+			cell->setGoalAircraft(obj->getID(), ICoord2D{i, j});
+	});
 }
 
 /**
@@ -7147,48 +7121,29 @@ void Pathfinder::updateAircraftGoal( Object *obj, const Coord3D *newGoalPos)
  */
 void Pathfinder::removeGoal( Object *obj)
 {
-	if (obj->isKindOf(KINDOF_IMMOBILE)) {
-		// Only consider mobile.
-		return;
-	}
-	AIUpdateInterface *ai = obj->getAIUpdateInterface();
+	AIUpdateInterface* ai = obj->getAIUpdateInterface();
 	if (!ai) return; // only consider ai objects.
-	ICoord2D goalCell = *ai->getPathfindGoalCell();
-
-	Bool centerInCell;
-	Int radius;
-	ICoord2D newCell;
-	if (!getGiantBirdDestinationRadiusAndCenter(obj, radius, centerInCell))
-		getRadiusAndCenter(obj, radius, centerInCell);
-	if (radius==0) {
-		radius++;
-	}
-	Int numCellsAbove = radius;
-	if (centerInCell) numCellsAbove++;
-	newCell.x = newCell.y = -1;
-	if (newCell.x==goalCell.x && newCell.y == goalCell.y) {
+	const ICoord2D goalCell = *ai->getPathfindGoalCell();
+	if (goalCell.x < 0 || goalCell.y < 0)
 		return;
-	}
-	ai->setPathfindGoalCell(newCell);
-	Int i,j;
-	if (goalCell.x>=0 && goalCell.y>=0) {
-		for (i=goalCell.x-radius; i<goalCell.x+numCellsAbove; i++) {
-			for (j=goalCell.y-radius; j<goalCell.y+numCellsAbove; j++) {
-				const ICoord2D cellNdx = {i, j};
-				PathfindCell	*cell = getCell(LAYER_GROUND, i, j);
-				if (cell) {
-					cell->removeGoalUnit(obj->getID(), cellNdx);
-					if (cell->getGoalAircraft()==obj->getID())
-						cell->setGoalAircraft(INVALID_ID, cellNdx);
-				}
-				if (obj->getDestinationLayer()!=LAYER_GROUND) {
-					cell = getCell( obj->getDestinationLayer(), i, j);
-					if (cell)
-						cell->removeGoalUnit(obj->getID(), cellNdx);
-				}
-			}
+	const auto shape = ai->getPathfindGoalShape();
+	ai->setPathfindGoalCell(ICoord2D{-1, -1}, {});
+	shape.visit(goalCell.x, goalCell.y, [&](Int i, Int j) {
+		const ICoord2D index{i, j};
+		if (shape.aircraft)
+		{
+			auto* cell = getCell(LAYER_GROUND, i, j);
+			if (cell && cell->getGoalAircraft() == obj->getID())
+				cell->setGoalAircraft(INVALID_ID, index);
+			return;
 		}
-	}
+		if (shape.ground)
+			if (auto* cell = getCell(LAYER_GROUND, i, j))
+				cell->removeGoalUnit(obj->getID(), index);
+		if (shape.layer != LAYER_GROUND)
+			if (auto* cell = getCell(static_cast<PathfindLayerEnum>(shape.layer), i, j))
+				cell->removeGoalUnit(obj->getID(), index);
+	});
 }
 
 /**

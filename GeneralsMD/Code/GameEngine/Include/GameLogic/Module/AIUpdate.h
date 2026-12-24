@@ -34,6 +34,7 @@
 #include "GameLogic/AIStateMachine.h"
 #include "GameLogic/GameLogic.h"
 #include "GameLogic/LocomotorSet.h"
+#include "GameLogic/PathfindReachRules.h"
 
 class AIGroup;
 class AIStateMachine;
@@ -583,7 +584,12 @@ public:
 	void setAttackInfo(const AttackPriorityInfo *info) {m_attackInfo = info;}
 
 	void setCurPathfindCell(const ICoord2D &cell) {m_pathfindCurCell = cell;}
-	void setPathfindGoalCell(const ICoord2D &cell) {m_pathfindGoalCell = cell;}
+	void setPathfindGoalCell(const ICoord2D& cell, PathfindReachRules::GoalShape shape)
+	{
+		m_pathfindGoalCell = cell;
+		m_pathfindGoalShape = shape;
+	}
+	const PathfindReachRules::GoalShape& getPathfindGoalShape() const { return m_pathfindGoalShape; }
 
 	void setPathFromWaypoint(const Waypoint *way, const Coord2D *offset);
 
@@ -727,6 +733,7 @@ public:
 	Bool isFollowingRetailGroupRoute() const;
 	Bool isMovingWithRetailGroup() const;
 	Bool isPlainGroundMove() const;
+	Bool isPlainFlightMove() const;
 	Bool canAdvanceFormationWaypoint() const;
 	Bool isWaitingForFormationWaypoint() const;
 	void setWaitingForFormationWaypoint(Bool waiting) { m_waitingForFormationWaypoint = waiting; }
@@ -809,6 +816,7 @@ private:
 	ObjectID		m_ignoreObstacleID;					///< ignore this obstacle when pathfinding
 	Real				m_pathExtraDistance;				///< If we are following a waypoint path, there will be extra distance beyond the current path.
 	ICoord2D		m_pathfindGoalCell;					///< Cell we are moving towards.
+	PathfindReachRules::GoalShape m_pathfindGoalShape;
 	ICoord2D		m_pathfindCurCell;					///< Cell we are currently occupying.
 	Int					m_blockedFrames;						///< Number of frames we've been blocked.
 	Real				m_curMaxBlockedSpeed;				///< Max speed we can have and not run into blocking things.

@@ -1322,7 +1322,11 @@ UpdateSleepTime AIUpdateInterface::update()
 				TheAI->pathfinder()->snapPosition(getObject(), &goalPos);
 			}
 			setFinalPosition(&goalPos);
-			TheAI->pathfinder()->updateGoal(getObject(), &goalPos, getObject()->getLayer());
+			const Bool keepFlightGoal = m_pathfindGoalShape.aircraft && m_curLocomotor &&
+				m_curLocomotor->getAppearance() == LOCO_GIANT_BIRD && !isDoingGroundMovement() &&
+				dx*dx+dy*dy < PATHFIND_CELL_SIZE_F*PATHFIND_CELL_SIZE_F;
+			if (!keepFlightGoal)
+				TheAI->pathfinder()->updateGoal(getObject(), &goalPos, getObject()->getLayer());
 		}
 		m_movementComplete = FALSE;
 		ignoreObstacle(nullptr);
@@ -5887,7 +5891,7 @@ void AIUpdateInterface::crcRetailLocomotion(Xfer* xfer)
 void AIUpdateInterface::xfer( Xfer *xfer )
 {
   // version
-	const XferVersion currentVersion = 16;
+	const XferVersion currentVersion = 17;
   XferVersion version = currentVersion;
   xfer->xferVersion( &version, currentVersion );
 
@@ -5992,6 +5996,7 @@ void AIUpdateInterface::xfer( Xfer *xfer )
 	xfer->xferObjectID(&m_ignoreObstacleID);
 	xfer->xferReal(&m_pathExtraDistance);
 	xfer->xferICoord2D(&m_pathfindGoalCell);
+	m_pathfindGoalShape.transfer([&](auto& field) { xfer->xferUser(&field, sizeof(field)); });
 	xfer->xferICoord2D(&m_pathfindCurCell);
 
 	// Not needed - jba.

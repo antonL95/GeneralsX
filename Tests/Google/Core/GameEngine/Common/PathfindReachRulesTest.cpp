@@ -228,4 +228,44 @@ TEST(PathfindReachRulesTest, GiantBirdDestinationFootprintUsesCapFour)
 	EXPECT_EQ(smaug.radius, 4);
 	EXPECT_TRUE(smaug.centered);
 }
+
+TEST(PathfindReachRulesTest, ArrivalKeepsAdjacentBirdClaimsDisjoint)
+{
+	const auto bird = flightDestinationFootprint(30, 0, 10);
+	const GoalShape claim{bird.radius, bird.centered, true, 0, false};
+	std::set<std::pair<int, int>> neighbour;
+	claim.visit(142, 365, [&](int x, int y) { neighbour.emplace(x, y); });
+	const int arrivalX = static_cast<int>(claim.coordinate(136, 10) / 10 + 0.5f);
+	const int arrivalY = static_cast<int>(claim.coordinate(365, 10) / 10 + 0.5f);
+	claim.visit(arrivalX, arrivalY, [&](int x, int y) { neighbour.erase({x, y}); });
+	EXPECT_EQ(36u, neighbour.size());
+	EXPECT_EQ(136, arrivalX);
+	EXPECT_EQ(365, arrivalY);
+}
+
+TEST(PathfindReachRulesTest, ReleaseUsesSavedClaimAfterLocomotorChange)
+{
+	for (const GoalShape original : {GoalShape{3, false, true, 0, false}, GoalShape{4, true, true, 0, false}, GoalShape{2, true, false, 2, true}})
+	{
+		std::set<std::pair<int, int>> cells;
+		original.visit(100, 100, [&](int x, int y) { cells.emplace(x, y); });
+		GoalShape active{2, true, false, 0, true};
+		EXPECT_FALSE(active == original);
+		auto saved = original;
+		std::array<int, 5> values{};
+		int n = 0;
+		saved.transfer([&](auto& field) { values.at(n++) = field; });
+		n = 0;
+		active.transfer([&](auto& field) { field = values.at(n++); });
+		EXPECT_TRUE(active == original);
+		active.visit(100, 100, [&](int x, int y) { cells.erase({x, y}); });
+		EXPECT_TRUE(cells.empty());
+	}
+}
+
+TEST(PathfindReachRulesTest, GuardKeepsExactSingleBirdDestination)
+{
+	EXPECT_TRUE(keepExactDestination(true, true, false, false));
+	EXPECT_FALSE(keepExactDestination(true, true, false, true));
+}
 }
