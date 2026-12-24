@@ -805,7 +805,11 @@ Bool Weapon::usesMemberClipReload(const Object* source) const
 
 Int Weapon::repeatDelay(const Object* source, const WeaponBonus& bonus) const
 {
-	if (usesMemberRepeat(source))
+	if (m_lastFireOrigin == WeaponCadenceRules::FireOrigin::Timed &&
+		m_template->getPrefireType() == PREFIRE_PER_SHOT && m_template->getClipSize() == 0 &&
+		m_template->getMinDelayBetweenShots() == m_template->getMaxDelayBetweenShots())
+		return WeaponCadenceRules::timedRepeatFrames(m_template->m_delayBetweenShotsMsecs);
+	if (WeaponCadenceRules::usesMemberTimers(m_lastFireOrigin, usesMemberRepeat(source)))
 		return m_template->getMemberDelayBetweenShots(bonus);
 	if (!usesSiegeRepeat(source))
 		return m_template->getDelayBetweenShots(bonus);
@@ -813,9 +817,14 @@ Int Weapon::repeatDelay(const Object* source, const WeaponBonus& bonus) const
 		m_template->getPreAttackDelay(bonus), bonus.getField(WeaponBonus::RATE_OF_FIRE));
 }
 
+Bool Weapon::usesMemberReloadTimer(const Object* source) const
+{
+	return m_lastFireFrame != 0 && WeaponCadenceRules::usesMemberTimers(m_lastFireOrigin, usesMemberClipReload(source));
+}
+
 Bool Weapon::requiresCurrentFrameReloadDeadline(const Object* source) const
 {
-	if (usesSiegeRepeat(source) || (m_lastFireFrame != 0 && usesMemberClipReload(source)))
+	if (usesSiegeRepeat(source) || usesMemberReloadTimer(source))
 		return TRUE;
 	const Bool mobileSiegeLauncher = source && source->isMobile() && !source->isStructure() &&
 		source->isKindOf(KINDOF_SIEGEENGINE) && !source->isKindOf(KINDOF_MONSTER);
@@ -2342,6 +2351,7 @@ Weapon& Weapon::operator=(const Weapon& that)
 		this->m_maxShotCount = NO_MAX_SHOTS_LIMIT;
 		this->m_curBarrel = 0;
 		this->m_lastFireFrame = 0;
+		m_lastFireOrigin = WeaponCadenceRules::FireOrigin::Triggered;
 		this->m_lastShotTarget = INVALID_ID;
 		this->m_hasLastFirePosition = FALSE;
 		this->m_lastFireSourcePos.zero();
@@ -2523,7 +2533,7 @@ void Weapon::reloadWithBonus(const Object *sourceObj, const WeaponBonus& bonus, 
 	m_status = RELOADING_CLIP;
 	const Bool applyCadence = m_lastFireFrame != 0 && m_template->usesFixedPerPositionReloadCadence(sourceObj);
 	Real reloadTime = loadInstantly ? 0 : m_template->getClipReloadTime(bonus, TRUE, applyCadence, m_lastFireFrame == 0);
-	if (!loadInstantly && m_lastFireFrame != 0 && usesMemberClipReload(sourceObj))
+	if (!loadInstantly && usesMemberReloadTimer(sourceObj))
 		reloadTime = WeaponCadenceRules::memberClipReloadFrames(static_cast<unsigned>(reloadTime));
 	m_whenLastReloadStarted = TheGameLogic->getFrame();
 	m_whenWeCanFireAgain = m_whenLastReloadStarted + reloadTime;
@@ -2594,7 +2604,7 @@ void Weapon::onWeaponBonusChange(const Object *source)
 	{
 		const Bool applyCadence = m_lastFireFrame != 0 && m_template->usesFixedPerPositionReloadCadence(source);
 		newDelay = m_template->getClipReloadTime(bonus, TRUE, applyCadence, m_lastFireFrame == 0);
-		if (m_lastFireFrame != 0 && usesMemberClipReload(source))
+		if (usesMemberReloadTimer(source))
 			newDelay = WeaponCadenceRules::memberClipReloadFrames(newDelay);
 		needUpdate = TRUE;
 	}
@@ -3425,7 +3435,8 @@ Bool Weapon::privateFireWeapon(
 	Bool inflictDamage,
 	ObjectID detonationVictimID,
 	Bool playFireFX,
-	const Coord3D* preFireAimPos
+	const Coord3D* preFireAimPos,
+	WeaponCadenceRules::FireOrigin origin
 )
 {
 	RetailLogicBenchmark::Scope benchmarkScope(RetailLogicBenchmark::Subsystem::Weapons);
@@ -3482,6 +3493,7 @@ Bool Weapon::privateFireWeapon(
 			--m_ammoInClip;	// so we can use the delay between shots on the mine clearing weapon
 			if (m_ammoInClip <= 0 && m_template->getAutoReloadsClip())
 			{
+				m_lastFireOrigin = origin;
 				reloadAmmo(sourceObj);
 				return TRUE;	// reloaded
 			}
@@ -3600,6 +3612,7 @@ Bool Weapon::privateFireWeapon(
 				victimObj && victimObj->getPosition() ? victimObj->getPosition() : victimPos);
 		}
 		firing.current()->m_lastShotTarget = shotTarget;
+		firing.current()->m_lastFireOrigin = origin;
 		reloaded = firing.current()->finishShot(sourceObj, bonus, now, linearDelay);
 	}
 
@@ -3679,6 +3692,7 @@ void Weapon::inheritSharedTimer(const Weapon& previous)
 
 	m_whenLastReloadStarted = previous.m_whenLastReloadStarted;
 	m_whenWeCanFireAgain = previous.m_whenWeCanFireAgain;
+	m_lastFireOrigin = previous.m_lastFireOrigin;
 	m_status = BETWEEN_FIRING_SHOTS;
 }
 
@@ -3750,7 +3764,7 @@ void Weapon::preFireWeapon( const Object *source, const Object *victim )
 }
 
 //-------------------------------------------------------------------------------------------------
-Bool Weapon::fireWeapon(const Object *source, Object *target, ObjectID* projectileID)
+Bool Weapon::fireWeapon(const Object *source, Object *target, ObjectID* projectileID, WeaponCadenceRules::FireOrigin origin)
 {
 	//CRCDEBUG_LOG(("Weapon::fireWeapon() for %s at %s", DescribeObject(source).str(), DescribeObject(target).str()));
 	const Bool useStoredAim = target && WeaponNuggetRules::matchesPreFireAimTarget(
@@ -3759,15 +3773,16 @@ Bool Weapon::fireWeapon(const Object *source, Object *target, ObjectID* projecti
 	const Coord3D storedAimPos = m_preFireAimPos;
 	clearPreFireAimPosition();
 	return privateFireWeapon(source, target, nullptr, false, hasCommittedAttack(), 0, projectileID, TRUE,
-		INVALID_ID, TRUE, useStoredAim ? &storedAimPos : nullptr);
+		INVALID_ID, TRUE, useStoredAim ? &storedAimPos : nullptr, origin);
 }
 
 //-------------------------------------------------------------------------------------------------
 // return true if we auto-reloaded our clip after firing.
-Bool Weapon::fireWeapon(const Object *source, const Coord3D* pos, ObjectID* projectileID)
+Bool Weapon::fireWeapon(const Object *source, const Coord3D* pos, ObjectID* projectileID, WeaponCadenceRules::FireOrigin origin)
 {
 	//CRCDEBUG_LOG(("Weapon::fireWeapon() for %s", DescribeObject(source).str()));
-	return privateFireWeapon(source, nullptr, pos, false, hasCommittedAttack(), 0, projectileID, TRUE);
+	return privateFireWeapon(source, nullptr, pos, false, hasCommittedAttack(), 0, projectileID, TRUE,
+		INVALID_ID, TRUE, nullptr, origin);
 }
 
 //-------------------------------------------------------------------------------------------------
@@ -3787,7 +3802,7 @@ void Weapon::fireProjectileDetonationWeapon(const Object *source, const Coord3D*
 //-------------------------------------------------------------------------------------------------
 //Currently, this function was added to allow a script to force fire a weapon,
 //and immediately gain control of the weapon that was fired to give it special orders...
-Object* Weapon::forceFireWeapon( const Object *source, const Coord3D *pos, Bool retailTimedFX )
+Object* Weapon::forceFireWeapon( const Object *source, const Coord3D *pos, WeaponCadenceRules::FireOrigin origin )
 {
 	//CRCDEBUG_LOG(("Weapon::forceFireWeapon() for %s", DescribeObject(source).str()));
 	//Force the ammo to load instantly.
@@ -3795,9 +3810,9 @@ Object* Weapon::forceFireWeapon( const Object *source, const Coord3D *pos, Bool 
 	//Fire the weapon at the position. Internally, it'll store the weapon projectile ID if so created.
 	ObjectID projectileID = INVALID_ID;
 	const Bool ignoreRange = true;
-	const Bool playFireFX = !retailTimedFX || !m_lastFireFrame ||
+	const Bool playFireFX = origin != WeaponCadenceRules::FireOrigin::Timed || !m_lastFireFrame ||
 		m_lastFireFrame != TheGameLogic->getFrame();
-	privateFireWeapon(source, nullptr, pos, false, ignoreRange, 0, &projectileID, TRUE, INVALID_ID, playFireFX);
+	privateFireWeapon(source, nullptr, pos, false, ignoreRange, 0, &projectileID, TRUE, INVALID_ID, playFireFX, nullptr, origin);
 	return TheGameLogic->findObjectByID( projectileID );
 }
 
@@ -4219,6 +4234,7 @@ void Weapon::transferNextShotStatsFrom( const Weapon &weapon )
 	m_whenWeCanFireAgain = weapon.getPossibleNextShotFrame();
 	m_whenLastReloadStarted = weapon.getLastReloadStartedFrame();
 	m_status = weapon.getStatus();
+	m_lastFireOrigin = weapon.m_lastFireOrigin;
 }
 
 
@@ -4313,6 +4329,7 @@ void Weapon::crc( Xfer *xfer )
 
 	// last fire frame
 	xfer->xferUnsignedInt( &m_lastFireFrame );
+	xfer->xferUser(&m_lastFireOrigin, sizeof(m_lastFireOrigin));
 #ifdef DEBUG_CRC
 	if (doLogging)
 	{
@@ -4485,6 +4502,7 @@ void Weapon::xfer( Xfer *xfer )
 
 	// last fire frame
 	xfer->xferUnsignedInt( &m_lastFireFrame );
+	xfer->xferUser(&m_lastFireOrigin, sizeof(m_lastFireOrigin));
 
 	// suspendFXFrame, this affects client only
 	if ( version >= 3 )

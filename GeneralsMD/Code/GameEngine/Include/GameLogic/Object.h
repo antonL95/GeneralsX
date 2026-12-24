@@ -121,6 +121,7 @@ enum WeaponSetConditionType CPP_11(: Int);
 enum WeaponSetType CPP_11(: Int);
 enum ArmorSetType CPP_11(: Int);
 enum WeaponStatus CPP_11(: Int);
+namespace WeaponCadenceRules { enum class FireOrigin : unsigned char; }
 enum RadarPriorityType CPP_11(: Int);
 enum CanAttackResult CPP_11(: Int);
 
@@ -560,7 +561,7 @@ public:
 	Bool isHoldingMovementForReload(UnsignedInt frame) const { return m_weaponSet.isHoldingMovementForReload(frame); }
 	void adjustModelConditionForWeaponStatus();	///< Check to see if I should change my model condition.
 	void fireCurrentWeapon(Object *target);
-	void fireCurrentWeapon(const Coord3D* pos);
+	void fireCurrentWeapon(const Coord3D* pos, WeaponCadenceRules::FireOrigin origin);
 	void preFireCurrentWeapon( const Object *victim );
 	UnsignedInt getLastShotFiredFrame() const;					///< Get the frame a shot was last fired on
 	ObjectID getLastVictimID() const;						///< Get the last victim we shot at

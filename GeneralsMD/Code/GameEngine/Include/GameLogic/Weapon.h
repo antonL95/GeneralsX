@@ -35,6 +35,7 @@
 
 #include "GameLogic/Damage.h"
 #include "GameLogic/WeaponNugget.h"
+#include "GameLogic/WeaponCadenceRules.h"
 
 #include "WWMath/matrix3d.h"
 
@@ -751,11 +752,13 @@ public:
 //~Weapon();
 
 	// return true if we auto-reloaded our clip after firing.
-	Bool fireWeapon(const Object *source, Object *target, ObjectID* projectileID = nullptr);
+	Bool fireWeapon(const Object *source, Object *target, ObjectID* projectileID = nullptr,
+		WeaponCadenceRules::FireOrigin origin = WeaponCadenceRules::FireOrigin::Triggered);
 	void retire();
 
 	// return true if we auto-reloaded our clip after firing.
-	Bool fireWeapon(const Object *source, const Coord3D* pos, ObjectID* projectileID = nullptr);
+	Bool fireWeapon(const Object *source, const Coord3D* pos, ObjectID* projectileID = nullptr,
+		WeaponCadenceRules::FireOrigin origin = WeaponCadenceRules::FireOrigin::Triggered);
 
 	void fireProjectileDetonationWeapon(const Object *source, Object *target, WeaponBonusConditionFlags extraBonusFlags, Bool inflictDamage = TRUE );
 
@@ -765,7 +768,7 @@ public:
 
 	//Currently, this function was added to allow a script to force fire a weapon,
 	//and immediately gain control of the weapon that was fired to give it special orders...
-	Object* forceFireWeapon( const Object *source, const Coord3D *pos, Bool retailTimedFX = FALSE );
+	Object* forceFireWeapon( const Object *source, const Coord3D *pos, WeaponCadenceRules::FireOrigin origin = WeaponCadenceRules::FireOrigin::Triggered );
 	void fireRetailFieldWeapon(const Object* source, Object* target);
 
 	/**
@@ -978,8 +981,11 @@ protected:
 		Bool inflictDamage,
 		ObjectID detonationVictimID = INVALID_ID,
 		Bool playFireFX = TRUE,
-		const Coord3D* preFireAimPos = nullptr
+		const Coord3D* preFireAimPos = nullptr,
+		WeaponCadenceRules::FireOrigin origin = WeaponCadenceRules::FireOrigin::Triggered
 	);
+	WeaponCadenceRules::FireOrigin m_lastFireOrigin = WeaponCadenceRules::FireOrigin::Triggered;
+	Bool usesMemberReloadTimer(const Object* source) const;
 	Bool usesSiegeRepeat(const Object* source) const;
 	Int repeatDelay(const Object* source, const WeaponBonus& bonus) const;
 	Bool finishShot(const Object* sourceObj, const WeaponBonus& bonus, UnsignedInt now, Int linearDelay);

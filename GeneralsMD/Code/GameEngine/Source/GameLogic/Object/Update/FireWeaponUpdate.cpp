@@ -188,7 +188,7 @@ UpdateSleepTime FireWeaponUpdate::updateRetail()
 		(!data->m_heroModeTrigger || conditions.test(MODELCONDITION_HERO));
 
 	if (m_weapon && canFire && isOkayToFire())
-		m_weapon->forceFireWeapon(object, object->getPosition(), TRUE);
+		m_weapon->forceFireWeapon(object, object->getPosition(), WeaponCadenceRules::FireOrigin::Timed);
 
 	UnsignedInt deadline = m_weapon && data->m_weaponTemplate ? m_weapon->getPossibleNextShotFrame() : UPDATE_SLEEP_FOREVER;
 	for (size_t index = 0; index < m_payloads.size(); ++index)
@@ -208,7 +208,7 @@ UpdateSleepTime FireWeaponUpdate::updateRetail()
 				std::fprintf(stderr, "TEST timed weapon frame=%u source=%u(%s) weapon=%s target=%.1f,%.1f,%.1f\n",
 					frame, static_cast<UnsignedInt>(object->getID()), object->getTemplate()->getName().str(),
 					payload.weapon->getName().str(), target.x, target.y, target.z);
-			payload.weapon->forceFireWeapon(object, &target, TRUE);
+			payload.weapon->forceFireWeapon(object, &target, WeaponCadenceRules::FireOrigin::Timed);
 			payload.spent = nugget.oneShot;
 			if (object->isDestroyed())
 				return UPDATE_SLEEP_FOREVER;

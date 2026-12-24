@@ -1974,7 +1974,7 @@ void Object::fireCurrentWeapon(Object *target)
 		if (weapon->getTemplate()->shouldLockWhenUsing())
 			setWeaponLock(m_weaponSet.getCurWeaponSlot(), LOCKED_TEMPORARILY);
 		const WeaponFiringScope firing(this, weapon);
-		Bool reloaded = weapon->fireWeapon(this, target);
+		Bool reloaded = weapon->fireWeapon(this, target, nullptr, WeaponCadenceRules::FireOrigin::Attack);
 		DEBUG_ASSERTCRASH(m_firingTracker, ("hey, we are firing but have no firing tracker. this is wrong."));
 		if (m_firingTracker)
 			m_firingTracker->shotFired(firing.current(), target->getID());
@@ -1986,7 +1986,7 @@ void Object::fireCurrentWeapon(Object *target)
 }
 
 //=============================================================================
-void Object::fireCurrentWeapon(const Coord3D* pos)
+void Object::fireCurrentWeapon(const Coord3D* pos, WeaponCadenceRules::FireOrigin origin)
 {
 	//USE_PERF_TIMER(fireCurrentWeapon)
 
@@ -1999,7 +1999,7 @@ void Object::fireCurrentWeapon(const Coord3D* pos)
 		if (weapon->getTemplate()->shouldLockWhenUsing())
 			setWeaponLock(m_weaponSet.getCurWeaponSlot(), LOCKED_TEMPORARILY);
 		const WeaponFiringScope firing(this, weapon);
-		Bool reloaded = weapon->fireWeapon(this, pos);
+		Bool reloaded = weapon->fireWeapon(this, pos, nullptr, origin);
 		DEBUG_ASSERTCRASH(m_firingTracker, ("hey, we are firing but have no firing tracker. this is wrong."));
 		if (m_firingTracker)
 			m_firingTracker->shotFired(firing.current(), INVALID_ID);

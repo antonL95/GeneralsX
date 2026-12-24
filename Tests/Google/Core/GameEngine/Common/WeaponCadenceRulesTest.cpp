@@ -398,3 +398,24 @@ TEST(WeaponCadenceRulesTest, OnlyContainedNonHeroMembersUseMemberCadence)
 	EXPECT_FALSE(WeaponCadenceRules::appliesToMemberClip(true, 0, true));
 	EXPECT_FALSE(WeaponCadenceRules::appliesToMemberClip(true, 1, false));
 }
+
+TEST(WeaponCadenceRules, OnlyAttackStatesUseMemberTimers)
+{
+	using namespace WeaponCadenceRules;
+	EXPECT_TRUE(usesMemberTimers(FireOrigin::Attack, true));
+	EXPECT_FALSE(usesMemberTimers(FireOrigin::Attack, false));
+	EXPECT_FALSE(usesMemberTimers(FireOrigin::Triggered, true));
+	EXPECT_FALSE(usesMemberTimers(FireOrigin::Timed, true));
+}
+
+TEST(WeaponCadenceRules, TimedPayloadsRepeatWithoutAnAttackState)
+{
+	using namespace WeaponCadenceRules;
+	EXPECT_EQ(1u, timedRepeatFrames(0));
+	EXPECT_EQ(1u, timedRepeatFrames(10));
+	EXPECT_EQ(1u, timedRepeatFrames(200));
+	EXPECT_EQ(2u, timedRepeatFrames(300));
+	EXPECT_EQ(3u, timedRepeatFrames(500));
+	EXPECT_EQ(10u, timedRepeatFrames(2000));
+	EXPECT_EQ(30u, timedRepeatFrames(6000));
+}

@@ -6357,7 +6357,7 @@ StateReturnType AIAttackFireWeaponState::update()
       }
     }
     else
-		obj->fireCurrentWeapon(getMachineGoalPosition());
+		obj->fireCurrentWeapon(getMachineGoalPosition(), WeaponCadenceRules::FireOrigin::Attack);
 		// clear this, just in case.
 		obj->clearStatus( MAKE_OBJECT_STATUS_MASK( OBJECT_STATUS_IGNORING_STEALTH ) );
 	}

@@ -1228,7 +1228,7 @@ UpdateSleepTime AIUpdateInterface::update()
 				else if (status == READY_TO_FIRE)
 				{
 					if (m_rampageWeaponPrimed)
-						object->fireCurrentWeapon(object->getPosition());
+						object->fireCurrentWeapon(object->getPosition(), WeaponCadenceRules::FireOrigin::Triggered);
 					m_rampageWeaponPrimed = TRUE;
 				}
 			}
