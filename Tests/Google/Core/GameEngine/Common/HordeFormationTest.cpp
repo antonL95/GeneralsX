@@ -275,6 +275,20 @@ TEST(HordeFormation, LeavesTheSlotAtCapacityFreeWhenItClosesRanks)
 	EXPECT_TRUE(withPayload(layout, 20).overflowMoves(occupiedSlots(24, { { 0, 16 }, { 21, 23 } }), 20).empty());
 }
 
+TEST(HordeFormation, ReformsAMovedMemberOnItsOwnUnitType)
+{
+	const HordeLayout layout = [] {
+		HordeLayout result;
+		result.addRank(rank("RankNumber:1 UnitType:Fighter Position:X:10 Y:0 Position:X:10 Y:20"));
+		result.addRank(rank("RankNumber:2 UnitType:Archer Position:X:0 Y:0 Position:X:0 Y:20"));
+		return result;
+	}();
+	const std::vector<int> current = { 0, 2 };
+	const std::vector<HordePoint> positions = { { 10, 0 }, { 10, 20 } };
+	EXPECT_GE(layout.farthestFirstSlots(current, positions)[1], 2);
+	EXPECT_EQ(layout.farthestFirstSlots(current, positions, {}, {}, { "Fighter", "Fighter" })[1], 1);
+}
+
 TEST(HordeFormation, CapacityLimitsTheInitialMembers)
 {
 	HordeLayout layout;

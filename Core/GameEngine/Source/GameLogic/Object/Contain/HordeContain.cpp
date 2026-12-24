@@ -2577,6 +2577,8 @@ void HordeContain::reassignSlotsByPosition(Real turnMagnitude, const Coord3D* an
 	std::vector<ObjectID> ids;
 	std::vector<int> current;
 	std::vector<HordePoint> positions;
+	std::vector<std::string> types;
+	const Bool regroupByUnit = layout.overfilled(getContainMax());
 	std::vector<bool> reserved(m_slotMembers.size(), false);
 	for (std::size_t slot = 0; slot < m_slotMembers.size(); ++slot)
 		reserved[slot] = m_slotMembers[slot] != INVALID_ID;
@@ -2593,6 +2595,8 @@ void HordeContain::reassignSlotsByPosition(Real turnMagnitude, const Coord3D* an
 		ids.push_back(member->getID());
 		current.push_back(slot);
 		positions.push_back(local);
+		if (regroupByUnit)
+			types.push_back(seatTypeOf(layout, member));
 		reserved[slot] = false;
 	}
 
@@ -2611,8 +2615,11 @@ void HordeContain::reassignSlotsByPosition(Real turnMagnitude, const Coord3D* an
 		std::vector<ObjectID> sortedIds(ids.size());
 		std::vector<int> sortedCurrent(current.size());
 		std::vector<HordePoint> sortedPositions(positions.size());
+		std::vector<std::string> sortedTypes(types.size());
 		for (std::size_t i = 0; i < order.size(); ++i)
 		{
+			if (regroupByUnit)
+				sortedTypes[i] = types[order[i]];
 			sortedIds[i] = ids[order[i]];
 			sortedCurrent[i] = current[order[i]];
 			sortedPositions[i] = positions[order[i]];
@@ -2620,11 +2627,12 @@ void HordeContain::reassignSlotsByPosition(Real turnMagnitude, const Coord3D* an
 		ids.swap(sortedIds);
 		current.swap(sortedCurrent);
 		positions.swap(sortedPositions);
+		types.swap(sortedTypes);
 	}
 
 	const std::vector<int> slots = cavalry
 		? layout.nearestSlots(current, positions, WWMath::SqrtfOrigin, turnMagnitude, reserved)
-		: layout.farthestFirstSlots(current, positions, reserved, slotOffsets);
+		: layout.farthestFirstSlots(current, positions, reserved, slotOffsets, types);
 	std::vector<ObjectID> members(m_slotMembers.size(), INVALID_ID);
 	std::vector<Coord2D> offsets(cavalry ? m_slotOffsets.size() : 0, Coord2D{0.0f, 0.0f});
 	for (std::size_t index = 0; index < m_slotMembers.size(); ++index)

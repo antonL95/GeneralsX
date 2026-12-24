@@ -312,12 +312,17 @@ std::vector<HordeMemberSlot> HordeLayout::initialMembers(int capacity) const
 	return members;
 }
 
-std::vector<std::pair<int, int>> HordeLayout::overflowMoves(const std::vector<bool>& occupied, int capacity) const
+bool HordeLayout::overfilled(int capacity) const
 {
 	int payloadCount = 0;
 	for (const HordePayload& payload : m_payloads)
 		payloadCount += payload.count;
-	if (payloadCount <= capacity)
+	return payloadCount > capacity;
+}
+
+std::vector<std::pair<int, int>> HordeLayout::overflowMoves(const std::vector<bool>& occupied, int capacity) const
+{
+	if (!overfilled(capacity))
 		return {};
 	std::vector<std::size_t> overflow;
 	for (std::size_t slot = std::max(0, capacity); slot < m_slots.size() && slot < occupied.size(); ++slot)
@@ -668,7 +673,8 @@ std::vector<int> HordeLayout::nearestSlots(const std::vector<int>& currentSlots,
 }
 
 std::vector<int> HordeLayout::farthestFirstSlots(const std::vector<int>& currentSlots, const std::vector<HordePoint>& positions,
-	const std::vector<bool>& reserved, const std::vector<HordePoint>& slotOffsets) const
+	const std::vector<bool>& reserved, const std::vector<HordePoint>& slotOffsets,
+	const std::vector<std::string>& memberTypes) const
 {
 	std::vector<int> result(currentSlots.size(), -1);
 	struct Group
@@ -692,9 +698,10 @@ std::vector<int> HordeLayout::farthestFirstSlots(const std::vector<int>& current
 		if (slot >= 0 && static_cast<std::size_t>(slot) < m_slots.size() &&
 			std::isfinite(positions[member].x) && std::isfinite(positions[member].y))
 		{
-			const std::string key = typeKey(m_slots[slot].unitType);
+			const std::string slotKey = typeKey(m_slots[slot].unitType);
+			const std::string key = member < memberTypes.size() ? typeKey(memberTypes[member]) : slotKey;
 			groups[key].members.push_back(member);
-			if (!(static_cast<std::size_t>(slot) < reserved.size() && reserved[slot]) &&
+			if (key == slotKey && !(static_cast<std::size_t>(slot) < reserved.size() && reserved[slot]) &&
 				!slotAdded[slot] && std::isfinite(m_slots[slot].position.x) && std::isfinite(m_slots[slot].position.y))
 			{
 				groups[key].slots.push_back(slot);

@@ -125,11 +125,13 @@ public:
 	std::string seatType(const std::string& born, const std::function<bool(const std::string&)>& listsBorn) const;
 	int findSlot(const std::string& unitType, const std::vector<bool>& occupied) const;
 	std::vector<HordeMemberSlot> initialMembers(int capacity) const;
+	bool overfilled(int capacity) const;
 	std::vector<std::pair<int, int>> overflowMoves(const std::vector<bool>& occupied, int capacity) const;
 	std::vector<int> nearestSlots(const std::vector<int>& currentSlots, const std::vector<HordePoint>& positions,
 		float (*squareRoot)(float), float turnMagnitude, const std::vector<bool>& reserved = {}) const;
 	std::vector<int> farthestFirstSlots(const std::vector<int>& currentSlots, const std::vector<HordePoint>& positions,
-		const std::vector<bool>& reserved = {}, const std::vector<HordePoint>& slotOffsets = {}) const;
+		const std::vector<bool>& reserved = {}, const std::vector<HordePoint>& slotOffsets = {},
+		const std::vector<std::string>& memberTypes = {}) const;
 
 	enum class FootFormationStep
 	{
