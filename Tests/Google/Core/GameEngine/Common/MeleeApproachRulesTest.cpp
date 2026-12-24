@@ -335,7 +335,7 @@ TEST(MeleeApproachRulesTest, RamsWalkToContactOnlyAtStructures)
 
 TEST(MeleeApproachRulesTest, OrderedHugeWalkersFinishTheWalkToAStandingVictim)
 {
-	const MeleeApproachRules::HugeWalk walking{true, true, true, true, false};
+	const MeleeApproachRules::HugeWalk walking{true, true, true, true};
 	EXPECT_TRUE(MeleeApproachRules::finishesWalkToContact(walking));
 	for (auto change : {&MeleeApproachRules::HugeWalk::hugeWalker, &MeleeApproachRules::HugeWalk::ordered,
 		&MeleeApproachRules::HugeWalk::standingSingleVictim, &MeleeApproachRules::HugeWalk::walking})
@@ -344,7 +344,7 @@ TEST(MeleeApproachRulesTest, OrderedHugeWalkersFinishTheWalkToAStandingVictim)
 		other.*change = false;
 		EXPECT_FALSE(MeleeApproachRules::finishesWalkToContact(other));
 	}
-	MeleeApproachRules::HugeWalk arrived = walking;
-	arrived.touching = true;
-	EXPECT_FALSE(MeleeApproachRules::finishesWalkToContact(arrived));
+	MeleeApproachRules::HugeWalk notYetMoving = walking;
+	notYetMoving.walking = false;
+	EXPECT_TRUE(MeleeApproachRules::endsAtContactCell(notYetMoving));
 }

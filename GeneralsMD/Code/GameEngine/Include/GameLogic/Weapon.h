@@ -41,6 +41,10 @@
 
 // FORWARD REFERENCES /////////////////////////////////////////////////////////////////////////////
 struct FieldParse;
+namespace MeleeApproachRules
+{
+struct HugeWalk;
+}
 class FXList;
 class ObjectCreationList;
 class ThingTemplate;
@@ -797,6 +801,8 @@ public:
 	Bool isMemberMeleeCellApproach(const Object *source, const Object *target) const;
 	Bool isWithinStationaryMeleeRange(const Object *source, const Object *target) const;
 	Bool brakesIntoContact(const Object *source, const Object *target) const;
+	Bool walksToContactCell(const Object *source, const Object *target) const;
+	static MeleeApproachRules::HugeWalk hugeWalkOf(const Object& source, const Object& victim);
 	Bool riderStepEndsInContact(const Object *source, const Object *target, Real stepLength) const;
 	Bool continuesCrushApproach(const Object *source, const Object *target) const;
 	Bool findContactGoal(const Object *source, const Object *target, Coord3D& goal) const;

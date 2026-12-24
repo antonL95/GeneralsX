@@ -3061,7 +3061,7 @@ Bool AIAttackApproachTargetState::computePath()
 			// Weapon is basically a contact weapon, so let the attacker pathfind into the target.
 			ai->ignoreObstacle(victim);
 			setAdjustsDestination(false); // We want to run into the target.
-			const Bool brakes = weapon->brakesIntoContact(source, victim);
+			const Bool brakes = weapon->walksToContactCell(source, victim);
 			ai->setPathExtraDistance(brakes ? 0.0f : 10*PATHFIND_CELL_SIZE_F); // We don't want it to slow down.
 		}
 
@@ -3314,20 +3314,10 @@ static Bool canContinueAttackMoveApproach(const AIUpdateInterface& ai, const Obj
 
 static Bool stillWalksToContact(const Object& source, const Object& victim)
 {
-	const AIUpdateInterface* ai = source.getAI();
-	const Locomotor* loco = ai->getCurLocomotor();
-	MeleeApproachRules::HugeWalk walk;
-	walk.hugeWalker = loco && loco->getAppearance() == LOCO_HUGE_TWO_LEGS;
-	if (!walk.hugeWalker)
+	MeleeApproachRules::HugeWalk walk = Weapon::hugeWalkOf(source, victim);
+	if (!MeleeApproachRules::endsAtContactCell(walk))
 		return FALSE;
-	walk.ordered = ai->getLastCommandSource() != CMD_FROM_AI;
-	walk.standingSingleVictim = victim.isMobile() && !victim.isKindOf(KINDOF_STRUCTURE) &&
-		!victim.isKindOf(KINDOF_HORDE) && !HordeContain::isHordeMember(&victim) && !victim.isAirborneTarget() &&
-		source.getLayer() == LAYER_GROUND && victim.getLayer() == LAYER_GROUND &&
-		(!victim.getPhysics() || victim.getPhysics()->getVelocityMagnitude() == 0.0f);
 	walk.walking = source.getPhysics() && source.getPhysics()->getVelocityMagnitude() > 0.0f;
-	Pathfinder* pathfinder = TheAI->pathfinder();
-	walk.touching = pathfinder->getCellFootprint(&source).within(pathfinder->getCellFootprint(&victim), 0);
 	return MeleeApproachRules::finishesWalkToContact(walk);
 }
 

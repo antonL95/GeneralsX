@@ -3023,6 +3023,28 @@ Bool Weapon::brakesIntoContact(const Object* source, const Object* target) const
 		!source->canCrushOrSquish(const_cast<Object*>(target));
 }
 
+MeleeApproachRules::HugeWalk Weapon::hugeWalkOf(const Object& source, const Object& victim)
+{
+	MeleeApproachRules::HugeWalk walk{};
+	const AIUpdateInterface* ai = source.getAI();
+	const Locomotor* loco = ai ? ai->getCurLocomotor() : nullptr;
+	walk.hugeWalker = loco && loco->getAppearance() == LOCO_HUGE_TWO_LEGS;
+	if (!walk.hugeWalker)
+		return walk;
+	walk.ordered = ai->getLastCommandSource() != CMD_FROM_AI;
+	walk.standingSingleVictim = victim.isMobile() && !victim.isKindOf(KINDOF_STRUCTURE) &&
+		!victim.isKindOf(KINDOF_HORDE) && !HordeContain::isHordeMember(&victim) && !victim.isAirborneTarget() &&
+		source.getLayer() == LAYER_GROUND && victim.getLayer() == LAYER_GROUND &&
+		(!victim.getPhysics() || victim.getPhysics()->getVelocityMagnitude() == 0.0f);
+	return walk;
+}
+
+Bool Weapon::walksToContactCell(const Object* source, const Object* target) const
+{
+	return brakesIntoContact(source, target) ||
+		(source && target && MeleeApproachRules::endsAtContactCell(hugeWalkOf(*source, *target)));
+}
+
 Bool Weapon::riderStepEndsInContact(const Object* source, const Object* target, Real stepLength) const
 {
 	if (!source || !target || target->isKindOf(KINDOF_STRUCTURE) ||

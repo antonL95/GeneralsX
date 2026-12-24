@@ -1535,6 +1535,15 @@ static Bool usesRetailFootSteering(Object* obj)
 	return RotwkLocomotorRules::usesRetailFootSteering(state);
 }
 
+static Bool followsPathToContactCell(const Object* obj)
+{
+	const AIUpdateInterface* ai = obj->getAI();
+	const Object* victim = ai ? ai->getCurrentVictim() : nullptr;
+	const Weapon* weapon = victim && (ai->isAttackPath() || ai->getGoalObject() == victim)
+		? obj->getCurrentWeapon() : nullptr;
+	return weapon && weapon->walksToContactCell(obj, victim);
+}
+
 void Locomotor::locoUpdate_moveTowardsPosition(Object* obj, const Coord3D& goalPos,
 	Real onPathDistToGoal, Real desiredSpeed, Bool *blocked)
 {
@@ -1739,6 +1748,7 @@ void Locomotor::locoUpdate_moveTowardsPosition(Object* obj, const Coord3D& goalP
 					break;
 				}
 				if (retailHero && !treatAsAirborne && !m_template->m_canMoveBackward && obj->isKindOf(KINDOF_MONSTER) &&
+					!followsPathToContactCell(obj) &&
 					moveFromRestToAttack(obj, physics, desiredSpeed, previousTarget))
 				{
 					usedRetailGroundSteering = TRUE;

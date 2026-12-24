@@ -2220,7 +2220,7 @@ Bool AIUpdateInterface::computeAttackPath( PathfindServicesInterface *pathServic
 		Coord3D tmp = *victimPos;
 		const Coord3D* contactTravel = canContinueContactTravel(victim) ? source->getPhysics()->getVelocity() : nullptr;
 		destroyPath();
-		const Bool toContactCell = weapon->brakesIntoContact(source, victim) &&
+		const Bool toContactCell = weapon->walksToContactCell(source, victim) &&
 			weapon->findContactGoal(source, victim, tmp);
 		if (toContactCell)
 		{
