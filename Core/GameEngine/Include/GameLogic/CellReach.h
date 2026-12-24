@@ -44,6 +44,13 @@ inline CellSpan coveredCells(float center, float extent, float size, float (*flo
 		static_cast<int>(ceilFn((center + extent) / size)) - 1};
 }
 
+enum class StructureCells
+{
+	Covered,
+	Interior,
+	CoveredAlongside,
+};
+
 struct Footprint
 {
 	int x;
@@ -71,6 +78,19 @@ struct Footprint
 		const int excessY = std::max({0, minY - y - padLow, y - maxY - padHigh});
 		const int limit = reach * reach + (reach >= 2 ? 1 : 0);
 		return excessX * excessX + excessY * excessY <= limit;
+	}
+
+	bool sharesEdgeWithCellBounds(int minX, int maxX, int minY, int maxY) const
+	{
+		const int lowX = x - radius;
+		const int highX = x + radius - (centered ? 0 : 1);
+		const int lowY = y - radius;
+		const int highY = y + radius - (centered ? 0 : 1);
+		const bool overX = minX <= highX && maxX >= lowX;
+		const bool overY = minY <= highY && maxY >= lowY;
+		const bool nextX = minX <= highX + 1 && maxX >= lowX - 1;
+		const bool nextY = minY <= highY + 1 && maxY >= lowY - 1;
+		return (overX && nextY) || (overY && nextX);
 	}
 };
 

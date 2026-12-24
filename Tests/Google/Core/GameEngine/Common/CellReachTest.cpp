@@ -278,3 +278,29 @@ TEST(CellReachTest, UnitsUpToRadiusTwentyFiveStayWithinTheUnitCap)
 	EXPECT_FALSE(CellReach::exceedsFootprintCap(25.0f, 10.0f, &testFloor, CellReach::kUnitFootprintCap));
 	EXPECT_TRUE(CellReach::exceedsFootprintCap(150.0f, 10.0f, &testFloor, CellReach::kUnitFootprintCap));
 }
+
+TEST(CellReachTest, CornerContactWithStructureCellsIsNotAnEdge)
+{
+	const auto ramAt = [](int x) { return Footprint{x, 150, 2, false}; };
+	EXPECT_TRUE(ramAt(306).withinCellBounds(308, 311, 152, 154, 0));
+	EXPECT_FALSE(ramAt(306).sharesEdgeWithCellBounds(308, 311, 152, 154));
+	EXPECT_TRUE(ramAt(307).sharesEdgeWithCellBounds(308, 311, 152, 154));
+	EXPECT_FALSE(ramAt(306).sharesEdgeWithCellBounds(309, 316, 142, 154));
+	EXPECT_TRUE(ramAt(307).sharesEdgeWithCellBounds(309, 316, 142, 154));
+	EXPECT_TRUE(ramAt(310).sharesEdgeWithCellBounds(309, 316, 142, 154));
+}
+
+TEST(CellReachTest, EdgeContactFollowsTheFootprintOnBothAxes)
+{
+	const Footprint centered{10, 10, 1, true};
+	EXPECT_TRUE(centered.sharesEdgeWithCellBounds(12, 12, 11, 11));
+	EXPECT_TRUE(centered.sharesEdgeWithCellBounds(11, 11, 8, 8));
+	EXPECT_FALSE(centered.sharesEdgeWithCellBounds(12, 12, 12, 12));
+	EXPECT_FALSE(centered.sharesEdgeWithCellBounds(8, 8, 8, 8));
+	EXPECT_FALSE(centered.sharesEdgeWithCellBounds(13, 13, 10, 10));
+	const Footprint corner{10, 10, 1, false};
+	EXPECT_TRUE(corner.sharesEdgeWithCellBounds(8, 8, 9, 9));
+	EXPECT_TRUE(corner.sharesEdgeWithCellBounds(11, 11, 10, 10));
+	EXPECT_FALSE(corner.sharesEdgeWithCellBounds(11, 11, 11, 11));
+	EXPECT_FALSE(corner.sharesEdgeWithCellBounds(12, 12, 10, 10));
+}

@@ -2923,11 +2923,12 @@ Bool Weapon::continuesCrushApproach(const Object* source, const Object* target) 
 	return MeleeApproachRules::continuesCrushApproach(approach);
 }
 
-static Bool footprintsTouch(const CellReach::Footprint& attacker, const Object* target, Bool interiorOnly = FALSE)
+static Bool footprintsTouch(const CellReach::Footprint& attacker, const Object* target,
+	CellReach::StructureCells cells = CellReach::StructureCells::Covered)
 {
 	Pathfinder* pathfinder = TheAI->pathfinder();
 	if (target->isKindOf(KINDOF_STRUCTURE))
-		return pathfinder->isCellFootprintAtStructure(attacker, target, 0, interiorOnly);
+		return pathfinder->isCellFootprintAtStructure(attacker, target, 0, cells);
 	return attacker.within(pathfinder->getCellFootprint(target), 0);
 }
 
@@ -2940,12 +2941,13 @@ static MeleeApproachRules::Gait gaitOf(const Locomotor& loco)
 	return MeleeApproachRules::Gait::Other;
 }
 
-static Bool isWheeledRam(const Object& source)
+static CellReach::StructureCells structureContactCells(const Object& source)
 {
 	const AIUpdateInterface* ai = source.getAI();
 	const Locomotor* loco = ai ? ai->getCurLocomotor() : nullptr;
-	return loco && source.isKindOf(KINDOF_SIEGEENGINE) && !source.isKindOf(KINDOF_MONSTER) &&
+	const Bool wheeledRam = loco && source.isKindOf(KINDOF_SIEGEENGINE) && !source.isKindOf(KINDOF_MONSTER) &&
 		gaitOf(*loco) == MeleeApproachRules::Gait::ForwardWheels;
+	return wheeledRam ? CellReach::StructureCells::CoveredAlongside : CellReach::StructureCells::Covered;
 }
 
 static Bool ridesToTrample(const Object* source, const Object* target)
@@ -3083,7 +3085,7 @@ Bool Weapon::findContactGoal(const Object* source, const Object* target, Coord3D
 		{
 			probe.x = x;
 			probe.y = y;
-			return footprintsTouch(probe, target);
+			return footprintsTouch(probe, target, structureContactCells(*source));
 		});
 	if (!contact.found)
 		return FALSE;
@@ -3164,7 +3166,7 @@ Bool Weapon::isWithinAttackRange(const Object *source, const Object *target, Boo
 				return TRUE;
 		}
 		else if (speedOf(source) > 0.0f)
-			return footprintsTouch(TheAI->pathfinder()->getCellFootprint(source), target, isWheeledRam(*source));
+			return footprintsTouch(TheAI->pathfinder()->getCellFootprint(source), target, structureContactCells(*source));
 	}
 
 	if (isMemberMeleeCellApproach(source, target))
@@ -3219,7 +3221,7 @@ Bool Weapon::isWithinApproachAttackRange(const Object *source, const Object *tar
 	if (!source || !target)
 		return false;
 	if (target->isKindOf(KINDOF_STRUCTURE) && speedOf(source) > 0.0f && isSingleMeleeCellApproach(source, target))
-		return footprintsTouch(TheAI->pathfinder()->getCellFootprint(source), target, isWheeledRam(*source));
+		return footprintsTouch(TheAI->pathfinder()->getCellFootprint(source), target, structureContactCells(*source));
 	const Real fullRange = getAttackRange(source);
 	const Real cappedRange = BuildingReachRules::approachAttackRange(
 		fullRange, m_template->isMeleeWeapon() != FALSE, source->isKindOf(KINDOF_INFANTRY),

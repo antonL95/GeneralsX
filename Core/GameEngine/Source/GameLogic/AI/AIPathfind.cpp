@@ -6935,15 +6935,16 @@ Bool Pathfinder::isWithinStructureCellReach(const Object* source, const Object* 
 	const Int reach = standingSingle
 		? CellReach::standingCellReach(rawAttackRange, PATHFIND_CELL_SIZE_F, &WWMath::Ceil)
 		: CellReach::meleeCellReach(rawAttackRange, PATHFIND_CELL_SIZE_F, &WWMath::Ceil);
-	return isCellFootprintAtStructure(attacker, target, reach, standingSingle);
+	return isCellFootprintAtStructure(attacker, target, reach,
+		standingSingle ? CellReach::StructureCells::Interior : CellReach::StructureCells::Covered);
 }
 
 Bool Pathfinder::isCellFootprintAtStructure(const CellReach::Footprint& attacker, const Object* target, Int reach,
-	Bool interiorOnly)
+	CellReach::StructureCells cells)
 {
 	auto span = [&](Real center, Real half)
 	{
-		return interiorOnly
+		return cells == CellReach::StructureCells::Interior
 			? CellReach::interiorCells(center, half, PATHFIND_CELL_SIZE_F, &WWMath::Floor, &WWMath::Ceil)
 			: CellReach::coveredCells(center, half, PATHFIND_CELL_SIZE_F, &WWMath::Floor, &WWMath::Ceil);
 	};
@@ -6951,8 +6952,11 @@ Bool Pathfinder::isCellFootprintAtStructure(const CellReach::Footprint& attacker
 	{
 		const auto xs = span(x, halfX);
 		const auto ys = span(y, halfY);
-		return xs.first <= xs.last && ys.first <= ys.last &&
-			attacker.withinCellBounds(xs.first, xs.last, ys.first, ys.last, reach);
+		if (xs.first > xs.last || ys.first > ys.last)
+			return false;
+		if (cells == CellReach::StructureCells::CoveredAlongside)
+			return attacker.sharesEdgeWithCellBounds(xs.first, xs.last, ys.first, ys.last);
+		return attacker.withinCellBounds(xs.first, xs.last, ys.first, ys.last, reach);
 	};
 	BuildingReachRules::PartSpec parts[16];
 	const UnsignedInt count = GeometryUpgrade::collectStructureReachParts(*target, parts, 16u);
