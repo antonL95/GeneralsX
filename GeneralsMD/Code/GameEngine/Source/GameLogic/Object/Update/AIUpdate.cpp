@@ -92,6 +92,7 @@
 #include "GameLogic/Weapon.h"
 #include "Common/Radar.h"									// For TheRadar
 #include "GameLogic/GameLogic.h"
+#include "GameLogic/GoalReservationRules.h"
 
 #define SLEEPY_AI
 
@@ -4037,7 +4038,8 @@ Bool AIUpdateInterface::isFollowingRetailGroupRoute() const
 Bool AIUpdateInterface::isPlainFlightMove() const
 {
 	return m_curLocomotor && m_curLocomotor->getAppearance() == LOCO_GIANT_BIRD &&
-		!isDoingGroundMovement() && getAIStateType() == AI_MOVE_TO && !getGoalObject() &&
+		!isDoingGroundMovement() && !getGoalObject() &&
+		GoalReservationRules::plainFlight(getAIStateType() == AI_MOVE_TO, getStateMachine()->getTemporaryState() != INVALID_STATE_ID) &&
 		getLastCommandSource() != CMD_FROM_AI && !getObject()->getContainedBy();
 }
 
