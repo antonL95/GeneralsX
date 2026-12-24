@@ -1909,8 +1909,10 @@ Bool PhysicsBehavior::checkRetailCrushCollision(Object* victim)
 	if (AIUpdateInterface* crusherAI = crusher->getAI())
 	{
 		const Bool victimIsTarget = crusherAI->getGoalObject() == victim || crusherAI->getCurrentVictim() == victim;
+		const StateID state = crusherAI->getCurrentStateID();
 		if (KnockbackRules::endsAttackAfterTrampleThrow(inHorde != FALSE, launchedVictim != FALSE,
-			victim->isEffectivelyDead() != FALSE, crusherAI->isAttacking() != FALSE, victimIsTarget != FALSE))
+			victim->isEffectivelyDead() != FALSE, crusherAI->isAttacking() != FALSE, victimIsTarget != FALSE,
+			state == AI_ATTACK_OBJECT || state == AI_FORCE_ATTACK_OBJECT))
 		{
 			scrubVelocity2D(0.0f);
 			crusherAI->aiIdle(CMD_FROM_AI);

@@ -57,9 +57,9 @@ inline bool passesStunnedVictim(bool braced, bool victimStunned)
 }
 
 inline bool endsAttackAfterTrampleThrow(bool inHorde, bool launchedVictim, bool victimDead,
-	bool isAttacking, bool victimIsTarget)
+	bool isAttacking, bool victimIsTarget, bool directObjectAttack)
 {
-	return !inHorde && launchedVictim && !victimDead && isAttacking && victimIsTarget;
+	return !inHorde && launchedVictim && !victimDead && isAttacking && victimIsTarget && directObjectAttack;
 }
 
 inline bool skipsNewVictimInFlight(bool enginePicks, bool newTarget, bool victimInImpactFlight, bool alreadyHeld)

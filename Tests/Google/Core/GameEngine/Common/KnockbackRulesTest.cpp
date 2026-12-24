@@ -107,12 +107,12 @@ TEST(KnockbackRulesTest, AnUnbracedStunnedVictimIsNotCrushedAgain)
 
 TEST(KnockbackRulesTest, SingleRiderEndsAttackOnlyAfterTrampleThrowOfLivingTarget)
 {
-	EXPECT_TRUE(KnockbackRules::endsAttackAfterTrampleThrow(false, true, false, true, true));
-	EXPECT_FALSE(KnockbackRules::endsAttackAfterTrampleThrow(true, true, false, true, true));
-	EXPECT_FALSE(KnockbackRules::endsAttackAfterTrampleThrow(false, false, false, true, true));
-	EXPECT_FALSE(KnockbackRules::endsAttackAfterTrampleThrow(false, true, true, true, true));
-	EXPECT_FALSE(KnockbackRules::endsAttackAfterTrampleThrow(false, true, false, false, true));
-	EXPECT_FALSE(KnockbackRules::endsAttackAfterTrampleThrow(false, true, false, true, false));
+	EXPECT_TRUE(KnockbackRules::endsAttackAfterTrampleThrow(false, true, false, true, true, true));
+	EXPECT_FALSE(KnockbackRules::endsAttackAfterTrampleThrow(true, true, false, true, true, true));
+	EXPECT_FALSE(KnockbackRules::endsAttackAfterTrampleThrow(false, false, false, true, true, true));
+	EXPECT_FALSE(KnockbackRules::endsAttackAfterTrampleThrow(false, true, true, true, true, true));
+	EXPECT_FALSE(KnockbackRules::endsAttackAfterTrampleThrow(false, true, false, false, true, true));
+	EXPECT_FALSE(KnockbackRules::endsAttackAfterTrampleThrow(false, true, false, true, false, true));
 }
 
 TEST(KnockbackRulesTest, APickedNewVictimIsNeverInImpactFlight)
@@ -122,4 +122,9 @@ TEST(KnockbackRulesTest, APickedNewVictimIsNeverInImpactFlight)
 	EXPECT_FALSE(KnockbackRules::skipsNewVictimInFlight(true, false, true, false));
 	EXPECT_FALSE(KnockbackRules::skipsNewVictimInFlight(true, true, false, false));
 	EXPECT_FALSE(KnockbackRules::skipsNewVictimInFlight(true, true, true, true));
+}
+
+TEST(KnockbackRulesTest, NestedAttackKeepsGuardOrAttackMoveAfterThrow)
+{
+	EXPECT_FALSE(KnockbackRules::endsAttackAfterTrampleThrow(false, true, false, true, true, false));
 }
