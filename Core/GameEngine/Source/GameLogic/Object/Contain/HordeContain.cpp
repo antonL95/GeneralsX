@@ -1417,10 +1417,12 @@ void HordeContain::xferRetailBlocks(Xfer* xfer, Bool present)
 					ObjectID id = INVALID_ID;
 					Bool idle = FALSE;
 					UnsignedInt countdown = 0;
+					Bool opening = FALSE;
 					x->xferObjectID(&id);
 					x->xferBool(&idle);
 					x->xferUnsignedInt(&countdown);
-					m_amoebaIdle.emplace(id, HordeMelee::PauseSlot{idle != FALSE, countdown});
+					x->xferBool(&opening);
+					m_amoebaIdle.emplace(id, HordeMelee::PauseSlot{idle != FALSE, countdown, opening != FALSE});
 				}
 			}
 			else
@@ -1430,9 +1432,11 @@ void HordeContain::xferRetailBlocks(Xfer* xfer, Bool present)
 					ObjectID memberID = id;
 					Bool idle = slot.idle ? TRUE : FALSE;
 					UnsignedInt countdown = slot.countdown;
+					Bool opening = slot.opening ? TRUE : FALSE;
 					x->xferObjectID(&memberID);
 					x->xferBool(&idle);
 					x->xferUnsignedInt(&countdown);
+					x->xferBool(&opening);
 				}
 			}
 		}, [this] { m_amoebaIdle.clear(); }},
@@ -2435,7 +2439,8 @@ Bool HordeContain::getFormationGoal(const Object* member, FormationGoal& goal) c
 		{
 			const auto* ai = static_cast<const HordeAIUpdate*>(hordeAI);
 			goal.directStep = HordeLayout::directFootArrival(horde->isKindOf(KINDOF_CAVALRY), isBannerCarrier(member),
-				ai->isMovingToPlainDestination(), ai->isEngaging() || ai->isCharging() || ai->hasRecentContact(), routed);
+				ai->isMovingToPlainDestination(), ai->isEngaging() || ai->isCharging() || ai->hasRecentContact(), routed) ||
+				HordeLayout::openingPauseArrival(isAmoebaOpeningPause(member->getID()), routed);
 		}
 		if (horde->isKindOf(KINDOF_CAVALRY) && isBannerCarrier(member))
 			avoidBlockingRanks(*this, *horde, *member, goal);
@@ -2789,6 +2794,12 @@ Bool HordeContain::isAmoebaMemberIdle(ObjectID id) const
 	return it != m_amoebaIdle.end() && it->second.idle;
 }
 
+Bool HordeContain::isAmoebaOpeningPause(ObjectID id) const
+{
+	const auto it = m_amoebaIdle.find(id);
+	return it != m_amoebaIdle.end() && it->second.inOpeningPause();
+}
+
 void HordeContain::resetAmoebaPause(Object* member, const HordeContainModuleData::MeleeBehavior& melee)
 {
 	if (!member)
@@ -2796,7 +2807,7 @@ void HordeContain::resetAmoebaPause(Object* member, const HordeContainModuleData
 	auto& slot = m_amoebaIdle[member->getID()];
 	if (slot.idle && melee.idleModelConditions.any())
 		member->clearModelConditionFlags(melee.idleModelConditions);
-	slot.reset(melee.delayUntilIdle);
+	slot.attack(melee.delayUntilIdle);
 }
 
 Bool HordeContain::tickAmoebaPause(Object* member, const HordeContainModuleData::MeleeBehavior& melee)

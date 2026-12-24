@@ -164,3 +164,38 @@ TEST(HordeMeleeTest, OpeningStepCanOrderAnAttackAsSoonAsTheMemberReachesContact)
 	EXPECT_FALSE(HordeMelee::canAttackAfterOpeningStep(OpeningAction::ReserveAndStep, contact(34)));
 	EXPECT_FALSE(HordeMelee::canAttackAfterOpeningStep(OpeningAction::Reserve, contact(34)));
 }
+
+TEST(HordeMeleeTest, OpeningPauseEndsAtReleaseAndDoesNotReturnInLaterCycles)
+{
+	HordeMelee::PauseSlot slot;
+	slot.reset(2);
+	auto drawThree = []() -> unsigned int { return 3; };
+	EXPECT_FALSE(slot.inOpeningPause());
+	EXPECT_TRUE(slot.step(2, drawThree));
+	EXPECT_TRUE(slot.step(2, drawThree));
+	for (int frame = 0; frame < 3; ++frame)
+	{
+		EXPECT_FALSE(slot.step(2, drawThree));
+		EXPECT_TRUE(slot.inOpeningPause());
+	}
+	EXPECT_TRUE(slot.step(2, drawThree));
+	EXPECT_FALSE(slot.inOpeningPause());
+	EXPECT_TRUE(slot.step(2, drawThree));
+	EXPECT_TRUE(slot.step(2, drawThree));
+	EXPECT_FALSE(slot.step(2, drawThree));
+	EXPECT_TRUE(slot.idle);
+	EXPECT_FALSE(slot.inOpeningPause());
+}
+
+TEST(HordeMeleeTest, AnAttackEndsTheOpeningPause)
+{
+	HordeMelee::PauseSlot slot;
+	auto drawThree = []() -> unsigned int { return 3; };
+	EXPECT_FALSE(slot.step(0, drawThree));
+	EXPECT_TRUE(slot.inOpeningPause());
+	slot.attack(0);
+	EXPECT_FALSE(slot.inOpeningPause());
+	EXPECT_FALSE(slot.step(0, drawThree));
+	EXPECT_TRUE(slot.idle);
+	EXPECT_FALSE(slot.inOpeningPause());
+}

@@ -1239,3 +1239,16 @@ TEST(HordeAttackRanks, OnlyRangedHordesKeepTheirStoppingRanks)
 	EXPECT_TRUE((HordeAttackRanks{true, true}.usesMeleeRelease(false)));
 	EXPECT_FALSE((HordeAttackRanks{false, true}.usesMeleeRelease(false)));
 }
+
+TEST(HordeFormation, APausedMemberStepsStraightToItsPlaceAtOwnSpeed)
+{
+	EXPECT_FALSE(HordeLayout::directFootArrival(false, false, false, true, false));
+	EXPECT_TRUE(HordeLayout::openingPauseArrival(true, false));
+	EXPECT_FALSE(HordeLayout::openingPauseArrival(false, false));
+	EXPECT_FALSE(HordeLayout::openingPauseArrival(true, true));
+	EXPECT_FLOAT_EQ(HordeLayout::footDirectSlotStep(12.727f, 11.0f), 11.0f);
+	EXPECT_FLOAT_EQ(HordeLayout::footDirectSlotStep(12.727f - 11.0f, 11.0f), 12.727f - 11.0f);
+	EXPECT_FLOAT_EQ(HordeLayout::footDirectSlotStep(std::hypot(3.0f, 4.0f), 11.0f), 5.0f);
+	EXPECT_FLOAT_EQ(HordeLayout::footDirectSlotStep(0.0f, 11.0f), 0.0f);
+	EXPECT_FLOAT_EQ(HordeLayout::footDirectSlotStep(std::hypot(12.0f, 16.0f), 12.0f), 12.0f);
+}

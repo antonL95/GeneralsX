@@ -87,12 +87,21 @@ struct PauseSlot
 {
 	bool idle = false;
 	unsigned int countdown = 0;
+	bool opening = true;
 
 	void reset(unsigned int delayUntilIdle)
 	{
 		idle = false;
 		countdown = delayUntilIdle;
 	}
+
+	void attack(unsigned int delayUntilIdle)
+	{
+		reset(delayUntilIdle);
+		opening = false;
+	}
+
+	bool inOpeningPause() const { return idle && opening; }
 
 	template<class Draw>
 	bool step(unsigned int delayUntilIdle, Draw draw)
@@ -112,8 +121,7 @@ struct PauseSlot
 		}
 		if (countdown == 0)
 		{
-			idle = false;
-			countdown = delayUntilIdle;
+			attack(delayUntilIdle);
 			return true;
 		}
 		--countdown;
