@@ -1935,42 +1935,52 @@ Object* HordeContain::replenishMember(const BannerCarrierUpdateModuleData& banne
 		return nullptr;
 
 	const auto& layout = getActiveFormation()->m_layout;
-	for (const auto& entry : layout.initialMembers(getContainMax()))
+	std::vector<bool> occupied(m_slotMembers.size(), false);
+	for (std::size_t index = 0; index < m_slotMembers.size(); ++index)
+		occupied[index] = m_slotMembers[index] != INVALID_ID;
+	std::vector<std::string> presentTypes;
+	if (layout.overfilled(getContainMax()))
 	{
-		if (entry.slot < 0 || static_cast<size_t>(entry.slot) >= m_slotMembers.size() || m_slotMembers[entry.slot] != INVALID_ID)
-			continue;
-		const auto* type = TheThingFactory->findTemplate(layout.payloads()[entry.payload].name.c_str(), FALSE);
-		if (!type)
-			continue;
-		Object* member = TheThingFactory->newObject(type, horde->getTeam());
-		OpenContain::addToContain(member, FALSE);
-		GrantUpgradeCreate::completeInstantBuild(*member);
-		if (member->getContainedBy() != horde)
+		presentTypes.reserve(static_cast<std::size_t>(soldiers));
+		for (const Object* member : getContainList())
 		{
-			TheGameLogic->destroyObject(member);
-			return nullptr;
+			if (!member->isEffectivelyDead() && !isBannerCarrier(member))
+				presentTypes.push_back(seatTypeOf(layout, member));
 		}
-		const auto id = member->getID();
-		const Int assignedSlot = getMemberSlot(id);
-		if (assignedSlot != entry.slot)
-		{
-			if (assignedSlot >= 0)
-			{
-				m_slotMembers[assignedSlot] = INVALID_ID;
-				if (horde->isKindOf(KINDOF_CAVALRY))
-					m_slotOffsets[entry.slot] = m_slotOffsets[assignedSlot];
-			}
-			m_slotMembers[entry.slot] = id;
-			m_memberSlots.insert_or_assign(id, entry.slot);
-		}
-		const auto position = getMemberPosition(id, FALSE);
-		member->setPosition(&position);
-		member->setOrientation(horde->getOrientation());
-		if (TheFXListStore && banner.m_unitSpawnFX.isNotEmpty())
-			TheGameLogic->playFXObj(TheFXListStore->findFXList(banner.m_unitSpawnFX.str()), member);
-		return member;
 	}
-	return nullptr;
+	const HordeMemberSlot entry = layout.nextReplacement(getContainMax(), occupied, presentTypes);
+	if (entry.payload >= layout.payloads().size() || entry.slot < 0 || static_cast<size_t>(entry.slot) >= m_slotMembers.size())
+		return nullptr;
+	const auto* type = TheThingFactory->findTemplate(layout.payloads()[entry.payload].name.c_str(), FALSE);
+	if (!type)
+		return nullptr;
+	Object* member = TheThingFactory->newObject(type, horde->getTeam());
+	OpenContain::addToContain(member, FALSE);
+	GrantUpgradeCreate::completeInstantBuild(*member);
+	if (member->getContainedBy() != horde)
+	{
+		TheGameLogic->destroyObject(member);
+		return nullptr;
+	}
+	const auto id = member->getID();
+	const Int assignedSlot = getMemberSlot(id);
+	if (assignedSlot != entry.slot)
+	{
+		if (assignedSlot >= 0)
+		{
+			m_slotMembers[assignedSlot] = INVALID_ID;
+			if (horde->isKindOf(KINDOF_CAVALRY))
+				m_slotOffsets[entry.slot] = m_slotOffsets[assignedSlot];
+		}
+		m_slotMembers[entry.slot] = id;
+		m_memberSlots.insert_or_assign(id, entry.slot);
+	}
+	const auto position = getMemberPosition(id, FALSE);
+	member->setPosition(&position);
+	member->setOrientation(horde->getOrientation());
+	if (TheFXListStore && banner.m_unitSpawnFX.isNotEmpty())
+		TheGameLogic->playFXObj(TheFXListStore->findFXList(banner.m_unitSpawnFX.str()), member);
+	return member;
 }
 
 Bool HordeContain::skipsVictimInFlight(const Object* attacker, const Object* victim, AbleToAttackType attackType,

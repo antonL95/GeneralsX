@@ -312,6 +312,41 @@ std::vector<HordeMemberSlot> HordeLayout::initialMembers(int capacity) const
 	return members;
 }
 
+HordeMemberSlot HordeLayout::nextReplacement(int capacity, const std::vector<bool>& occupied,
+	const std::vector<std::string>& presentTypes) const
+{
+	if (!overfilled(capacity))
+	{
+		for (const HordeMemberSlot& entry : initialMembers(capacity))
+		{
+			if (entry.slot >= 0 && static_cast<std::size_t>(entry.slot) < occupied.size() && !occupied[entry.slot])
+				return entry;
+		}
+		return { m_payloads.size(), -1 };
+	}
+
+	std::vector<int> needed(m_payloads.size(), 0);
+	for (const HordeMemberSlot& entry : initialMembers(capacity))
+		++needed[entry.payload];
+	for (const std::string& type : presentTypes)
+	{
+		for (std::size_t payload = 0; payload < m_payloads.size(); ++payload)
+		{
+			if (needed[payload] > 0 && sameName(m_payloads[payload].name, type))
+			{
+				--needed[payload];
+				break;
+			}
+		}
+	}
+	for (std::size_t payload = 0; payload < m_payloads.size(); ++payload)
+	{
+		if (needed[payload] > 0)
+			return { payload, findSlot(m_payloads[payload].name, occupied) };
+	}
+	return { m_payloads.size(), -1 };
+}
+
 bool HordeLayout::overfilled(int capacity) const
 {
 	int payloadCount = 0;

@@ -289,6 +289,64 @@ TEST(HordeFormation, ReformsAMovedMemberOnItsOwnUnitType)
 	EXPECT_EQ(layout.farthestFirstSlots(current, positions, {}, {}, { "Fighter", "Fighter" })[1], 1);
 }
 
+TEST(HordeFormation, ReplacesMissingUnitTypeAfterOverfilledRanksClose)
+{
+	HordeLayout layout;
+	const auto addTypedRank = [&](int number, const char* type, int count) {
+		HordeRankInfo info;
+		info.rankNumber = number;
+		info.unitType = type;
+		for (int i = 0; i < count; ++i)
+			info.positions.push_back({ { static_cast<float>(number * 10), static_cast<float>(i * 10) } });
+		layout.addRank(info);
+	};
+	addTypedRank(1, "Pike", 5);
+	addTypedRank(2, "Pike", 5);
+	addTypedRank(3, "Bow", 5);
+	addTypedRank(4, "Bow", 5);
+	addTypedRank(5, "Bow", 5);
+	addTypedRank(6, "Pike", 5);
+	layout.addPayload("Pike", 15);
+	layout.addPayload("Bow", 15);
+
+	std::vector<bool> occupied(30, false);
+	for (const HordeMemberSlot& entry : layout.initialMembers(20))
+		occupied[entry.slot] = true;
+	for (const auto& [from, to] : layout.overflowMoves(occupied, 20))
+	{
+		occupied[from] = false;
+		occupied[to] = true;
+	}
+
+	std::vector<bool> bowLost = occupied;
+	bowLost[12] = false;
+	std::vector<std::string> fifteenPikesFourBows(15, "Pike");
+	fifteenPikesFourBows.insert(fifteenPikesFourBows.end(), 4, "Bow");
+	const HordeMemberSlot bowReplacement = layout.nextReplacement(20, bowLost, fifteenPikesFourBows);
+	EXPECT_EQ(bowReplacement.payload, 1u);
+	EXPECT_EQ(bowReplacement.slot, 12);
+
+	std::vector<bool> pikeLost = occupied;
+	pikeLost[18] = false;
+	std::vector<std::string> fourteenPikesFiveBows(14, "Pike");
+	fourteenPikesFiveBows.insert(fourteenPikesFiveBows.end(), 5, "Bow");
+	const HordeMemberSlot pikeReplacement = layout.nextReplacement(20, pikeLost, fourteenPikesFiveBows);
+	EXPECT_EQ(pikeReplacement.payload, 0u);
+	EXPECT_EQ(pikeReplacement.slot, 25);
+
+	HordeLayout normal;
+	normal.addRank(rank("RankNumber:1 UnitType:Pike Position:X:10 Y:0 Position:X:10 Y:10"));
+	normal.addRank(rank("RankNumber:2 UnitType:Bow Position:X:0 Y:0 Position:X:0 Y:10"));
+	normal.addPayload("Pike", 2);
+	normal.addPayload("Bow", 2);
+	const HordeMemberSlot firstMissing = normal.nextReplacement(4, { true, false, false, true }, { "Pike", "Bow" });
+	EXPECT_EQ(firstMissing.payload, 0u);
+	EXPECT_EQ(firstMissing.slot, 1);
+	const HordeMemberSlot secondMissing = normal.nextReplacement(4, { true, true, false, true }, { "Pike", "Pike", "Bow" });
+	EXPECT_EQ(secondMissing.payload, 1u);
+	EXPECT_EQ(secondMissing.slot, 2);
+}
+
 TEST(HordeFormation, CapacityLimitsTheInitialMembers)
 {
 	HordeLayout layout;

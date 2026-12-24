@@ -125,6 +125,8 @@ public:
 	std::string seatType(const std::string& born, const std::function<bool(const std::string&)>& listsBorn) const;
 	int findSlot(const std::string& unitType, const std::vector<bool>& occupied) const;
 	std::vector<HordeMemberSlot> initialMembers(int capacity) const;
+	HordeMemberSlot nextReplacement(int capacity, const std::vector<bool>& occupied,
+		const std::vector<std::string>& presentTypes) const;
 	bool overfilled(int capacity) const;
 	std::vector<std::pair<int, int>> overflowMoves(const std::vector<bool>& occupied, int capacity) const;
 	std::vector<int> nearestSlots(const std::vector<int>& currentSlots, const std::vector<HordePoint>& positions,
