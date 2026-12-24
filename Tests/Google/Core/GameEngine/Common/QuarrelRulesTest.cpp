@@ -52,3 +52,13 @@ TEST(QuarrelRulesTest, AnEmotionWithoutARingKeepsFormationGoals)
 	EXPECT_FALSE(QuarrelRules::hasRing(11, 0));
 	EXPECT_TRUE(QuarrelRules::hasRing(11, 12));
 }
+
+TEST(QuarrelRulesTest, LosingEitherDuelistEndsOnlyAnExistingRing)
+{
+	for (unsigned missing : {11u, 12u, 13u})
+	{
+		auto livingMember = [missing](unsigned id) { return id != missing; };
+		EXPECT_EQ(missing != 13, QuarrelRules::lostParticipant(11u, 12u, livingMember));
+		EXPECT_FALSE(QuarrelRules::lostParticipant(0u, 0u, livingMember));
+	}
+}

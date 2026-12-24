@@ -181,6 +181,7 @@ public:
 	static Bool blocksPlayerCommands(const Object* object);
 	static Bool blocksOrders(const Object* object);
 	static void interruptScriptedFear(Object* object);
+	static void validateQuarrel(Object* horde);
 	static Bool isQuarrelling(const Object* object);
 	static void endQuarrel(Object* object);
 	static ObjectID quarrelFacing(const Object* horde, ObjectID member);

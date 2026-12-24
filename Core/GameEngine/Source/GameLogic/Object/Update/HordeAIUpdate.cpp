@@ -1030,6 +1030,8 @@ UpdateSleepTime HordeAIUpdate::update()
 		m_plannerOrder = FALSE;
 	if (!isAtRest())
 		EmotionTrackerUpdate::endQuarrel(horde);
+	else
+		EmotionTrackerUpdate::validateQuarrel(horde);
 	const auto* stances = StancesBehavior::find(horde);
 	const Bool autonomous = stances && m_order == NO_ORDER && m_attackSource == CMD_FROM_AI;
 	const auto* formation = contain->getActiveFormation();

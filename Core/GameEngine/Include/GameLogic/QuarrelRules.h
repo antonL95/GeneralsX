@@ -15,6 +15,12 @@ inline bool hasRing(unsigned center, unsigned partner)
 	return center != 0 && partner != 0;
 }
 
+template<typename Id, typename LivingMember>
+inline bool lostParticipant(Id center, Id partner, LivingMember livingMember)
+{
+	return hasRing(center, partner) && (!livingMember(center) || !livingMember(partner));
+}
+
 struct Spot
 {
 	unsigned id;

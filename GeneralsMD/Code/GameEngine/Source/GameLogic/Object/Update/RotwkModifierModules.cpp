@@ -955,6 +955,18 @@ Bool EmotionTrackerUpdate::activeIsQuarrel() const
 	return configuredEmotionType(entry, findEmotionNugget(entry.m_name)) == EMOTION_QUARRELSOME;
 }
 
+void EmotionTrackerUpdate::validateQuarrel(Object* horde)
+{
+	const auto* tracker = static_cast<const EmotionTrackerUpdate*>(horde->findUpdateModule(NAMEKEY("EmotionTrackerUpdate")));
+	const auto livingMember = [horde](ObjectID id)
+	{
+		const Object* member = TheGameLogic->findObjectByID(id);
+		return member && !member->isEffectivelyDead() && member->getContainedBy() == horde;
+	};
+	if (tracker && QuarrelRules::lostParticipant(tracker->m_quarrelCenter, tracker->m_quarrelPartner, livingMember))
+		endQuarrel(horde);
+}
+
 Bool EmotionTrackerUpdate::isQuarrelling(const Object* object)
 {
 	const auto* tracker = static_cast<const EmotionTrackerUpdate*>(object->findUpdateModule(NAMEKEY("EmotionTrackerUpdate")));
