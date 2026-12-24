@@ -3312,6 +3312,25 @@ static Bool canContinueAttackMoveApproach(const AIUpdateInterface& ai, const Obj
 	return sqr(delta.x) + sqr(delta.y) + sqr(delta.z) <= sqr(limit);
 }
 
+static Bool stillWalksToContact(const Object& source, const Object& victim)
+{
+	const AIUpdateInterface* ai = source.getAI();
+	const Locomotor* loco = ai->getCurLocomotor();
+	MeleeApproachRules::HugeWalk walk;
+	walk.hugeWalker = loco && loco->getAppearance() == LOCO_HUGE_TWO_LEGS;
+	if (!walk.hugeWalker)
+		return FALSE;
+	walk.ordered = ai->getLastCommandSource() != CMD_FROM_AI;
+	walk.standingSingleVictim = victim.isMobile() && !victim.isKindOf(KINDOF_STRUCTURE) &&
+		!victim.isKindOf(KINDOF_HORDE) && !HordeContain::isHordeMember(&victim) && !victim.isAirborneTarget() &&
+		source.getLayer() == LAYER_GROUND && victim.getLayer() == LAYER_GROUND &&
+		(!victim.getPhysics() || victim.getPhysics()->getVelocityMagnitude() == 0.0f);
+	walk.walking = source.getPhysics() && source.getPhysics()->getVelocityMagnitude() > 0.0f;
+	Pathfinder* pathfinder = TheAI->pathfinder();
+	walk.touching = pathfinder->getCellFootprint(&source).within(pathfinder->getCellFootprint(&victim), 0);
+	return MeleeApproachRules::finishesWalkToContact(walk);
+}
+
 StateReturnType AIAttackApproachTargetState::updateInternal()
 {
 	AIUpdateInterface* ai = getMachineOwner()->getAI();
@@ -3375,15 +3394,16 @@ StateReturnType AIAttackApproachTargetState::updateInternal()
 			sqr(source->getPosition()->y - m_prevVictimPos.y) <=
 			sqr(MeleeApproachRules::chargeContactDistance(weapon->getAttackRange(source), PATHFIND_CELL_SIZE_F));
 		const Bool crushing = weapon && weapon->continuesCrushApproach(source, victim);
+		const Bool walksOn = stillWalksToContact(*source, *victim);
 		// Attacking an object.
-		if (!crushing && atContact && weapon && weapon->isContactWeapon() && weapon->isWithinApproachAttackRange(source, victim))
+		if (!crushing && !walksOn && atContact && weapon && weapon->isContactWeapon() && weapon->isWithinApproachAttackRange(source, victim))
 		{
 			if (charging)
 				static_cast<AttackStateMachine*>(getMachine())->finishCharge(victim->getID());
 			updateMeleeAttacking(source, weapon, TRUE);
 			return STATE_SUCCESS;
 		}
-		if (!crushing && atContact && m_stopIfInRange && weapon && weapon->isWithinApproachAttackRange(source, victim))
+		if (!crushing && !walksOn && atContact && m_stopIfInRange && weapon && weapon->isWithinApproachAttackRange(source, victim))
 		{
 			Bool viewBlocked = false;
 			if (victim && ai->isDoingGroundMovement() && !victim->isSignificantlyAboveTerrain())

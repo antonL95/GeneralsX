@@ -93,6 +93,20 @@ inline ContactWalk contactWalk(const ContactWalker& walker, bool structure)
 	return ContactWalk::IfTargetFits;
 }
 
+struct HugeWalk
+{
+	bool hugeWalker;
+	bool ordered;
+	bool standingSingleVictim;
+	bool walking;
+	bool touching;
+};
+
+inline bool finishesWalkToContact(const HugeWalk& walk)
+{
+	return walk.hugeWalker && walk.ordered && walk.standingSingleVictim && walk.walking && !walk.touching;
+}
+
 inline bool facesApproach(float forwardDistance)
 {
 	return forwardDistance > 0.0f;
