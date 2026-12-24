@@ -13,7 +13,10 @@
 #include "Common/ThingTemplate.h"
 #include "Common/Xfer.h"
 #include "GameClient/FXList.h"
+#include "GameLogic/AI.h"
+#include "GameLogic/AIPathfind.h"
 #include "GameLogic/GameLogic.h"
+#include "GameLogic/GoalReservationRules.h"
 #include "GameLogic/Locomotor.h"
 #include "GameLogic/Module/BodyModule.h"
 #include "GameLogic/Module/ContainModule.h"
@@ -596,6 +599,10 @@ void GiantBirdAIUpdate::advanceFlightPath(Locomotor& locomotor, Real desiredSpee
 	locomotor.setPhysicsOptions(&bird);
 	bird.clearStatus(MAKE_OBJECT_STATUS_MASK(OBJECT_STATUS_BRAKING));
 	physics.setFlightPathVelocity(position - previousPosition);
+	if (getPathfindGoalShape().aircraft &&
+		GoalReservationRules::leavesFlightGoal(swoopApproach || m_followingThrough || isAttacking(),
+			position.x != previousPosition.x || position.y != previousPosition.y))
+		TheAI->pathfinder()->removeGoal(&bird);
 	updateAirborneTargetStatus();
 }
 
