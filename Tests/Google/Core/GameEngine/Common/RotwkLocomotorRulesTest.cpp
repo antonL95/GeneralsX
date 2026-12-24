@@ -1003,13 +1003,11 @@ TEST(RotwkLocomotorRulesTest, WheeledCreepDoesNotAddToTheFirstAcceleration)
 TEST(RotwkLocomotorRulesTest, FlightPathAdvancesPreviousSpeedBeforeAccelerating)
 {
 	using namespace RotwkLocomotorRules;
-	const auto step0 = advanceFlightStep(0.0f, 300.0f, 0.0f, 24.0f, 12.0f, 4.8f, 0.0f, 21.6f, 0.0f);
-	EXPECT_FLOAT_EQ(step0.distance, 0.0f);
-	EXPECT_FLOAT_EQ(step0.speed, 12.0f);
-	const auto step1 = advanceFlightStep(step0.distance, 300.0f, step0.speed, 24.0f, 12.0f, 4.8f, 0.0f, 21.6f, 0.0f);
-	EXPECT_FLOAT_EQ(step1.distance, 12.0f);
-	EXPECT_FLOAT_EQ(step1.speed, 21.6f);
-	const auto capped = advanceFlightStep(0.0f, 300.0f, 24.0f, 24.0f, 12.0f, 4.8f, 0.0f, 21.6f, 0.0f);
-	EXPECT_FLOAT_EQ(capped.distance, 21.6f);
-	EXPECT_FLOAT_EQ(capped.speed, 21.6f);
+	const float first = advanceFlightDistance(0.0f, 300.0f, 0.0f, 21.6f);
+	EXPECT_FLOAT_EQ(first, 0.0f);
+	const float speed = nextFlightSpeed(0.0f, 24.0f, 12.0f, 4.8f, 0.0f, 21.6f, 0.0f);
+	EXPECT_FLOAT_EQ(speed, 12.0f);
+	EXPECT_FLOAT_EQ(advanceFlightDistance(first, 300.0f, speed, 21.6f), 12.0f);
+	EXPECT_FLOAT_EQ(advanceFlightDistance(0.0f, 300.0f, 24.0f, 21.6f), 21.6f);
+	EXPECT_FLOAT_EQ(advanceFlightDistance(295.0f, 300.0f, speed, 21.6f), 300.0f);
 }

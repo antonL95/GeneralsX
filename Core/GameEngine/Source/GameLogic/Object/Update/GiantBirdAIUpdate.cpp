@@ -518,7 +518,7 @@ void GiantBirdAIUpdate::advanceFlightPath(Locomotor& locomotor, Real desiredSpee
 	const UnsignedInt now = TheGameLogic->getFrame();
 	const Bool advanceBeforeSpeed = !swoopApproach && !m_followingThrough && carriedStep <= 0.0f;
 	if (advanceBeforeSpeed)
-		m_flightDistance = std::min(end, m_flightDistance + std::min(m_flightSpeed, maxSpeed));
+		m_flightDistance = RotwkLocomotorRules::advanceFlightDistance(m_flightDistance, end, m_flightSpeed, maxSpeed);
 	const Coord3D center = flightPosition(m_flightDistance);
 	const Bool hasBack = m_flightDistance >= lookAhead;
 	const Bool hasFront = m_flightDistance + lookAhead < end;
@@ -561,10 +561,9 @@ void GiantBirdAIUpdate::advanceFlightPath(Locomotor& locomotor, Real desiredSpee
 		}
 		else
 		{
-			const auto nextStep = RotwkLocomotorRules::advanceFlightStep(m_flightDistance, end, m_flightSpeed,
+			m_flightSpeed = RotwkLocomotorRules::nextFlightSpeed(m_flightSpeed,
 				desiredSpeed, locomotor.getMaxAcceleration(damage), locomotor.getBraking(),
 				locomotor.getMinSpeed(), maxSpeed, slope);
-			m_flightSpeed = nextStep.speed;
 		}
 		m_nextSpeedFrame = now + 1;
 	}
