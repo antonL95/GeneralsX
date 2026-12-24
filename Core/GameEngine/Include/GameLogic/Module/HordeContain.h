@@ -7,6 +7,7 @@
 #include "GameLogic/Damage.h"
 #include "GameLogic/KnockbackRules.h"
 #include "GameLogic/HordeMelee.h"
+#include "GameLogic/HordeTarget.h"
 #include "GameLogic/Module/TransportContain.h"
 #include "GameLogic/WeaponSetFlags.h"
 
@@ -139,7 +140,8 @@ public:
 	Real maximumVisionScale() const;
 	Object* findAttackTarget(const Object* attacker, AbleToAttackType attackType, CommandSourceType source,
 		WeaponSlotType slot = (WeaponSlotType)-1, CanAttackResult* attackResult = nullptr,
-		KnockbackRules::TargetSearch search = KnockbackRules::TargetSearch::Order) const;
+		KnockbackRules::TargetSearch search = KnockbackRules::TargetSearch::Order,
+		HordeTarget::Choice choice = HordeTarget::Choice::Nearest) const;
 	Object* findNearestLivingMember(const Coord3D& fromPos) const;
 	void onRankAdvanced(Int rank, Bool feedback = FALSE);
 	Bool isBannerCarrier(const Object* member) const;

@@ -1231,7 +1231,8 @@ UpdateSleepTime HordeAIUpdate::update()
 	Bool amoebaMelee = FALSE;
 	const auto chooseVictim = [&](Object* member, CanAttackResult& result) {
 		if (enemy)
-			return enemy->findAttackTarget(member, attackType, m_attackSource, (WeaponSlotType)-1, &result);
+			return enemy->findAttackTarget(member, attackType, m_attackSource, (WeaponSlotType)-1, &result,
+				KnockbackRules::TargetSearch::Order, HordeTarget::Choice::Draw);
 		if (HordeContain::skipsVictimInFlight(member, target, attackType))
 		{
 			result = ATTACKRESULT_NOT_POSSIBLE;

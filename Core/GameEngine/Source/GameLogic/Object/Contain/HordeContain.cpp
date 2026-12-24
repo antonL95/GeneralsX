@@ -1955,50 +1955,48 @@ Bool HordeContain::skipsVictimInFlight(const Object* attacker, const Object* vic
 
 Object* HordeContain::findAttackTarget(const Object* attacker, AbleToAttackType attackType,
 	CommandSourceType source, [[maybe_unused]] WeaponSlotType slot, CanAttackResult* attackResult,
-	KnockbackRules::TargetSearch search) const
+	KnockbackRules::TargetSearch search, HordeTarget::Choice choice) const
 {
 	if (attackResult)
 		*attackResult = ATTACKRESULT_NOT_POSSIBLE;
-	Object* nearest = nullptr;
-	Real nearestDistance = 0.0f;
-	const Coord3D& pos = *attacker->getPosition();
+	const Weapon* weapon = choice == HordeTarget::Choice::Draw ? attacker->getCurrentWeapon() : nullptr;
+	if (!weapon || weapon->getTemplate()->isMeleeWeapon() || !isHordeMember(attacker) ||
+		search != KnockbackRules::TargetSearch::Order)
+		choice = HordeTarget::Choice::Nearest;
 	bool hasUnskippedCandidate = false;
 	bool skippedFlyer = false;
 	const bool aiNewTarget = source == CMD_FROM_AI && attackType == ATTACK_NEW_TARGET;
-	const auto pick = [&](KnockbackRules::TargetSearch pass)
+	const auto pick = [&](KnockbackRules::TargetSearch pass, HordeTarget::Choice mode)
 	{
-		for (Object* candidate : *getContainedItemsList())
+		const auto eligible = [&](Object* candidate)
 		{
 			if (candidate->isEffectivelyDead() || get(candidate))
-				continue;
+				return false;
 			if (skipsVictimInFlight(attacker, candidate, attackType, pass, aiNewTarget))
 			{
 				skippedFlyer = true;
-				continue;
+				return false;
 			}
 			hasUnskippedCandidate = true;
-			const Coord3D& targetPos = *candidate->getPosition();
-			const Real x = pos.x - targetPos.x;
-			const Real y = pos.y - targetPos.y;
-			const Real distance = x * x + y * y;
-			if (nearest && (distance > nearestDistance ||
-				(distance == nearestDistance && candidate->getID() >= nearest->getID())))
-				continue;
+			return true;
+		};
+		const auto accept = [&](Object* candidate)
+		{
 			const auto result = attacker->getAbleToAttackSpecificObject(attackType, candidate, source, slot,
 				pass == KnockbackRules::TargetSearch::HordeFallback ? pass : search);
-			if (result == ATTACKRESULT_POSSIBLE || result == ATTACKRESULT_POSSIBLE_AFTER_MOVING)
-			{
-				nearest = candidate;
-				nearestDistance = distance;
-				if (attackResult)
-					*attackResult = result;
-			}
-		}
+			if (result != ATTACKRESULT_POSSIBLE && result != ATTACKRESULT_POSSIBLE_AFTER_MOVING)
+				return false;
+			if (attackResult)
+				*attackResult = result;
+			return true;
+		};
+		return HordeTarget::select(*getContainedItemsList(), *attacker->getPosition(), mode, eligible, accept,
+			[] { return GameLogicRandomValueReal(0.0f, 1.0f); });
 	};
-	pick(KnockbackRules::TargetSearch::HordeFirstPass);
+	Object* victim = pick(KnockbackRules::TargetSearch::HordeFirstPass, choice);
 	if (skippedFlyer && KnockbackRules::retryFlyingTargets(search, isHordeMember(attacker), hasUnskippedCandidate, skippedFlyer))
-		pick(KnockbackRules::TargetSearch::HordeFallback);
-	return nearest;
+		return pick(KnockbackRules::TargetSearch::HordeFallback, HordeTarget::Choice::Nearest);
+	return victim;
 }
 
 Object* HordeContain::findNearestLivingMember(const Coord3D& fromPos) const

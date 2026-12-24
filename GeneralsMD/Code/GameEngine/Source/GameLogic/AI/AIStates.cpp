@@ -6743,7 +6743,9 @@ StateReturnType AIAttackState::update()
 				if (hordeObj && !hordeObj->isEffectivelyDead())
 				{
 					if (const HordeContain* enemy = HordeContain::get(hordeObj))
-						next = enemy->findAttackTarget(source, m_isForceAttacking ? ATTACK_NEW_TARGET_FORCED : ATTACK_NEW_TARGET, source->getAI()->getLastCommandSource());
+						next = enemy->findAttackTarget(source, m_isForceAttacking ? ATTACK_NEW_TARGET_FORCED : ATTACK_NEW_TARGET,
+							source->getAI()->getLastCommandSource(), (WeaponSlotType)-1, nullptr,
+							KnockbackRules::TargetSearch::Order, HordeTarget::Choice::Draw);
 				}
 			}
 			if (next)
