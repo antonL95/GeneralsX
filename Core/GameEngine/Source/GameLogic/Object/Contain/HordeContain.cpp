@@ -1940,19 +1940,22 @@ Object* HordeContain::replenishMember(const BannerCarrierUpdateModuleData& banne
 	return nullptr;
 }
 
-Bool HordeContain::skipsVictimInFlight(const Object* attacker, const Object* victim, AbleToAttackType attackType)
+Bool HordeContain::skipsVictimInFlight(const Object* attacker, const Object* victim, AbleToAttackType attackType,
+	KnockbackRules::TargetSearch pass, bool aiNewTarget)
 {
 	const PhysicsBehavior* physics = victim ? victim->getPhysics() : nullptr;
 	if (!physics)
 		return FALSE;
 	const AIUpdateInterface* ai = attacker->getAI();
-	return KnockbackRules::skipsNewVictimInFlight(true,
+	return KnockbackRules::skipsNewVictimInFlight(pass, aiNewTarget,
 		attackType == ATTACK_NEW_TARGET || attackType == ATTACK_NEW_TARGET_FORCED,
-		physics->isInImpactFlight() != FALSE, ai && ai->getGoalObject() == victim);
+		physics->isInImpactFlight() != FALSE, ai && ai->getGoalObject() == victim,
+		pass == KnockbackRules::TargetSearch::HordeFallback && isHordeMember(attacker));
 }
 
 Object* HordeContain::findAttackTarget(const Object* attacker, AbleToAttackType attackType,
-	CommandSourceType source, [[maybe_unused]] WeaponSlotType slot, CanAttackResult* attackResult) const
+	CommandSourceType source, [[maybe_unused]] WeaponSlotType slot, CanAttackResult* attackResult,
+	KnockbackRules::TargetSearch search) const
 {
 	if (attackResult)
 		*attackResult = ATTACKRESULT_NOT_POSSIBLE;
@@ -1961,13 +1964,14 @@ Object* HordeContain::findAttackTarget(const Object* attacker, AbleToAttackType 
 	const Coord3D& pos = *attacker->getPosition();
 	bool hasUnskippedCandidate = false;
 	bool skippedFlyer = false;
-	const auto pick = [&](bool allowFlying)
+	const bool aiNewTarget = source == CMD_FROM_AI && attackType == ATTACK_NEW_TARGET;
+	const auto pick = [&](KnockbackRules::TargetSearch pass)
 	{
 		for (Object* candidate : *getContainedItemsList())
 		{
 			if (candidate->isEffectivelyDead() || get(candidate))
 				continue;
-			if (!allowFlying && skipsVictimInFlight(attacker, candidate, attackType))
+			if (skipsVictimInFlight(attacker, candidate, attackType, pass, aiNewTarget))
 			{
 				skippedFlyer = true;
 				continue;
@@ -1980,7 +1984,8 @@ Object* HordeContain::findAttackTarget(const Object* attacker, AbleToAttackType 
 			if (nearest && (distance > nearestDistance ||
 				(distance == nearestDistance && candidate->getID() >= nearest->getID())))
 				continue;
-			const auto result = attacker->getAbleToAttackSpecificObject(attackType, candidate, source, slot);
+			const auto result = attacker->getAbleToAttackSpecificObject(attackType, candidate, source, slot,
+				pass == KnockbackRules::TargetSearch::HordeFallback ? pass : search);
 			if (result == ATTACKRESULT_POSSIBLE || result == ATTACKRESULT_POSSIBLE_AFTER_MOVING)
 			{
 				nearest = candidate;
@@ -1990,9 +1995,9 @@ Object* HordeContain::findAttackTarget(const Object* attacker, AbleToAttackType 
 			}
 		}
 	};
-	pick(false);
-	if (skippedFlyer && KnockbackRules::retryFlyingTargets(isHordeMember(attacker), hasUnskippedCandidate, skippedFlyer))
-		pick(true);
+	pick(KnockbackRules::TargetSearch::HordeFirstPass);
+	if (skippedFlyer && KnockbackRules::retryFlyingTargets(search, isHordeMember(attacker), hasUnskippedCandidate, skippedFlyer))
+		pick(KnockbackRules::TargetSearch::HordeFallback);
 	return nearest;
 }
 

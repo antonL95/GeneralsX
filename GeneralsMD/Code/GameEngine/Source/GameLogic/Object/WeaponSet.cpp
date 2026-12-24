@@ -689,7 +689,8 @@ Bool WeaponSet::isAnyWithinTargetPitch(const Object* obj, const Object* victim) 
 }
 
 //-------------------------------------------------------------------------------------------------
-CanAttackResult WeaponSet::getAbleToAttackSpecificObject( AbleToAttackType attackType, const Object* source, const Object* victim, CommandSourceType commandSource, WeaponSlotType specificSlot ) const
+CanAttackResult WeaponSet::getAbleToAttackSpecificObject( AbleToAttackType attackType, const Object* source, const Object* victim, CommandSourceType commandSource, WeaponSlotType specificSlot,
+	KnockbackRules::TargetSearch search ) const
 {
 
 	// basic sanity checks.
@@ -725,8 +726,9 @@ CanAttackResult WeaponSet::getAbleToAttackSpecificObject( AbleToAttackType attac
 		return ATTACKRESULT_NOT_POSSIBLE;
 
 	if (const PhysicsBehavior* victimPhysics = victim->getPhysics();
-		victimPhysics && KnockbackRules::skipsNewVictimInFlight(
-			commandSource == CMD_FROM_AI, attackType == ATTACK_NEW_TARGET, victimPhysics->isInImpactFlight() != FALSE, false))
+		victimPhysics && KnockbackRules::skipsNewVictimInFlight(search, commandSource == CMD_FROM_AI,
+			attackType == ATTACK_NEW_TARGET, victimPhysics->isInImpactFlight() != FALSE, false,
+			search == KnockbackRules::TargetSearch::HordeFallback && HordeContain::isHordeMember(source)))
 		return ATTACKRESULT_NOT_POSSIBLE;
 
   Bool allowStealthToPreventAttacks = TRUE;

@@ -5391,7 +5391,8 @@ Object* AIUpdateInterface::getNextMoodTarget( Bool calledByAI, Bool calledDuring
 		if (teamVictim) {
 			// Make sure we can attack the team victim.  Mixed teams can acquire aircraft, and units
 			// like toxin tractors shouldn't acquire aircraft. jba. [8/27/2003]
-			CanAttackResult result = obj->getAbleToAttackSpecificObject( ATTACK_NEW_TARGET, teamVictim, CMD_FROM_AI );
+			CanAttackResult result = obj->getAbleToAttackSpecificObject( ATTACK_NEW_TARGET, teamVictim, CMD_FROM_AI, (WeaponSlotType)-1,
+				KnockbackRules::TargetSearch::Acquire);
 			if( result != ATTACKRESULT_POSSIBLE && result != ATTACKRESULT_POSSIBLE_AFTER_MOVING ) {
 				teamVictim = nullptr; // Can't attack him. jba [8/27/2003]
 			}
@@ -5452,7 +5453,8 @@ Object* AIUpdateInterface::getNextMoodTarget( Bool calledByAI, Bool calledDuring
 				Object* attacker = TheGameLogic->findObjectByID(bmi->getLastDamageInfo()->in.m_sourceID);
 				if (!attacker)
 					return attacker;
-				CanAttackResult result = obj->getAbleToAttackSpecificObject(ATTACK_NEW_TARGET, attacker, CMD_FROM_AI);
+				CanAttackResult result = obj->getAbleToAttackSpecificObject(ATTACK_NEW_TARGET, attacker, CMD_FROM_AI, (WeaponSlotType)-1,
+					KnockbackRules::TargetSearch::Acquire);
 				if (result == ATTACKRESULT_POSSIBLE || result == ATTACKRESULT_POSSIBLE_AFTER_MOVING)
 					return attacker;
 				return nullptr;

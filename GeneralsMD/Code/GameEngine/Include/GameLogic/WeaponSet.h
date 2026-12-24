@@ -33,6 +33,7 @@
 #include "Common/SparseMatchFinder.h"
 #include "Common/Snapshot.h"
 #include "GameLogic/Damage.h"
+#include "GameLogic/KnockbackRules.h"
 
 //-------------------------------------------------------------------------------------------------
 class INI;
@@ -371,7 +372,8 @@ public:
 		account, but immutable weapon properties, such as "can you
 		target airborne victims".
 	*/
-	CanAttackResult getAbleToAttackSpecificObject( AbleToAttackType t, const Object* obj, const Object* victim, CommandSourceType commandSource, WeaponSlotType specificSlot = (WeaponSlotType)-1 ) const;
+	CanAttackResult getAbleToAttackSpecificObject( AbleToAttackType t, const Object* obj, const Object* victim, CommandSourceType commandSource, WeaponSlotType specificSlot = (WeaponSlotType)-1,
+		KnockbackRules::TargetSearch search = KnockbackRules::TargetSearch::Order ) const;
 
 	//When calling this function, all conditions must be validated to the point where we have decided that we wish to attack the object (faction checks, etc).
 	//Now, we are determining if the attack itself is able to be performed!

@@ -5,6 +5,7 @@
 #include "Common/ObjectStatusTypes.h"
 #include "Common/SpecialPowerINI.h"
 #include "GameLogic/Damage.h"
+#include "GameLogic/KnockbackRules.h"
 #include "GameLogic/HordeMelee.h"
 #include "GameLogic/Module/TransportContain.h"
 #include "GameLogic/WeaponSetFlags.h"
@@ -137,7 +138,8 @@ public:
 	Real directionalVisionScale(const Object* target) const;
 	Real maximumVisionScale() const;
 	Object* findAttackTarget(const Object* attacker, AbleToAttackType attackType, CommandSourceType source,
-		WeaponSlotType slot = (WeaponSlotType)-1, CanAttackResult* attackResult = nullptr) const;
+		WeaponSlotType slot = (WeaponSlotType)-1, CanAttackResult* attackResult = nullptr,
+		KnockbackRules::TargetSearch search = KnockbackRules::TargetSearch::Order) const;
 	Object* findNearestLivingMember(const Coord3D& fromPos) const;
 	void onRankAdvanced(Int rank, Bool feedback = FALSE);
 	Bool isBannerCarrier(const Object* member) const;
@@ -208,7 +210,8 @@ public:
 	static Object* getAnchor(Object* member);
 	static Bool isHordeMember(const Object* object);
 	void startQuarrel(ObjectID& center, ObjectID& partner);
-	static Bool skipsVictimInFlight(const Object* attacker, const Object* victim, AbleToAttackType attackType);
+	static Bool skipsVictimInFlight(const Object* attacker, const Object* victim, AbleToAttackType attackType,
+		KnockbackRules::TargetSearch pass = KnockbackRules::TargetSearch::HordeFirstPass, bool aiNewTarget = false);
 	static Bool isFlanked(const Object* victim, const Object* attacker, Bool record = TRUE);
 	Bool beginBacking(const Object* source, Bool uncontrollable);
 	void endBacking();

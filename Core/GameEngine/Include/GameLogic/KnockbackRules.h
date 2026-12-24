@@ -62,14 +62,23 @@ inline bool endsAttackAfterTrampleThrow(bool inHorde, bool launchedVictim, bool 
 	return !inHorde && launchedVictim && !victimDead && isAttacking && victimIsTarget && directObjectAttack;
 }
 
-inline bool retryFlyingTargets(bool hordeMember, bool hasUnskippedCandidate, bool skippedFlyer)
+enum class TargetSearch { Acquire, Order, HordeFirstPass, HordeFallback };
+
+inline bool retryFlyingTargets(TargetSearch search, bool hordeMember, bool hasUnskippedCandidate, bool skippedFlyer)
 {
-	return !hordeMember && !hasUnskippedCandidate && skippedFlyer;
+	return search == TargetSearch::Order && !hordeMember && !hasUnskippedCandidate && skippedFlyer;
 }
 
-inline bool skipsNewVictimInFlight(bool enginePicks, bool newTarget, bool victimInImpactFlight, bool alreadyHeld)
+inline bool skipsNewVictimInFlight(TargetSearch search, bool fromAI, bool newTarget, bool victimInImpactFlight,
+	bool alreadyHeld, bool hordeMember)
 {
-	return enginePicks && newTarget && victimInImpactFlight && !alreadyHeld;
+	if (!newTarget || !victimInImpactFlight)
+		return false;
+	if (search == TargetSearch::HordeFirstPass)
+		return fromAI || !alreadyHeld;
+	if (search == TargetSearch::HordeFallback)
+		return hordeMember;
+	return fromAI && !alreadyHeld;
 }
 
 inline CrushLaunchKind selectCrushLaunch(float crushKnockback, float ramPower, bool victimStunned)

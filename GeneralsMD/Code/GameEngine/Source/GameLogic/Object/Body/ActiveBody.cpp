@@ -932,7 +932,8 @@ void ActiveBody::attemptDamage( DamageInfo *damageInfo )
 				if( !them->isKindOf( KINDOF_IMMOBILE ))
 				{
 					//But only if we can attack it!
-					CanAttackResult result = them->getAbleToAttackSpecificObject( ATTACK_NEW_TARGET, damager, CMD_FROM_AI );
+					CanAttackResult result = them->getAbleToAttackSpecificObject( ATTACK_NEW_TARGET, damager, CMD_FROM_AI, (WeaponSlotType)-1,
+						KnockbackRules::TargetSearch::Acquire);
 					if( AttackRetaliationRules::canStartRetaliation( them->isAbleToAttack(),
 						result == ATTACKRESULT_POSSIBLE_AFTER_MOVING || result == ATTACKRESULT_POSSIBLE ) )
 					{

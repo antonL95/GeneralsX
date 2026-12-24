@@ -619,7 +619,8 @@ public:
 		if (m_allowHoldGroundApproach && m_obj->getAI() && m_obj->getAI()->isWithinHoldGroundCloseRange(objOther))
 			return TRUE;
 		if (HordeContain::get(m_obj))
-			return m_obj->getAbleToAttackSpecificObject(ATTACK_NEW_TARGET, objOther, CMD_FROM_AI) == ATTACKRESULT_POSSIBLE;
+			return m_obj->getAbleToAttackSpecificObject(ATTACK_NEW_TARGET, objOther, CMD_FROM_AI, (WeaponSlotType)-1,
+				KnockbackRules::TargetSearch::Acquire) == ATTACKRESULT_POSSIBLE;
 		for (Int i = 0; i < WEAPONSLOT_COUNT;	i++ )
 		{
 			// ignore empty slots.

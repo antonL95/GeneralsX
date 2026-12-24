@@ -1896,7 +1896,8 @@ Bool Object::getAmmoPipShowingInfo(Int& numTotal, Int& numFull) const
 	where we already know that isAbleToAttack() == true. so you should always
 	call isAbleToAttack prior to calling this! (srj)
 */
-CanAttackResult Object::getAbleToAttackSpecificObject( AbleToAttackType t, const Object* target, CommandSourceType commandSource, WeaponSlotType specificSlot ) const
+CanAttackResult Object::getAbleToAttackSpecificObject( AbleToAttackType t, const Object* target, CommandSourceType commandSource, WeaponSlotType specificSlot,
+	KnockbackRules::TargetSearch search ) const
 {
 	if (target && m_slavedUpdate && commandSource == CMD_FROM_AI &&
 		!m_slavedUpdate->isWithinCreepLeash())
@@ -1918,9 +1919,9 @@ CanAttackResult Object::getAbleToAttackSpecificObject( AbleToAttackType t, const
 			{
 				CanAttackResult result;
 				if (enemy)
-					enemy->findAttackTarget(member, t, commandSource, specificSlot, &result);
+					enemy->findAttackTarget(member, t, commandSource, specificSlot, &result, search);
 				else
-					result = member->getAbleToAttackSpecificObject(t, target, commandSource, specificSlot);
+					result = member->getAbleToAttackSpecificObject(t, target, commandSource, specificSlot, search);
 				if (result == ATTACKRESULT_POSSIBLE)
 					return result;
 				if (result == ATTACKRESULT_POSSIBLE_AFTER_MOVING)
@@ -1932,10 +1933,10 @@ CanAttackResult Object::getAbleToAttackSpecificObject( AbleToAttackType t, const
 	if (const HordeContain* enemy = HordeContain::get(target))
 	{
 		CanAttackResult result = ATTACKRESULT_NOT_POSSIBLE;
-		enemy->findAttackTarget(this, t, commandSource, specificSlot, &result);
+		enemy->findAttackTarget(this, t, commandSource, specificSlot, &result, search);
 		return result;
 	}
-	return m_weaponSet.getAbleToAttackSpecificObject( t, this, target, commandSource, specificSlot );
+	return m_weaponSet.getAbleToAttackSpecificObject( t, this, target, commandSource, specificSlot, search );
 }
 
 //=============================================================================

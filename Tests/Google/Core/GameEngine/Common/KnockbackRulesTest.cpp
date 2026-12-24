@@ -115,13 +115,15 @@ TEST(KnockbackRulesTest, SingleRiderEndsAttackOnlyAfterTrampleThrowOfLivingTarge
 	EXPECT_FALSE(KnockbackRules::endsAttackAfterTrampleThrow(false, true, false, true, false, true));
 }
 
+using KnockbackRules::TargetSearch;
+
 TEST(KnockbackRulesTest, APickedNewVictimIsNeverInImpactFlight)
 {
-	EXPECT_TRUE(KnockbackRules::skipsNewVictimInFlight(true, true, true, false));
-	EXPECT_FALSE(KnockbackRules::skipsNewVictimInFlight(false, true, true, false));
-	EXPECT_FALSE(KnockbackRules::skipsNewVictimInFlight(true, false, true, false));
-	EXPECT_FALSE(KnockbackRules::skipsNewVictimInFlight(true, true, false, false));
-	EXPECT_FALSE(KnockbackRules::skipsNewVictimInFlight(true, true, true, true));
+	EXPECT_TRUE(KnockbackRules::skipsNewVictimInFlight(TargetSearch::Acquire, true, true, true, false, false));
+	EXPECT_FALSE(KnockbackRules::skipsNewVictimInFlight(TargetSearch::Acquire, false, true, true, false, false));
+	EXPECT_FALSE(KnockbackRules::skipsNewVictimInFlight(TargetSearch::Acquire, true, false, true, false, false));
+	EXPECT_FALSE(KnockbackRules::skipsNewVictimInFlight(TargetSearch::Acquire, true, true, false, false, false));
+	EXPECT_FALSE(KnockbackRules::skipsNewVictimInFlight(TargetSearch::Acquire, true, true, true, true, false));
 }
 
 TEST(KnockbackRulesTest, NestedAttackKeepsGuardOrAttackMoveAfterThrow)
@@ -131,8 +133,24 @@ TEST(KnockbackRulesTest, NestedAttackKeepsGuardOrAttackMoveAfterThrow)
 
 TEST(KnockbackRulesTest, OnlyIndependentAttackersRetryWhenEveryCandidateFlies)
 {
-	EXPECT_TRUE(KnockbackRules::retryFlyingTargets(false, false, true));
-	EXPECT_FALSE(KnockbackRules::retryFlyingTargets(true, false, true));
-	EXPECT_FALSE(KnockbackRules::retryFlyingTargets(false, true, true));
-	EXPECT_FALSE(KnockbackRules::retryFlyingTargets(false, false, false));
+	EXPECT_TRUE(KnockbackRules::retryFlyingTargets(TargetSearch::Order, false, false, true));
+	EXPECT_FALSE(KnockbackRules::retryFlyingTargets(TargetSearch::Order, true, false, true));
+	EXPECT_FALSE(KnockbackRules::retryFlyingTargets(TargetSearch::Order, false, true, true));
+	EXPECT_FALSE(KnockbackRules::retryFlyingTargets(TargetSearch::Order, false, false, false));
+}
+
+TEST(KnockbackRulesTest, WeaponCheckAcceptsTheOnlyFlyingCandidateForAnAIOrder)
+{
+	for (bool fromAI : {false, true})
+	{
+		EXPECT_TRUE(KnockbackRules::skipsNewVictimInFlight(TargetSearch::HordeFirstPass, fromAI, true, true, false, false));
+		ASSERT_TRUE(KnockbackRules::retryFlyingTargets(TargetSearch::Order, false, false, true));
+		EXPECT_FALSE(KnockbackRules::skipsNewVictimInFlight(TargetSearch::HordeFallback, fromAI, true, true, false, false));
+		EXPECT_TRUE(KnockbackRules::skipsNewVictimInFlight(TargetSearch::HordeFallback, fromAI, true, true, false, true));
+	}
+	EXPECT_TRUE(KnockbackRules::skipsNewVictimInFlight(TargetSearch::HordeFirstPass, true, true, true, true, false));
+	EXPECT_FALSE(KnockbackRules::skipsNewVictimInFlight(TargetSearch::HordeFirstPass, false, true, true, true, false));
+	EXPECT_FALSE(KnockbackRules::retryFlyingTargets(TargetSearch::Acquire, false, false, true));
+	EXPECT_TRUE(KnockbackRules::skipsNewVictimInFlight(TargetSearch::Acquire, true, true, true, false, false));
+	EXPECT_TRUE(KnockbackRules::skipsNewVictimInFlight(TargetSearch::Order, true, true, true, false, false));
 }
