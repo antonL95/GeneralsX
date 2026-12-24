@@ -169,6 +169,21 @@ inline float swoopApproachRawSpeed(float raw, float cap)
 	return raw <= 0.0f ? SWOOP_APPROACH_START_FRACTION * cap : raw + SWOOP_APPROACH_CLOSING * (cap - raw);
 }
 
+struct FlightStepState
+{
+	float distance;
+	float speed;
+};
+
+inline FlightStepState advanceFlightStep(float distance, float end, float speed, float desiredSpeed,
+	float acceleration, float braking, float minSpeed, float maxSpeed, float slope)
+{
+	const float nextDistance = std::min(end, distance + std::min(speed, maxSpeed));
+	float nextSpeed = speed + std::clamp(desiredSpeed - speed, -braking, acceleration);
+	nextSpeed = std::clamp(nextSpeed * (1.0f - 0.4f * slope), std::min(minSpeed, maxSpeed), maxSpeed);
+	return {nextDistance, nextSpeed};
+}
+
 inline constexpr unsigned SWOOP_APPROACH_TICKS = 3;
 inline constexpr float FLIGHT_PATH_MAX_SPEED_SCALE = 0.9f;
 

@@ -516,6 +516,9 @@ void GiantBirdAIUpdate::advanceFlightPath(Locomotor& locomotor, Real desiredSpee
 	const Real radius = bird.getGeometryInfo().getBoundingCircleRadius();
 	const Real lookAhead = radius * 0.5f * std::max(1.0f, locomotor.getLookAheadMult());
 	const UnsignedInt now = TheGameLogic->getFrame();
+	const Bool advanceBeforeSpeed = !swoopApproach && !m_followingThrough && carriedStep <= 0.0f;
+	if (advanceBeforeSpeed)
+		m_flightDistance = std::min(end, m_flightDistance + std::min(m_flightSpeed, maxSpeed));
 	const Coord3D center = flightPosition(m_flightDistance);
 	const Bool hasBack = m_flightDistance >= lookAhead;
 	const Bool hasFront = m_flightDistance + lookAhead < end;
@@ -558,15 +561,16 @@ void GiantBirdAIUpdate::advanceFlightPath(Locomotor& locomotor, Real desiredSpee
 		}
 		else
 		{
-			m_flightSpeed += std::clamp(desiredSpeed - m_flightSpeed,
-				-locomotor.getBraking(),
-				locomotor.getMaxAcceleration(damage));
-			m_flightSpeed = std::clamp(m_flightSpeed * (1.0f - 0.4f * slope), std::min(locomotor.getMinSpeed(), maxSpeed), maxSpeed);
+			const auto nextStep = RotwkLocomotorRules::advanceFlightStep(m_flightDistance, end, m_flightSpeed,
+				desiredSpeed, locomotor.getMaxAcceleration(damage), locomotor.getBraking(),
+				locomotor.getMinSpeed(), maxSpeed, slope);
+			m_flightSpeed = nextStep.speed;
 		}
 		m_nextSpeedFrame = now + 1;
 	}
 	const Coord3D previousPosition = *bird.getPosition();
-	m_flightDistance = std::min(end, m_flightDistance + m_flightSpeed);
+	if (!advanceBeforeSpeed)
+		m_flightDistance = std::min(end, m_flightDistance + m_flightSpeed);
 	m_flightAdvanceFrame = now;
 	const Coord3D sampled = flightPosition(m_flightDistance);
 	Matrix3D transform = *bird.getTransformMatrix();
