@@ -996,7 +996,7 @@ Bool ActiveBody::shouldRetaliate(Object *obj)
 	}
 	// Any unit that isn't idle won't retaliate. [8/25/2003]
 	if (obj->getAI()) {
-		if (!obj->getAI()->isIdle()) {
+		if (!obj->getAI()->isIdle() || obj->getAI()->hasHeldAttack()) {
 			return false;
 		}
 	} else {

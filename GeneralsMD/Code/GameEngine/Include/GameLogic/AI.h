@@ -35,6 +35,7 @@
 #include "Common/GameMemory.h"
 #include "Common/GameType.h"
 #include "GameLogic/Damage.h"
+#include "GameLogic/HeldAttackRules.h"
 #include "Common/STLTypedefs.h"
 #include <map>
 
@@ -480,7 +481,7 @@ class AICommandParmsStorage
 {
 private:
 	AICommandType						m_cmd;
-  CommandSourceType				m_cmdSource;
+	HeldAttackRules::Context<CommandSourceType, Bool> m_context;
   Coord3D									m_pos;
   ObjectID								m_obj;
   ObjectID								m_otherObj;

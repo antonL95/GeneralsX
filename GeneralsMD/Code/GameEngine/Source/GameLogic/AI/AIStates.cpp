@@ -124,7 +124,7 @@ AICommandParms::AICommandParms(AICommandType cmd, CommandSourceType cmdSource) :
 void AICommandParmsStorage::store(const AICommandParms& parms)
 {
 	m_cmd = parms.m_cmd;
-  m_cmdSource = parms.m_cmdSource;
+	m_context.store(parms);
   m_pos = parms.m_pos;
   m_obj = parms.m_obj ? parms.m_obj->getID() : INVALID_ID;
   m_otherObj = parms.m_otherObj ? parms.m_otherObj->getID() : INVALID_ID;
@@ -142,7 +142,7 @@ void AICommandParmsStorage::store(const AICommandParms& parms)
 void AICommandParmsStorage::reconstitute(AICommandParms& parms) const
 {
 	parms.m_cmd = m_cmd;
-  parms.m_cmdSource = m_cmdSource;
+	m_context.restore(parms);
   parms.m_pos = m_pos;
   parms.m_obj = TheGameLogic->findObjectByID(m_obj);
   parms.m_otherObj = TheGameLogic->findObjectByID(m_otherObj);
@@ -160,7 +160,7 @@ void AICommandParmsStorage::reconstitute(AICommandParms& parms) const
 void AICommandParmsStorage::doXfer(Xfer *xfer)
 {
 	xfer->xferUser(&m_cmd, sizeof(m_cmd));
-	xfer->xferUser(&m_cmd, sizeof(m_cmdSource));
+	m_context.xfer(*xfer);
 	xfer->xferCoord3D(&m_pos);
 	xfer->xferObjectID(&m_obj);
 	xfer->xferObjectID(&m_otherObj);
@@ -1615,6 +1615,9 @@ StateReturnType AIIdleState::update()
 		// if we are here, it's time to check again
 		Object *obj = getMachineOwner();
 		AIUpdateInterface *ai = obj->getAI();
+
+		if (ai->hasHeldAttack())
+			return STATE_CONTINUE;
 
 		// do repulsor logic
 		if (obj->isKindOf(KINDOF_CAN_BE_REPULSED) && ai->isIdle())

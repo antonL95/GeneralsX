@@ -38,6 +38,7 @@
 
 #include "GameLogic/FiringTracker.h"
 #include "GameLogic/WeaponCadenceRules.h"
+#include "GameLogic/HeldAttackRules.h"
 #include "GameLogic/GameLogic.h"
 #include "GameLogic/Module/ObjectHelper.h"
 #include "GameLogic/Object.h"
@@ -199,6 +200,9 @@ UpdateSleepTime FiringTracker::update()
 			if (!weapon)
 				continue;
 			const UnsignedInt idle = weapon->getAutoReloadWhenIdleFrames();
+			if (!HeldAttackRules::applyIdleDeadline(weapon->getTemplate()->holdsDuringReload(),
+				weapon->getLastShotFrame(), idle, m_frameToForceReload))
+				continue;
 			if (WeaponCadenceRules::timedIdleReload(idle) && weapon->getLastShotFrame() + idle == m_frameToForceReload)
 				weapon->reloadAmmo(source, TRUE);
 			else

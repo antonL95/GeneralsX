@@ -3906,7 +3906,7 @@ struct MADStruct
 		if (d->obj->getRelationship(otherObj)!=ALLIES) {
 			return 0;  // Only move allies.
 		}
-		if (otherObj && otherObj->getAI() && !otherObj->getAI()->isMoving()) {
+		if (otherObj && otherObj->getAI() && !otherObj->getAI()->isMoving() && !otherObj->getAI()->hasHeldAttack()) {
 			//Kris: Patch 1.01 November 3, 2003
 			//Black Lotus exploit fix -- moving while hacking.
 			if( otherObj->testStatus( OBJECT_STATUS_IS_USING_ABILITY ) || otherObj->getAI()->isBusy() )
@@ -7391,7 +7391,7 @@ if (g_UT_startTiming) return false;
 					continue;
 				}
 
-				if (otherObj->getAI()->isAttacking()) {
+				if (otherObj->getAI()->isAttacking() || otherObj->getAI()->hasHeldAttack()) {
 					continue; // Don't move units that are attacking. [8/14/2003]
 				}
 

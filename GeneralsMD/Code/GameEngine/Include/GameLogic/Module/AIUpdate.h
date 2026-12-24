@@ -350,6 +350,7 @@ public:
 
 	// AI Interface implementation -----------------------------------------------------------------------
 	virtual Bool isIdle() const;
+	Bool hasHeldAttack() const { return m_hasHeldAttack; }
 	virtual Bool isAttacking() const;
 	virtual Bool isClearingMines() const;
 	virtual Bool isTaxiingToParking() const { return FALSE; } //only applies to jets interacting with runways.
@@ -904,7 +905,7 @@ private:
 	Bool m_hasArrivalFacing = FALSE;
 	Bool m_orientingAfterMove = FALSE;
 	UnsignedInt m_weaponMovementHoldUntil = 0;
-	AICommandParmsStorage m_heldAttack;
+	AICommandParmsStorage m_heldAttack{};
 	Bool m_hasHeldAttack = FALSE;
 	UnsignedInt m_approachWaitUntil = 0;
 	Coord3D m_approachStart = {0.0f, 0.0f, 0.0f};

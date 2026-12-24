@@ -1285,7 +1285,10 @@ UpdateSleepTime AIUpdateInterface::update()
 		m_hasHeldAttack = FALSE;
 		AICommandParms held(AICMD_NO_COMMAND, CMD_FROM_AI);
 		m_heldAttack.reconstitute(held);
+		const UnsignedInt issued = m_retailPlannerIssuedFrame;
 		aiDoCommand(&held);
+		if (held.m_retailPlannerOrder)
+			m_retailPlannerIssuedFrame = issued;
 	}
 
 	StateReturnType stRet = getStateMachine()->updateStateMachine();
@@ -3184,20 +3187,31 @@ void AIUpdateInterface::aiDoCommand(const AICommandParms* parms)
 		return;
 	if (!StrafeAreaUpdate::acceptsCommand(*getObject(), parms->m_cmdSource))
 		return;
+	if (HeldAttackRules::ignoreReaction(m_hasHeldAttack, parms->m_cmd))
+		return;
 	EmotionTrackerUpdate::interruptScriptedFear(getObject());
+	m_retailPlannerAttackTarget = INVALID_ID;
+	m_retailPlannerOrderActive = FALSE;
+	m_retailRingReturn = FALSE;
+	if (parms->m_retailPlannerOrder)
+	{
+		m_retailPlannerOrderActive = TRUE;
+		m_retailPlannerIssuedFrame = TheGameLogic->getFrame();
+		m_retailPlannerPathRevision = 0;
+		m_retailPlannerBlockedRevision = 0;
+	}
 	m_hasHeldAttack = isAttackCommand(parms->m_cmd) && waitsForFirstReload();
 	if (m_hasHeldAttack)
 	{
 		m_heldAttack.store(*parms);
+		if (parms->m_retailPlannerOrder && parms->m_obj)
+			m_retailPlannerAttackTarget = parms->m_obj->getID();
 		wakeUpNow();
 		return;
 	}
 	if (parms->m_cmdSource != CMD_FROM_AI && !isFollowingRetailGroupRoute())
 		clearRetailGroupIdentity();
 	m_idleStructureTarget = INVALID_ID;
-	m_retailPlannerAttackTarget = INVALID_ID;
-	m_retailPlannerOrderActive = FALSE;
-	m_retailRingReturn = FALSE;
 	if (parms->m_cmdSource != CMD_FROM_AI)
 	{
 		m_hasArrivalFacing = FALSE;
@@ -3206,14 +3220,6 @@ void AIUpdateInterface::aiDoCommand(const AICommandParms* parms)
 
 	if (parms->m_cmdSource != CMD_FROM_AI)
 		StancesBehavior::onExplicitOrder(getObject());
-
-	if (parms->m_retailPlannerOrder)
-	{
-		m_retailPlannerOrderActive = TRUE;
-		m_retailPlannerIssuedFrame = TheGameLogic->getFrame();
-		m_retailPlannerPathRevision = 0;
-		m_retailPlannerBlockedRevision = 0;
-	}
 
 	switch (parms->m_cmd)
 	{
@@ -6610,7 +6616,8 @@ Bool AIUpdateInterface::issueRetailPlannerAttack(Object* target)
 	parms.m_intValue = NO_MAX_SHOTS_LIMIT;
 	parms.m_retailPlannerOrder = TRUE;
 	aiDoCommand(&parms);
-	const Bool accepted = hasRetailPlannerAttack(target) && isAttacking() && getGoalObject() == target;
+	const Bool accepted = HeldAttackRules::accepted(hasRetailPlannerAttack(target), m_hasHeldAttack,
+		isAttacking() && getGoalObject() == target);
 	if (!accepted && hasRetailPlannerAttack(target))
 	{
 		m_retailPlannerAttackTarget = INVALID_ID;
