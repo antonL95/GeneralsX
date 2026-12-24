@@ -1701,16 +1701,9 @@ struct Pathfinder::DestinationClaims
 
 namespace
 {
-Bool isGiantBirdMover(const Object* obj)
-{
-	const AIUpdateInterface* ai = obj ? obj->getAI() : nullptr;
-	const Locomotor* locomotor = ai ? ai->getCurLocomotor() : nullptr;
-	return locomotor && locomotor->getAppearance() == LOCO_GIANT_BIRD;
-}
-
 Bool getGiantBirdDestinationRadiusAndCenter(const Object* obj, Int& iRadius, Bool& center)
 {
-	if (!isGiantBirdMover(obj))
+	if (!obj->getAI()->isPlainFlightMove())
 		return FALSE;
 	const auto shape = PathfindReachRules::flightDestinationFootprint(
 		obj->getGeometryInfo().getBoundingCircleRadius(),
@@ -1728,7 +1721,7 @@ Bool getGiantBirdDestinationRadiusAndCenter(const Object* obj, Int& iRadius, Boo
  * Assumes your locomotor already said you can go there.
  */
 Bool Pathfinder::checkDestination(const Object *obj, Int cellX, Int cellY, PathfindLayerEnum layer, Int iRadius, Bool centerInCell,
-	Bool ignoreAllyGoals, const DestinationClaims* claims)
+	Bool ignoreAllyGoals, const DestinationClaims* claims, Bool plainFlight)
 {
 	if (claims && claims->overlaps(cellX, cellY))
 		return FALSE;
@@ -1741,7 +1734,7 @@ Bool Pathfinder::checkDestination(const Object *obj, Int cellX, Int cellY, Pathf
 	ObjectID objID = INVALID_ID;
 	if (obj && obj->getAIUpdateInterface()) {
 		ignoreId =  obj->getAIUpdateInterface()->getIgnoredObstacleID();
-		checkForAircraft = obj->getAI()->isAircraftThatAdjustsDestination() || isGiantBirdMover(obj);
+		checkForAircraft = obj->getAI()->isAircraftThatAdjustsDestination() || plainFlight;
 		objID = obj->getID();
 	}
 	for (i=cellX-iRadius; i<cellX+numCellsAbove; i++) {
@@ -2154,7 +2147,7 @@ Bool Pathfinder::goalPosition(Object *obj, Coord3D *pos)
 Bool Pathfinder::checkForAdjust(Object *obj, const LocomotorSet& locomotorSet, Bool isHuman,
 																Int cellX, Int cellY, PathfindLayerEnum layer,
 																Int iRadius, Bool center, Coord3D *dest, const Coord3D *groupDest,
-																const DestinationClaims* claims)
+																const DestinationClaims* claims, Bool plainFlight)
 {
 	Coord3D adjustDest;
 	PathfindCell *cellP = getCell(layer, cellX, cellY);
@@ -2169,7 +2162,7 @@ Bool Pathfinder::checkForAdjust(Object *obj, const LocomotorSet& locomotorSet, B
 				cellX > m_logicalExtent.hi.x ||
 				cellY > m_logicalExtent.hi.y) return false;
 	}
-	if (checkDestination(obj, cellX, cellY, layer, iRadius, center, FALSE, claims)) {
+	if (checkDestination(obj, cellX, cellY, layer, iRadius, center, FALSE, claims, plainFlight)) {
 		adjustCoordToCell(cellX, cellY,  center, adjustDest, cellP->getLayer());
 		Bool adjustedPathExists;
 		if (obj->isKindOf(KINDOF_AIRCRAFT)) {
@@ -2315,8 +2308,9 @@ Bool Pathfinder::adjustDestination(Object *obj, const LocomotorSet& locomotorSet
 	}
 	Int iRadius;
 	Bool center;
-	const Bool giantBird = isGiantBirdMover(obj);
-	if (!getGiantBirdDestinationRadiusAndCenter(obj, iRadius, center))
+	const Bool plainFlight = search == DestinationSearch::PlainFlight &&
+		getGiantBirdDestinationRadiusAndCenter(obj, iRadius, center);
+	if (!plainFlight)
 		getRadiusAndCenter(obj, iRadius, center);
 	ICoord2D cell;
 	Coord3D cellDest = *dest;
@@ -2330,6 +2324,8 @@ Bool Pathfinder::adjustDestination(Object *obj, const LocomotorSet& locomotorSet
 		layer = TheTerrainLogic->getLayerForDestination(groupDest);
 	}
 
+	if (plainFlight)
+		layer = LAYER_GROUND;
 	Int i = cell.x;
 	Int j = cell.y;
 	// Check the center cell
@@ -2341,13 +2337,13 @@ Bool Pathfinder::adjustDestination(Object *obj, const LocomotorSet& locomotorSet
 		window.collect(*this, obj, cell, iRadius, center, TheGlobalData->m_maxCellsAdjustDestination);
 		claims = &window;
 	}
-	if (checkForAdjust(obj, locomotorSet, isHuman, i, j, layer, iRadius, center, &adjustDest, groupDest, claims)) {
+	if (checkForAdjust(obj, locomotorSet, isHuman, i, j, layer, iRadius, center, &adjustDest, groupDest, claims, plainFlight)) {
 		// TheSuperHackers @bugfix stephanmeesters 15/06/2026 Destination adjustment always snaps to the nearest grid cell
 		// even when no adjustment is necessary because there are no obstructions. For single units this adjustment
 		// can be skipped in order to provide more accurate movement, which is especially noticeable for chinooks.
 		const Bool singleUnit = obj && obj->getGroup() && obj->getGroup()->getCount() == 1;
 		const Bool plainMove = search == DestinationSearch::NearestInFirstRing && obj->getAI() && obj->getAI()->isPlainGroundMove();
-		const Bool useExactDestination = isHuman && singleUnit && !plainMove && !giantBird;
+		const Bool useExactDestination = PathfindReachRules::keepExactDestination(isHuman, singleUnit, plainMove, plainFlight);
 		if (!useExactDestination) {
 			*dest = adjustDest;
 		}
@@ -2385,7 +2381,7 @@ Bool Pathfinder::adjustDestination(Object *obj, const LocomotorSet& locomotorSet
 				const Int distanceSquared = isRetailRingSearch ? dx * dx + dy * dy : 0;
 				Coord3D candidate = *dest;
 				if (distanceSquared < nearestDistanceSquared &&
-					checkForAdjust(obj, locomotorSet, isHuman, i, j, layer, iRadius, center, &candidate, groupDest, claims)) {
+					checkForAdjust(obj, locomotorSet, isHuman, i, j, layer, iRadius, center, &candidate, groupDest, claims, plainFlight)) {
 					if (!isRetailRingSearch) {
 						*dest = candidate;
 						return true;
@@ -7091,7 +7087,7 @@ void Pathfinder::updateAircraftGoal( Object *obj, const Coord3D *newGoalPos)
 		return;  // shouldn't really happen, but just in case.
 	}
 
-	if (!ai->isAircraftThatAdjustsDestination() && !isGiantBirdMover(obj)) return;
+	if (!ai->isAircraftThatAdjustsDestination() && !ai->isPlainFlightMove()) return;
 
 	Bool centerInCell;
 	Int radius;

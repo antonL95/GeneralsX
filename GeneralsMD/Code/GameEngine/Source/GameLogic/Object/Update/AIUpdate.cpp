@@ -4034,6 +4034,13 @@ Bool AIUpdateInterface::isFollowingRetailGroupRoute() const
 	return m_retailGroupRouteLeader != INVALID_ID && (state == AI_FOLLOW_PATH || state == AI_FOLLOW_FORMATION_PATH);
 }
 
+Bool AIUpdateInterface::isPlainFlightMove() const
+{
+	return m_curLocomotor && m_curLocomotor->getAppearance() == LOCO_GIANT_BIRD &&
+		!isDoingGroundMovement() && getAIStateType() == AI_MOVE_TO && !getGoalObject() &&
+		getLastCommandSource() != CMD_FROM_AI && !getObject()->getContainedBy();
+}
+
 Bool AIUpdateInterface::isPlainGroundMove() const
 {
 	if (getAIStateType() != AI_MOVE_TO || getGoalObject() || getLastCommandSource() == CMD_FROM_AI ||

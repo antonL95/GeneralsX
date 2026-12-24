@@ -1881,7 +1881,9 @@ StateReturnType AIInternalMoveToState::onEnter()
 	if( getAdjustsDestination() && !obj->testStatus( OBJECT_STATUS_RIDER8 ) )
 	{
 		const auto search = getID() == AI_MOVE_TO && ai->isPlainGroundMove()
-			? Pathfinder::DestinationSearch::NearestInFirstRing : Pathfinder::DestinationSearch::FirstValid;
+			? Pathfinder::DestinationSearch::NearestInFirstRing
+			: getID() == AI_MOVE_TO && ai->isPlainFlightMove()
+				? Pathfinder::DestinationSearch::PlainFlight : Pathfinder::DestinationSearch::FirstValid;
 		if (!TheAI->pathfinder()->adjustDestination(obj, ai->getLocomotorSet(), &m_goalPosition, nullptr, search))
 		{
 			TheAI->pathfinder()->snapClosestGoalPosition(obj, &m_goalPosition);
