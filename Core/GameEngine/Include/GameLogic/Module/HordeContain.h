@@ -242,6 +242,7 @@ private:
 	void updateFlankState();
 	Object* replenishMember(const BannerCarrierUpdateModuleData& banner);
 	void rebuildMemberSlots();
+	void closeOverflowingRanks();
 	const HordeContainModuleData* findAlternateFormation() const;
 	void updateFormationModelConditions(Object* object) const;
 	void updateRankWeaponConditions(Object* member) const;

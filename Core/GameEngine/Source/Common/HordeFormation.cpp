@@ -312,6 +312,33 @@ std::vector<HordeMemberSlot> HordeLayout::initialMembers(int capacity) const
 	return members;
 }
 
+std::vector<std::pair<int, int>> HordeLayout::overflowMoves(const std::vector<bool>& occupied, int capacity) const
+{
+	std::vector<std::size_t> overflow;
+	for (std::size_t slot = std::max(0, capacity); slot < m_slots.size() && slot < occupied.size(); ++slot)
+	{
+		if (occupied[slot])
+			overflow.push_back(slot);
+	}
+	std::vector<std::pair<int, int>> moves;
+	for (std::size_t free = 0; static_cast<int>(free) < capacity && free < m_slots.size() && !overflow.empty(); ++free)
+	{
+		if (free < occupied.size() && occupied[free])
+			continue;
+		const auto distanceSquared = [this, free](std::size_t slot)
+		{
+			const float x = m_slots[slot].position.x - m_slots[free].position.x;
+			const float y = m_slots[slot].position.y - m_slots[free].position.y;
+			return x * x + y * y;
+		};
+		const auto nearest = std::min_element(overflow.begin(), overflow.end(),
+			[&distanceSquared](std::size_t a, std::size_t b) { return distanceSquared(a) < distanceSquared(b); });
+		moves.push_back({ static_cast<int>(*nearest), static_cast<int>(free) });
+		overflow.erase(nearest);
+	}
+	return moves;
+}
+
 HordePoint HordeLayout::rotate(HordePoint offset, float cosAngle, float sinAngle)
 {
 	const float forwardX = offset.x * cosAngle;

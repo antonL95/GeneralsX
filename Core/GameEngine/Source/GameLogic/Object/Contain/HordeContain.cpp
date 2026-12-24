@@ -1035,6 +1035,7 @@ void HordeContain::createPayload()
 		member->setOrientation(horde->getOrientation());
 	}
 	enableLoadSounds( TRUE );
+	closeOverflowingRanks();
 
 	m_payloadCreated = TRUE;
 	m_payloadFrame = TheGameLogic ? TheGameLogic->getFrame() : 0;
@@ -1043,6 +1044,24 @@ void HordeContain::createPayload()
 		for (Object* member : getContainList())
 			if (member->getDrawable())
 				TheGameLogic->inheritDrawableOclFadeIn(member->getID(), horde->getID());
+}
+
+void HordeContain::closeOverflowingRanks()
+{
+	std::vector<bool> occupied(m_slotMembers.size(), false);
+	for (std::size_t slot = 0; slot < m_slotMembers.size(); ++slot)
+		occupied[slot] = m_slotMembers[slot] != INVALID_ID;
+	const auto moves = getActiveFormation()->m_layout.overflowMoves(occupied, getContainMax());
+	if (moves.empty())
+		return;
+	for (const auto& [from, to] : moves)
+	{
+		std::swap(m_slotMembers[from], m_slotMembers[to]);
+		std::swap(m_slotOffsets[from], m_slotOffsets[to]);
+	}
+	rebuildMemberSlots();
+	for (Object* member : getContainList())
+		updateRankWeaponConditions(member);
 }
 
 void HordeContain::createDuePayload()

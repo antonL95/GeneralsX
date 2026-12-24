@@ -217,6 +217,57 @@ TEST(HordeFormation, SeatsABuildVariantAsTheUnitThatListsIt)
 	EXPECT_EQ(layout.findSlot(layout.seatType("MordorFighter2", lists("MordorFighter2")), { false, false }), 1);
 }
 
+static HordeLayout isengardCombo(const std::vector<std::vector<HordePoint>>& ranks)
+{
+	HordeLayout layout;
+	for (std::size_t number = 0; number < ranks.size(); ++number)
+	{
+		HordeRankInfo info;
+		info.rankNumber = static_cast<int>(number) + 1;
+		for (const HordePoint& point : ranks[number])
+			info.positions.push_back({ point });
+		layout.addRank(info);
+	}
+	return layout;
+}
+
+static std::vector<bool> occupiedSlots(std::size_t count, std::initializer_list<std::pair<int, int>> ranges)
+{
+	std::vector<bool> occupied(count, false);
+	for (const auto& range : ranges)
+		for (int slot = range.first; slot <= range.second; ++slot)
+			occupied[slot] = true;
+	return occupied;
+}
+
+TEST(HordeFormation, FillsFreeSlotsBelowCapacityWithTheNearestOverflowingMember)
+{
+	const HordeLayout layout = isengardCombo({
+		{ { 50, 0 }, { 50, 20 }, { 50, -20 }, { 50, 40 }, { 50, -40 } },
+		{ { 50, -60 }, { 30, -60 }, { 10, -60 }, { -10, -60 }, { -30, -60 } },
+		{ { 30, 0 }, { 30, 20 }, { 30, -20 }, { 30, 40 }, { 30, -40 } },
+		{ { 10, 0 }, { 10, 20 }, { 10, -20 }, { 10, 40 }, { 10, -40 } },
+		{ { -10, 0 }, { -10, 20 }, { -10, -20 }, { -10, 40 }, { -10, -40 } },
+		{ { 50, 60 }, { 30, 60 }, { 10, 60 }, { -10, 60 }, { -30, 60 } } });
+	const std::vector<std::pair<int, int>> expected = { { 27, 15 }, { 26, 16 }, { 28, 17 }, { 25, 18 }, { 29, 19 } };
+	EXPECT_EQ(layout.overflowMoves(occupiedSlots(30, { { 0, 14 }, { 25, 29 } }), 20), expected);
+}
+
+TEST(HordeFormation, LeavesTheSlotAtCapacityFreeWhenItClosesRanks)
+{
+	const HordeLayout layout = isengardCombo({
+		{ { 50, 0 }, { 50, 20 }, { 50, -20 }, { 50, 40 }, { 50, -40 } },
+		{ { 50, -60 }, { 30, -60 }, { 10, -60 }, { -10, -60 } },
+		{ { 30, 0 }, { 30, 20 }, { 30, -20 }, { 30, 40 }, { 30, -40 } },
+		{ { 10, 0 }, { 10, 20 }, { 10, -20 }, { 10, 40 }, { 10, -40 } },
+		{ { -10, 0 }, { -10, 20 } },
+		{ { 50, 60 }, { 30, 60 }, { 10, 60 } } });
+	const std::vector<std::pair<int, int>> expected = { { 23, 17 }, { 22, 18 }, { 21, 19 } };
+	EXPECT_EQ(layout.overflowMoves(occupiedSlots(24, { { 0, 16 }, { 21, 23 } }), 20), expected);
+	EXPECT_TRUE(layout.overflowMoves(occupiedSlots(24, { { 0, 16 } }), 20).empty());
+	EXPECT_TRUE(layout.overflowMoves(occupiedSlots(24, { { 0, 23 } }), 24).empty());
+}
+
 TEST(HordeFormation, CapacityLimitsTheInitialMembers)
 {
 	HordeLayout layout;
