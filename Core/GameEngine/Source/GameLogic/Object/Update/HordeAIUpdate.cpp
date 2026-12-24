@@ -1431,7 +1431,7 @@ UpdateSleepTime HordeAIUpdate::update()
 						ai->aiIdle(CMD_FROM_SCRIPT);
 				}
 				const Bool attackingLiveVictim = attacksTarget(ai, current);
-				if (attackingLiveVictim && (!stationaryMelee || memberWeapon->isWithinAttackRange(member, current)))
+				if (attackingLiveVictim && (!stationaryMelee || memberWeapon->isWithinStationaryMeleeRange(member, current)))
 				{
 					if (!amoebaMelee)
 						continue;
