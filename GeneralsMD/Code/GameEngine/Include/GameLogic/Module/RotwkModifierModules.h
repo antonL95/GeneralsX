@@ -183,6 +183,7 @@ public:
 	static void interruptScriptedFear(Object* object);
 	static Bool isQuarrelling(const Object* object);
 	static void endQuarrel(Object* object);
+	static ObjectID quarrelFacing(const Object* horde, ObjectID member);
 	UpdateSleepTime update() override;
 	void xferEmotionState(Xfer* xfer);
 	Bool hasPromotionEmotions() const { return m_promotionEmotions != 0; }
@@ -202,6 +203,8 @@ private:
 	UnsignedInt m_modifierFrame = 0;
 	UnsignedInt m_promotionEmotions = 0;
 	UnsignedInt m_scanFrame = 0;
+	ObjectID m_quarrelCenter = INVALID_ID;
+	ObjectID m_quarrelPartner = INVALID_ID;
 	ModelConditionFlags m_appliedConditions;
 	Int m_pendingForcedType = -1;
 	Bool m_forced = FALSE;

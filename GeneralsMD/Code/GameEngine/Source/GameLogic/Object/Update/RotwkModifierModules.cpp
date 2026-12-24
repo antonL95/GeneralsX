@@ -787,6 +787,8 @@ void EmotionTrackerUpdate::finishEmotion()
 	m_activeEntry = -1;
 	m_modifierFrame = 0;
 	m_forced = FALSE;
+	m_quarrelCenter = INVALID_ID;
+	m_quarrelPartner = INVALID_ID;
 }
 
 UpdateSleepTime EmotionTrackerUpdate::update()
@@ -957,6 +959,14 @@ Bool EmotionTrackerUpdate::isQuarrelling(const Object* object)
 {
 	const auto* tracker = static_cast<const EmotionTrackerUpdate*>(object->findUpdateModule(NAMEKEY("EmotionTrackerUpdate")));
 	return tracker && tracker->activeIsQuarrel();
+}
+
+ObjectID EmotionTrackerUpdate::quarrelFacing(const Object* horde, ObjectID member)
+{
+	const auto* tracker = static_cast<const EmotionTrackerUpdate*>(horde->findUpdateModule(NAMEKEY("EmotionTrackerUpdate")));
+	if (!tracker || !tracker->activeIsQuarrel())
+		return INVALID_ID;
+	return member == tracker->m_quarrelCenter ? tracker->m_quarrelPartner : tracker->m_quarrelCenter;
 }
 
 void EmotionTrackerUpdate::endQuarrel(Object* object)
@@ -1237,7 +1247,7 @@ Bool EmotionTrackerUpdate::startEmotion(EmotionType type, const Object* source, 
 			TheGameLogic->playFXObj(nugget->m_startFX, self);
 		if (type == EMOTION_QUARRELSOME)
 			if (auto* horde = const_cast<HordeContain*>(HordeContain::get(self)))
-				horde->startQuarrel();
+				horde->startQuarrel(m_quarrelCenter, m_quarrelPartner);
 		if (entry.m_modifier.isNotEmpty() && nugget->m_modifierDelay < duration)
 			m_modifierFrame = std::max(1u, now + nugget->m_modifierDelay);
 		if (traces())
@@ -1256,6 +1266,8 @@ void EmotionTrackerUpdate::xferEmotionState(Xfer* xfer)
 	xfer->xferUnsignedInt(&m_recheckFrame);
 	xfer->xferUnsignedInt(&m_modifierFrame);
 	xfer->xferUnsignedInt(&m_scanFrame);
+	xfer->xferObjectID(&m_quarrelCenter);
+	xfer->xferObjectID(&m_quarrelPartner);
 	m_appliedConditions.xfer(xfer);
 }
 

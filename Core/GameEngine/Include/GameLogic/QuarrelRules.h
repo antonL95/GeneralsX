@@ -8,6 +8,7 @@ inline constexpr float kPartnerDistance = 20.0f;
 inline constexpr int kNearRadius = 50;
 inline constexpr int kFarRadius = 59;
 inline constexpr unsigned kFirstQuarrelFrames = 50u;
+inline constexpr float kFacingTolerance = 0.087f;
 
 struct Spot
 {

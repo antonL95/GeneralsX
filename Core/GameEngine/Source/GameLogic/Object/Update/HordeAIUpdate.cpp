@@ -31,6 +31,7 @@
 #include "WWMath/wwmath.h"
 
 #include "GameLogic/Module/RotwkModifierModules.h"
+#include "GameLogic/QuarrelRules.h"
 
 #include <algorithm>
 #include <cmath>
@@ -1525,6 +1526,13 @@ UpdateSleepTime HordeAIUpdate::update()
 		{
 			if (!ai->isIdle())
 				ai->aiIdle(CMD_FROM_SCRIPT);
+			continue;
+		}
+		if (const Object* faced = TheGameLogic->findObjectByID(EmotionTrackerUpdate::quarrelFacing(horde, member->getID())))
+		{
+			if (ai->isIdle() && std::abs(ThePartitionManager->getRelativeAngle2D(member, faced->getPosition())) >
+				QuarrelRules::kFacingTolerance)
+				ai->aiFacePosition(faced->getPosition(), CMD_FROM_SCRIPT);
 			continue;
 		}
 		HordeContain::FormationGoal goal;

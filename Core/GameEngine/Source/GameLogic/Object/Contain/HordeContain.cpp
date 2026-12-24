@@ -2231,7 +2231,7 @@ Bool HordeContain::usesCavalryStart() const
 	return cavalry && riderRanks().usesCavalryStart(cavalry);
 }
 
-void HordeContain::startQuarrel()
+void HordeContain::startQuarrel(ObjectID& center, ObjectID& partner)
 {
 	std::vector<Object*> members;
 	std::vector<QuarrelRules::Spot> spots;
@@ -2245,6 +2245,11 @@ void HordeContain::startQuarrel()
 	const QuarrelRules::Ring ring = QuarrelRules::ring(spots,
 		[](int low, int high) { return GameLogicRandomValue(low, high); },
 		[](float value) { return WWMath::SqrtfOrigin(value); });
+	if (ring.center >= 0)
+	{
+		center = members[ring.center]->getID();
+		partner = members[ring.partner]->getID();
+	}
 	for (const QuarrelRules::Place& place : ring.places)
 	{
 		Object* member = members[place.member];
