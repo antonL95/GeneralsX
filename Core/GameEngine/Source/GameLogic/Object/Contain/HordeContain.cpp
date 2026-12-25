@@ -2439,8 +2439,9 @@ Bool HordeContain::getFormationGoal(const Object* member, FormationGoal& goal) c
 		if (hordeAI && hordeAI->getModuleNameKey() == NAMEKEY("HordeAIUpdate"))
 		{
 			const auto* ai = static_cast<const HordeAIUpdate*>(hordeAI);
-			goal.openingPause = HordeLayout::openingPauseArrival(isAmoebaOpeningPause(member), routed);
-			if (goal.openingPause)
+			const Bool paused = isAmoebaOpeningPause(member);
+			goal.openingPause = HordeLayout::openingPauseArrival(paused, routed);
+			if (paused)
 				turnGoalToMeleeTarget(member, goal);
 			goal.directStep = HordeLayout::directFootArrival(horde->isKindOf(KINDOF_CAVALRY), isBannerCarrier(member),
 				ai->isMovingToPlainDestination(), ai->isEngaging() || ai->isCharging() || ai->hasRecentContact(), routed) ||
