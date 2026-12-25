@@ -3394,6 +3394,9 @@ UpdateSleepTime HordeContain::update()
 		const Bool anchorStepped = vel && (vel->x != 0.0f || vel->y != 0.0f);
 		const Bool anchorStopped = hordeAI && hordeAI->getModuleNameKey() == NAMEKEY("HordeAIUpdate") &&
 			const_cast<HordeAIUpdate*>(static_cast<const HordeAIUpdate*>(hordeAI))->hasStoppedAtPlainDestination();
+		if (hordeAI && hordeAI->getModuleNameKey() == NAMEKEY("HordeAIUpdate") &&
+			static_cast<const HordeAIUpdate*>(hordeAI)->isFollowingMeleeMembers())
+			followMemberAtCenter();
 		m_prevAnchorPos = *horde->getPosition();
 		m_prevAnchorOrientation = horde->getOrientation();
 		m_hasPrevAnchorPose = TRUE;
