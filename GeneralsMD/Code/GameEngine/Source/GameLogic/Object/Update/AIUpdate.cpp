@@ -2041,6 +2041,8 @@ Bool AIUpdateInterface::computePath( PathfindServicesInterface *pathServices, Co
 	}
 
 	Path *theNewPath = nullptr;
+	Coord3D searchedPastOrdered;
+	Bool searchedPast = FALSE;
 	TheAI->pathfinder()->setIgnoreObstacleID( getIgnoredObstacleID() );
 
 	Coord3D originalDestination = *destination;
@@ -2064,8 +2066,11 @@ Bool AIUpdateInterface::computePath( PathfindServicesInterface *pathServices, Co
 			theNewPath = pathServices->patchPath( getObject(), m_locomotorSet,
 				getPath(), m_isBlockedAndStuck);
 		}	else {
+			TheAI->pathfinder()->wantRestEnd(TRUE);
 			theNewPath = pathServices->findPath( getObject(), m_locomotorSet, getObject()->getPosition(),
 				destination, contactTravel);
+			TheAI->pathfinder()->wantRestEnd(FALSE);
+			searchedPast = TheAI->pathfinder()->restEndSearched(searchedPastOrdered);
 		}
 	}
 	if (theNewPath==nullptr && m_path==nullptr) {
@@ -2085,6 +2090,8 @@ Bool AIUpdateInterface::computePath( PathfindServicesInterface *pathServices, Co
 		} else if (theNewPath->getLastNode()) {
 			if (auto* hordeAI = dynamic_cast<HordeAIUpdate*>(this)) {
 				Coord3D endpoint = *theNewPath->getLastNode()->getPosition();
+				if (searchedPast)
+					hordeAI->adoptRestEnd(searchedPastOrdered, endpoint);
 				if (hordeAI->shiftRestEnd(endpoint)) {
 					endpoint.z = TheTerrainLogic->getLayerHeight(endpoint.x, endpoint.y, theNewPath->getLastNode()->getLayer());
 					theNewPath->updateLastNode(&endpoint);

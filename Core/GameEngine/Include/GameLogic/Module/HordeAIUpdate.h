@@ -40,6 +40,9 @@ public:
 	Bool isEnteringAtPoint() const;
 	Bool hasStoppedAtPlainDestination();
 	Bool shiftRestEnd(Coord3D& pathEnd);
+	LogicRate::RestOffset restOffsetFor(const Coord3D& pathEnd) const;
+	Bool searchesPastOrderedCell() const { return m_restSource == LogicRate::RestSource::Script; }
+	void adoptRestEnd(const Coord3D& ordered, const Coord3D& pathEnd);
 	void claimCellOfRestEnd(Coord3D& goal) const;
 	Bool hasActiveAttack() const { return m_order == AICMD_ATTACK_POSITION || getAttackTarget() != nullptr; }
 	Bool hasGuardOrder() const;

@@ -3530,8 +3530,25 @@ Path *Pathfinder::findSearchedRoute( Object *obj, const LocomotorSet& locomotorS
 	if (view.solid(goal))
 		return nullptr;
 
-	const auto& blocks = m_routeSearch->blocks.find(view, first, goal, goal);
-	const auto& cells = m_routeSearch->cells.find(view, mover, first, goal, blocks);
+	RouteGrid::Cell end = goal;
+	RouteGrid::Cell ordered = goal;
+	HordeAIUpdate* hordeAI = m_wantsRestEnd ? dynamic_cast<HordeAIUpdate*>(ai) : nullptr;
+	Coord3D goalPosition;
+	adjustCoordToCell(goal.x, goal.y, centerInCell, goalPosition, LAYER_GROUND);
+	if (hordeAI)
+	{
+		const LogicRate::RestOffset rest = hordeAI->restOffsetFor(goalPosition);
+		const RouteGrid::Cell rested = {goal.x + static_cast<int>(rest.x / PATHFIND_CELL_SIZE_F),
+			goal.y + static_cast<int>(rest.y / PATHFIND_CELL_SIZE_F)};
+		if (rested != goal && RouteGrid::inBounds(view, rested) && !view.solid(rested))
+		{
+			end = rested;
+			if (!hordeAI->searchesPastOrderedCell())
+				ordered = rested;
+		}
+	}
+	const auto& blocks = m_routeSearch->blocks.find(view, first, ordered, end);
+	const auto& cells = m_routeSearch->cells.find(view, mover, first, end, blocks);
 	if (cells.empty())
 		return nullptr;
 	std::vector<RouteGrid::Cell>& kept = m_routeSearch->kept;
@@ -3566,6 +3583,11 @@ Path *Pathfinder::findSearchedRoute( Object *obj, const LocomotorSet& locomotorS
 		path->prependNode(from, LAYER_GROUND);
 
 	path->optimizeKept(obj, surfaces, keptNodes, false, contactTravel);
+	if (end != goal)
+	{
+		m_restOrdered = goalPosition;
+		m_restEndSearched = TRUE;
+	}
 	return path;
 }
 

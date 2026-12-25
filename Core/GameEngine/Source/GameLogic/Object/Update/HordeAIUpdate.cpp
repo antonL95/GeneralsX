@@ -571,20 +571,31 @@ void HordeAIUpdate::aiDoCommand(const AICommandParms* parms)
 	AIUpdateInterface::aiDoCommand(parms);
 }
 
-Bool HordeAIUpdate::shiftRestEnd(Coord3D& pathEnd)
+LogicRate::RestOffset HordeAIUpdate::restOffsetFor(const Coord3D& pathEnd) const
 {
 	if (!getObject()->isKindOf(KINDOF_LARGE_RECTANGLE_PATHFIND) || !isMovingToPlainDestination())
-		return FALSE;
+		return {0.0f, 0.0f};
 	if (m_restEndSet && pathEnd.x == m_restEnd.x && pathEnd.y == m_restEnd.y)
-		return FALSE;
-	const LogicRate::RestOffset rest = LogicRate::largeRectangleRestOffset(m_restSource, m_restStart.x, m_restStart.y, pathEnd.x, pathEnd.y);
-	if (rest.x == 0.0f && rest.y == 0.0f)
-		return FALSE;
-	m_restClaim = pathEnd;
-	pathEnd.x += rest.x;
-	pathEnd.y += rest.y;
+		return {0.0f, 0.0f};
+	return LogicRate::largeRectangleRestOffset(m_restSource, m_restStart.x, m_restStart.y, pathEnd.x, pathEnd.y);
+}
+
+void HordeAIUpdate::adoptRestEnd(const Coord3D& ordered, const Coord3D& pathEnd)
+{
+	m_restClaim = ordered;
 	m_restEnd = pathEnd;
 	m_restEndSet = TRUE;
+}
+
+Bool HordeAIUpdate::shiftRestEnd(Coord3D& pathEnd)
+{
+	const LogicRate::RestOffset rest = restOffsetFor(pathEnd);
+	if (rest.x == 0.0f && rest.y == 0.0f)
+		return FALSE;
+	const Coord3D ordered = pathEnd;
+	pathEnd.x += rest.x;
+	pathEnd.y += rest.y;
+	adoptRestEnd(ordered, pathEnd);
 	return TRUE;
 }
 
