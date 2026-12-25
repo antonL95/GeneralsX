@@ -3546,7 +3546,7 @@ Path *Pathfinder::findSearchedRoute( Object *obj, const LocomotorSet& locomotorS
 
 	RouteGrid::Cell end = goal;
 	RouteGrid::Cell ordered = goal;
-	HordeAIUpdate* hordeAI = m_wantsRestEnd ? dynamic_cast<HordeAIUpdate*>(ai) : nullptr;
+	HordeAIUpdate* hordeAI = m_forWalker ? dynamic_cast<HordeAIUpdate*>(ai) : nullptr;
 	Coord3D goalPosition;
 	adjustCoordToCell(goal.x, goal.y, centerInCell, goalPosition, LAYER_GROUND);
 	if (hordeAI)
@@ -3566,7 +3566,7 @@ Path *Pathfinder::findSearchedRoute( Object *obj, const LocomotorSet& locomotorS
 	const Bool gaveUp = m_routeSearch->cells.gaveUp();
 	if (cells.empty() || gaveUp)
 		m_cumulativeCellsAllocated += m_routeSearch->cells.looked();
-	if (cells.empty())
+	if (!RouteMapView::answersWithSearchedWay(!cells.empty(), gaveUp != FALSE, m_forWalker != FALSE))
 		return nullptr;
 	std::vector<RouteGrid::Cell>& kept = m_routeSearch->kept;
 	RouteStraightening::keptCells(view, mover, cells, kept);

@@ -2066,10 +2066,10 @@ Bool AIUpdateInterface::computePath( PathfindServicesInterface *pathServices, Co
 			theNewPath = pathServices->patchPath( getObject(), m_locomotorSet,
 				getPath(), m_isBlockedAndStuck);
 		}	else {
-			TheAI->pathfinder()->wantRestEnd(TRUE);
+			TheAI->pathfinder()->searchForWalker(TRUE);
 			theNewPath = pathServices->findPath( getObject(), m_locomotorSet, getObject()->getPosition(),
 				destination, contactTravel);
-			TheAI->pathfinder()->wantRestEnd(FALSE);
+			TheAI->pathfinder()->searchForWalker(FALSE);
 			searchedPast = TheAI->pathfinder()->restEndSearched(searchedPastOrdered);
 		}
 	}

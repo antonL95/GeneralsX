@@ -39,6 +39,11 @@ inline bool enemyHolds(bool atRest, bool inHorde)
 	return atRest || inHorde;
 }
 
+inline bool answersWithSearchedWay(bool found, bool gaveUp, bool forWalker)
+{
+	return found && (forWalker || !gaveUp);
+}
+
 inline bool takesRouteSearch(const Traveller& traveller)
 {
 	return traveller.walksGroundOnly && !traveller.flies && !traveller.climbsWalls && traveller.startsOnGround &&

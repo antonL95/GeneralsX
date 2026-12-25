@@ -130,6 +130,14 @@ TEST(RouteMapView, LeavesABodyNobodyMeasuredToTheOldSearch)
 	EXPECT_FALSE(RouteMapView::takesRouteSearch(wide));
 }
 
+TEST(RouteMapView, GivesTheWayOfAGivenUpSearchOnlyToAWalker)
+{
+	EXPECT_TRUE(RouteMapView::answersWithSearchedWay(true, true, true));
+	EXPECT_FALSE(RouteMapView::answersWithSearchedWay(true, true, false));
+	EXPECT_TRUE(RouteMapView::answersWithSearchedWay(true, false, false));
+	EXPECT_FALSE(RouteMapView::answersWithSearchedWay(false, false, true));
+}
+
 TEST(RouteMapView, SearchesAHordeAsThreeByThree)
 {
 	const auto body = RouteMapView::searchedBody({2, true}, true);
