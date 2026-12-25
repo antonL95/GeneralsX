@@ -330,6 +330,7 @@ protected:
 	struct RouteGround;
 	struct RouteSearch;
 
+	void markPassableBlocks(Object *obj, const LocomotorSet& locomotorSet, const Coord3D *from, const Coord3D *to, Bool isHuman);
 	Path *findSearchedRoute( Object *obj, const LocomotorSet& locomotorSet, const Coord3D *from, const ICoord2D& start,
 		PathfindCell *goalCell, PathfindLayerEnum goalLayer, Bool centerInCell, Int radius, const Coord3D* contactTravel );
 	std::unique_ptr<RouteSearch> m_routeSearch;

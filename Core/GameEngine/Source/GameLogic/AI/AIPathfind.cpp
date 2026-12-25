@@ -3411,29 +3411,24 @@ Path *Pathfinder::findPath( Object *obj, const LocomotorSet& locomotorSet, const
 		!GateOpenAndCloseBehavior::couldConnect(obj)) {
 		return nullptr;
 	}
-	Bool isHuman = true;
-	if (obj && obj->getControllingPlayer() && (obj->getControllingPlayer()->getPlayerType()==PLAYER_COMPUTER)) {
-		isHuman = false; // computer gets to cheat.
-	}
+	return internalFindPath(obj, locomotorSet, from, rawTo, contactTravel);
+}
 
+void Pathfinder::markPassableBlocks(Object *obj, const LocomotorSet& locomotorSet, const Coord3D *from,
+	const Coord3D *to, Bool isHuman)
+{
 	if (locomotorSet.canScaleWalls(obj)) {
 		m_zoneManager.setAllPassable();
-	} else {
-		m_zoneManager.clearPassableFlags();
-		Path* hierarchicalPath = findHierarchicalPath(isHuman, locomotorSet, from, rawTo, false);
-		if (hierarchicalPath)
-			deleteInstance(hierarchicalPath);
-		else
-			m_zoneManager.setAllPassable();
+		return;
 	}
-
-	Path *pat = internalFindPath(obj, locomotorSet, from, rawTo, contactTravel);
-	if (pat!=nullptr) {
-		return pat;
-	}
-
-	return nullptr;
+	m_zoneManager.clearPassableFlags();
+	Path* hierarchicalPath = findHierarchicalPath(isHuman, locomotorSet, from, to, false);
+	if (hierarchicalPath)
+		deleteInstance(hierarchicalPath);
+	else
+		m_zoneManager.setAllPassable();
 }
+
 struct Pathfinder::RouteSearch
 {
 	BlockRoute::Search blocks;
@@ -3567,7 +3562,6 @@ Path *Pathfinder::findSearchedRoute( Object *obj, const LocomotorSet& locomotorS
 		if (unmatched && cells[i] == kept[unmatched - 1])
 			keptNodes[--unmatched] = path->getFirstNode();
 
-		m_zoneManager.setPassable(cells[i].x, cells[i].y, true);
 		TCheckMovementInfo info;
 		info.cell.x = cells[i].x;
 		info.cell.y = cells[i].y;
@@ -3740,6 +3734,23 @@ Path *Pathfinder::internalFindPath( Object *obj, const LocomotorSet& locomotorSe
 		parentCell->releaseInfo();
 		goalCell->releaseInfo();
 		return searched;
+	}
+
+	parentCell->releaseInfo();
+	goalCell->releaseInfo();
+	const Bool tunneling = m_isTunneling;
+	markPassableBlocks(obj, locomotorSet, from, rawTo, isHuman);
+	m_isTunneling = tunneling;
+	worldToCell(to, &pos2d);
+	if (!goalCell->allocateInfo(pos2d)) {
+		return nullptr;
+	}
+	if (parentCell!=goalCell) {
+		worldToCell(&clipFrom, &pos2d);
+		if (!parentCell->allocateInfo(pos2d)) {
+			goalCell->releaseInfo();
+			return nullptr;
+		}
 	}
 
 	parentCell->startPathfind(goalCell);
