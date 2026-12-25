@@ -1,4 +1,5 @@
 #include "GameLogic/CellRoute.h"
+#include "GameLogic/RouteStraightening.h"
 #include "RouteFixtures.h"
 
 #include <gtest/gtest.h>
@@ -138,6 +139,17 @@ TEST(CellRoute, GivesAHordeThatGaveUpTheStraightWayToTheLastCellItsBodyFits)
 	CellRoute::Search search;
 	const std::vector<RouteGrid::Cell> corners = {{100, 138}, {210, 138}};
 	EXPECT_EQ(search.find(map, {lane.body, true}, {100, 138}, {230, 138}, {}), expand(corners));
+}
+
+TEST(CellRoute, StraightensTheWayOfAHordeThatStartsAgainstAnEnemy)
+{
+	Lane lane{};
+	lane.body = {1, true};
+	lane.enemy = {{99, 99, 99, 101}};
+	const Map map(lane);
+	std::vector<RouteGrid::Cell> kept;
+	RouteStraightening::keptCells(map, {lane.body, true}, expand({{100, 100}, {110, 100}}), kept);
+	EXPECT_EQ(kept, std::vector<RouteGrid::Cell>{});
 }
 
 TEST(CellRoute, CountsTheCellsAFailedSearchLookedAt)
