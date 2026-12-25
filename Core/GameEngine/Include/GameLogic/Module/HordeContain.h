@@ -179,6 +179,7 @@ public:
 	void reassignSlotsByPosition(Real turnMagnitude = 0.0f, const Coord3D* anchorPos = nullptr);
 	void followMemberAtCenter();
 	void takeMeleeStep(Object* member, const Coord3D& next) const;
+	void turnGoalToMeleeTarget(const Object* member, FormationGoal& goal) const;
 	void updateAmoebaMelee(Object* target, const HordeContainModuleData::MeleeBehavior& melee,
 		Bool usePause = FALSE, Bool freshStart = FALSE);
 	void stopAmoebaMelee();

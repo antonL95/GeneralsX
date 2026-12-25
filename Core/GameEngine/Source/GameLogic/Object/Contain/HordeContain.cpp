@@ -2440,6 +2440,8 @@ Bool HordeContain::getFormationGoal(const Object* member, FormationGoal& goal) c
 		{
 			const auto* ai = static_cast<const HordeAIUpdate*>(hordeAI);
 			goal.openingPause = HordeLayout::openingPauseArrival(isAmoebaOpeningPause(member), routed);
+			if (goal.openingPause)
+				turnGoalToMeleeTarget(member, goal);
 			goal.directStep = HordeLayout::directFootArrival(horde->isKindOf(KINDOF_CAVALRY), isBannerCarrier(member),
 				ai->isMovingToPlainDestination(), ai->isEngaging() || ai->isCharging() || ai->hasRecentContact(), routed) ||
 				goal.openingPause;
@@ -2723,6 +2725,21 @@ static HordeMelee::Overlap meleeOverlap(const Object* member, const CellReach::F
 		});
 		return claim;
 	});
+}
+
+void HordeContain::turnGoalToMeleeTarget(const Object* member, FormationGoal& goal) const
+{
+	const Object* target = TheGameLogic->findObjectByID(m_meleeTargetID);
+	if (!target)
+		return;
+	if (target->getContainedBy())
+		target = target->getContainedBy();
+	const Coord3D& anchor = *getObject()->getPosition();
+	const Real heading = WWMath::Atan2(target->getPosition()->y - anchor.y, target->getPosition()->x - anchor.x);
+	goal.slot = goal.position = getMemberPositionAt(member->getID(), FALSE, anchor, heading);
+	const Real x = goal.slot.x - member->getPosition()->x;
+	const Real y = goal.slot.y - member->getPosition()->y;
+	goal.error = goal.distance = WWMath::SqrtfOrigin(x * x + y * y);
 }
 
 void HordeContain::takeMeleeStep(Object* member, const Coord3D& next) const
