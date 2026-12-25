@@ -97,3 +97,18 @@ TEST(CellRoute, CostsEveryRecordedStepOfAWallLane)
 			step.cost)
 			<< step.from.x << ',' << step.from.y << " to " << step.to.x << ',' << step.to.y;
 }
+
+TEST(CellRoute, CountsTheCellsAFailedSearchLookedAt)
+{
+	Lane lane = inBlockWest;
+	lane.solid = {{190, 190, 210, 190}, {190, 210, 210, 210}, {190, 191, 190, 209}, {210, 191, 210, 209}};
+	const Map map(lane);
+	CellRoute::Search search;
+	EXPECT_TRUE(search.find(map, {lane.body, lane.horde}, {205, 205}, {220, 220}, {}).empty());
+	int listed = 0;
+	for (int y = 0; y < map.height(); ++y)
+		for (int x = 0; x < map.width(); ++x)
+			listed += search.costOf({x, y}) >= 0;
+	EXPECT_EQ(search.looked(), listed);
+	EXPECT_EQ(listed, 19 * 19);
+}

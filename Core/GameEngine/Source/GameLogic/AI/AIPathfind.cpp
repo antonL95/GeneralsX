@@ -3551,7 +3551,10 @@ Path *Pathfinder::findSearchedRoute( Object *obj, const LocomotorSet& locomotorS
 	const auto& blocks = m_routeSearch->blocks.find(view, first, ordered, end);
 	const auto& cells = m_routeSearch->cells.find(view, mover, first, end, blocks);
 	if (cells.empty())
+	{
+		m_cumulativeCellsAllocated += m_routeSearch->cells.looked();
 		return nullptr;
+	}
 	std::vector<RouteGrid::Cell>& kept = m_routeSearch->kept;
 	RouteStraightening::keptCells(view, mover, cells, kept);
 

@@ -101,6 +101,7 @@ public:
 	}
 
 	int costOf(RouteGrid::Cell cell) const { return listed(cell) ? m_nodes[indexOf(cell)].cost : -1; }
+	int looked() const { return m_looked; }
 
 private:
 	static constexpr int kNoCell = -1;
@@ -132,13 +133,18 @@ private:
 		}
 		m_open.clear();
 		m_path.clear();
+		m_looked = 0;
 	}
 
 	int indexOf(RouteGrid::Cell cell) const { return cell.y * m_width + cell.x; }
 	RouteGrid::Cell cellAt(int index) const { return {index % m_width, index / m_width}; }
 	bool listed(RouteGrid::Cell cell) const { return m_nodes[indexOf(cell)].search == m_search; }
 
-	void list(RouteGrid::Cell cell, int cost, int from) { m_nodes[indexOf(cell)] = {m_search, cost, from}; }
+	void list(RouteGrid::Cell cell, int cost, int from)
+	{
+		m_looked += !listed(cell);
+		m_nodes[indexOf(cell)] = {m_search, cost, from};
+	}
 
 	void number(const std::vector<RouteGrid::Cell>& blocks)
 	{
@@ -243,6 +249,7 @@ private:
 	int m_height = 0;
 	int m_blocksAcross = 0;
 	int m_count = 0;
+	int m_looked = 0;
 	std::uint32_t m_search = 0;
 };
 }
