@@ -68,10 +68,17 @@ TEST(RouteMapView, AHordeUnderAMoveOrderDoesNotStand)
 
 TEST(RouteMapView, AnEnemyHordeHoldsItsCellsWhileItWalks)
 {
-	EXPECT_TRUE(RouteMapView::enemyHolds(false, true));
-	EXPECT_TRUE(RouteMapView::enemyHolds(true, true));
-	EXPECT_TRUE(RouteMapView::enemyHolds(true, false));
-	EXPECT_FALSE(RouteMapView::enemyHolds(false, false));
+	EXPECT_TRUE(RouteMapView::enemyHolds(false, true, false));
+	EXPECT_TRUE(RouteMapView::enemyHolds(true, true, false));
+	EXPECT_TRUE(RouteMapView::enemyHolds(true, false, false));
+	EXPECT_FALSE(RouteMapView::enemyHolds(false, false, false));
+}
+
+TEST(RouteMapView, TheMoversTargetHoldsNoCellsAgainstIt)
+{
+	EXPECT_FALSE(RouteMapView::enemyHolds(false, true, true));
+	EXPECT_FALSE(RouteMapView::enemyHolds(true, true, true));
+	EXPECT_FALSE(RouteMapView::enemyHolds(true, false, true));
 }
 
 TEST(RouteMapView, TakesAGroundWalker)

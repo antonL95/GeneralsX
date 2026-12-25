@@ -3446,6 +3446,20 @@ struct Pathfinder::RouteGround
 	Bool isHuman;
 	Bool isCrusher;
 	Bool passesUnits;
+	const Object* target;
+
+	static const Object* targetOf(const AIUpdateInterface& ai)
+	{
+		const auto* hordeAI = dynamic_cast<const HordeAIUpdate*>(&ai);
+		const Object* victim = hordeAI ? hordeAI->getAttackTarget() : ai.getCurrentVictim();
+		const Object* horde = victim ? hordeOf(victim) : nullptr;
+		return horde ? horde : victim;
+	}
+
+	bool targets(const Object* unit) const
+	{
+		return target && (unit == target || isSameHorde(target, unit));
+	}
 
 	int width() const { return finder.m_extent.hi.x + 1; }
 	int height() const { return finder.m_extent.hi.y + 1; }
@@ -3505,7 +3519,7 @@ struct Pathfinder::RouteGround
 	{
 		Object* unit = occupant(at);
 		return unit && mover->getRelationship(unit) != ALLIES &&
-			RouteMapView::enemyHolds(atRest(at), hordeOf(unit) != nullptr) && !mayRunOver(mover, unit);
+			RouteMapView::enemyHolds(atRest(at), hordeOf(unit) != nullptr, targets(unit)) && !mayRunOver(mover, unit);
 	}
 };
 
@@ -3536,7 +3550,7 @@ Path *Pathfinder::findSearchedRoute( Object *obj, const LocomotorSet& locomotorS
 		m_routeSearch = std::make_unique<RouteSearch>();
 	const Bool isHuman = !obj->getControllingPlayer() || obj->getControllingPlayer()->getPlayerType() != PLAYER_COMPUTER;
 	const RouteGround ground = {*this, obj, surfaces, getCell(LAYER_GROUND, start.x, start.y), isHuman,
-		obj->getCrusherLevel() > 0, ai->canPathThroughUnits()};
+		obj->getCrusherLevel() > 0, ai->canPathThroughUnits(), RouteGround::targetOf(*ai)};
 	const RouteMapView::View view(ground, m_routeSearch->cache);
 	const CellRoute::Mover mover = {*RouteMapView::searchedBody(traveller.body, traveller.horde), traveller.horde};
 	const RouteGrid::Cell first = {start.x, start.y};

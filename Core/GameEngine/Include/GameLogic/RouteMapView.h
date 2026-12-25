@@ -34,9 +34,9 @@ inline bool hordeStands(bool waitingForPath, bool moving)
 	return !waitingForPath && !moving;
 }
 
-inline bool enemyHolds(bool atRest, bool inHorde)
+inline bool enemyHolds(bool atRest, bool inHorde, bool targeted)
 {
-	return atRest || inHorde;
+	return !targeted && (atRest || inHorde);
 }
 
 inline bool answersWithSearchedWay(bool found, bool gaveUp, bool forWalker)
