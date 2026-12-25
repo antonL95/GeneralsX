@@ -64,6 +64,21 @@ struct Choice
 	CellReach::Footprint start;
 };
 
+template<class Point, class SquareRoot>
+Point openingStep(const Point& from, const Point& to, float reach, SquareRoot squareRoot)
+{
+	const float x = to.x - from.x;
+	const float y = to.y - from.y;
+	const float distance = squareRoot(x * x + y * y);
+	if (!(distance > reach))
+		return to;
+	const float share = reach / distance;
+	Point result = to;
+	result.x = from.x + x * share;
+	result.y = from.y + y * share;
+	return result;
+}
+
 enum class OpeningAction { Normal, Reserve, ReserveAndStep, Step };
 
 inline constexpr OpeningAction openingAction(bool wasEngaging, bool wasOpening, bool combo)

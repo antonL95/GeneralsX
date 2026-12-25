@@ -310,3 +310,22 @@ TEST(HordeMeleeTest, TheHordeStepsAPausedMemberOnlyWhenItsOwnUpdateWouldMoveIt)
 	EXPECT_FALSE(maySteerForHorde(true, false, true, false));
 	EXPECT_FALSE(maySteerForHorde(true, false, false, true));
 }
+
+TEST(HordeMeleeTest, TheOpeningStepStopsAtTheMembersSpeed)
+{
+	struct Point
+	{
+		float x;
+		float y;
+	};
+	const auto root = [](float value) { return std::sqrt(value); };
+	const Point diagonal = HordeMelee::openingStep(Point{375.0f, 3675.0f}, Point{385.0f, 3685.0f}, 12.0f, root);
+	EXPECT_NEAR(diagonal.x, 383.485f, 0.001f);
+	EXPECT_NEAR(diagonal.y, 3683.485f, 0.001f);
+	const Point backwards = HordeMelee::openingStep(Point{2175.0f, 1900.0f}, Point{2165.0f, 1890.0f}, 12.0f, root);
+	EXPECT_NEAR(backwards.x, 2166.515f, 0.001f);
+	EXPECT_NEAR(backwards.y, 1891.515f, 0.001f);
+	const Point straight = HordeMelee::openingStep(Point{375.0f, 3675.0f}, Point{385.0f, 3675.0f}, 12.0f, root);
+	EXPECT_EQ(straight.x, 385.0f);
+	EXPECT_EQ(straight.y, 3675.0f);
+}

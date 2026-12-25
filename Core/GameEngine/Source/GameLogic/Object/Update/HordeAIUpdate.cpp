@@ -1345,6 +1345,13 @@ UpdateSleepTime HordeAIUpdate::update()
 				Coord3D stepPos;
 				if (!group->chooseAmoebaStep(member, target, *melee, stepPos))
 					continue;
+				if (const Locomotor* locomotor = member->getAI()->getCurLocomotor())
+				{
+					stepPos = HordeMelee::openingStep(*member->getPosition(), stepPos,
+						locomotor->getMaxSpeedForCondition(member->getBodyModule()->getDamageState(), member),
+						WWMath::SqrtfOrigin);
+					stepPos.z = TheTerrainLogic->getLayerHeight(stepPos.x, stepPos.y, member->getLayer());
+				}
 				contain->takeMeleeStep(member, stepPos);
 				const Weapon* weapon = member->getCurrentWeapon();
 				if (!HordeMelee::canAttackAfterOpeningStep(opening, !victim->isEffectivelyDead() && weapon &&
