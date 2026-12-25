@@ -1515,7 +1515,11 @@ UpdateSleepTime HordeAIUpdate::update()
 					}
 				}
 				if (!stationaryMelee && !amoebaPaused)
+				{
+					if (useAmoebaPause)
+						const_cast<HordeContain*>(contain)->leaveOutOfAmoebaPause(member);
 					continue;
+				}
 			}
 			if (attackGround)
 			{

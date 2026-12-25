@@ -103,6 +103,12 @@ struct PauseSlot
 
 	void openingCommand() { opening = true; }
 
+	void hordeLeftOut(bool updatesBefore)
+	{
+		if (updatesBefore && idle)
+			opening = false;
+	}
+
 	bool inOpeningPause(bool rankCanAttack) const { return idle && opening && rankCanAttack; }
 
 	template<class Draw>

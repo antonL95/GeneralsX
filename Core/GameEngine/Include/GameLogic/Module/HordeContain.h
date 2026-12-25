@@ -187,6 +187,7 @@ public:
 	Bool isAmoebaMemberIdle(ObjectID id) const;
 	Bool isAmoebaOpeningPause(const Object* member) const;
 	void openAmoebaMelee();
+	void leaveOutOfAmoebaPause(const Object* member);
 	Bool chooseAmoebaStep(Object* member, const Object* target, const HordeContainModuleData::MeleeBehavior& melee,
 		Coord3D& outPos);
 	Bool canSetAlternateFormation(Bool alternate) const;

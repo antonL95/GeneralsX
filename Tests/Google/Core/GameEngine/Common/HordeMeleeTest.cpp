@@ -286,6 +286,21 @@ TEST(HordeMeleeTest, AMemberThatUpdatesBeforeItsHordeStepsOnceInThePauseAndNotAt
 	}
 }
 
+TEST(HordeMeleeTest, AMemberTheHordeLeavesOutOfThePauseSteersItself)
+{
+	for (const bool before : {false, true})
+	{
+		HordeMelee::PauseSlot slot;
+		slot.openingCommand();
+		slot.hordeLeftOut(before);
+		pauseOnce(slot);
+		EXPECT_TRUE(slot.inOpeningPause(true)) << before;
+		slot.hordeLeftOut(before);
+		EXPECT_EQ(slot.inOpeningPause(true), !before) << before;
+		EXPECT_EQ(HordeMelee::leavesOpeningStepToHorde(false, slot.inOpeningPause(true), before), false) << before;
+	}
+}
+
 TEST(HordeMeleeTest, TheHordeStepsAPausedMemberOnlyWhenItsOwnUpdateWouldMoveIt)
 {
 	using HordeMelee::maySteerForHorde;

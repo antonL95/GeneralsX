@@ -2809,6 +2809,12 @@ void HordeContain::openAmoebaMelee()
 			m_amoebaIdle[member->getID()].openingCommand();
 }
 
+void HordeContain::leaveOutOfAmoebaPause(const Object* member)
+{
+	if (const auto it = m_amoebaIdle.find(member->getID()); it != m_amoebaIdle.end())
+		it->second.hordeLeftOut(HordeMelee::updatesBeforeHorde(member->getID(), getObject()->getID()));
+}
+
 void HordeContain::resetAmoebaPause(Object* member, const HordeContainModuleData::MeleeBehavior& melee)
 {
 	if (!member)
