@@ -2826,7 +2826,7 @@ Bool HordeContain::isAmoebaMemberIdle(ObjectID id) const
 Bool HordeContain::isAmoebaOpeningPause(const Object* member) const
 {
 	const auto it = m_amoebaIdle.find(member->getID());
-	return it != m_amoebaIdle.end() && it->second.inOpeningPause(rankCanAttack(member));
+	return it != m_amoebaIdle.end() && it->second.inOpeningPause();
 }
 
 void HordeContain::openAmoebaMelee()

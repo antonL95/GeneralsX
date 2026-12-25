@@ -1421,7 +1421,9 @@ UpdateSleepTime HordeAIUpdate::update()
 		Bool wasPausedBefore = TRUE;
 		if (isFollowingMeleeMembers() && ai->isIdle())
 			member->clearModelConditionState(MODELCONDITION_MOVING);
-		if (isEngaging() && contain->rankCanAttack(member))
+		const Bool rankMayAttack = contain->rankCanAttack(member);
+		if (isEngaging() && HordeMelee::takesMeleeTurn(rankMayAttack, useAmoebaPause,
+			attacksTarget(ai, ai->getGoalObject())))
 		{
 			if (target)
 			{
@@ -1504,12 +1506,13 @@ UpdateSleepTime HordeAIUpdate::update()
 								continue;
 							}
 							contain->takeMeleeStep(member, stepPos);
-							if (victim->isEffectivelyDead() || !weapon || !weapon->isWithinAttackRange(member, victim, TRUE))
+							if (!rankMayAttack || victim->isEffectivelyDead() || !weapon ||
+								!weapon->isWithinAttackRange(member, victim, TRUE))
 								continue;
 							result = member->getAbleToAttackSpecificObject(attackType, victim, m_attackSource);
 						}
 					}
-					if (!amoebaPaused)
+					if (rankMayAttack && !amoebaPaused)
 					{
 						const Bool canStrike = result == ATTACKRESULT_POSSIBLE &&
 							(!stationaryMelee || (victim && memberWeapon->isWithinStationaryMeleeRange(member, victim)));

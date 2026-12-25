@@ -137,7 +137,7 @@ struct PauseSlot
 			opening = false;
 	}
 
-	bool inOpeningPause(bool rankCanAttack) const { return idle && opening && rankCanAttack; }
+	bool inOpeningPause() const { return idle && opening; }
 
 	template<class Draw>
 	bool step(unsigned int delayUntilIdle, Draw draw)
@@ -164,6 +164,11 @@ struct PauseSlot
 		return false;
 	}
 };
+
+inline constexpr bool takesMeleeTurn(bool rankCanAttack, bool usesPause, bool attacksAlready)
+{
+	return rankCanAttack || (usesPause && !attacksAlready);
+}
 
 inline bool updatesBeforeHorde(unsigned int member, unsigned int horde)
 {

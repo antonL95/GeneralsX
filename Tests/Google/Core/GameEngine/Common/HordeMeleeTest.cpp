@@ -205,13 +205,13 @@ TEST(HordeMeleeTest, ThePauseAfterAnOpeningCommandStepsOnce)
 {
 	HordeMelee::PauseSlot slot;
 	slot.openingCommand();
-	EXPECT_FALSE(slot.inOpeningPause(true));
+	EXPECT_FALSE(slot.inOpeningPause());
 	pauseOnce(slot);
-	EXPECT_TRUE(slot.inOpeningPause(true));
+	EXPECT_TRUE(slot.inOpeningPause());
 	release(slot);
-	EXPECT_FALSE(slot.inOpeningPause(true));
+	EXPECT_FALSE(slot.inOpeningPause());
 	pauseOnce(slot);
-	EXPECT_FALSE(slot.inOpeningPause(true));
+	EXPECT_FALSE(slot.inOpeningPause());
 }
 
 TEST(HordeMeleeTest, ANewVictimWithoutAnOpeningCommandTakesTheOrdinaryPause)
@@ -221,14 +221,14 @@ TEST(HordeMeleeTest, ANewVictimWithoutAnOpeningCommandTakesTheOrdinaryPause)
 	slot = {};
 	slot.reset(2);
 	pauseOnce(slot);
-	EXPECT_FALSE(slot.inOpeningPause(true));
+	EXPECT_FALSE(slot.inOpeningPause());
 }
 
 TEST(HordeMeleeTest, AMemberThatJoinsDuringTheFightTakesTheOrdinaryPause)
 {
 	HordeMelee::PauseSlot slot;
 	pauseOnce(slot);
-	EXPECT_FALSE(slot.inOpeningPause(true));
+	EXPECT_FALSE(slot.inOpeningPause());
 }
 
 TEST(HordeMeleeTest, AFreshOpeningAfterLeavingMeleeStepsAgain)
@@ -240,7 +240,7 @@ TEST(HordeMeleeTest, AFreshOpeningAfterLeavingMeleeStepsAgain)
 	slot = {};
 	slot.openingCommand();
 	pauseOnce(slot);
-	EXPECT_TRUE(slot.inOpeningPause(true));
+	EXPECT_TRUE(slot.inOpeningPause());
 }
 
 TEST(HordeMeleeTest, AnAttackEndsTheOpeningPause)
@@ -249,17 +249,18 @@ TEST(HordeMeleeTest, AnAttackEndsTheOpeningPause)
 	slot.openingCommand();
 	pauseOnce(slot);
 	slot.attack(0);
-	EXPECT_FALSE(slot.inOpeningPause(true));
+	EXPECT_FALSE(slot.inOpeningPause());
 	pauseOnce(slot);
-	EXPECT_FALSE(slot.inOpeningPause(true));
+	EXPECT_FALSE(slot.inOpeningPause());
 }
 
-TEST(HordeMeleeTest, AMemberInARankThatCannotAttackDoesNotTakeTheOpeningStep)
+TEST(HordeMeleeTest, AMemberInARankThatCannotAttackTakesThePauseButNotOverItsOwnAttack)
 {
-	HordeMelee::PauseSlot slot;
-	slot.openingCommand();
-	pauseOnce(slot);
-	EXPECT_FALSE(slot.inOpeningPause(false));
+	using HordeMelee::takesMeleeTurn;
+	EXPECT_TRUE(takesMeleeTurn(false, true, false));
+	EXPECT_FALSE(takesMeleeTurn(false, true, true));
+	EXPECT_FALSE(takesMeleeTurn(false, false, false));
+	EXPECT_TRUE(takesMeleeTurn(true, false, true));
 }
 
 TEST(HordeMeleeTest, ThePauseCommandTakesTheFirstStepOfASleepingMemberOnce)
@@ -283,13 +284,13 @@ TEST(HordeMeleeTest, AMemberThatUpdatesBeforeItsHordeStepsOnceInThePauseAndNotAt
 		for (int frame = 0; frame < 8; ++frame)
 		{
 			const auto ownStep = [&] {
-				return !sleeping && slot.inOpeningPause(true) &&
-					!HordeMelee::leavesOpeningStepToHorde(false, slot.inOpeningPause(true), before);
+				return !sleeping && slot.inOpeningPause() &&
+					!HordeMelee::leavesOpeningStepToHorde(false, slot.inOpeningPause(), before);
 			};
 			int steps = before && ownStep() ? 1 : 0;
 			const bool wasPaused = slot.idle;
 			const bool released = slot.step(0, drawThreeFrames) && wasPaused;
-			const bool paused = slot.inOpeningPause(true);
+			const bool paused = slot.inOpeningPause();
 			if (HordeMelee::hordeTakesOpeningPauseStep(before, wasPaused, paused, false))
 				++steps;
 			if (!before && ownStep() && wasPaused)
@@ -313,10 +314,10 @@ TEST(HordeMeleeTest, AMemberTheHordeLeavesOutOfThePauseSteersItself)
 		slot.openingCommand();
 		slot.hordeLeftOut(before);
 		pauseOnce(slot);
-		EXPECT_TRUE(slot.inOpeningPause(true)) << before;
+		EXPECT_TRUE(slot.inOpeningPause()) << before;
 		slot.hordeLeftOut(before);
-		EXPECT_EQ(slot.inOpeningPause(true), !before) << before;
-		EXPECT_EQ(HordeMelee::leavesOpeningStepToHorde(false, slot.inOpeningPause(true), before), false) << before;
+		EXPECT_EQ(slot.inOpeningPause(), !before) << before;
+		EXPECT_EQ(HordeMelee::leavesOpeningStepToHorde(false, slot.inOpeningPause(), before), false) << before;
 	}
 }
 
