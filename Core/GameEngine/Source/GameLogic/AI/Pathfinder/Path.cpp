@@ -30,6 +30,7 @@
 #include "GameLogic/Pathfinder/Path.h"
 #include "GameLogic/Pathfinder/PathNode.h"
 #include "GameLogic/RotwkLocomotorRules.h"
+#include "GameLogic/StartCurve.h"
 #include "GameLogic/TerrainLogic.h"
 #include "WWMath/wwmath.h"
 #include <vector>
@@ -58,6 +59,18 @@ Bool isFormationMemberRoute(const Object* obj)
 {
 	const HordeContain* horde = HordeContain::get(obj->getContainedBy());
 	return horde && horde->getMemberSlot(obj->getID()) >= 0 && obj->getAI()->getAIStateType() == AI_MOVE_TO;
+}
+
+struct StartCurveMath
+{
+	static Real sqrt(Real value) { return WWMath::SqrtfOrigin(value); }
+	static Real atan2(Real y, Real x) { return WWMath::Atan2Origin(y, x); }
+};
+
+Bool startCurveEndsOnCornerHeading(const Object* obj, const Locomotor* locomotor)
+{
+	return locomotor->getAppearance() == LOCO_HORDE ||
+		(locomotor->getAppearance() == LOCO_WHEELS_FOUR && obj->isKindOf(KINDOF_SIEGEENGINE));
 }
 }
 
@@ -532,15 +545,10 @@ void Path::roundCorners( const Object *obj, LocomotorSurfaceTypeMask acceptableS
 					const Real distance = WWMath::SqrtfOrigin(gx * gx + gy * gy);
 					if (distance > radius)
 					{
-						const Real ratio = radius / distance;
-						const Real tangent = WWMath::SqrtfOrigin(1.0f - ratio * ratio);
-						const Real tx = gx / distance * ratio + direction * gy / distance * tangent;
-						const Real ty = gy / distance * ratio - direction * gx / distance * tangent;
 						const Real rx = direction * hy;
 						const Real ry = -direction * hx;
-						Real sweep = WWMath::Atan2Origin(rx * ty - ry * tx, rx * tx + ry * ty);
-						if (sweep * direction < 0.0f)
-							sweep += direction * 2.0f * PI;
+						const Real sweep = StartCurve::sweep<StartCurveMath>(radius, direction, hx, hy, gx, gy,
+							startCurveEndsOnCornerHeading(obj, locomotor));
 						Int count = static_cast<Int>(WWMath::Ceil(radius * (1.0f / 30.0f) * fabs(sweep) * 5.092958f));
 						if (count > 128)
 							count = 128;
