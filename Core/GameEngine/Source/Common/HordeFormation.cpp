@@ -251,6 +251,32 @@ void HordeLayout::addRank(const HordeRankInfo& rank)
 	m_slots.insert(insert, added.begin(), added.end());
 }
 
+std::size_t HordeLayout::centreIndex(const std::vector<HordePoint>& positions)
+{
+	HordePoint sum{};
+	for (const HordePoint& position : positions)
+	{
+		sum.x += position.x;
+		sum.y += position.y;
+	}
+	const float count = static_cast<float>(positions.size());
+	const HordePoint mean{sum.x / count, sum.y / count};
+	std::size_t centre = 0;
+	float nearest = std::numeric_limits<float>::infinity();
+	for (std::size_t index = 0; index < positions.size(); ++index)
+	{
+		const float x = mean.x - positions[index].x;
+		const float y = mean.y - positions[index].y;
+		const float distance = x * x + y * y;
+		if (distance < nearest)
+		{
+			nearest = distance;
+			centre = index;
+		}
+	}
+	return centre;
+}
+
 void HordeLayout::addPayload(const std::string& name, int count)
 {
 	m_payloads.push_back({ name, count });

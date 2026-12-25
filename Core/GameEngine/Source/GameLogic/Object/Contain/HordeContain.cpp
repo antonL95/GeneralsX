@@ -2682,23 +2682,24 @@ void HordeContain::reassignSlotsByPosition(Real turnMagnitude, const Coord3D* an
 
 void HordeContain::followMemberAtCenter()
 {
-	Object* horde = getObject();
-	const Coord3D origin = *horde->getPosition();
-	Coord3D offset{};
-	Int count = 0;
+	std::vector<const Object*> members;
 	for (const Object* member : getContainList())
 	{
-		if (member->isEffectivelyDead() || getMemberSlot(member->getID()) < 0)
+		if (member->isEffectivelyDead() || get(member) ||
+			(getMemberSlot(member->getID()) < 0 && !isBannerCarrier(member)))
 			continue;
-		offset.x += member->getPosition()->x - origin.x;
-		offset.y += member->getPosition()->y - origin.y;
-		++count;
+		members.push_back(member);
 	}
-	if (!count)
+	if (members.empty())
 		return;
-	const Coord3D center{origin.x + offset.x / count, origin.y + offset.y / count, origin.z};
-	if (const Object* nearest = findNearestLivingMember(center))
-		horde->setPosition(nearest->getPosition());
+	std::sort(members.begin(), members.end(), [](const Object* left, const Object* right) {
+		return left->getID() < right->getID();
+	});
+	std::vector<HordePoint> positions;
+	positions.reserve(members.size());
+	for (const Object* member : members)
+		positions.push_back({member->getPosition()->x, member->getPosition()->y});
+	getObject()->setPosition(members[HordeLayout::centreIndex(positions)]->getPosition());
 }
 
 static HordeMelee::Overlap meleeOverlap(const Object* member, const CellReach::Footprint& area, Int dx, Int dy)

@@ -144,6 +144,7 @@ public:
 
 	static constexpr float RIDER_HEADING_ALIGN_TOLERANCE = 3.14159265358979323846f / 4.0f;
 	static HordePoint rotate(HordePoint offset, float cosAngle, float sinAngle);
+	static std::size_t centreIndex(const std::vector<HordePoint>& positions);
 	template<class Point, class Draw>
 	static void resetFootOffsets(std::vector<Point>& offsets, const Point& extent, Draw draw)
 	{

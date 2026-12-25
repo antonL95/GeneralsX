@@ -1260,3 +1260,17 @@ TEST(HordeFormation, APausedMemberWalksToItsPlaceWhileItStillTurns)
 	EXPECT_FALSE(HordeLayout::waitsForFacing(true, true, false));
 	EXPECT_FALSE(HordeLayout::waitsForFacing(false, false, false));
 }
+
+TEST(HordeFormationTest, CentreMemberIsNearestThePlainFloatMeanOfThePositions)
+{
+	const std::vector<HordePoint> outriders{{988.1818f, 3700.0f}, {988.1818f, 3720.0f}, {988.1818f, 3680.0f},
+		{988.1818f, 3740.0f}, {988.1818f, 3660.0f}, {953.1818f, 3700.0f}, {953.1818f, 3720.0f},
+		{953.1818f, 3680.0f}, {953.1818f, 3740.0f}, {953.1818f, 3660.0f}};
+	EXPECT_EQ(HordeLayout::centreIndex(outriders), 5u);
+}
+
+TEST(HordeFormationTest, FirstMemberWinsAnExactCentreTie)
+{
+	EXPECT_EQ(HordeLayout::centreIndex({{10.0f, 0.0f}, {30.0f, 0.0f}}), 0u);
+	EXPECT_EQ(HordeLayout::centreIndex({{30.0f, 0.0f}, {10.0f, 0.0f}}), 0u);
+}
