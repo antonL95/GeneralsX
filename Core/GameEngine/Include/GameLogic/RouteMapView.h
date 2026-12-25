@@ -34,6 +34,11 @@ inline bool hordeStands(bool waitingForPath, bool moving)
 	return !waitingForPath && !moving;
 }
 
+inline bool enemyHolds(bool atRest, bool inHorde)
+{
+	return atRest || inHorde;
+}
+
 inline bool takesRouteSearch(const Traveller& traveller)
 {
 	return traveller.walksGroundOnly && !traveller.flies && !traveller.climbsWalls && traveller.startsOnGround &&

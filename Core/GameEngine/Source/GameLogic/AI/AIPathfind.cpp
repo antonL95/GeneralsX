@@ -3464,10 +3464,16 @@ struct Pathfinder::RouteGround
 		return cell && cell->getType() == PathfindCell::CELL_OBSTACLE;
 	}
 
-	Object* standing(RouteGrid::Cell at) const
+	bool atRest(RouteGrid::Cell at) const
 	{
 		const PathfindCell* cell = finder.getCell(LAYER_GROUND, at.x, at.y);
-		if (passesUnits || !cell || cell->getFlags() != PathfindCell::UNIT_PRESENT_FIXED)
+		return cell && cell->getFlags() == PathfindCell::UNIT_PRESENT_FIXED;
+	}
+
+	Object* occupant(RouteGrid::Cell at) const
+	{
+		const PathfindCell* cell = finder.getCell(LAYER_GROUND, at.x, at.y);
+		if (passesUnits || !cell)
 			return nullptr;
 		const ObjectID id = cell->getPosUnit();
 		if (id == mover->getID() || id == mover->getAI()->getIgnoredObstacleID())
@@ -3476,14 +3482,20 @@ struct Pathfinder::RouteGround
 		return unit && !isSameHorde(mover, unit) ? unit : nullptr;
 	}
 
-	bool ownHorde(RouteGrid::Cell at) const
+	static const Object* hordeOf(const Object* unit)
 	{
-		const Object* unit = standing(at);
-		if (!unit || mover->getRelationship(unit) != ALLIES)
-			return false;
 		const Object* container = unit->getContainedBy();
 		const Object* horde = container && HordeContain::get(container) ? container : unit;
-		if (!horde->isKindOf(KINDOF_HORDE) && !HordeContain::isHordeMember(horde))
+		return horde->isKindOf(KINDOF_HORDE) || HordeContain::isHordeMember(horde) ? horde : nullptr;
+	}
+
+	bool ownHorde(RouteGrid::Cell at) const
+	{
+		const Object* unit = atRest(at) ? occupant(at) : nullptr;
+		if (!unit || mover->getRelationship(unit) != ALLIES)
+			return false;
+		const Object* horde = hordeOf(unit);
+		if (!horde)
 			return false;
 		const AIUpdateInterface* ai = horde->getAI();
 		return !ai || RouteMapView::hordeStands(ai->isWaitingForPath() != FALSE, ai->isMoving() != FALSE);
@@ -3491,8 +3503,9 @@ struct Pathfinder::RouteGround
 
 	bool enemy(RouteGrid::Cell at) const
 	{
-		Object* unit = standing(at);
-		return unit && mover->getRelationship(unit) != ALLIES && !mayRunOver(mover, unit);
+		Object* unit = occupant(at);
+		return unit && mover->getRelationship(unit) != ALLIES &&
+			RouteMapView::enemyHolds(atRest(at), hordeOf(unit) != nullptr) && !mayRunOver(mover, unit);
 	}
 };
 

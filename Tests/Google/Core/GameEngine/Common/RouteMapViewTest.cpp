@@ -66,6 +66,14 @@ TEST(RouteMapView, AHordeUnderAMoveOrderDoesNotStand)
 	EXPECT_FALSE(RouteMapView::hordeStands(false, true));
 }
 
+TEST(RouteMapView, AnEnemyHordeHoldsItsCellsWhileItWalks)
+{
+	EXPECT_TRUE(RouteMapView::enemyHolds(false, true));
+	EXPECT_TRUE(RouteMapView::enemyHolds(true, true));
+	EXPECT_TRUE(RouteMapView::enemyHolds(true, false));
+	EXPECT_FALSE(RouteMapView::enemyHolds(false, false));
+}
+
 TEST(RouteMapView, TakesAGroundWalker)
 {
 	EXPECT_TRUE(RouteMapView::takesRouteSearch(walker()));
