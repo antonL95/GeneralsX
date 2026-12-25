@@ -1,0 +1,120 @@
+#include "GameLogic/RouteMapView.h"
+
+#include <gtest/gtest.h>
+
+#include <set>
+#include <utility>
+
+namespace
+{
+struct Ground
+{
+	std::set<std::pair<int, int>> cliffs;
+	std::set<std::pair<int, int>> buildings;
+
+	int width() const { return 16; }
+	int height() const { return 16; }
+	bool closed(RouteGrid::Cell cell) const { return cliffs.count({cell.x, cell.y}) || obstacle(cell); }
+	bool obstacle(RouteGrid::Cell cell) const { return buildings.count({cell.x, cell.y}); }
+	bool ownHorde(RouteGrid::Cell) const { return false; }
+	bool enemy(RouteGrid::Cell) const { return false; }
+};
+
+RouteMapView::Traveller walker()
+{
+	return {{1, false}, false, true, false, false, true, true, false, false};
+}
+}
+
+TEST(RouteMapView, PinchesBesideABuildingAndNotBesideACliff)
+{
+	Ground ground;
+	for (int y = 0; y < 16; ++y)
+	{
+		ground.cliffs.insert({4, y});
+		ground.buildings.insert({11, y});
+	}
+	RouteMapView::Cache cache;
+	const RouteMapView::View view(ground, cache);
+	EXPECT_FALSE(view.pinched({5, 8}));
+	EXPECT_TRUE(view.pinched({10, 8}));
+	EXPECT_FALSE(view.pinched({8, 8}));
+}
+
+TEST(RouteMapView, PinchesANarrowCellAndForgetsItForTheNextSearch)
+{
+	Ground ground;
+	for (int y = 0; y < 16; ++y)
+	{
+		ground.cliffs.insert({6, y});
+		ground.cliffs.insert({8, y});
+	}
+	RouteMapView::Cache cache;
+	EXPECT_TRUE(RouteMapView::View(ground, cache).pinched({7, 8}));
+	ground.cliffs.clear();
+	EXPECT_FALSE(RouteMapView::View(ground, cache).pinched({7, 8}));
+}
+
+TEST(RouteMapView, TakesAGroundWalker)
+{
+	EXPECT_TRUE(RouteMapView::takesRouteSearch(walker()));
+}
+
+TEST(RouteMapView, LeavesAShipToTheOldSearch)
+{
+	auto ship = walker();
+	ship.walksGroundOnly = false;
+	EXPECT_FALSE(RouteMapView::takesRouteSearch(ship));
+}
+
+TEST(RouteMapView, LeavesAClimberToTheOldSearch)
+{
+	auto climber = walker();
+	climber.climbsWalls = true;
+	EXPECT_FALSE(RouteMapView::takesRouteSearch(climber));
+}
+
+TEST(RouteMapView, LeavesAFlyerToTheOldSearch)
+{
+	auto flyer = walker();
+	flyer.flies = true;
+	EXPECT_FALSE(RouteMapView::takesRouteSearch(flyer));
+}
+
+TEST(RouteMapView, LeavesAnotherLayerToTheOldSearch)
+{
+	auto above = walker();
+	above.startsOnGround = false;
+	EXPECT_FALSE(RouteMapView::takesRouteSearch(above));
+	auto upward = walker();
+	upward.goalOnGround = false;
+	EXPECT_FALSE(RouteMapView::takesRouteSearch(upward));
+	auto bridged = walker();
+	bridged.bridgesStanding = true;
+	EXPECT_FALSE(RouteMapView::takesRouteSearch(bridged));
+}
+
+TEST(RouteMapView, LeavesAStartInsideAnObstacleToTheOldSearch)
+{
+	auto inside = walker();
+	inside.startsInObstacle = true;
+	EXPECT_FALSE(RouteMapView::takesRouteSearch(inside));
+}
+
+TEST(RouteMapView, LeavesABodyNobodyMeasuredToTheOldSearch)
+{
+	auto single = walker();
+	single.body = {0, true};
+	EXPECT_FALSE(RouteMapView::takesRouteSearch(single));
+	auto wide = walker();
+	wide.body = {2, false};
+	EXPECT_FALSE(RouteMapView::takesRouteSearch(wide));
+}
+
+TEST(RouteMapView, SearchesAHordeAsThreeByThree)
+{
+	const auto body = RouteMapView::searchedBody({2, true}, true);
+	ASSERT_TRUE(body.has_value());
+	EXPECT_EQ(body->radius, 1);
+	EXPECT_TRUE(body->centered);
+}

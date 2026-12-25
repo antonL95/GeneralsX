@@ -1,0 +1,107 @@
+#pragma once
+
+#include "GameLogic/RouteGrid.h"
+
+#include <cstdint>
+#include <optional>
+#include <vector>
+
+namespace RouteMapView
+{
+struct Traveller
+{
+	PathfindReachRules::Footprint body;
+	bool horde;
+	bool walksGroundOnly;
+	bool flies;
+	bool climbsWalls;
+	bool startsOnGround;
+	bool goalOnGround;
+	bool startsInObstacle;
+	bool bridgesStanding;
+};
+
+inline std::optional<PathfindReachRules::Footprint> searchedBody(const PathfindReachRules::Footprint& body, bool horde)
+{
+	if (horde)
+		return PathfindReachRules::Footprint{1, true};
+	const bool measured = body.radius == 1 || (body.radius == 2 && body.centered);
+	return measured ? std::optional(body) : std::nullopt;
+}
+
+inline bool takesRouteSearch(const Traveller& traveller)
+{
+	return traveller.walksGroundOnly && !traveller.flies && !traveller.climbsWalls && traveller.startsOnGround &&
+		traveller.goalOnGround && !traveller.startsInObstacle && !traveller.bridgesStanding &&
+		searchedBody(traveller.body, traveller.horde).has_value();
+}
+
+struct Cache
+{
+	std::vector<std::uint32_t> cells;
+	std::uint32_t search = 0;
+};
+
+template<class Source>
+class View
+{
+public:
+	View(const Source& source, Cache& cache) : m_source(source), m_cache(cache)
+	{
+		m_cache.cells.resize(static_cast<std::size_t>(source.width()) * source.height());
+		m_cache.search += 1u << kFlagBits;
+		if (m_cache.search == 0)
+		{
+			std::fill(m_cache.cells.begin(), m_cache.cells.end(), 0);
+			m_cache.search = 1u << kFlagBits;
+		}
+	}
+
+	int width() const { return m_source.width(); }
+	int height() const { return m_source.height(); }
+	bool solid(RouteGrid::Cell cell) const { return m_source.closed(cell); }
+	bool ownHorde(RouteGrid::Cell cell) const { return m_source.ownHorde(cell); }
+	bool enemy(RouteGrid::Cell cell) const { return m_source.enemy(cell); }
+
+	bool pinched(RouteGrid::Cell cell) const
+	{
+		std::uint32_t& known = m_cache.cells[static_cast<std::size_t>(cell.y) * width() + cell.x];
+		if ((known & ~kFlagMask) != m_cache.search)
+			known = m_cache.search | (narrowOrByObstacle(cell) ? kPinched : 0u);
+		return known & kPinched;
+	}
+
+private:
+	static constexpr int kFlagBits = 1;
+	static constexpr std::uint32_t kPinched = 1;
+	static constexpr std::uint32_t kFlagMask = (1u << kFlagBits) - 1;
+
+	bool narrowOrByObstacle(RouteGrid::Cell cell) const
+	{
+		if (m_source.closed(cell))
+			return false;
+		int open = 0;
+		int openSides = 0;
+		bool byObstacle = false;
+		for (int dy = -1; dy <= 1; ++dy)
+			for (int dx = -1; dx <= 1; ++dx)
+			{
+				const RouteGrid::Cell near{cell.x + dx, cell.y + dy};
+				if ((dx == 0 && dy == 0) || !RouteGrid::inBounds(m_source, near))
+					continue;
+				const bool side = dx == 0 || dy == 0;
+				if (!m_source.closed(near))
+				{
+					++open;
+					openSides += side;
+				}
+				else if (side && m_source.obstacle(near))
+					byObstacle = true;
+			}
+		return openSides < 2 || open < 4 || byObstacle;
+	}
+
+	const Source& m_source;
+	Cache& m_cache;
+};
+}
