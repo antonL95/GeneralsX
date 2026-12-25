@@ -334,18 +334,16 @@ struct ArrowWarhead
 {
 	bool hasDamage = false;
 	bool allDirect = true;
-	bool onlySlashing = true;
 
-	void addDamage(float radius, bool arrowKind, bool slashing)
+	void addDamage(float radius, bool arrowKind)
 	{
 		hasDamage = true;
 		allDirect = allDirect && radius == 0.0f && arrowKind;
-		onlySlashing = onlySlashing && slashing;
 	}
 
 	bool qualifies() const
 	{
-		return hasDamage && allDirect && !onlySlashing;
+		return hasDamage && allDirect;
 	}
 };
 

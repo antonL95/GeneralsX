@@ -518,25 +518,20 @@ TEST(WeaponNuggetRulesTest, ScatteredBowRequiresContactWithTheBuilding)
 	EXPECT_FALSE(scatteredArrowContact({false, false, false, false, false, true}, true, true, true));
 }
 
-TEST(WeaponNuggetRulesTest, ArrowWarheadTakesSeveralDirectDamageNuggetsButNoThrownAxe)
+TEST(WeaponNuggetRulesTest, ArrowWarheadTakesDirectDamageNuggetsIncludingThrownAxes)
 {
 	using namespace WeaponNuggetRules;
 	EXPECT_FALSE(ArrowWarhead{}.qualifies());
 	ArrowWarhead took;
-	took.addDamage(0, true, false);
-	took.addDamage(0, true, false);
-	took.addDamage(0, true, true);
+	took.addDamage(0, true);
+	took.addDamage(0, true);
 	EXPECT_TRUE(took.qualifies());
 	ArrowWarhead splash = took;
-	splash.addDamage(5, true, false);
+	splash.addDamage(5, true);
 	EXPECT_FALSE(splash.qualifies());
 	ArrowWarhead siege = took;
-	siege.addDamage(0, false, false);
+	siege.addDamage(0, false);
 	EXPECT_FALSE(siege.qualifies());
-	ArrowWarhead axe;
-	axe.addDamage(0, true, true);
-	axe.addDamage(0, true, true);
-	EXPECT_FALSE(axe.qualifies());
 }
 
 TEST(WeaponNuggetRulesTest, OrdinaryArrowStartsOnFirstTravelSample)
