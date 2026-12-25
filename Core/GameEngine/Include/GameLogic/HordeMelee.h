@@ -127,6 +127,11 @@ inline constexpr OpeningAction openingAction(bool wasEngaging, bool wasOpening, 
 	return wasOpening && !combo ? OpeningAction::Step : OpeningAction::Normal;
 }
 
+inline constexpr bool picksOpeningVictim(bool rankCanAttack, OpeningAction action)
+{
+	return rankCanAttack || action != OpeningAction::Reserve;
+}
+
 inline constexpr bool canAttackAfterOpeningStep(OpeningAction action, bool inContact)
 {
 	return action == OpeningAction::Step && inContact;

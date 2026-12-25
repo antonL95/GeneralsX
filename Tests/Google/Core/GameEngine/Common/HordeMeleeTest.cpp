@@ -70,6 +70,16 @@ TEST(HordeMeleeTest, AnUnreachedVisitDoesNotPushOutAnOlderOne)
 	EXPECT_EQ(history.front().x, 2);
 }
 
+TEST(HordeMeleeTest, ARankThatMayNotAttackPicksNoVictimOnTheReservePass)
+{
+	using HordeMelee::OpeningAction;
+	using HordeMelee::picksOpeningVictim;
+	EXPECT_FALSE(picksOpeningVictim(false, OpeningAction::Reserve));
+	EXPECT_TRUE(picksOpeningVictim(false, OpeningAction::Step));
+	EXPECT_TRUE(picksOpeningVictim(false, OpeningAction::ReserveAndStep));
+	EXPECT_TRUE(picksOpeningVictim(true, OpeningAction::Reserve));
+}
+
 TEST(HordeMeleeTest, AStepOfNoLengthMovesNobody)
 {
 	struct Point { float x, y, z; };

@@ -1232,7 +1232,8 @@ UpdateSleepTime HordeAIUpdate::update()
 	const auto chooseVictim = [&](Object* member, CanAttackResult& result) {
 		if (enemy)
 			return enemy->findAttackTarget(member, attackType, m_attackSource, (WeaponSlotType)-1, &result,
-				KnockbackRules::TargetSearch::Order, HordeTarget::Choice::Draw);
+				KnockbackRules::TargetSearch::Order,
+				contain->rankCanAttack(member) ? HordeTarget::Choice::Draw : HordeTarget::Choice::Nearest);
 		if (HordeContain::skipsVictimInFlight(member, target, attackType))
 		{
 			result = ATTACKRESULT_NOT_POSSIBLE;
@@ -1320,7 +1321,8 @@ UpdateSleepTime HordeAIUpdate::update()
 				AIUpdateInterface* ai = member->getAI();
 				if (!ai || member->isEffectivelyDead() || contain->isPendingMember(member->getID()) ||
 					!member->isAbleToAttack() || attacksTarget(ai, ai->getGoalObject()) ||
-					group->updateBacking(member) == HordeContain::BackingPhase::Backing)
+					group->updateBacking(member) == HordeContain::BackingPhase::Backing ||
+					!HordeMelee::picksOpeningVictim(contain->rankCanAttack(member), opening))
 					continue;
 				CanAttackResult result;
 				Object* victim = chooseVictim(member, result);
