@@ -125,7 +125,19 @@ TEST(CellRoute, GivesUpOnAnEndPastTheSearchLimit)
 {
 	const Map map(serpentine());
 	CellRoute::Search search;
-	EXPECT_TRUE(search.find(map, {{1, false}, false}, {0, 0}, {170, 80}, {}).empty());
+	const auto& path = search.find(map, {{1, false}, false}, {0, 0}, {170, 80}, {});
+	EXPECT_TRUE(path.empty() || path.back() != (RouteGrid::Cell{170, 80}));
+}
+
+TEST(CellRoute, GivesAHordeThatGaveUpTheStraightWayToTheLastCellItsBodyFits)
+{
+	Lane lane{};
+	lane.body = {1, true};
+	lane.enemy = {{212, 0, 222, Map::Size - 1}};
+	const Map map(lane);
+	CellRoute::Search search;
+	const std::vector<RouteGrid::Cell> corners = {{100, 138}, {210, 138}};
+	EXPECT_EQ(search.find(map, {lane.body, true}, {100, 138}, {230, 138}, {}), expand(corners));
 }
 
 TEST(CellRoute, CountsTheCellsAFailedSearchLookedAt)

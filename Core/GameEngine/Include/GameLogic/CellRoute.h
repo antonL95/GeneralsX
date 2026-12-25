@@ -97,9 +97,13 @@ public:
 			walk(map, mover, here);
 			expand(map, mover, here);
 		}
+		m_gaveUp = m_path.empty() && !m_open.empty();
+		if (m_gaveUp)
+			collectStraightRun(map, mover, start);
 		return m_path;
 	}
 
+	bool gaveUp() const { return m_gaveUp; }
 	int costOf(RouteGrid::Cell cell) const { return listed(cell) ? m_nodes[indexOf(cell)].cost : -1; }
 	int looked() const { return m_looked; }
 
@@ -134,6 +138,7 @@ private:
 		m_open.clear();
 		m_path.clear();
 		m_looked = 0;
+		m_gaveUp = false;
 	}
 
 	int indexOf(RouteGrid::Cell cell) const { return cell.y * m_width + cell.x; }
@@ -232,6 +237,18 @@ private:
 		}
 	}
 
+	template<class Map>
+	void collectStraightRun(const Map& map, const Mover& mover, RouteGrid::Cell start)
+	{
+		m_path.push_back(start);
+		RouteGrid::walkLine(start, m_end, [&](RouteGrid::Cell cell) {
+			if (blocked(map, mover, cell) || enemyAt(map, cell))
+				return false;
+			m_path.push_back(cell);
+			return true;
+		});
+	}
+
 	void collectPath(RouteGrid::Cell end)
 	{
 		for (int at = indexOf(end); at != kNoCell; at = m_nodes[at].from)
@@ -250,6 +267,7 @@ private:
 	int m_blocksAcross = 0;
 	int m_count = 0;
 	int m_looked = 0;
+	bool m_gaveUp = false;
 	std::uint32_t m_search = 0;
 };
 }

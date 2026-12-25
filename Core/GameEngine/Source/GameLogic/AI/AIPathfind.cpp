@@ -3550,11 +3550,11 @@ Path *Pathfinder::findSearchedRoute( Object *obj, const LocomotorSet& locomotorS
 	}
 	const auto& blocks = m_routeSearch->blocks.find(view, first, ordered, end);
 	const auto& cells = m_routeSearch->cells.find(view, mover, first, end, blocks);
-	if (cells.empty())
-	{
+	const Bool gaveUp = m_routeSearch->cells.gaveUp();
+	if (cells.empty() || gaveUp)
 		m_cumulativeCellsAllocated += m_routeSearch->cells.looked();
+	if (cells.empty())
 		return nullptr;
-	}
 	std::vector<RouteGrid::Cell>& kept = m_routeSearch->kept;
 	RouteStraightening::keptCells(view, mover, cells, kept);
 
@@ -3586,9 +3586,9 @@ Path *Pathfinder::findSearchedRoute( Object *obj, const LocomotorSet& locomotorS
 		path->prependNode(from, LAYER_GROUND);
 
 	path->optimizeKept(obj, surfaces, keptNodes, false, contactTravel);
-	if (end != goal)
+	if (hordeAI && (gaveUp || end != goal))
 	{
-		m_restOrdered = goalPosition;
+		m_restOrdered = gaveUp ? *path->getLastNode()->getPosition() : goalPosition;
 		m_restEndSearched = TRUE;
 	}
 	return path;
