@@ -527,7 +527,7 @@ void AIUpdateInterface::requestPath( Coord3D *destination, Bool isFinalGoal )
 		}
 		return;
 	}
-	TheAI->pathfinder()->queueForPath(getObject()->getID());
+	m_waitingForPath = TheAI->pathfinder()->queueForPath(getObject()->getID());
 
 }
 
@@ -555,7 +555,7 @@ void AIUpdateInterface::requestAttackPath( ObjectID victimID, const Coord3D* vic
 		setLocomotorGoalNone();
 		return;
 	}
-	TheAI->pathfinder()->queueForPath(getObject()->getID());
+	m_waitingForPath = TheAI->pathfinder()->queueForPath(getObject()->getID());
 }
 
 //-------------------------------------------------------------------------------------------------
@@ -579,7 +579,7 @@ void AIUpdateInterface::requestApproachPath( Coord3D *destination )
 		setQueueForPathTime(2*LOGICFRAMES_PER_SECOND);
 		return;
 	}
-	TheAI->pathfinder()->queueForPath(getObject()->getID());
+	m_waitingForPath = TheAI->pathfinder()->queueForPath(getObject()->getID());
 }
 
 //-------------------------------------------------------------------------------------------------
@@ -604,7 +604,7 @@ void AIUpdateInterface::requestSafePath( ObjectID repulsor )
 		setQueueForPathTime(2*LOGICFRAMES_PER_SECOND);
 		return;
 	}
-	TheAI->pathfinder()->queueForPath(getObject()->getID());
+	m_waitingForPath = TheAI->pathfinder()->queueForPath(getObject()->getID());
 }
 
 enum {WAYPOINT_PATH_LIMIT=1024};
@@ -1353,7 +1353,7 @@ UpdateSleepTime AIUpdateInterface::update()
 	{
 		if (now >= m_queueForPathFrame)
 		{
-			TheAI->pathfinder()->queueForPath(getObject()->getID());
+			m_waitingForPath = TheAI->pathfinder()->queueForPath(getObject()->getID());
 			setQueueForPathTime(0);
 		}
 		else
