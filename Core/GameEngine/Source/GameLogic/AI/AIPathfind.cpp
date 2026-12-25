@@ -87,6 +87,10 @@ static Bool isSameHorde(const Object* obj, const Object* unit);
 #endif
 
 #include "Common/Xfer.h"
+#include "GameLogic/BlockRoute.h"
+#include "GameLogic/CellRoute.h"
+#include "GameLogic/RouteMapView.h"
+#include "GameLogic/RouteStraightening.h"
 #include "Common/XferCRC.h"
 
 //------------------------------------------------------------------------------ Performance Timers
@@ -1856,6 +1860,13 @@ static Bool isInFootprint(const ICoord2D& center, Int radius, Int above, Int x, 
  * Returns false if there are other units already there.
  * Assumes your locomotor already said you can go there.
  */
+static Bool mayRunOver(const Object* mover, Object* occupant)
+{
+	return mover->isKindOf(KINDOF_HORDE)
+		? mover->isKindOf(KINDOF_CAVALRY) && !occupant->isKindOf(KINDOF_HORDE) && !occupant->isAirborneTarget() && mover->hasCrushLevelOver(occupant)
+		: mover->canCrushOrSquish( occupant, TEST_CRUSH_OR_SQUISH );
+}
+
 Bool Pathfinder::checkForMovement(const Object *obj, TCheckMovementInfo &info)
 {
 	info.allyFixedCount = 0;
@@ -1984,10 +1995,7 @@ Bool Pathfinder::checkForMovement(const Object *obj, TCheckMovementInfo &info)
 					}
 				}
 			} else {
-				const Bool canCrush = obj->isKindOf(KINDOF_HORDE)
-					? obj->isKindOf(KINDOF_CAVALRY) && !unit->isKindOf(KINDOF_HORDE) && !unit->isAirborneTarget() && obj->hasCrushLevelOver(unit)
-					: obj->canCrushOrSquish( unit, TEST_CRUSH_OR_SQUISH );
-				if (!canCrush) {
+				if (!mayRunOver(obj, unit)) {
 					info.enemyFixed = true;
 				}
 			}
@@ -3426,6 +3434,141 @@ Path *Pathfinder::findPath( Object *obj, const LocomotorSet& locomotorSet, const
 
 	return nullptr;
 }
+struct Pathfinder::RouteSearch
+{
+	BlockRoute::Search blocks;
+	CellRoute::Search cells;
+	RouteMapView::Cache cache;
+	std::vector<RouteGrid::Cell> kept;
+};
+
+struct Pathfinder::RouteGround
+{
+	Pathfinder& finder;
+	const Object* mover;
+	LocomotorSurfaceTypeMask surfaces;
+	const PathfindCell* startCell;
+	Bool isHuman;
+	Bool isCrusher;
+	Bool passesUnits;
+
+	int width() const { return finder.m_extent.hi.x + 1; }
+	int height() const { return finder.m_extent.hi.y + 1; }
+
+	bool closed(RouteGrid::Cell at) const
+	{
+		PathfindCell* cell = finder.getCell(LAYER_GROUND, at.x, at.y);
+		ICoord2D index = {at.x, at.y};
+		return !cell || (isHuman && finder.checkCellOutsideExtents(index)) ||
+			!finder.validMovementPosition(isCrusher, surfaces, cell, const_cast<PathfindCell*>(startCell), mover);
+	}
+
+	bool obstacle(RouteGrid::Cell at) const
+	{
+		const PathfindCell* cell = finder.getCell(LAYER_GROUND, at.x, at.y);
+		return cell && cell->getType() == PathfindCell::CELL_OBSTACLE;
+	}
+
+	Object* standing(RouteGrid::Cell at) const
+	{
+		const PathfindCell* cell = finder.getCell(LAYER_GROUND, at.x, at.y);
+		if (passesUnits || !cell || cell->getFlags() != PathfindCell::UNIT_PRESENT_FIXED)
+			return nullptr;
+		const ObjectID id = cell->getPosUnit();
+		if (id == mover->getID() || id == mover->getAI()->getIgnoredObstacleID())
+			return nullptr;
+		Object* unit = TheGameLogic->findObjectByID(id);
+		return unit && !isSameHorde(mover, unit) ? unit : nullptr;
+	}
+
+	bool ownHorde(RouteGrid::Cell at) const
+	{
+		const Object* unit = standing(at);
+		return unit && mover->getRelationship(unit) == ALLIES &&
+			(unit->isKindOf(KINDOF_HORDE) || HordeContain::isHordeMember(unit));
+	}
+
+	bool enemy(RouteGrid::Cell at) const
+	{
+		Object* unit = standing(at);
+		return unit && mover->getRelationship(unit) != ALLIES && !mayRunOver(mover, unit);
+	}
+};
+
+Path *Pathfinder::findSearchedRoute( Object *obj, const LocomotorSet& locomotorSet, const Coord3D *from, const ICoord2D& start,
+	PathfindCell *goalCell, PathfindLayerEnum goalLayer, Bool centerInCell, Int radius, const Coord3D* contactTravel )
+{
+	AIUpdateInterface* ai = obj ? obj->getAI() : nullptr;
+	if (!ai)
+		return nullptr;
+
+	Bool bridgesStanding = false;
+	for (Int layer = LAYER_GROUND + 1; layer < LAYER_WALL; ++layer)
+		bridgesStanding = bridgesStanding || (!m_layers[layer].isUnused() && !m_layers[layer].isDestroyed());
+
+	const LocomotorSurfaceTypeMask surfaces = routingSurfaces(locomotorSet, obj);
+	const Bool horde = obj->isKindOf(KINDOF_HORDE);
+	const RouteMapView::Traveller traveller = {
+		{radius, centerInCell != FALSE}, horde != FALSE,
+		(surfaces & LOCOMOTORSURFACE_GROUND) &&
+			!(surfaces & (LOCOMOTORSURFACE_WATER | LOCOMOTORSURFACE_CLIFF | LOCOMOTORSURFACE_AIR | LOCOMOTORSURFACE_DEEP_WATER)) &&
+			!locomotorSet.isDownhillOnly(),
+		!ai->isDoingGroundMovement(), locomotorSet.canScaleWalls(obj) != FALSE, obj->getLayer() == LAYER_GROUND,
+		goalLayer == LAYER_GROUND, m_isTunneling != FALSE, bridgesStanding != FALSE};
+	if (!RouteMapView::takesRouteSearch(traveller))
+		return nullptr;
+
+	if (!m_routeSearch)
+		m_routeSearch = std::make_unique<RouteSearch>();
+	const Bool isHuman = !obj->getControllingPlayer() || obj->getControllingPlayer()->getPlayerType() != PLAYER_COMPUTER;
+	const RouteGround ground = {*this, obj, surfaces, getCell(LAYER_GROUND, start.x, start.y), isHuman,
+		obj->getCrusherLevel() > 0, ai->canPathThroughUnits()};
+	const RouteMapView::View view(ground, m_routeSearch->cache);
+	const CellRoute::Mover mover = {*RouteMapView::searchedBody(traveller.body, traveller.horde), traveller.horde};
+	const RouteGrid::Cell first = {start.x, start.y};
+	const RouteGrid::Cell goal = {goalCell->getXIndex(), goalCell->getYIndex()};
+	if (view.solid(goal))
+		return nullptr;
+
+	const auto& blocks = m_routeSearch->blocks.find(view, first, goal, goal);
+	const auto& cells = m_routeSearch->cells.find(view, mover, first, goal, blocks);
+	if (cells.empty())
+		return nullptr;
+	std::vector<RouteGrid::Cell>& kept = m_routeSearch->kept;
+	RouteStraightening::keptCells(view, mover, cells, kept);
+
+	Path* path = newInstance(Path);
+	std::vector<PathNode*> keptNodes(kept.size());
+	std::size_t unmatched = kept.size();
+	const std::size_t lowest = cells.size() > 1 ? 1 : 0;
+	for (std::size_t i = cells.size(); i-- > lowest;)
+	{
+		Coord3D position;
+		adjustCoordToCell(cells[i].x, cells[i].y, centerInCell, position, LAYER_GROUND);
+		path->prependNode(&position, LAYER_GROUND);
+		path->getFirstNode()->setCanOptimize(true);
+		if (unmatched && cells[i] == kept[unmatched - 1])
+			keptNodes[--unmatched] = path->getFirstNode();
+
+		m_zoneManager.setPassable(cells[i].x, cells[i].y, true);
+		TCheckMovementInfo info;
+		info.cell.x = cells[i].x;
+		info.cell.y = cells[i].y;
+		info.layer = LAYER_GROUND;
+		info.centerInCell = centerInCell;
+		info.radius = radius;
+		info.considerTransient = false;
+		info.acceptableSurfaces = surfaces;
+		if (!ai->canPathThroughUnits() && checkForMovement(obj, info) && info.allyFixedCount > 0)
+			path->setBlockedByAlly(true);
+	}
+	if (from->x != path->getFirstNode()->getPosition()->x || from->y != path->getFirstNode()->getPosition()->y)
+		path->prependNode(from, LAYER_GROUND);
+
+	path->optimizeKept(obj, surfaces, keptNodes, false, contactTravel);
+	return path;
+}
+
 /**
  * Find a short, valid path between given locations.
  * Uses A* algorithm.
@@ -3566,6 +3709,15 @@ Path *Pathfinder::internalFindPath( Object *obj, const LocomotorSet& locomotorSe
 	if (!validMovementPosition(isCrusher, surfaces, parentCell, nullptr, obj)) {
 		// somehow we got to an impassable location.
 		m_isTunneling = true;
+	}
+
+	if (Path* searched = findSearchedRoute(obj, locomotorSet, from, startCellNdx, goalCell, destinationLayer, centerInCell, radius,
+			contactTravel))
+	{
+		m_isTunneling = false;
+		parentCell->releaseInfo();
+		goalCell->releaseInfo();
+		return searched;
 	}
 
 	parentCell->startPathfind(goalCell);

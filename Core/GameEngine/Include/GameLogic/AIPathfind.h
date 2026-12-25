@@ -28,6 +28,7 @@
 
 #pragma once
 
+#include <memory>
 #include <set>
 
 #include "Common/GameType.h"
@@ -324,6 +325,12 @@ protected:
 																zoneStorageType *examinedZones, Int &numExZones,
 																LocomotorSurfaceTypeMask locomotorSurface, Bool crusher, Int &cellCount);
 	struct DestinationClaims;
+	struct RouteGround;
+	struct RouteSearch;
+
+	Path *findSearchedRoute( Object *obj, const LocomotorSet& locomotorSet, const Coord3D *from, const ICoord2D& start,
+		PathfindCell *goalCell, PathfindLayerEnum goalLayer, Bool centerInCell, Int radius, const Coord3D* contactTravel );
+	std::unique_ptr<RouteSearch> m_routeSearch;
 	Bool checkForAdjust(Object *, const LocomotorSet& locomotorSet, Bool isHuman, Int cellX, Int cellY,
 		PathfindLayerEnum layer, Int iRadius, Bool center,Coord3D *dest, const Coord3D *groupDest,
 		const DestinationClaims* claims = nullptr, Bool plainFlight = FALSE);

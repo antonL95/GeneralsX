@@ -461,6 +461,25 @@ void Path::optimize( const Object *obj, LocomotorSurfaceTypeMask acceptableSurfa
 		}
 	}
 
+	roundCorners( obj, acceptableSurfaces, blocked, contactTravel );
+}
+
+void Path::optimizeKept( const Object *obj, LocomotorSurfaceTypeMask acceptableSurfaces, const std::vector<PathNode*>& kept, Bool blocked, const Coord3D* contactTravel )
+{
+	PathNode *anchor = getFirstNode();
+	for (PathNode *node : kept)
+	{
+		anchor->setNextOptimized( node );
+		anchor = node;
+	}
+	if (anchor != getLastNode())
+		anchor->setNextOptimized( getLastNode() );
+
+	roundCorners( obj, acceptableSurfaces, blocked, contactTravel );
+}
+
+void Path::roundCorners( const Object *obj, LocomotorSurfaceTypeMask acceptableSurfaces, Bool blocked, const Coord3D* contactTravel )
+{
 	if (obj && obj->getAI() && obj->getPhysics() && m_path && m_path->getNextOptimized() &&
 		!isFormationMemberRoute(obj))
 	{
