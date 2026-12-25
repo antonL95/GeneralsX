@@ -35,6 +35,24 @@ inline int estimate(Cell a, Cell b)
 	return 10 * std::max(dx, dy) + 4 * std::min(dx, dy);
 }
 
+inline int squareRoot(std::int64_t value)
+{
+	std::int64_t root = 0;
+	for (std::int64_t bit = std::int64_t{1} << 31; bit > 0; bit >>= 1)
+		if ((root + bit) * (root + bit) <= value)
+			root += bit;
+	return static_cast<int>(root);
+}
+
+inline int distance(Cell a, Cell b)
+{
+	const std::int64_t dx = a.x - b.x;
+	const std::int64_t dy = a.y - b.y;
+	const std::int64_t squared = 100 * (dx * dx + dy * dy);
+	const std::int64_t root = squareRoot(squared);
+	return static_cast<int>(squared - root * root > root ? root + 1 : root);
+}
+
 template<class Map>
 bool inBounds(const Map& map, Cell cell)
 {
