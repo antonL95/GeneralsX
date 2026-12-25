@@ -1281,10 +1281,10 @@ UpdateSleepTime HordeAIUpdate::update()
 			if (PhysicsBehavior* physics = horde->getPhysics())
 				physics->scrubVelocity2D(0.0f);
 			m_attackState = wasEngaging ? AttackState::FollowingMembers : AttackState::Opening;
-			if (!wasEngaging)
-				group->followMemberAtCenter();
 		}
 		group->updateAmoebaMelee(target, *melee, useAmoebaPause, m_freshAttackOrder);
+		if (useMeleeSteps && !wasEngaging)
+			group->followMemberAtCenter();
 		m_freshAttackOrder = FALSE;
 		using HordeMelee::OpeningAction;
 		const auto opening = useMeleeSteps
