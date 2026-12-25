@@ -199,3 +199,17 @@ TEST(HordeMeleeTest, AnAttackEndsTheOpeningPause)
 	EXPECT_TRUE(slot.idle);
 	EXPECT_FALSE(slot.inOpeningPause());
 }
+
+TEST(HordeMeleeTest, ThePauseCommandTakesTheFirstStepOfASleepingMemberOnce)
+{
+	HordeMelee::PauseSlot slot;
+	auto drawThree = []() -> unsigned int { return 3; };
+	const bool wasIdle = slot.idle;
+	EXPECT_FALSE(slot.step(10, drawThree));
+	EXPECT_TRUE(HordeMelee::takesOpeningPauseStepNow(wasIdle, slot.inOpeningPause(), false));
+	EXPECT_FALSE(HordeMelee::takesOpeningPauseStepNow(wasIdle, slot.inOpeningPause(), true));
+	const bool stillIdle = slot.idle;
+	EXPECT_FALSE(slot.step(10, drawThree));
+	EXPECT_FALSE(HordeMelee::takesOpeningPauseStepNow(stillIdle, slot.inOpeningPause(), false));
+	EXPECT_FALSE(HordeMelee::takesOpeningPauseStepNow(false, false, false));
+}

@@ -129,6 +129,11 @@ struct PauseSlot
 	}
 };
 
+inline bool takesOpeningPauseStepNow(bool wasPaused, bool openingPause, bool updateStillDue)
+{
+	return openingPause && !wasPaused && !updateStillDue;
+}
+
 template<class Draw>
 bool stepWithoutPause(bool openingFrame, PauseSlot& slot, unsigned int delayUntilIdle, Draw draw)
 {

@@ -2519,6 +2519,17 @@ Bool AIUpdateInterface::stepMoveOrientation()
 	return TRUE;
 }
 
+Bool AIUpdateInterface::isUpdateDueThisFrame() const
+{
+	return friend_getNextCallFrame() == TheGameLogic->getFrame();
+}
+
+void AIUpdateInterface::takeFormationStep()
+{
+	if (m_curLocomotor && m_locomotorGoalType == NONE && !m_doFinalPosition)
+		steerInFormation();
+}
+
 Bool AIUpdateInterface::steerInFormation()
 {
 	if (!isIdle())

@@ -425,6 +425,8 @@ public:
 	Real getDesiredSpeed() const { return m_desiredSpeed; }
 	void setDesiredSpeed( Real speed ) { m_desiredSpeed = speed; }	///< how fast we want to go
 	void wakeForFormation() { wakeUpNow(); }
+	Bool isUpdateDueThisFrame() const;
+	void takeFormationStep();
 
 	// these are virtual because subclasses might need to override them. (srj)
 	virtual void setLocomotorGoalPositionOnPath();

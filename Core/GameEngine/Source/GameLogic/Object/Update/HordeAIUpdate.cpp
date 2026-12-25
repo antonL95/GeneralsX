@@ -1408,6 +1408,7 @@ UpdateSleepTime HordeAIUpdate::update()
 			continue;
 		}
 		const Bool recovered = backing == HordeContain::BackingPhase::Recovered;
+		Bool wasPausedBefore = TRUE;
 		if (isFollowingMeleeMembers() && ai->isIdle())
 			member->clearModelConditionState(MODELCONDITION_MOVING);
 		if (isEngaging() && contain->rankCanAttack(member))
@@ -1473,7 +1474,10 @@ UpdateSleepTime HordeAIUpdate::update()
 						{
 							const Bool wasPaused = contain->isAmoebaMemberIdle(member->getID());
 							if (!const_cast<HordeContain*>(contain)->tickAmoebaPause(member, *melee))
+							{
 								amoebaPaused = TRUE;
+								wasPausedBefore = wasPaused;
+							}
 							else if (wasPaused && !ai->isIdle())
 								ai->aiIdle(CMD_FROM_SCRIPT);
 						}
@@ -1561,7 +1565,11 @@ UpdateSleepTime HordeAIUpdate::update()
 		else if (!ai->isIdle() || ai->isSteppingAsideForAlly())
 			ai->aiIdle(CMD_FROM_SCRIPT);
 		else if (goal.error > HordeLayout::slotWakeDistance(goal.directStep && !goal.directRider) || goal.hordeMoving)
+		{
+			if (HordeMelee::takesOpeningPauseStepNow(wasPausedBefore, goal.openingPause, ai->isUpdateDueThisFrame()))
+				ai->takeFormationStep();
 			ai->wakeForFormation();
+		}
 	}
 
 	if (isFollowingMeleeMembers())
