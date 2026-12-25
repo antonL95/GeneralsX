@@ -14,6 +14,7 @@ inline constexpr int kPinchedStepByEnd = 14;
 inline constexpr int kPinchedEndReach = 2;
 inline constexpr int kSolidBodyCellStep = 10;
 inline constexpr int kOffRouteStep = 1000;
+inline constexpr int kBlockStep = 320;
 inline constexpr int kWalkStep = 5;
 inline constexpr int kWalkSpacing = 4;
 inline constexpr int kPopLimit = 40000;
@@ -59,9 +60,11 @@ class Search
 {
 public:
 	template<class Map>
-	const std::vector<RouteGrid::Cell>& find(const Map& map, const Mover& mover, RouteGrid::Cell start, RouteGrid::Cell end)
+	const std::vector<RouteGrid::Cell>& find(const Map& map, const Mover& mover, RouteGrid::Cell start, RouteGrid::Cell end,
+		const std::vector<RouteGrid::Cell>& blocks)
 	{
 		prepare(map.width(), map.height(), end);
+		number(blocks);
 		if (!RouteGrid::inBounds(map, start))
 			return m_path;
 		list(start, 0, kNoCell);
@@ -82,6 +85,7 @@ public:
 
 private:
 	static constexpr int kNoCell = -1;
+	static constexpr int kOffRoute = -1;
 
 	struct Node
 	{
@@ -99,6 +103,7 @@ private:
 	void prepare(int width, int height, RouteGrid::Cell end)
 	{
 		m_width = width;
+		m_height = height;
 		m_end = end;
 		m_nodes.resize(static_cast<std::size_t>(width) * height);
 		if (++m_search == 0)
@@ -116,10 +121,38 @@ private:
 
 	void list(RouteGrid::Cell cell, int cost, int from) { m_nodes[indexOf(cell)] = {m_search, cost, from}; }
 
+	void number(const std::vector<RouteGrid::Cell>& blocks)
+	{
+		m_blocksAcross = m_width / RouteGrid::BlockSize + 1;
+		m_numbers.assign(static_cast<std::size_t>(m_blocksAcross) * (m_height / RouteGrid::BlockSize + 1), kOffRoute);
+		m_count = static_cast<int>(blocks.size());
+		if (blocks.empty())
+			return;
+		m_endBlock = blocks.back();
+		for (int at = 0; at < m_count; ++at)
+			m_numbers[blocks[at].y * m_blocksAcross + blocks[at].x] = at;
+	}
+
+	int numberOf(RouteGrid::Cell cell) const
+	{
+		const RouteGrid::Cell block = RouteGrid::blockOf(cell);
+		return m_numbers[block.y * m_blocksAcross + block.x];
+	}
+
+	bool onRoute(RouteGrid::Cell cell) const { return m_count == 0 || numberOf(cell) != kOffRoute; }
+
+	int blockTerm(RouteGrid::Cell cell) const
+	{
+		if (m_count == 0 || RouteGrid::blockOf(cell) == m_endBlock)
+			return 0;
+		const int at = numberOf(cell);
+		return kBlockStep * (at == kOffRoute ? m_count + 1 : m_count - at);
+	}
+
 	void open(RouteGrid::Cell cell, int cost, RouteGrid::Cell from)
 	{
 		list(cell, cost, indexOf(from));
-		m_open.push({cost + RouteGrid::estimate(cell, m_end), indexOf(cell)});
+		m_open.push({cost + RouteGrid::estimate(cell, m_end) + blockTerm(cell), indexOf(cell)});
 	}
 
 	template<class Map>
@@ -135,7 +168,7 @@ private:
 			return;
 		RouteGrid::Cell previous = here;
 		RouteGrid::walkLine(here, m_end, [&](RouteGrid::Cell cell) {
-			if (blocked(map, cell) || RouteGrid::pinched(map, cell))
+			if (blocked(map, cell) || !onRoute(cell) || RouteGrid::pinched(map, cell))
 				return false;
 			if (listed(cell) && m_nodes[indexOf(cell)].from != indexOf(here))
 				return false;
@@ -166,7 +199,7 @@ private:
 				continue;
 			if (offset.x && offset.y && !(offset.x > 0 ? east : west) && !(offset.y > 0 ? north : south))
 				continue;
-			const int step = stepCost(map, mover, node.from == kNoCell ? nullptr : &before, here, cell, m_end, true);
+			const int step = stepCost(map, mover, node.from == kNoCell ? nullptr : &before, here, cell, m_end, onRoute(cell));
 			open(cell, node.cost + step, here);
 		}
 	}
@@ -182,7 +215,12 @@ private:
 	std::vector<Node> m_nodes;
 	std::vector<RouteGrid::Cell> m_path;
 	RouteGrid::Cell m_end{};
+	std::vector<int> m_numbers;
+	RouteGrid::Cell m_endBlock{};
 	int m_width = 0;
+	int m_height = 0;
+	int m_blocksAcross = 0;
+	int m_count = 0;
 	std::uint32_t m_search = 0;
 };
 }

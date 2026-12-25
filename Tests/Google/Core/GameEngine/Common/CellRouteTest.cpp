@@ -11,7 +11,14 @@ void expectPath(const Lane& lane)
 {
 	const Map map(lane);
 	CellRoute::Search search;
-	EXPECT_EQ(search.find(map, {lane.body, lane.horde}, lane.start, lane.end), expand(lane.corners));
+	EXPECT_EQ(search.find(map, {lane.body, lane.horde}, lane.start, lane.end, {}), expand(lane.corners));
+}
+
+void expectRoutedPath(const Lane& lane)
+{
+	const Map map(lane);
+	CellRoute::Search search;
+	EXPECT_EQ(search.find(map, {lane.body, lane.horde}, lane.start, lane.end, lane.blocks), expand(lane.corners));
 }
 }
 
@@ -21,6 +28,21 @@ void PrintTo(const Cell& cell, std::ostream* out)
 {
 	*out << cell.x << ',' << cell.y;
 }
+}
+
+TEST(CellRoute, IsDrawnAlongTheBlocksOfItsRoute)
+{
+	expectRoutedPath(blockTerm);
+}
+
+TEST(CellRoute, TakesTheLaterNumberOfABlockEnteredTwice)
+{
+	expectRoutedPath(blockTwice);
+}
+
+TEST(CellRoute, GoesRoundACutBlock)
+{
+	expectRoutedPath(cutBlock);
 }
 
 TEST(CellRoute, WalksWestWithoutARoute)
