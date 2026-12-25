@@ -21,6 +21,7 @@ set(COREI_GOOGLETEST_SRC
     GameEngine/Common/BlockRouteTest.cpp
     GameEngine/Common/CastleRulesTest.cpp
     GameEngine/Common/CellRouteTest.cpp
+    GameEngine/Common/RouteLanesTest.cpp
     GameEngine/Common/KnockbackRulesTest.cpp
     GameEngine/Common/ExperienceLevelRulesTest.cpp
     GameEngine/Common/WeaponCadenceRulesTest.cpp
