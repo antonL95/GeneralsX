@@ -55,6 +55,17 @@ TEST(RouteMapView, PinchesANarrowCellAndForgetsItForTheNextSearch)
 	EXPECT_FALSE(RouteMapView::View(ground, cache).pinched({7, 8}));
 }
 
+TEST(RouteMapView, AHordeAtRestStands)
+{
+	EXPECT_TRUE(RouteMapView::hordeStands(false, false));
+}
+
+TEST(RouteMapView, AHordeUnderAMoveOrderDoesNotStand)
+{
+	EXPECT_FALSE(RouteMapView::hordeStands(true, false));
+	EXPECT_FALSE(RouteMapView::hordeStands(false, true));
+}
+
 TEST(RouteMapView, TakesAGroundWalker)
 {
 	EXPECT_TRUE(RouteMapView::takesRouteSearch(walker()));

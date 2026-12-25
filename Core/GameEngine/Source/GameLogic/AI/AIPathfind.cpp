@@ -3479,8 +3479,14 @@ struct Pathfinder::RouteGround
 	bool ownHorde(RouteGrid::Cell at) const
 	{
 		const Object* unit = standing(at);
-		return unit && mover->getRelationship(unit) == ALLIES &&
-			(unit->isKindOf(KINDOF_HORDE) || HordeContain::isHordeMember(unit));
+		if (!unit || mover->getRelationship(unit) != ALLIES)
+			return false;
+		const Object* container = unit->getContainedBy();
+		const Object* horde = container && HordeContain::get(container) ? container : unit;
+		if (!horde->isKindOf(KINDOF_HORDE) && !HordeContain::isHordeMember(horde))
+			return false;
+		const AIUpdateInterface* ai = horde->getAI();
+		return !ai || RouteMapView::hordeStands(ai->isWaitingForPath() != FALSE, ai->isMoving() != FALSE);
 	}
 
 	bool enemy(RouteGrid::Cell at) const

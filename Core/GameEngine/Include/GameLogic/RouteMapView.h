@@ -29,6 +29,11 @@ inline std::optional<PathfindReachRules::Footprint> searchedBody(const PathfindR
 	return measured ? std::optional(body) : std::nullopt;
 }
 
+inline bool hordeStands(bool waitingForPath, bool moving)
+{
+	return !waitingForPath && !moving;
+}
+
 inline bool takesRouteSearch(const Traveller& traveller)
 {
 	return traveller.walksGroundOnly && !traveller.flies && !traveller.climbsWalls && traveller.startsOnGround &&
