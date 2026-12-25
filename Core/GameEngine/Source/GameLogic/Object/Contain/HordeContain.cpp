@@ -2607,7 +2607,7 @@ void HordeContain::reassignSlotsByPosition(Real turnMagnitude, const Coord3D* an
 	for (const Object* member : getContainList())
 	{
 		const Int slot = getMemberSlot(member->getID());
-		if (member->isEffectivelyDead() || slot < 0)
+		if (!HordeLayout::countsInMelee(member->isEffectivelyDead(), isPendingMember(member->getID()), slot >= 0))
 			continue;
 		const HordePoint offset = HordeLayout::reformOffset(*member->getPosition(), *horde->getPosition(), anchorPos);
 		HordePoint local = HordeLayout::rotate(offset, axes.x, axes.y);
@@ -2687,8 +2687,8 @@ void HordeContain::followMemberAtCenter()
 	std::vector<const Object*> members;
 	for (const Object* member : getContainList())
 	{
-		if (member->isEffectivelyDead() || get(member) ||
-			(getMemberSlot(member->getID()) < 0 && !isBannerCarrier(member)))
+		if (get(member) || !HordeLayout::countsInMelee(member->isEffectivelyDead(), isPendingMember(member->getID()),
+			getMemberSlot(member->getID()) >= 0 || isBannerCarrier(member)))
 			continue;
 		members.push_back(member);
 	}

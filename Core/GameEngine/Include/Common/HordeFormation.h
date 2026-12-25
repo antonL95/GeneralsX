@@ -183,6 +183,7 @@ public:
 	{
 		return !cavalry && !banner && plainDestination && !inCombat && !routed;
 	}
+	static bool countsInMelee(bool dead, bool pending, bool seated) { return !dead && !pending && seated; }
 	static bool openingPauseArrival(bool openingPause, bool routed) { return openingPause && !routed; }
 	static bool waitsForFacing(bool settling, bool headingAligned, bool openingPauseStep)
 	{

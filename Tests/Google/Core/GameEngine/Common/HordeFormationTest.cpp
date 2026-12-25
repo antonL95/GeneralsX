@@ -1274,3 +1274,11 @@ TEST(HordeFormationTest, FirstMemberWinsAnExactCentreTie)
 	EXPECT_EQ(HordeLayout::centreIndex({{10.0f, 0.0f}, {30.0f, 0.0f}}), 0u);
 	EXPECT_EQ(HordeLayout::centreIndex({{30.0f, 0.0f}, {10.0f, 0.0f}}), 0u);
 }
+
+TEST(HordeFormationTest, OnlySeatedLivingMembersThatHaveJoinedCountInMelee)
+{
+	EXPECT_TRUE(HordeLayout::countsInMelee(false, false, true));
+	EXPECT_FALSE(HordeLayout::countsInMelee(false, true, true));
+	EXPECT_FALSE(HordeLayout::countsInMelee(true, false, true));
+	EXPECT_FALSE(HordeLayout::countsInMelee(false, false, false));
+}
