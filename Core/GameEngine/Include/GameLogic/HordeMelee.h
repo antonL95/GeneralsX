@@ -201,6 +201,11 @@ inline constexpr bool takesMeleeTurn(bool rankCanAttack, bool usesPause, bool at
 	return rankCanAttack || (usesPause && !attacksAlready);
 }
 
+inline constexpr bool stepsBeforeAttack(bool memberMeleeCellApproach, bool targetIsStructure, bool canClose)
+{
+	return memberMeleeCellApproach || targetIsStructure || !canClose;
+}
+
 inline bool updatesBeforeHorde(unsigned int member, unsigned int horde)
 {
 	return member < horde;

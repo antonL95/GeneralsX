@@ -1335,8 +1335,9 @@ UpdateSleepTime HordeAIUpdate::update()
 						group->resetAmoebaPause(member, *melee);
 					orderAttack(ai, victim);
 				}
-				else if (opening != OpeningAction::Reserve && victim && weapon && (weapon->isMemberMeleeCellApproach(member, victim) ||
-					!canCloseForAmoebaAttack(*horde, *member, *victim,
+				else if (opening != OpeningAction::Reserve && victim && weapon && HordeMelee::stepsBeforeAttack(
+					weapon->isMemberMeleeCellApproach(member, victim), victim->isKindOf(KINDOF_STRUCTURE),
+					canCloseForAmoebaAttack(*horde, *member, *victim,
 						victim->isKindOf(KINDOF_STRUCTURE) ? melee->outerRangeBuildings : melee->outerRange)))
 				{
 					steppers.emplace_back(member, victim);
@@ -1496,8 +1497,9 @@ UpdateSleepTime HordeAIUpdate::update()
 								ai->aiIdle(CMD_FROM_SCRIPT);
 						}
 						const Bool meleeCarrier = weapon && weapon->getTemplate()->isMeleeWeapon() && contain->isBannerCarrier(member);
-						if (!amoebaPaused && !inContactReach && !meleeCarrier && ((weapon && weapon->isMemberMeleeCellApproach(member, victim)) ||
-							!canCloseForAmoebaAttack(*horde, *member, *victim, outer)))
+						if (!amoebaPaused && !inContactReach && !meleeCarrier && HordeMelee::stepsBeforeAttack(
+							weapon && weapon->isMemberMeleeCellApproach(member, victim), victim->isKindOf(KINDOF_STRUCTURE),
+							canCloseForAmoebaAttack(*horde, *member, *victim, outer)))
 						{
 							Coord3D stepPos;
 							if (!const_cast<HordeContain*>(contain)->chooseAmoebaStep(member, target, *melee, stepPos))

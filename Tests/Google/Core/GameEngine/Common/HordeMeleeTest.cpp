@@ -295,6 +295,15 @@ TEST(HordeMeleeTest, AMemberInARankThatCannotAttackTakesThePauseButNotOverItsOwn
 	EXPECT_TRUE(takesMeleeTurn(true, false, true));
 }
 
+TEST(HordeMeleeTest, AMemberOutOfReachOfABuildingStepsInsteadOfClosingInToAttack)
+{
+	using HordeMelee::stepsBeforeAttack;
+	EXPECT_TRUE(stepsBeforeAttack(false, true, true));
+	EXPECT_FALSE(stepsBeforeAttack(false, false, true));
+	EXPECT_TRUE(stepsBeforeAttack(true, false, true));
+	EXPECT_TRUE(stepsBeforeAttack(false, false, false));
+}
+
 TEST(HordeMeleeTest, ThePauseCommandTakesTheFirstStepOfASleepingMemberOnce)
 {
 	using HordeMelee::hordeTakesOpeningPauseStep;
