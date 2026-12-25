@@ -2731,7 +2731,7 @@ static HordeMelee::Overlap meleeOverlap(const Object* member, const CellReach::F
 void HordeContain::turnGoalToMeleeTarget(const Object* member, FormationGoal& goal) const
 {
 	const Object* target = TheGameLogic->findObjectByID(m_meleeTargetID);
-	if (!target)
+	if (!target || target->isEffectivelyDead())
 		return;
 	if (target->getContainedBy())
 		target = target->getContainedBy();
