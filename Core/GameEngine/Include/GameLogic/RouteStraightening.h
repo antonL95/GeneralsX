@@ -1,0 +1,38 @@
+#pragma once
+
+#include "GameLogic/CellRoute.h"
+
+namespace RouteStraightening
+{
+template<class Map>
+bool lineClear(const Map& map, const CellRoute::Mover& mover, RouteGrid::Cell from, RouteGrid::Cell to)
+{
+	const bool small = mover.body.radius == 1 && !mover.body.centered;
+	const auto held = [&](RouteGrid::Cell cell) {
+		return RouteGrid::solid(map, cell) || (!mover.horde && RouteGrid::inBounds(map, cell) && map.ownHorde(cell));
+	};
+	const auto clear = [&](RouteGrid::Cell cell) {
+		if (small)
+			return !held(cell) && !RouteGrid::pinched(map, cell);
+		return !RouteGrid::anyBodyCell(mover.body, cell, held);
+	};
+	return clear(from) && RouteGrid::walkLine(from, to, clear);
+}
+
+template<class Map>
+void keptCells(const Map& map, const CellRoute::Mover& mover, const std::vector<RouteGrid::Cell>& path,
+	std::vector<RouteGrid::Cell>& kept)
+{
+	kept.clear();
+	const std::size_t last = path.empty() ? 0 : path.size() - 1;
+	for (std::size_t anchor = 0; anchor < last;)
+	{
+		std::size_t next = anchor + 1;
+		while (next < last && lineClear(map, mover, path[anchor], path[next + 1]))
+			++next;
+		if (next < last)
+			kept.push_back(path[next]);
+		anchor = next;
+	}
+}
+}
