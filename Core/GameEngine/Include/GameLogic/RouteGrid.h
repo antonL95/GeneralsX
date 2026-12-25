@@ -1,0 +1,77 @@
+#pragma once
+
+#include "GameLogic/PathfindReachRules.h"
+
+#include <algorithm>
+#include <cstdint>
+#include <cstdlib>
+
+namespace RouteGrid
+{
+struct Cell
+{
+	int x;
+	int y;
+
+	bool operator==(const Cell&) const = default;
+};
+
+inline constexpr int BlockSize = 16;
+
+inline Cell blockOf(Cell cell)
+{
+	return {cell.x / BlockSize, cell.y / BlockSize};
+}
+
+inline int chebyshev(Cell a, Cell b)
+{
+	return std::max(std::abs(a.x - b.x), std::abs(a.y - b.y));
+}
+
+inline int estimate(Cell a, Cell b)
+{
+	const int dx = std::abs(a.x - b.x);
+	const int dy = std::abs(a.y - b.y);
+	return 10 * std::max(dx, dy) + 4 * std::min(dx, dy);
+}
+
+template<class Map>
+bool inBounds(const Map& map, Cell cell)
+{
+	return cell.x >= 0 && cell.y >= 0 && cell.x < map.width() && cell.y < map.height();
+}
+
+template<class Map>
+bool solid(const Map& map, Cell cell)
+{
+	return !inBounds(map, cell) || map.solid(cell);
+}
+
+template<class Map>
+bool pinched(const Map& map, Cell cell)
+{
+	return inBounds(map, cell) && map.pinched(cell);
+}
+
+template<class Visit>
+bool anyBodyCell(const PathfindReachRules::Footprint& body, Cell center, Visit visit)
+{
+	const int above = body.radius + int(body.centered);
+	for (int x = center.x - body.radius; x < center.x + above; ++x)
+		for (int y = center.y - body.radius; y < center.y + above; ++y)
+			if (visit(Cell{x, y}))
+				return true;
+	return false;
+}
+
+template<class Visit>
+int countBodyCells(const PathfindReachRules::Footprint& body, Cell center, Visit visit)
+{
+	int count = 0;
+	anyBodyCell(body, center, [&](Cell cell) {
+		count += visit(cell) ? 1 : 0;
+		return false;
+	});
+	return count;
+}
+}

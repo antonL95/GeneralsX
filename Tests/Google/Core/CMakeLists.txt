@@ -19,6 +19,7 @@ set(COREI_GOOGLETEST_SRC
     GameEngine/Common/RingStealthTimingTest.cpp
     GameEngine/Common/ShroudGeometryTest.cpp
     GameEngine/Common/CastleRulesTest.cpp
+    GameEngine/Common/CellRouteTest.cpp
     GameEngine/Common/KnockbackRulesTest.cpp
     GameEngine/Common/ExperienceLevelRulesTest.cpp
     GameEngine/Common/WeaponCadenceRulesTest.cpp
