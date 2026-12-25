@@ -17,4 +17,9 @@ float sweep(float radius, float direction, float headingX, float headingY, float
 		angle += direction * 2.0f * 3.14159265358979323846f;
 	return angle;
 }
+
+inline float halfway(float from, float to)
+{
+	return (from + to) * 0.5f;
+}
 }

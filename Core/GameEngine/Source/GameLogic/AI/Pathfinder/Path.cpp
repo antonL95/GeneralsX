@@ -593,6 +593,20 @@ void Path::roundCorners( const Object *obj, LocomotorSurfaceTypeMask acceptableS
 									tail->setNextOptimized(inserted);
 									tail = inserted;
 								}
+								if (startCurveEndsOnCornerHeading(obj, locomotor))
+								{
+									const Coord3D end = *tail->getPosition();
+									Coord3D middle;
+									middle.x = StartCurve::halfway(end.x, goal.x);
+									middle.y = StartCurve::halfway(end.y, goal.y);
+									middle.z = StartCurve::halfway(end.z, goal.z);
+									PathNode* inserted = newInstance(PathNode);
+									inserted->setPosition(&middle);
+									inserted->setLayer(m_path->getLayer());
+									tail->append(inserted);
+									tail->setNextOptimized(inserted);
+									tail = inserted;
+								}
 								tail->setNextOptimized(next);
 								break;
 							}

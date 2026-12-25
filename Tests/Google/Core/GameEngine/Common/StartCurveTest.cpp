@@ -28,6 +28,18 @@ Point curveEnd(Point start, float radius, Point corner)
 }
 }
 
+TEST(StartCurveTest, HordePathHasAPointHalfwayFromTheCurveEndToTheKeptCorner)
+{
+	EXPECT_NEAR(StartCurve::halfway(171.1061f, 525.0f), 348.053f, 0.001f);
+	EXPECT_NEAR(StartCurve::halfway(2907.6321f, 3245.0f), 3076.3159f, 0.001f);
+}
+
+TEST(StartCurveTest, CatapultPathHasAPointHalfwayFromTheCurveEndToTheKeptCorner)
+{
+	EXPECT_NEAR(StartCurve::halfway(2016.5038f, 2785.0f), 2400.752f, 0.001f);
+	EXPECT_NEAR(StartCurve::halfway(2007.9366f, 2455.0f), 2231.4683f, 0.001f);
+}
+
 TEST(StartCurveTest, HordeEndsOnTheHeadingFromTheCircleCentreToTheKeptCorner)
 {
 	const Point end = curveEnd({150.0f, 2900.0f}, 33.0f, {525.0f, 3245.0f});
