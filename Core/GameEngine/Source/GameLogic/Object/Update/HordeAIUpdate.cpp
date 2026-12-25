@@ -1326,7 +1326,7 @@ UpdateSleepTime HordeAIUpdate::update()
 				Object* victim = chooseVictim(member, result);
 				const Weapon* weapon = member->getCurrentWeapon();
 				if (victim && weapon && weapon->getTemplate()->isMeleeWeapon() &&
-					(contain->isBannerCarrier(member) || weapon->isWithinAttackRange(member, victim, TRUE)) &&
+					weapon->isWithinAttackRange(member, victim, TRUE) &&
 					(result == ATTACKRESULT_POSSIBLE || result == ATTACKRESULT_POSSIBLE_AFTER_MOVING))
 				{
 					if (useAmoebaPause)
