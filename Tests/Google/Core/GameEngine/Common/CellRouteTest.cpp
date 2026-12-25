@@ -45,6 +45,33 @@ TEST(CellRoute, GoesRoundACutBlock)
 	expectRoutedPath(cutBlock);
 }
 
+TEST(CellRoute, MakesAHordePayForTheCellsOfAStandingOwnHorde)
+{
+	expectRoutedPath(standingOwnHorde);
+}
+
+TEST(CellRoute, ChargesEightForEachStandingOwnHordeCellInAHordesBody)
+{
+	Lane lane = inBlockWest;
+	lane.own = {{199, 199, 200, 199}};
+	const Map map(lane);
+	const auto cost = [&](bool horde) {
+		return CellRoute::stepCost(map, {{1, true}, horde}, nullptr, {202, 200}, {201, 200}, lane.end, true);
+	};
+	EXPECT_EQ(cost(true), 18);
+	EXPECT_EQ(cost(false), 10);
+}
+
+TEST(CellRoute, StopsASingleUnitsWalkOnAnEnemy)
+{
+	expectRoutedPath(standingEnemySingle);
+}
+
+TEST(CellRoute, ShutsAHordeOutOfCellsItsBodyWouldShareWithAnEnemy)
+{
+	expectRoutedPath(standingEnemyHorde);
+}
+
 TEST(CellRoute, WalksWestWithoutARoute)
 {
 	expectPath(inBlockWest);

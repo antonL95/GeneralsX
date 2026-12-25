@@ -14,6 +14,7 @@ inline constexpr int kPinchedStepByEnd = 14;
 inline constexpr int kPinchedEndReach = 2;
 inline constexpr int kSolidBodyCellStep = 10;
 inline constexpr int kOffRouteStep = 1000;
+inline constexpr int kOwnHordeCellStep = 8;
 inline constexpr int kBlockStep = 320;
 inline constexpr int kWalkStep = 5;
 inline constexpr int kWalkSpacing = 4;
@@ -41,6 +42,22 @@ inline int turnCost(RouteGrid::Cell before, RouteGrid::Cell from, RouteGrid::Cel
 }
 
 template<class Map>
+bool enemyAt(const Map& map, RouteGrid::Cell cell)
+{
+	return RouteGrid::inBounds(map, cell) && map.enemy(cell);
+}
+
+template<class Map>
+int standingCost(const Map& map, const Mover& mover, RouteGrid::Cell cell)
+{
+	if (!mover.horde)
+		return 0;
+	return kOwnHordeCellStep * RouteGrid::countBodyCells(mover.body, cell, [&](RouteGrid::Cell covered) {
+		return RouteGrid::inBounds(map, covered) && map.ownHorde(covered);
+	});
+}
+
+template<class Map>
 int stepCost(const Map& map, const Mover& mover, const RouteGrid::Cell* before, RouteGrid::Cell from, RouteGrid::Cell to,
 	RouteGrid::Cell end, bool onRoute)
 {
@@ -53,7 +70,7 @@ int stepCost(const Map& map, const Mover& mover, const RouteGrid::Cell* before, 
 		cost += RouteGrid::chebyshev(to, end) <= kPinchedEndReach ? kPinchedStepByEnd : kPinchedStep;
 	cost += kSolidBodyCellStep *
 		RouteGrid::countBodyCells(mover.body, to, [&](RouteGrid::Cell cell) { return RouteGrid::solid(map, cell); });
-	return cost;
+	return cost + standingCost(map, mover, to);
 }
 
 class Search
@@ -77,11 +94,13 @@ public:
 				collectPath(here);
 				break;
 			}
-			walk(map, here);
+			walk(map, mover, here);
 			expand(map, mover, here);
 		}
 		return m_path;
 	}
+
+	int costOf(RouteGrid::Cell cell) const { return listed(cell) ? m_nodes[indexOf(cell)].cost : -1; }
 
 private:
 	static constexpr int kNoCell = -1;
@@ -156,23 +175,26 @@ private:
 	}
 
 	template<class Map>
-	bool blocked(const Map& map, RouteGrid::Cell cell) const
+	bool blocked(const Map& map, const Mover& mover, RouteGrid::Cell cell) const
 	{
-		return RouteGrid::solid(map, cell);
+		return RouteGrid::solid(map, cell) ||
+			(mover.horde && RouteGrid::anyBodyCell(mover.body, cell, [&](RouteGrid::Cell covered) {
+				return enemyAt(map, covered);
+			}));
 	}
 
 	template<class Map>
-	void walk(const Map& map, RouteGrid::Cell here)
+	void walk(const Map& map, const Mover& mover, RouteGrid::Cell here)
 	{
 		if (here.x % kWalkSpacing || here.y % kWalkSpacing)
 			return;
 		RouteGrid::Cell previous = here;
 		RouteGrid::walkLine(here, m_end, [&](RouteGrid::Cell cell) {
-			if (blocked(map, cell) || !onRoute(cell) || RouteGrid::pinched(map, cell))
+			if (!onRoute(cell) || blocked(map, mover, cell) || RouteGrid::pinched(map, cell) || enemyAt(map, cell))
 				return false;
 			if (listed(cell) && m_nodes[indexOf(cell)].from != indexOf(here))
 				return false;
-			open(cell, m_nodes[indexOf(previous)].cost + kWalkStep, previous);
+			open(cell, m_nodes[indexOf(previous)].cost + kWalkStep + standingCost(map, mover, cell), previous);
 			previous = cell;
 			return true;
 		});
@@ -184,7 +206,7 @@ private:
 		constexpr Offset neighbours[] = {{1, 0}, {0, 1}, {-1, 0}, {0, -1}, {1, 1}, {-1, 1}, {-1, -1}, {1, -1}};
 		const auto passable = [&](Offset offset) {
 			const RouteGrid::Cell cell{here.x + offset.x, here.y + offset.y};
-			return !blocked(map, cell) && !listed(cell);
+			return !blocked(map, mover, cell) && !listed(cell);
 		};
 		const bool east = passable({1, 0});
 		const bool north = passable({0, 1});
@@ -195,7 +217,7 @@ private:
 		for (const Offset& offset : neighbours)
 		{
 			const RouteGrid::Cell cell{here.x + offset.x, here.y + offset.y};
-			if (blocked(map, cell) || listed(cell))
+			if (blocked(map, mover, cell) || listed(cell))
 				continue;
 			if (offset.x && offset.y && !(offset.x > 0 ? east : west) && !(offset.y > 0 ? north : south))
 				continue;
