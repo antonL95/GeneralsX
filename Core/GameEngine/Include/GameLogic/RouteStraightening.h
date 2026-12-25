@@ -9,7 +9,8 @@ bool lineClear(const Map& map, const CellRoute::Mover& mover, RouteGrid::Cell fr
 {
 	const bool small = mover.body.radius == 1 && !mover.body.centered;
 	const auto held = [&](RouteGrid::Cell cell) {
-		return RouteGrid::solid(map, cell) || (!mover.horde && RouteGrid::inBounds(map, cell) && map.ownHorde(cell));
+		return RouteGrid::solid(map, cell) ||
+			(mover.horde ? CellRoute::enemyAt(map, cell) : RouteGrid::inBounds(map, cell) && map.ownHorde(cell));
 	};
 	const auto clear = [&](RouteGrid::Cell cell) {
 		if (small)

@@ -40,3 +40,17 @@ TEST(RouteStraightening, BreaksASingleUnitsLineAtAStandingOwnHordeOnly)
 	lane.body = {1, true};
 	EXPECT_TRUE(keptOf(lane).empty());
 }
+
+TEST(RouteStraightening, BreaksAHordeLineWhereItsBodyTouchesAStandingEnemy)
+{
+	const Lane lane = {{1, true}, true, {170, 200}, {250, 200}, {248, 200},
+		{},
+		{},
+		{},
+		{{210, 200, 211, 201}},
+		{},
+		{{170, 200}, {208, 200}, {208, 199}, {209, 198}, {246, 198}, {248, 200}},
+		{}};
+	const std::vector<RouteGrid::Cell> original = {{222, 198}};
+	EXPECT_EQ(keptOf(lane), original);
+}
