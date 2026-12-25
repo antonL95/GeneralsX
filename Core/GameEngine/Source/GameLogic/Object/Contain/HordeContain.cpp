@@ -2439,7 +2439,7 @@ Bool HordeContain::getFormationGoal(const Object* member, FormationGoal& goal) c
 		if (hordeAI && hordeAI->getModuleNameKey() == NAMEKEY("HordeAIUpdate"))
 		{
 			const auto* ai = static_cast<const HordeAIUpdate*>(hordeAI);
-			goal.openingPause = HordeLayout::openingPauseArrival(isAmoebaOpeningPause(member->getID()), routed);
+			goal.openingPause = HordeLayout::openingPauseArrival(isAmoebaOpeningPause(member), routed);
 			goal.directStep = HordeLayout::directFootArrival(horde->isKindOf(KINDOF_CAVALRY), isBannerCarrier(member),
 				ai->isMovingToPlainDestination(), ai->isEngaging() || ai->isCharging() || ai->hasRecentContact(), routed) ||
 				goal.openingPause;
@@ -2796,10 +2796,17 @@ Bool HordeContain::isAmoebaMemberIdle(ObjectID id) const
 	return it != m_amoebaIdle.end() && it->second.idle;
 }
 
-Bool HordeContain::isAmoebaOpeningPause(ObjectID id) const
+Bool HordeContain::isAmoebaOpeningPause(const Object* member) const
 {
-	const auto it = m_amoebaIdle.find(id);
-	return it != m_amoebaIdle.end() && it->second.inOpeningPause();
+	const auto it = m_amoebaIdle.find(member->getID());
+	return it != m_amoebaIdle.end() && it->second.inOpeningPause(rankCanAttack(member));
+}
+
+void HordeContain::openAmoebaMelee()
+{
+	for (const Object* member : getContainList())
+		if (member && !member->isEffectivelyDead() && !isPendingMember(member->getID()))
+			m_amoebaIdle[member->getID()].openingCommand();
 }
 
 void HordeContain::resetAmoebaPause(Object* member, const HordeContainModuleData::MeleeBehavior& melee)

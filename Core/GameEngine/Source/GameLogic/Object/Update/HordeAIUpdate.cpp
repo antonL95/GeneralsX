@@ -1292,6 +1292,8 @@ UpdateSleepTime HordeAIUpdate::update()
 			: OpeningAction::Normal;
 		if (opening != OpeningAction::Normal)
 		{
+			if (useAmoebaPause && opening != OpeningAction::Reserve)
+				group->openAmoebaMelee();
 			if (opening != OpeningAction::Step)
 			{
 				for (Object* member : members)
@@ -1566,7 +1568,8 @@ UpdateSleepTime HordeAIUpdate::update()
 			ai->aiIdle(CMD_FROM_SCRIPT);
 		else if (goal.error > HordeLayout::slotWakeDistance(goal.directStep && !goal.directRider) || goal.hordeMoving)
 		{
-			if (HordeMelee::takesOpeningPauseStepNow(wasPausedBefore, goal.openingPause, ai->isUpdateDueThisFrame()))
+			if (HordeMelee::hordeTakesOpeningPauseStep(HordeMelee::updatesBeforeHorde(member->getID(), horde->getID()),
+				wasPausedBefore, goal.openingPause, ai->isUpdateDueThisFrame()))
 				ai->takeFormationStep();
 			ai->wakeForFormation();
 		}

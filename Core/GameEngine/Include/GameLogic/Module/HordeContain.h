@@ -185,7 +185,8 @@ public:
 	Bool tickAmoebaPause(Object* member, const HordeContainModuleData::MeleeBehavior& melee);
 	void resetAmoebaPause(Object* member, const HordeContainModuleData::MeleeBehavior& melee);
 	Bool isAmoebaMemberIdle(ObjectID id) const;
-	Bool isAmoebaOpeningPause(ObjectID id) const;
+	Bool isAmoebaOpeningPause(const Object* member) const;
+	void openAmoebaMelee();
 	Bool chooseAmoebaStep(Object* member, const Object* target, const HordeContainModuleData::MeleeBehavior& melee,
 		Coord3D& outPos);
 	Bool canSetAlternateFormation(Bool alternate) const;

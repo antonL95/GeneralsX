@@ -697,7 +697,8 @@ protected:
 	Real calculateMaxBlockedSpeed(Object *other) const;
 
 	virtual UpdateSleepTime doLocomotor();	// virtual so subclasses can override
-	Bool steerInFormation();
+	Bool steerInFormation(Bool calledByHorde);
+	Bool isWeaponHoldingMovement() const;
 	Bool steerAlongMemberRoute(Real speed);
 	void updateAirborneTargetStatus();
 	void chooseGoodLocomotorFromCurrentSet();

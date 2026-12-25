@@ -165,51 +165,133 @@ TEST(HordeMeleeTest, OpeningStepCanOrderAnAttackAsSoonAsTheMemberReachesContact)
 	EXPECT_FALSE(HordeMelee::canAttackAfterOpeningStep(OpeningAction::Reserve, contact(34)));
 }
 
-TEST(HordeMeleeTest, OpeningPauseEndsAtReleaseAndDoesNotReturnInLaterCycles)
+namespace
+{
+unsigned int drawThreeFrames() { return 3; }
+
+void pauseOnce(HordeMelee::PauseSlot& slot)
+{
+	while (!slot.idle)
+		slot.step(2, drawThreeFrames);
+}
+
+void release(HordeMelee::PauseSlot& slot)
+{
+	while (!slot.step(2, drawThreeFrames) || slot.idle)
+		;
+}
+}
+
+TEST(HordeMeleeTest, ThePauseAfterAnOpeningCommandStepsOnce)
 {
 	HordeMelee::PauseSlot slot;
+	slot.openingCommand();
+	EXPECT_FALSE(slot.inOpeningPause(true));
+	pauseOnce(slot);
+	EXPECT_TRUE(slot.inOpeningPause(true));
+	release(slot);
+	EXPECT_FALSE(slot.inOpeningPause(true));
+	pauseOnce(slot);
+	EXPECT_FALSE(slot.inOpeningPause(true));
+}
+
+TEST(HordeMeleeTest, ANewVictimWithoutAnOpeningCommandTakesTheOrdinaryPause)
+{
+	HordeMelee::PauseSlot slot;
+	slot.openingCommand();
+	slot = {};
 	slot.reset(2);
-	auto drawThree = []() -> unsigned int { return 3; };
-	EXPECT_FALSE(slot.inOpeningPause());
-	EXPECT_TRUE(slot.step(2, drawThree));
-	EXPECT_TRUE(slot.step(2, drawThree));
-	for (int frame = 0; frame < 3; ++frame)
-	{
-		EXPECT_FALSE(slot.step(2, drawThree));
-		EXPECT_TRUE(slot.inOpeningPause());
-	}
-	EXPECT_TRUE(slot.step(2, drawThree));
-	EXPECT_FALSE(slot.inOpeningPause());
-	EXPECT_TRUE(slot.step(2, drawThree));
-	EXPECT_TRUE(slot.step(2, drawThree));
-	EXPECT_FALSE(slot.step(2, drawThree));
-	EXPECT_TRUE(slot.idle);
-	EXPECT_FALSE(slot.inOpeningPause());
+	pauseOnce(slot);
+	EXPECT_FALSE(slot.inOpeningPause(true));
+}
+
+TEST(HordeMeleeTest, AMemberThatJoinsDuringTheFightTakesTheOrdinaryPause)
+{
+	HordeMelee::PauseSlot slot;
+	pauseOnce(slot);
+	EXPECT_FALSE(slot.inOpeningPause(true));
+}
+
+TEST(HordeMeleeTest, AFreshOpeningAfterLeavingMeleeStepsAgain)
+{
+	HordeMelee::PauseSlot slot;
+	slot.openingCommand();
+	pauseOnce(slot);
+	release(slot);
+	slot = {};
+	slot.openingCommand();
+	pauseOnce(slot);
+	EXPECT_TRUE(slot.inOpeningPause(true));
 }
 
 TEST(HordeMeleeTest, AnAttackEndsTheOpeningPause)
 {
 	HordeMelee::PauseSlot slot;
-	auto drawThree = []() -> unsigned int { return 3; };
-	EXPECT_FALSE(slot.step(0, drawThree));
-	EXPECT_TRUE(slot.inOpeningPause());
+	slot.openingCommand();
+	pauseOnce(slot);
 	slot.attack(0);
-	EXPECT_FALSE(slot.inOpeningPause());
-	EXPECT_FALSE(slot.step(0, drawThree));
-	EXPECT_TRUE(slot.idle);
-	EXPECT_FALSE(slot.inOpeningPause());
+	EXPECT_FALSE(slot.inOpeningPause(true));
+	pauseOnce(slot);
+	EXPECT_FALSE(slot.inOpeningPause(true));
+}
+
+TEST(HordeMeleeTest, AMemberInARankThatCannotAttackDoesNotTakeTheOpeningStep)
+{
+	HordeMelee::PauseSlot slot;
+	slot.openingCommand();
+	pauseOnce(slot);
+	EXPECT_FALSE(slot.inOpeningPause(false));
 }
 
 TEST(HordeMeleeTest, ThePauseCommandTakesTheFirstStepOfASleepingMemberOnce)
 {
-	HordeMelee::PauseSlot slot;
-	auto drawThree = []() -> unsigned int { return 3; };
-	const bool wasIdle = slot.idle;
-	EXPECT_FALSE(slot.step(10, drawThree));
-	EXPECT_TRUE(HordeMelee::takesOpeningPauseStepNow(wasIdle, slot.inOpeningPause(), false));
-	EXPECT_FALSE(HordeMelee::takesOpeningPauseStepNow(wasIdle, slot.inOpeningPause(), true));
-	const bool stillIdle = slot.idle;
-	EXPECT_FALSE(slot.step(10, drawThree));
-	EXPECT_FALSE(HordeMelee::takesOpeningPauseStepNow(stillIdle, slot.inOpeningPause(), false));
-	EXPECT_FALSE(HordeMelee::takesOpeningPauseStepNow(false, false, false));
+	using HordeMelee::hordeTakesOpeningPauseStep;
+	EXPECT_TRUE(hordeTakesOpeningPauseStep(false, false, true, false));
+	EXPECT_FALSE(hordeTakesOpeningPauseStep(false, false, true, true));
+	EXPECT_FALSE(hordeTakesOpeningPauseStep(false, true, true, false));
+	EXPECT_FALSE(hordeTakesOpeningPauseStep(false, false, false, false));
+}
+
+TEST(HordeMeleeTest, AMemberThatUpdatesBeforeItsHordeStepsOnceInThePauseAndNotAtRelease)
+{
+	EXPECT_TRUE(HordeMelee::updatesBeforeHorde(7, 9));
+	EXPECT_FALSE(HordeMelee::updatesBeforeHorde(11, 9));
+	for (const bool before : {false, true})
+	{
+		HordeMelee::PauseSlot slot;
+		slot.openingCommand();
+		bool sleeping = true;
+		for (int frame = 0; frame < 8; ++frame)
+		{
+			const auto ownStep = [&] {
+				return !sleeping && slot.inOpeningPause(true) &&
+					!HordeMelee::leavesOpeningStepToHorde(false, slot.inOpeningPause(true), before);
+			};
+			int steps = before && ownStep() ? 1 : 0;
+			const bool wasPaused = slot.idle;
+			const bool released = slot.step(0, drawThreeFrames) && wasPaused;
+			const bool paused = slot.inOpeningPause(true);
+			if (HordeMelee::hordeTakesOpeningPauseStep(before, wasPaused, paused, false))
+				++steps;
+			if (!before && ownStep() && wasPaused)
+				++steps;
+			sleeping = !paused;
+			if (released)
+			{
+				EXPECT_EQ(steps, 0) << before << " " << frame;
+				break;
+			}
+			EXPECT_EQ(steps, slot.idle ? 1 : 0) << before << " " << frame;
+		}
+	}
+}
+
+TEST(HordeMeleeTest, TheHordeStepsAPausedMemberOnlyWhenItsOwnUpdateWouldMoveIt)
+{
+	using HordeMelee::maySteerForHorde;
+	EXPECT_TRUE(maySteerForHorde(true, false, false, false));
+	EXPECT_FALSE(maySteerForHorde(false, false, false, false));
+	EXPECT_FALSE(maySteerForHorde(true, true, false, false));
+	EXPECT_FALSE(maySteerForHorde(true, false, true, false));
+	EXPECT_FALSE(maySteerForHorde(true, false, false, true));
 }

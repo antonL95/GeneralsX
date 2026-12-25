@@ -87,7 +87,7 @@ struct PauseSlot
 {
 	bool idle = false;
 	unsigned int countdown = 0;
-	bool opening = true;
+	bool opening = false;
 
 	void reset(unsigned int delayUntilIdle)
 	{
@@ -101,7 +101,9 @@ struct PauseSlot
 		opening = false;
 	}
 
-	bool inOpeningPause() const { return idle && opening; }
+	void openingCommand() { opening = true; }
+
+	bool inOpeningPause(bool rankCanAttack) const { return idle && opening && rankCanAttack; }
 
 	template<class Draw>
 	bool step(unsigned int delayUntilIdle, Draw draw)
@@ -129,9 +131,24 @@ struct PauseSlot
 	}
 };
 
-inline bool takesOpeningPauseStepNow(bool wasPaused, bool openingPause, bool updateStillDue)
+inline bool updatesBeforeHorde(unsigned int member, unsigned int horde)
 {
-	return openingPause && !wasPaused && !updateStillDue;
+	return member < horde;
+}
+
+inline bool hordeTakesOpeningPauseStep(bool updatesBefore, bool wasPaused, bool openingPause, bool updateStillDue)
+{
+	return openingPause && (updatesBefore || (!wasPaused && !updateStillDue));
+}
+
+inline bool leavesOpeningStepToHorde(bool calledByHorde, bool openingPause, bool updatesBefore)
+{
+	return !calledByHorde && openingPause && updatesBefore;
+}
+
+inline bool maySteerForHorde(bool updateRuns, bool immobile, bool movementHeld, bool waitingForWaypoint)
+{
+	return updateRuns && !immobile && !movementHeld && !waitingForWaypoint;
 }
 
 template<class Draw>

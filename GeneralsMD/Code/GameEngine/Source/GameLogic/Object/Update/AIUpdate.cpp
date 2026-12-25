@@ -72,6 +72,7 @@
 #include "GameLogic/Module/ContainModule.h"
 #include "GameLogic/Module/PhysicsUpdate.h"
 #include "GameLogic/Module/RetailGate.h"
+#include "GameLogic/HordeMelee.h"
 #include "GameLogic/Module/HordeContain.h"
 #include "GameLogic/Module/HordeAIUpdate.h"
 #include "GameLogic/Module/RotwkModifierModules.h"
@@ -2524,13 +2525,24 @@ Bool AIUpdateInterface::isUpdateDueThisFrame() const
 	return friend_getNextCallFrame() == TheGameLogic->getFrame();
 }
 
-void AIUpdateInterface::takeFormationStep()
+Bool AIUpdateInterface::isWeaponHoldingMovement() const
 {
-	if (m_curLocomotor && m_locomotorGoalType == NONE && !m_doFinalPosition)
-		steerInFormation();
+	const UnsignedInt now = TheGameLogic->getFrame();
+	return !m_burningDeathUntil &&
+		(now < m_weaponMovementHoldUntil || (getObject()->isHoldingMovementForReload(now) &&
+			!(isPanickingAflame() && getObject()->isHoldingForFirstReload(now))));
 }
 
-Bool AIUpdateInterface::steerInFormation()
+void AIUpdateInterface::takeFormationStep()
+{
+	const Object* obj = getObject();
+	if (m_curLocomotor && m_locomotorGoalType == NONE && !m_doFinalPosition &&
+		HordeMelee::maySteerForHorde(getDisabledTypesToProcess().testForAll(obj->getDisabledFlags()),
+			obj->isKindOf(KINDOF_IMMOBILE), isWeaponHoldingMovement(), isWaitingForFormationWaypoint()))
+		steerInFormation(TRUE);
+}
+
+Bool AIUpdateInterface::steerInFormation(Bool calledByHorde)
 {
 	if (!isIdle())
 		return FALSE;
@@ -2544,6 +2556,9 @@ Bool AIUpdateInterface::steerInFormation()
 		return FALSE;
 	}
 	if (goal.wakeOnly)
+		return TRUE;
+	if (HordeMelee::leavesOpeningStepToHorde(calledByHorde, goal.openingPause,
+		HordeMelee::updatesBeforeHorde(obj->getID(), anchor->getID())) && (goal.error > 0.0f || goal.hordeMoving))
 		return TRUE;
 	if (HordeContain::canSteerToFormationGoal(obj, goal))
 		dropMemberRoute();
@@ -2631,16 +2646,13 @@ UpdateSleepTime AIUpdateInterface::doLocomotor()
 	if (m_curLocomotor)
 	{
 		m_curLocomotor->setPhysicsOptions(getObject());
-		const UnsignedInt now = TheGameLogic->getFrame();
 
 		if (isAiInDeadState() && !m_curLocomotor->getLocomotorWorksWhenDead())
 		{
 			// now it's over, I'm dead, and I haven't done anything that I want,
 			// or, I'm still alive, and there's nothing I want to do
 		}
-		else if (!m_burningDeathUntil &&
-			(now < m_weaponMovementHoldUntil || (getObject()->isHoldingMovementForReload(now) &&
-				!(isPanickingAflame() && getObject()->isHoldingForFirstReload(now)))))
+		else if (isWeaponHoldingMovement())
 		{
 			m_curLocomotor->locoUpdate_maintainCurrentPosition(getObject());
 			if (m_locomotorGoalType == ANGLE && m_curLocomotor->getMinSpeed() == 0.0f)
@@ -2776,7 +2788,7 @@ UpdateSleepTime AIUpdateInterface::doLocomotor()
 					{
 						if (m_curLocomotor && m_curLocomotor->isScalingWall())
 							m_curLocomotor->stopScalingWall(getObject());
-						if (!m_doFinalPosition && steerInFormation())
+						if (!m_doFinalPosition && steerInFormation(FALSE))
 							break;
 						if (m_doFinalPosition)
 						{
