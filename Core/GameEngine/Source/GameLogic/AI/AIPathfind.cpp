@@ -3613,6 +3613,7 @@ Path *Pathfinder::findSearchedRoute( Object *obj, const LocomotorSet& locomotorS
 		path->prependNode(from, LAYER_GROUND);
 
 	path->optimizeKept(obj, surfaces, keptNodes, false, contactTravel);
+	m_wayCutShort = gaveUp;
 	if (hordeAI && (gaveUp || end != goal))
 	{
 		m_restOrdered = gaveUp ? *path->getLastNode()->getPosition() : goalPosition;

@@ -1972,6 +1972,9 @@ Bool AIUpdateInterface::computePath( PathfindServicesInterface *pathServices, Co
 	if (!m_isBlockedAndStuck)	{
 		destroyPath();
 	}
+	auto* cutShortHorde = dynamic_cast<HordeAIUpdate*>(this);
+	if (cutShortHorde)
+		cutShortHorde->setWayCutShort(FALSE);
 
 	if (canComputeQuickPath())
 	{
@@ -2071,6 +2074,8 @@ Bool AIUpdateInterface::computePath( PathfindServicesInterface *pathServices, Co
 				destination, contactTravel);
 			TheAI->pathfinder()->searchForWalker(FALSE);
 			searchedPast = TheAI->pathfinder()->restEndSearched(searchedPastOrdered);
+			if (cutShortHorde)
+				cutShortHorde->setWayCutShort(TheAI->pathfinder()->wayCutShort());
 		}
 	}
 	if (theNewPath==nullptr && m_path==nullptr) {

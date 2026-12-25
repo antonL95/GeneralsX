@@ -44,6 +44,11 @@ inline bool answersWithSearchedWay(bool found, bool gaveUp, bool forWalker)
 	return found && (forWalker || !gaveUp);
 }
 
+inline bool asksAgainAfterShortWay(bool cutShort, bool computerPlayer, bool hasTarget)
+{
+	return cutShort && computerPlayer && !hasTarget;
+}
+
 inline bool takesRouteSearch(const Traveller& traveller)
 {
 	return traveller.walksGroundOnly && !traveller.flies && !traveller.climbsWalls && traveller.startsOnGround &&

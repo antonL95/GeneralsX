@@ -2,6 +2,7 @@
 
 #include "GameLogic/Module/GeometryUpgrade.h"
 #include "GameLogic/Module/HordeAIUpdate.h"
+#include "GameLogic/RouteMapView.h"
 
 #include "Common/Player.h"
 #include "Common/Xfer.h"
@@ -734,12 +735,29 @@ Object* HordeAIUpdate::updateOrder(Object* anchor, Object* target, Bool refresh)
 	return nullptr;
 }
 
+Bool HordeAIUpdate::asksAgainAfterShortWay() const
+{
+	const Player* player = getObject()->getControllingPlayer();
+	return m_order == AICMD_ATTACKMOVE_TO_POSITION && RouteMapView::asksAgainAfterShortWay(m_wayCutShort != FALSE,
+		player && player->getPlayerType() == PLAYER_COMPUTER, m_attackTarget != INVALID_ID);
+}
+
 void HordeAIUpdate::advance(const Coord3D& position)
 {
 	m_freshOrderAdvance = FALSE;
 	if (isWaitingForPath())
 		return;
-	if (m_attackTarget != INVALID_ID)
+	if (asksAgainAfterShortWay())
+	{
+		const UnsignedInt frame = TheGameLogic->getFrame();
+		if (!m_askAgainFrame)
+			m_askAgainFrame = frame + LOGICFRAMES_PER_SECOND;
+		if (frame < m_askAgainFrame)
+			return;
+		m_askAgainFrame = 0;
+		m_advanceAttempts = 0;
+	}
+	else if (m_attackTarget != INVALID_ID)
 		m_advanceAttempts = 0;
 	else if (m_order == AICMD_ATTACKMOVE_TO_POSITION || m_plannerOrder)
 	{
@@ -965,7 +983,7 @@ UpdateSleepTime HordeAIUpdate::update()
 	AIUpdateInterface::update();
 	m_updatingAnchor = FALSE;
 	locomotor = getCurLocomotor();
-	if (reachingOrderEnd && isIdle() && m_attackTarget == INVALID_ID)
+	if (reachingOrderEnd && isIdle() && m_attackTarget == INVALID_ID && !asksAgainAfterShortWay())
 	{
 		if (m_plannerOrder && distanceSquared(*horde->getPosition(), m_orderPosition) >
 			sqr(std::max(FORMATION_REPATH_DISTANCE, horde->getGeometryInfo().getBoundingCircleRadius())))
@@ -1627,6 +1645,8 @@ void HordeAIUpdate::xferOrder(Xfer* xfer)
 	xfer->xferObjectID(&m_guardObject);
 	xfer->xferInt(&m_guardArea);
 	xfer->xferUser(&m_guardMode, sizeof(m_guardMode));
+	xfer->xferBool(&m_wayCutShort);
+	xfer->xferUnsignedInt(&m_askAgainFrame);
 }
 
 void HordeAIUpdate::crc(Xfer* xfer)

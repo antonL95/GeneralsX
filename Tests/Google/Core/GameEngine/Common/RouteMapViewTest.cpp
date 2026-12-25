@@ -145,6 +145,14 @@ TEST(RouteMapView, GivesTheWayOfAGivenUpSearchOnlyToAWalker)
 	EXPECT_FALSE(RouteMapView::answersWithSearchedWay(false, false, true));
 }
 
+TEST(RouteMapView, AWayCutShortIsNoArrivalForAComputersAttackMove)
+{
+	EXPECT_TRUE(RouteMapView::asksAgainAfterShortWay(true, true, false));
+	EXPECT_FALSE(RouteMapView::asksAgainAfterShortWay(false, true, false));
+	EXPECT_FALSE(RouteMapView::asksAgainAfterShortWay(true, false, false));
+	EXPECT_FALSE(RouteMapView::asksAgainAfterShortWay(true, true, true));
+}
+
 TEST(RouteMapView, SearchesAHordeAsThreeByThree)
 {
 	const auto body = RouteMapView::searchedBody({2, true}, true);

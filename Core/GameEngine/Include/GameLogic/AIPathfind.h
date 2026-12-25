@@ -224,7 +224,8 @@ public:
 	const ICoord2D *getExtent() const {return &m_extent.hi;}
 
 	void setIgnoreObstacleID( ObjectID objID );					///< if non-zero, the pathfinder will ignore the given obstacle
-	void searchForWalker( Bool walks ) { m_forWalker = walks; if (walks) m_restEndSearched = FALSE; }
+	void searchForWalker( Bool walks ) { m_forWalker = walks; if (walks) m_restEndSearched = m_wayCutShort = FALSE; }
+	Bool wayCutShort() const { return m_wayCutShort; }
 	Bool restEndSearched( Coord3D& ordered ) const { ordered = m_restOrdered; return m_restEndSearched; }
 
 	Bool validMovementPosition( Bool isCrusher, LocomotorSurfaceTypeMask acceptableSurfaces, PathfindCell *toCell, PathfindCell *fromCell = nullptr, const Object *unit = nullptr );		///< Return true if given position is a valid movement location
@@ -335,6 +336,7 @@ protected:
 		PathfindCell *goalCell, PathfindLayerEnum goalLayer, Bool centerInCell, Int radius, const Coord3D* contactTravel );
 	std::unique_ptr<RouteSearch> m_routeSearch;
 	Bool m_forWalker = FALSE;
+	Bool m_wayCutShort = FALSE;
 	Bool m_restEndSearched = FALSE;
 	Coord3D m_restOrdered{};
 	Bool checkForAdjust(Object *, const LocomotorSet& locomotorSet, Bool isHuman, Int cellX, Int cellY,

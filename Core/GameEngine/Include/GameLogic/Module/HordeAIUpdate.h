@@ -61,6 +61,7 @@ public:
 	{
 		return issuedFrame == m_plannerOrderFrame ? m_blockedPlannerRevision : 0;
 	}
+	void setWayCutShort(Bool cutShort) { m_wayCutShort = cutShort; m_askAgainFrame = 0; }
 	Bool isCharging() const { return m_attackState == AttackState::Charge; }
 	Bool isWalkingToBowRange() const { return m_attackState == AttackState::BowWalk; }
 	Bool isFollowingMeleeMembers() const { return m_attackState == AttackState::FollowingMembers; }
@@ -140,6 +141,9 @@ private:
 	UnsignedInt m_advanceRouteRevision = 0;
 	UnsignedInt m_plannerOrderFrame = 0;
 	UnsignedInt m_blockedPlannerRevision = 0;
+	Bool m_wayCutShort = FALSE;
+	UnsignedInt m_askAgainFrame = 0;
+	Bool asksAgainAfterShortWay() const;
 	SiegeDeployment m_siegeDeployment;
 	LogicRate::RestSource m_restSource = LogicRate::RestSource::None;
 	Coord3D m_restStart{};
