@@ -58,6 +58,12 @@ private:
 		}
 	};
 
+	struct Label
+	{
+		std::uint32_t search;
+		std::uint8_t part;
+	};
+
 	struct Side
 	{
 		int x;
@@ -73,8 +79,10 @@ private:
 	{
 		m_width = map.width();
 		m_nodes.resize(static_cast<std::size_t>(map.width()) * map.height());
+		m_labels.resize(m_nodes.size());
 		if (++m_search == 0)
 		{
+			std::fill(m_labels.begin(), m_labels.end(), Label{});
 			std::fill(m_nodes.begin(), m_nodes.end(), Node{});
 			m_search = 1;
 		}
@@ -95,12 +103,13 @@ private:
 		std::push_heap(m_open.begin(), m_open.end());
 	}
 
-	template<class Map>
-	static Part part(const Map& map, RouteGrid::Cell from)
+	template<class Map, class Take>
+	static void flood(const Map& map, RouteGrid::Cell from, Take take)
 	{
 		const RouteGrid::Cell block = RouteGrid::blockOf(from);
 		Part seen;
 		seen.set(local(from));
+		take(from);
 		RouteGrid::Cell todo[kCells];
 		int count = 0;
 		todo[count++] = from;
@@ -114,10 +123,22 @@ private:
 					if (RouteGrid::solid(map, near) || RouteGrid::blockOf(near) != block || seen.test(local(near)))
 						continue;
 					seen.set(local(near));
+					take(near);
 					todo[count++] = near;
 				}
 		}
-		return seen;
+	}
+
+	template<class Map>
+	int partOf(const Map& map, RouteGrid::Cell cell)
+	{
+		const Label& known = m_labels[indexOf(cell)];
+		if (known.search != m_search)
+		{
+			const auto name = static_cast<std::uint8_t>(local(cell));
+			flood(map, cell, [&](RouteGrid::Cell reached) { m_labels[indexOf(reached)] = {m_search, name}; });
+		}
+		return m_labels[indexOf(cell)].part;
 	}
 
 	template<class Map>
@@ -150,7 +171,11 @@ private:
 	{
 		constexpr Side sides[] = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}};
 		const RouteGrid::Cell block = RouteGrid::blockOf(here);
-		const Part own = part(map, here);
+		const bool fromSolid = RouteGrid::solid(map, here);
+		Part around;
+		if (fromSolid)
+			flood(map, here, [&](RouteGrid::Cell reached) { around.set(local(reached)); });
+		const int own = fromSolid ? 0 : partOf(map, here);
 		for (const Side& side : sides)
 		{
 			if ((side.x < 0 && block.x == 0) || (side.y < 0 && block.y == 0))
@@ -162,15 +187,17 @@ private:
 				const RouteGrid::Cell inside{block.x * kSize + (side.x ? (side.x > 0 ? kSize - 1 : 0) : offset),
 					block.y * kSize + (side.y ? (side.y > 0 ? kSize - 1 : 0) : offset)};
 				const RouteGrid::Cell across{inside.x + side.x, inside.y + side.y};
-				if (done.test(local(across)))
+				const bool walled = RouteGrid::solid(map, across);
+				if (!walled && done.test(partOf(map, across)))
 					continue;
 				if (isListed(map, inside) || isListed(map, across))
 				{
-					if (inside != here && !RouteGrid::solid(map, across))
-						done |= part(map, across);
+					if (inside != here && !walled)
+						done.set(partOf(map, across));
 					continue;
 				}
-				if (RouteGrid::solid(map, inside) || RouteGrid::solid(map, across) || !own.test(local(inside)))
+				if (walled || RouteGrid::solid(map, inside) ||
+					!(fromSolid ? around.test(local(inside)) : partOf(map, inside) == own))
 					continue;
 				const bool tight = RouteGrid::pinched(map, across) || RouteGrid::pinched(map, inside);
 				const int cost = m_nodes[indexOf(here)].cost + RouteGrid::distance(across, here) +
@@ -180,7 +207,7 @@ private:
 				m_listed.push_back({across, cost});
 				push(cost + RouteGrid::distance(across, goal), across);
 				if (!tight)
-					done |= part(map, across);
+					done.set(partOf(map, across));
 			}
 		}
 	}
@@ -203,6 +230,7 @@ private:
 	}
 
 	std::vector<Node> m_nodes;
+	std::vector<Label> m_labels;
 	std::vector<Open> m_open;
 	std::vector<Listed> m_listed;
 	std::vector<RouteGrid::Cell> m_chain;
