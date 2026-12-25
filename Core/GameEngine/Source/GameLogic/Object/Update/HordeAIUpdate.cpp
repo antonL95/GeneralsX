@@ -1319,13 +1319,13 @@ UpdateSleepTime HordeAIUpdate::update()
 			{
 				AIUpdateInterface* ai = member->getAI();
 				if (!ai || member->isEffectivelyDead() || contain->isPendingMember(member->getID()) ||
-					!contain->rankCanAttack(member) || !member->isAbleToAttack() || attacksTarget(ai, ai->getGoalObject()) ||
+					!member->isAbleToAttack() || attacksTarget(ai, ai->getGoalObject()) ||
 					group->updateBacking(member) == HordeContain::BackingPhase::Backing)
 					continue;
 				CanAttackResult result;
 				Object* victim = chooseVictim(member, result);
 				const Weapon* weapon = member->getCurrentWeapon();
-				if (victim && weapon && weapon->getTemplate()->isMeleeWeapon() &&
+				if (contain->rankCanAttack(member) && victim && weapon && weapon->getTemplate()->isMeleeWeapon() &&
 					weapon->isWithinAttackRange(member, victim, TRUE) &&
 					(result == ATTACKRESULT_POSSIBLE || result == ATTACKRESULT_POSSIBLE_AFTER_MOVING))
 				{
@@ -1355,7 +1355,7 @@ UpdateSleepTime HordeAIUpdate::update()
 				contain->takeMeleeStep(member, stepPos);
 				group->forgetUnreachedAmoebaCell(member);
 				const Weapon* weapon = member->getCurrentWeapon();
-				if (!HordeMelee::canAttackAfterOpeningStep(opening, !victim->isEffectivelyDead() && weapon &&
+				if (!contain->rankCanAttack(member) || !HordeMelee::canAttackAfterOpeningStep(opening, !victim->isEffectivelyDead() && weapon &&
 					weapon->isWithinAttackRange(member, victim, TRUE)))
 					continue;
 				const auto result = member->getAbleToAttackSpecificObject(attackType, victim, m_attackSource);
