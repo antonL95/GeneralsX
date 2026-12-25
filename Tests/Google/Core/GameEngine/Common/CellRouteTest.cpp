@@ -152,6 +152,19 @@ TEST(CellRoute, StraightensTheWayOfAHordeThatStartsAgainstAnEnemy)
 	EXPECT_EQ(kept, std::vector<RouteGrid::Cell>{});
 }
 
+TEST(CellRoute, KeepsTheStraightWayOfAGivenUpSearchOutOfAClosedCorner)
+{
+	Lane lane{};
+	lane.body = {1, false};
+	lane.solid = {{111, 110, 111, 110}, {110, 111, 110, 111}, {128, 128, 132, 128}, {128, 132, 132, 132},
+		{128, 129, 128, 131}, {132, 129, 132, 131}};
+	const Map map(lane);
+	CellRoute::Search search;
+	const auto& path = search.find(map, {lane.body, false}, {100, 100}, {130, 130}, {});
+	ASSERT_TRUE(search.gaveUp());
+	EXPECT_EQ(path, expand({{100, 100}, {110, 110}}));
+}
+
 TEST(CellRoute, CountsTheCellsAFailedSearchLookedAt)
 {
 	Lane lane = inBlockWest;

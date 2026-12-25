@@ -238,11 +238,18 @@ private:
 	}
 
 	template<class Map>
+	bool cutsClosedCorner(const Map& map, const Mover& mover, RouteGrid::Cell from, RouteGrid::Cell to) const
+	{
+		return from.x != to.x && from.y != to.y && blocked(map, mover, {to.x, from.y}) &&
+			blocked(map, mover, {from.x, to.y});
+	}
+
+	template<class Map>
 	void collectStraightRun(const Map& map, const Mover& mover, RouteGrid::Cell start)
 	{
 		m_path.push_back(start);
 		RouteGrid::walkLine(start, m_end, [&](RouteGrid::Cell cell) {
-			if (blocked(map, mover, cell) || enemyAt(map, cell))
+			if (blocked(map, mover, cell) || enemyAt(map, cell) || cutsClosedCorner(map, mover, m_path.back(), cell))
 				return false;
 			m_path.push_back(cell);
 			return true;
