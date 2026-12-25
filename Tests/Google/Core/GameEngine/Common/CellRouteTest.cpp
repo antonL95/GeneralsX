@@ -5,6 +5,39 @@
 
 using namespace RouteFixtures;
 
+namespace
+{
+void expectPath(const Lane& lane)
+{
+	const Map map(lane);
+	CellRoute::Search search;
+	EXPECT_EQ(search.find(map, {lane.body, lane.horde}, lane.start, lane.end), expand(lane.corners));
+}
+}
+
+namespace RouteGrid
+{
+void PrintTo(const Cell& cell, std::ostream* out)
+{
+	*out << cell.x << ',' << cell.y;
+}
+}
+
+TEST(CellRoute, WalksWestWithoutARoute)
+{
+	expectPath(inBlockWest);
+}
+
+TEST(CellRoute, RefusesAWalkThroughAListedCell)
+{
+	expectPath(inBlockSouthWest);
+}
+
+TEST(CellRoute, AlternatesDiagonalsTowardsTheEnd)
+{
+	expectPath(inBlockDiagonal);
+}
+
 TEST(CellRoute, CostsEveryRecordedStepOfAWallLane)
 {
 	const Map map(stepLane);

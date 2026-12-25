@@ -54,6 +54,34 @@ bool pinched(const Map& map, Cell cell)
 }
 
 template<class Visit>
+bool walkLine(Cell from, Cell to, Visit visit)
+{
+	const int dx = std::abs(to.x - from.x);
+	const int dy = std::abs(to.y - from.y);
+	const bool alongX = dx >= dy;
+	const int length = alongX ? dx : dy;
+	const int rise = alongX ? dy : dx;
+	const int stepX = to.x >= from.x ? 1 : -1;
+	const int stepY = to.y >= from.y ? 1 : -1;
+	int error = length / 2;
+	Cell cell = from;
+	for (int step = 0; step < length; ++step)
+	{
+		error += rise;
+		const bool across = error >= length;
+		if (across)
+			error -= length;
+		if (alongX || across)
+			cell.x += stepX;
+		if (!alongX || across)
+			cell.y += stepY;
+		if (!visit(cell))
+			return false;
+	}
+	return true;
+}
+
+template<class Visit>
 bool anyBodyCell(const PathfindReachRules::Footprint& body, Cell center, Visit visit)
 {
 	const int above = body.radius + int(body.centered);

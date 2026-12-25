@@ -1,6 +1,9 @@
 #pragma once
 
 #include "GameLogic/RouteGrid.h"
+#include "GameLogic/RouteHeap.h"
+
+#include <vector>
 
 namespace CellRoute
 {
@@ -11,6 +14,9 @@ inline constexpr int kPinchedStepByEnd = 14;
 inline constexpr int kPinchedEndReach = 2;
 inline constexpr int kSolidBodyCellStep = 10;
 inline constexpr int kOffRouteStep = 1000;
+inline constexpr int kWalkStep = 5;
+inline constexpr int kWalkSpacing = 4;
+inline constexpr int kPopLimit = 40000;
 
 struct Mover
 {
@@ -48,4 +54,135 @@ int stepCost(const Map& map, const Mover& mover, const RouteGrid::Cell* before, 
 		RouteGrid::countBodyCells(mover.body, to, [&](RouteGrid::Cell cell) { return RouteGrid::solid(map, cell); });
 	return cost;
 }
+
+class Search
+{
+public:
+	template<class Map>
+	const std::vector<RouteGrid::Cell>& find(const Map& map, const Mover& mover, RouteGrid::Cell start, RouteGrid::Cell end)
+	{
+		prepare(map.width(), map.height(), end);
+		if (!RouteGrid::inBounds(map, start))
+			return m_path;
+		list(start, 0, kNoCell);
+		m_open.push({RouteGrid::estimate(start, end), indexOf(start)});
+		for (int popped = 0; popped < kPopLimit && !m_open.empty(); ++popped)
+		{
+			const RouteGrid::Cell here = cellAt(m_open.pop().cell);
+			if (here == end)
+			{
+				collectPath(here);
+				break;
+			}
+			walk(map, here);
+			expand(map, mover, here);
+		}
+		return m_path;
+	}
+
+private:
+	static constexpr int kNoCell = -1;
+
+	struct Node
+	{
+		std::uint32_t search;
+		int cost;
+		int from;
+	};
+
+	struct Offset
+	{
+		int x;
+		int y;
+	};
+
+	void prepare(int width, int height, RouteGrid::Cell end)
+	{
+		m_width = width;
+		m_end = end;
+		m_nodes.resize(static_cast<std::size_t>(width) * height);
+		if (++m_search == 0)
+		{
+			std::fill(m_nodes.begin(), m_nodes.end(), Node{});
+			m_search = 1;
+		}
+		m_open.clear();
+		m_path.clear();
+	}
+
+	int indexOf(RouteGrid::Cell cell) const { return cell.y * m_width + cell.x; }
+	RouteGrid::Cell cellAt(int index) const { return {index % m_width, index / m_width}; }
+	bool listed(RouteGrid::Cell cell) const { return m_nodes[indexOf(cell)].search == m_search; }
+
+	void list(RouteGrid::Cell cell, int cost, int from) { m_nodes[indexOf(cell)] = {m_search, cost, from}; }
+
+	void open(RouteGrid::Cell cell, int cost, RouteGrid::Cell from)
+	{
+		list(cell, cost, indexOf(from));
+		m_open.push({cost + RouteGrid::estimate(cell, m_end), indexOf(cell)});
+	}
+
+	template<class Map>
+	bool blocked(const Map& map, RouteGrid::Cell cell) const
+	{
+		return RouteGrid::solid(map, cell);
+	}
+
+	template<class Map>
+	void walk(const Map& map, RouteGrid::Cell here)
+	{
+		if (here.x % kWalkSpacing || here.y % kWalkSpacing)
+			return;
+		RouteGrid::Cell previous = here;
+		RouteGrid::walkLine(here, m_end, [&](RouteGrid::Cell cell) {
+			if (blocked(map, cell) || RouteGrid::pinched(map, cell))
+				return false;
+			if (listed(cell) && m_nodes[indexOf(cell)].from != indexOf(here))
+				return false;
+			open(cell, m_nodes[indexOf(previous)].cost + kWalkStep, previous);
+			previous = cell;
+			return true;
+		});
+	}
+
+	template<class Map>
+	void expand(const Map& map, const Mover& mover, RouteGrid::Cell here)
+	{
+		constexpr Offset neighbours[] = {{1, 0}, {0, 1}, {-1, 0}, {0, -1}, {1, 1}, {-1, 1}, {-1, -1}, {1, -1}};
+		const auto passable = [&](Offset offset) {
+			const RouteGrid::Cell cell{here.x + offset.x, here.y + offset.y};
+			return !blocked(map, cell) && !listed(cell);
+		};
+		const bool east = passable({1, 0});
+		const bool north = passable({0, 1});
+		const bool west = passable({-1, 0});
+		const bool south = passable({0, -1});
+		const Node node = m_nodes[indexOf(here)];
+		const RouteGrid::Cell before = node.from == kNoCell ? here : cellAt(node.from);
+		for (const Offset& offset : neighbours)
+		{
+			const RouteGrid::Cell cell{here.x + offset.x, here.y + offset.y};
+			if (blocked(map, cell) || listed(cell))
+				continue;
+			if (offset.x && offset.y && !(offset.x > 0 ? east : west) && !(offset.y > 0 ? north : south))
+				continue;
+			const int step = stepCost(map, mover, node.from == kNoCell ? nullptr : &before, here, cell, m_end, true);
+			open(cell, node.cost + step, here);
+		}
+	}
+
+	void collectPath(RouteGrid::Cell end)
+	{
+		for (int at = indexOf(end); at != kNoCell; at = m_nodes[at].from)
+			m_path.push_back(cellAt(at));
+		std::reverse(m_path.begin(), m_path.end());
+	}
+
+	RouteHeap m_open;
+	std::vector<Node> m_nodes;
+	std::vector<RouteGrid::Cell> m_path;
+	RouteGrid::Cell m_end{};
+	int m_width = 0;
+	std::uint32_t m_search = 0;
+};
 }
