@@ -2746,11 +2746,19 @@ void HordeContain::turnGoalToMeleeTarget(const Object* member, FormationGoal& go
 void HordeContain::takeMeleeStep(Object* member, const Coord3D& next) const
 {
 	const Coord3D previous = *member->getPosition();
+	if (!HordeMelee::movesMember(previous, next))
+		return;
 	member->setOrientation(WWMath::Atan2Origin(next.y - previous.y, next.x - previous.x));
 	member->setPosition(&next);
 	TheAI->pathfinder()->updatePos(member, &next);
 	member->setModelConditionState(MODELCONDITION_MOVING);
 	TheGameLogic->interpolateDrawablePosition(member->getID(), previous, next, 1);
+}
+
+void HordeContain::forgetUnreachedAmoebaCell(const Object* member)
+{
+	if (const auto it = m_amoebaHistory.find(member->getID()); it != m_amoebaHistory.end())
+		HordeMelee::forgetUnreachedCell(it->second, TheAI->pathfinder()->getCellFootprint(member));
 }
 
 void HordeContain::updateAmoebaMelee(Object* target, const HordeContainModuleData::MeleeBehavior& melee,

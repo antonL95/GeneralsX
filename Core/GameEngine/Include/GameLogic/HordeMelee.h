@@ -64,6 +64,19 @@ struct Choice
 	CellReach::Footprint start;
 };
 
+template<class History>
+void forgetUnreachedCell(History& history, const CellReach::Footprint& reached)
+{
+	if (!history.empty() && (history.back().x != reached.x || history.back().y != reached.y))
+		history.pop_back();
+}
+
+template<class Point>
+bool movesMember(const Point& from, const Point& to)
+{
+	return from.x != to.x || from.y != to.y;
+}
+
 template<class Point, class SquareRoot>
 Point openingStep(const Point& from, const Point& to, float reach, SquareRoot squareRoot)
 {

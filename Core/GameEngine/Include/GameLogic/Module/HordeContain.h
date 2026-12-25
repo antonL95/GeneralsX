@@ -176,6 +176,7 @@ public:
 	Bool usesCavalryStart() const;
 	virtual Bool isHeadingAligned(Real heading) const { return TRUE; }
 	HordePoint getFormationCenter() const;
+	void forgetUnreachedAmoebaCell(const Object* member);
 	void reassignSlotsByPosition(Real turnMagnitude = 0.0f, const Coord3D* anchorPos = nullptr);
 	void followMemberAtCenter();
 	void takeMeleeStep(Object* member, const Coord3D& next) const;

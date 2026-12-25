@@ -1,4 +1,5 @@
 #include <cmath>
+#include <deque>
 #include <gtest/gtest.h>
 #include "GameLogic/HordeMelee.h"
 
@@ -34,6 +35,24 @@ TEST(HordeMeleeTest, HistoryAndTiesUseTheFootprintCenter)
 	third.consider(-1, 0, 100.0f);
 	EXPECT_NE(third.x, diagonal.x);
 	EXPECT_NE(third.x, second.x);
+}
+
+TEST(HordeMeleeTest, ACellTheStepDidNotReachIsNotVisited)
+{
+	struct Cell { int x, y; };
+	std::deque<Cell> history{{36, 250}, {37, 251}};
+	HordeMelee::forgetUnreachedCell(history, CellReach::Footprint{37, 251, 1, false});
+	ASSERT_EQ(history.size(), 2u);
+	HordeMelee::forgetUnreachedCell(history, CellReach::Footprint{36, 251, 1, false});
+	ASSERT_EQ(history.size(), 1u);
+	EXPECT_EQ(history.back().x, 36);
+}
+
+TEST(HordeMeleeTest, AStepOfNoLengthMovesNobody)
+{
+	struct Point { float x, y, z; };
+	EXPECT_FALSE(HordeMelee::movesMember(Point{105.0f, 105.0f, 0.0f}, Point{105.0f, 105.0f, 5.0f}));
+	EXPECT_TRUE(HordeMelee::movesMember(Point{105.0f, 105.0f, 0.0f}, Point{105.0f, 106.0f, 0.0f}));
 }
 
 TEST(HordeMeleeTest, IgnoreContainerReservations)

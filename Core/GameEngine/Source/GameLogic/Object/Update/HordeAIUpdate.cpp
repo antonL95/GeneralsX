@@ -1353,6 +1353,7 @@ UpdateSleepTime HordeAIUpdate::update()
 					stepPos.z = TheTerrainLogic->getLayerHeight(stepPos.x, stepPos.y, member->getLayer());
 				}
 				contain->takeMeleeStep(member, stepPos);
+				group->forgetUnreachedAmoebaCell(member);
 				const Weapon* weapon = member->getCurrentWeapon();
 				if (!HordeMelee::canAttackAfterOpeningStep(opening, !victim->isEffectivelyDead() && weapon &&
 					weapon->isWithinAttackRange(member, victim, TRUE)))
