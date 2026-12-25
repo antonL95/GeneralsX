@@ -1252,3 +1252,11 @@ TEST(HordeFormation, APausedMemberStepsStraightToItsPlaceAtOwnSpeed)
 	EXPECT_FLOAT_EQ(HordeLayout::footDirectSlotStep(0.0f, 11.0f), 0.0f);
 	EXPECT_FLOAT_EQ(HordeLayout::footDirectSlotStep(std::hypot(12.0f, 16.0f), 12.0f), 12.0f);
 }
+
+TEST(HordeFormation, APausedMemberWalksToItsPlaceWhileItStillTurns)
+{
+	EXPECT_TRUE(HordeLayout::waitsForFacing(true, false, false));
+	EXPECT_FALSE(HordeLayout::waitsForFacing(true, false, true));
+	EXPECT_FALSE(HordeLayout::waitsForFacing(true, true, false));
+	EXPECT_FALSE(HordeLayout::waitsForFacing(false, false, false));
+}

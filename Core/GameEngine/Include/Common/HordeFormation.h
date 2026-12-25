@@ -183,6 +183,10 @@ public:
 		return !cavalry && !banner && plainDestination && !inCombat && !routed;
 	}
 	static bool openingPauseArrival(bool openingPause, bool routed) { return openingPause && !routed; }
+	static bool waitsForFacing(bool settling, bool headingAligned, bool openingPauseStep)
+	{
+		return settling && !headingAligned && !openingPauseStep;
+	}
 	static bool placeFootOnSlot(bool exactArrival, float distance, float step)
 	{
 		return exactArrival && step > 0.0f && step == distance;

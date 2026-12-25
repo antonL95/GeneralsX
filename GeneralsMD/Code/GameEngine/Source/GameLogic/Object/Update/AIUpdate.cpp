@@ -2574,7 +2574,7 @@ Bool AIUpdateInterface::steerInFormation()
 		m_curLocomotor->locoUpdate_moveTowardsFormationSlot(obj, goal.position, goal.distance, goal.speed, TRUE, goal.backingSource);
 	else
 		m_curLocomotor->locoUpdate_moveTowardsFormationSlot(obj, goal.position, goal.distance, goal.speed, FALSE, INVALID_ID,
-			hordeStopped && !goal.directRider, goal.directStep, goal.directRider);
+			hordeStopped && !goal.directRider, goal.directStep, goal.directRider, goal.openingPause);
 	if (goal.directRider)
 	{
 		static_cast<HordeAIUpdate*>(anchor->getAI())->markRiderStarted(obj->getID());

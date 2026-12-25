@@ -4066,7 +4066,8 @@ void Locomotor::locoUpdate_turnInPlace(Object* obj, Real goalAngle)
 }
 
 void Locomotor::locoUpdate_moveTowardsFormationSlot(Object* obj, const Coord3D& goalPos, Real onPathDistToGoal,
-	Real desiredSpeed, Bool backing, ObjectID backingSource, Bool settling, Bool directStep, Bool directRider)
+	Real desiredSpeed, Bool backing, ObjectID backingSource, Bool settling, Bool directStep, Bool directRider,
+	Bool openingPause)
 {
 	const Bool exactArrival = settling && directStep && !directRider;
 	const Real SLIDE_IN_PLACE_DISTANCE = directRider ? 0.00001f : 0.1f;
@@ -4136,7 +4137,7 @@ void Locomotor::locoUpdate_moveTowardsFormationSlot(Object* obj, const Coord3D& 
 			}
 			physics->setTurning(turn);
 			obj->setOrientation(normalizeAngle(obj->getOrientation() + amount));
-			if (settling && !HordeLayout::isRiderHeadingAligned(relAngle))
+			if (HordeLayout::waitsForFacing(settling, HordeLayout::isRiderHeadingAligned(relAngle), openingPause))
 				desiredSpeed = 0.0f;
 		}
 		else

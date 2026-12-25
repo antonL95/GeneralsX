@@ -2342,6 +2342,7 @@ Bool HordeContain::getFormationGoal(const Object* member, FormationGoal& goal) c
 	goal.turnInPlace = FALSE;
 	goal.directStep = FALSE;
 	goal.directRider = FALSE;
+	goal.openingPause = FALSE;
 	if (const auto move = m_backingMoves.find(member->getID());
 		move != m_backingMoves.end() && TheGameLogic->getFrame() >= move->second.start)
 	{
@@ -2438,9 +2439,10 @@ Bool HordeContain::getFormationGoal(const Object* member, FormationGoal& goal) c
 		if (hordeAI && hordeAI->getModuleNameKey() == NAMEKEY("HordeAIUpdate"))
 		{
 			const auto* ai = static_cast<const HordeAIUpdate*>(hordeAI);
+			goal.openingPause = HordeLayout::openingPauseArrival(isAmoebaOpeningPause(member->getID()), routed);
 			goal.directStep = HordeLayout::directFootArrival(horde->isKindOf(KINDOF_CAVALRY), isBannerCarrier(member),
 				ai->isMovingToPlainDestination(), ai->isEngaging() || ai->isCharging() || ai->hasRecentContact(), routed) ||
-				HordeLayout::openingPauseArrival(isAmoebaOpeningPause(member->getID()), routed);
+				goal.openingPause;
 		}
 		if (horde->isKindOf(KINDOF_CAVALRY) && isBannerCarrier(member))
 			avoidBlockingRanks(*this, *horde, *member, goal);
