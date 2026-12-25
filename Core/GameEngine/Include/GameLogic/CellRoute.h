@@ -18,7 +18,7 @@ inline constexpr int kOwnHordeCellStep = 8;
 inline constexpr int kBlockStep = 320;
 inline constexpr int kWalkStep = 5;
 inline constexpr int kWalkSpacing = 4;
-inline constexpr int kPopLimit = 40000;
+inline constexpr int kPopLimit = 17000;
 
 struct Mover
 {

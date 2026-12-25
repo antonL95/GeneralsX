@@ -20,6 +20,20 @@ void expectRoutedPath(const Lane& lane)
 	CellRoute::Search search;
 	EXPECT_EQ(search.find(map, {lane.body, lane.horde}, lane.start, lane.end, lane.blocks), expand(lane.corners));
 }
+
+Lane serpentine()
+{
+	constexpr int last = Map::Size - 1;
+	Lane lane{};
+	lane.body = {1, false};
+	lane.pinched = {{0, 0, last, last}};
+	for (int wall = 1; wall < last; wall += 2)
+	{
+		const bool openEast = wall % 4 == 1;
+		lane.solid.push_back({openEast ? 0 : 1, wall, openEast ? last - 1 : last, wall});
+	}
+	return lane;
+}
 }
 
 namespace RouteGrid
@@ -96,6 +110,22 @@ TEST(CellRoute, CostsEveryRecordedStepOfAWallLane)
 					  step.onRoute),
 			step.cost)
 			<< step.from.x << ',' << step.from.y << " to " << step.to.x << ',' << step.to.y;
+}
+
+TEST(CellRoute, FindsAnEndShortOfTheSearchLimit)
+{
+	const Map map(serpentine());
+	CellRoute::Search search;
+	const auto& path = search.find(map, {{1, false}, false}, {0, 0}, {150, 80}, {});
+	ASSERT_FALSE(path.empty());
+	EXPECT_EQ(path.back(), (RouteGrid::Cell{150, 80}));
+}
+
+TEST(CellRoute, GivesUpOnAnEndPastTheSearchLimit)
+{
+	const Map map(serpentine());
+	CellRoute::Search search;
+	EXPECT_TRUE(search.find(map, {{1, false}, false}, {0, 0}, {170, 80}, {}).empty());
 }
 
 TEST(CellRoute, CountsTheCellsAFailedSearchLookedAt)
