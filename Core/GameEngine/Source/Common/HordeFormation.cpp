@@ -259,8 +259,8 @@ std::size_t HordeLayout::centreIndex(const std::vector<HordePoint>& positions)
 		sum.x += position.x;
 		sum.y += position.y;
 	}
-	const float count = static_cast<float>(positions.size());
-	const HordePoint mean{sum.x / count, sum.y / count};
+	const float inverse = 1.0f / static_cast<float>(positions.size());
+	const HordePoint mean{sum.x * inverse, sum.y * inverse};
 	std::size_t centre = 0;
 	float nearest = std::numeric_limits<float>::infinity();
 	for (std::size_t index = 0; index < positions.size(); ++index)

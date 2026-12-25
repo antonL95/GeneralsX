@@ -1275,6 +1275,19 @@ TEST(HordeFormationTest, FirstMemberWinsAnExactCentreTie)
 	EXPECT_EQ(HordeLayout::centreIndex({{30.0f, 0.0f}, {10.0f, 0.0f}}), 0u);
 }
 
+TEST(HordeFormationTest, CentreMeanMultipliesTheSumByTheReciprocalOfTheCount)
+{
+	const std::vector<HordePoint> ten{{2156.5146f, 3708.4854f}, {2163.9387f, 3659.0396f},
+		{2152.8027f, 3733.2083f}, {2160.2266f, 3683.7625f}, {2149.0906f, 3757.9312f},
+		{2176.2930f, 3711.4551f}, {2183.7170f, 3662.0093f}, {2172.5811f, 3736.1780f},
+		{2180.0049f, 3686.7322f}, {2168.8689f, 3760.9009f}};
+	EXPECT_EQ(HordeLayout::centreIndex(ten), 5u);
+	const std::vector<HordePoint> six{{365.8540f, 3707.5493f}, {365.8653f, 3692.5493f},
+		{365.8409f, 3725.0493f}, {365.8784f, 3675.0493f}, {365.8279f, 3742.5493f},
+		{365.8914f, 3657.5493f}};
+	EXPECT_EQ(HordeLayout::centreIndex(six), 0u);
+}
+
 TEST(HordeFormationTest, OnlySeatedLivingMembersThatHaveJoinedCountInMelee)
 {
 	EXPECT_TRUE(HordeLayout::countsInMelee(false, false, true));
