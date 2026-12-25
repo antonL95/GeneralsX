@@ -2929,35 +2929,11 @@ Bool HordeContain::chooseAmoebaStep(Object* member, const Object* target,
 				refTarget = target;
 
 			const Coord3D& refPos = *refTarget->getPosition();
-			Real umx = memberPos.x - refPos.x;
-			Real umy = memberPos.y - refPos.y;
-			const Real umLenSq = umx * umx + umy * umy;
-			if (umLenSq > 0.0f)
-			{
-				const Real invUm = 1.0f / WWMath::SqrtfOrigin(umLenSq);
-				umx *= invUm;
-				umy *= invUm;
-				const Real tcx = memberPos.x - candPos.x;
-				const Real tcy = memberPos.y - candPos.y;
-				const Real px = tcy;
-				const Real py = -tcx;
-				const Real pLenSq = px * px + py * py;
-				if (pLenSq > 0.0f)
-				{
-					const Real radius = refTarget->getGeometryInfo().getBoundingCircleRadius();
-					const Real scale = radius / WWMath::SqrtfOrigin(pLenSq);
-					const Real v1x = tcx + px * scale;
-					const Real v1y = tcy + py * scale;
-					const Real v2x = tcx - px * scale;
-					const Real v2y = tcy - py * scale;
-					const Real v1LenSq = v1x * v1x + v1y * v1y;
-					const Real v2LenSq = v2x * v2x + v2y * v2y;
-					const Real dot1 = v1LenSq > 0.0f ? (v1x * umx + v1y * umy) / WWMath::SqrtfOrigin(v1LenSq) : 1.0f;
-					const Real dot2 = v2LenSq > 0.0f ? (v2x * umx + v2y * umy) / WWMath::SqrtfOrigin(v2LenSq) : 1.0f;
-					if (dot1 < melee.angleLimitCos && dot2 < melee.angleLimitCos)
-						continue;
-				}
-			}
+			const Bool atStructure = refTarget->isKindOf(KINDOF_STRUCTURE);
+			if (HordeMelee::angleRejectsStep(memberPos, candPos, refPos,
+				refTarget->getGeometryInfo().getBoundingCircleRadius(), atStructure, melee.angleLimitCos,
+				WWMath::SqrtfOrigin))
+				continue;
 
 			const Real rdx = candPos.x - refPos.x;
 			const Real rdy = candPos.y - refPos.y;
@@ -2966,7 +2942,7 @@ Bool HordeContain::chooseAmoebaStep(Object* member, const Object* target,
 			const Real adx = anchorPos.x - candPos.x;
 			const Real ady = anchorPos.y - candPos.y;
 			const Real anchorDistSq = adx * adx + ady * ady;
-			const Real outer = refTarget->isKindOf(KINDOF_STRUCTURE) ? melee.outerRangeBuildings : melee.outerRange;
+			const Real outer = atStructure ? melee.outerRangeBuildings : melee.outerRange;
 			if (outer > 0.0f && anchorDistSq > outer * outer)
 			{
 				sawOutsideOuter = TRUE;

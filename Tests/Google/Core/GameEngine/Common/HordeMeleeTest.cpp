@@ -390,3 +390,19 @@ TEST(HordeMeleeTest, TheOpeningStepStopsAtTheMembersSpeed)
 	EXPECT_EQ(straight.x, 385.0f);
 	EXPECT_EQ(straight.y, 3675.0f);
 }
+
+TEST(HordeMeleeTest, AMemberInAPocketAtATowerMayStepStraightBack)
+{
+	struct Point { float x, y; };
+	const Point tower{0.0f, 0.0f};
+	const Point member{40.0f, 0.0f};
+	const Point back{50.0f, 0.0f};
+	const auto rejects = [&](bool structure, float limitCos) {
+		return HordeMelee::angleRejectsStep(member, back, tower, 30.0f, structure, limitCos,
+			[](float value) { return std::sqrt(value); });
+	};
+	EXPECT_FALSE(rejects(true, -0.17f));
+	EXPECT_TRUE(rejects(false, -0.17f));
+	EXPECT_TRUE(rejects(false, -0.316f));
+	EXPECT_FALSE(rejects(false, -0.317f));
+}

@@ -38,6 +38,39 @@ Overlap inspect(const CellReach::Footprint& area, int dx, int dy, Lookup lookup)
 	return result;
 }
 
+template<class Point, class SquareRoot>
+bool angleRejectsStep(const Point& member, const Point& candidate, const Point& target, float targetRadius,
+	bool targetIsStructure, float limitCos, SquareRoot squareRoot)
+{
+	if (targetIsStructure)
+		return false;
+	float umx = member.x - target.x;
+	float umy = member.y - target.y;
+	const float umLenSq = umx * umx + umy * umy;
+	if (!(umLenSq > 0.0f))
+		return false;
+	const float invUm = 1.0f / squareRoot(umLenSq);
+	umx *= invUm;
+	umy *= invUm;
+	const float tcx = member.x - candidate.x;
+	const float tcy = member.y - candidate.y;
+	const float px = tcy;
+	const float py = -tcx;
+	const float pLenSq = px * px + py * py;
+	if (!(pLenSq > 0.0f))
+		return false;
+	const float scale = targetRadius / squareRoot(pLenSq);
+	const float v1x = tcx + px * scale;
+	const float v1y = tcy + py * scale;
+	const float v2x = tcx - px * scale;
+	const float v2y = tcy - py * scale;
+	const float v1LenSq = v1x * v1x + v1y * v1y;
+	const float v2LenSq = v2x * v2x + v2y * v2y;
+	const float dot1 = v1LenSq > 0.0f ? (v1x * umx + v1y * umy) / squareRoot(v1LenSq) : 1.0f;
+	const float dot2 = v2LenSq > 0.0f ? (v2x * umx + v2y * umy) / squareRoot(v2LenSq) : 1.0f;
+	return dot1 < limitCos && dot2 < limitCos;
+}
+
 struct Choice
 {
 	explicit Choice(const CellReach::Footprint& origin) : x(origin.x), y(origin.y), start(origin) {}
