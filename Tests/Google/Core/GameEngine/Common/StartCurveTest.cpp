@@ -53,3 +53,20 @@ TEST(StartCurveTest, CatapultEndsOnTheHeadingFromTheCircleCentreToTheKeptCorner)
 	EXPECT_NEAR(end.x, 2016.50f, 0.02f);
 	EXPECT_NEAR(end.y, 2007.94f, 0.02f);
 }
+
+TEST(StartCurveTest, ShallowTurnNeverSweepsAroundTheCircle)
+{
+	const float degree = 3.14159265358979323846f / 180.0f;
+	for (const float radius : {24.0f, 33.0f, 48.0f})
+		for (int turn = 12; turn <= 90; turn += 3)
+			for (int lengths = 2; lengths <= 20; ++lengths)
+				for (const float direction : {1.0f, -1.0f})
+				{
+					const float length = radius * static_cast<float>(lengths);
+					const float x = length * std::cos(turn * degree);
+					const float y = direction * length * std::sin(turn * degree) - direction * radius;
+					const float angle = StartCurve::sweep<Math>(radius, direction, 1.0f, 0.0f, x, y, true) * direction;
+					EXPECT_GE(angle, 0.0f) << radius << " " << turn << " " << lengths << " " << direction;
+					EXPECT_LE(angle, (turn + 30.5f) * degree) << radius << " " << turn << " " << lengths << " " << direction;
+				}
+}
