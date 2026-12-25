@@ -64,6 +64,32 @@ struct Choice
 	CellReach::Footprint start;
 };
 
+struct VisitedCell
+{
+	int x;
+	int y;
+	unsigned int frame;
+};
+
+inline constexpr unsigned int CELL_MEMORY_FRAMES = 4;
+
+template<class History>
+void rememberCell(History& history, const VisitedCell& cell)
+{
+	while (!history.empty() && cell.frame - history.front().frame > CELL_MEMORY_FRAMES)
+		history.pop_front();
+	history.push_back(cell);
+}
+
+template<class History>
+bool visitedRecently(const History& history, int x, int y, unsigned int frame)
+{
+	for (const auto& cell : history)
+		if (cell.x == x && cell.y == y && frame - cell.frame <= CELL_MEMORY_FRAMES)
+			return true;
+	return false;
+}
+
 template<class History>
 void forgetUnreachedCell(History& history, const CellReach::Footprint& reached)
 {

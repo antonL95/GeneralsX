@@ -278,7 +278,7 @@ private:
 	std::map<ObjectID, BackingMove> m_backingMoves;
 	ObjectID m_backingSource = INVALID_ID;
 	ObjectID m_meleeTargetID = INVALID_ID;
-	std::map<ObjectID, std::deque<ICoord2D>> m_amoebaHistory;
+	std::map<ObjectID, std::deque<HordeMelee::VisitedCell>> m_amoebaHistory;
 	std::map<ObjectID, HordeMelee::PauseSlot> m_amoebaIdle;
 	UnsignedInt m_payloadFrame = 0;
 	Coord3D m_prevAnchorPos{0.0f, 0.0f, 0.0f};

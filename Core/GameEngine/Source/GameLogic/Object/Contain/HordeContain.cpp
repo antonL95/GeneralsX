@@ -1379,12 +1379,13 @@ void HordeContain::xferRetailBlocks(Xfer* xfer, Bool present)
 					UnsignedInt cells = 0;
 					x->xferObjectID(&id);
 					x->xferUnsignedInt(&cells);
-					std::deque<ICoord2D> list;
+					std::deque<HordeMelee::VisitedCell> list;
 					for (UnsignedInt j = 0; j < cells; ++j)
 					{
-						ICoord2D cell{ 0, 0 };
+						HordeMelee::VisitedCell cell{ 0, 0, 0 };
 						x->xferInt(&cell.x);
 						x->xferInt(&cell.y);
+						x->xferUnsignedInt(&cell.frame);
 						list.push_back(cell);
 					}
 					m_amoebaHistory.emplace(id, std::move(list));
@@ -1398,10 +1399,11 @@ void HordeContain::xferRetailBlocks(Xfer* xfer, Bool present)
 					UnsignedInt cells = static_cast<UnsignedInt>(list.size());
 					x->xferObjectID(&memberID);
 					x->xferUnsignedInt(&cells);
-					for (ICoord2D& cell : list)
+					for (HordeMelee::VisitedCell& cell : list)
 					{
 						x->xferInt(&cell.x);
 						x->xferInt(&cell.y);
+						x->xferUnsignedInt(&cell.frame);
 					}
 				}
 			}
@@ -2885,6 +2887,7 @@ Bool HordeContain::chooseAmoebaStep(Object* member, const Object* target,
 	const Coord3D& memberPos = *member->getPosition();
 	const auto area = TheAI->pathfinder()->getCellFootprint(member);
 	const auto historyIt = m_amoebaHistory.find(member->getID());
+	const UnsignedInt frame = TheGameLogic->getFrame();
 	const HordeContain* enemyHorde = HordeContain::get(target);
 	const auto* ai = horde->getAI();
 	const Bool stepping = ai && ai->getModuleNameKey() == NAMEKEY("HordeAIUpdate") &&
@@ -2903,21 +2906,9 @@ Bool HordeContain::chooseAmoebaStep(Object* member, const Object* target,
 		{
 			if (ix == 0 && iy == 0)
 				continue;
-			const ICoord2D candCell{ area.x + ix, area.y + iy };
-			if (historyIt != m_amoebaHistory.end())
-			{
-				Bool visited = FALSE;
-				for (const ICoord2D& prev : historyIt->second)
-				{
-					if (prev.x == candCell.x && prev.y == candCell.y)
-					{
-						visited = TRUE;
-						break;
-					}
-				}
-				if (visited)
-					continue;
-			}
+			if (historyIt != m_amoebaHistory.end() &&
+				HordeMelee::visitedRecently(historyIt->second, area.x + ix, area.y + iy, frame))
+				continue;
 
 			Coord3D candPos{
 				memberPos.x + static_cast<Real>(ix * 10),
@@ -3013,10 +3004,8 @@ Bool HordeContain::chooseAmoebaStep(Object* member, const Object* target,
 		}
 	}
 
-	auto& list = m_amoebaHistory[member->getID()];
-	if (list.size() >= 4)
-		list.pop_front();
-	list.push_back({choice.x, choice.y});
+	if (choice.x != area.x || choice.y != area.y)
+		HordeMelee::rememberCell(m_amoebaHistory[member->getID()], {choice.x, choice.y, frame});
 	if (stepping)
 		TheAI->pathfinder()->updateGoal(member, &choice.goal(memberPos, bestPos), member->getLayer());
 	if (choice.score <= 0.0f)

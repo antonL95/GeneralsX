@@ -48,6 +48,28 @@ TEST(HordeMeleeTest, ACellTheStepDidNotReachIsNotVisited)
 	EXPECT_EQ(history.back().x, 36);
 }
 
+TEST(HordeMeleeTest, AVisitedCellIsFreeAgainAfterFourLogicFrames)
+{
+	std::deque<HordeMelee::VisitedCell> history;
+	HordeMelee::rememberCell(history, {36, 250, 100});
+	for (unsigned int frame = 100; frame <= 104; ++frame)
+		EXPECT_TRUE(HordeMelee::visitedRecently(history, 36, 250, frame)) << frame;
+	EXPECT_FALSE(HordeMelee::visitedRecently(history, 36, 250, 105));
+	EXPECT_FALSE(HordeMelee::visitedRecently(history, 36, 251, 101));
+}
+
+TEST(HordeMeleeTest, AnUnreachedVisitDoesNotPushOutAnOlderOne)
+{
+	std::deque<HordeMelee::VisitedCell> history;
+	for (int x = 0; x < 5; ++x)
+		HordeMelee::rememberCell(history, {x, 250, 100u + x / 2});
+	HordeMelee::forgetUnreachedCell(history, CellReach::Footprint{3, 250, 1, false});
+	ASSERT_EQ(history.size(), 4u);
+	EXPECT_TRUE(HordeMelee::visitedRecently(history, 0, 250, 104));
+	HordeMelee::rememberCell(history, {9, 250, 105});
+	EXPECT_EQ(history.front().x, 2);
+}
+
 TEST(HordeMeleeTest, AStepOfNoLengthMovesNobody)
 {
 	struct Point { float x, y, z; };
