@@ -137,6 +137,7 @@ public:
 	Bool rankCanAttack(const Object* member) const;
 	Bool rankStopsAdvance(const Object* member) const;
 	Real directionalVisionScale(const Object* target) const;
+	Bool isBehind(const Object* target) const;
 	Real maximumVisionScale() const;
 	Object* findAttackTarget(const Object* attacker, AbleToAttackType attackType, CommandSourceType source,
 		WeaponSlotType slot = (WeaponSlotType)-1, CanAttackResult* attackResult = nullptr,

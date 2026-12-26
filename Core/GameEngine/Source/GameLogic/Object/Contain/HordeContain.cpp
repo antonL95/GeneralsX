@@ -2124,6 +2124,15 @@ Real HordeContain::directionalVisionScale(const Object* target) const
 	return std::max(0.0f, override > 0.0f ? override : (axial ? object.visionRear : object.visionSide));
 }
 
+Bool HordeContain::isBehind(const Object* target) const
+{
+	const Object* anchor = getObject();
+	const Coord2D to{target->getPosition()->x - anchor->getPosition()->x, target->getPosition()->y - anchor->getPosition()->y};
+	const auto& direction = *anchor->getUnitDirectionVector2D();
+	const Real forward = to.x * direction.x + to.y * direction.y;
+	return forward < 0.0f && forward * forward >= (to.x * to.x + to.y * to.y) * 0.5f;
+}
+
 Real HordeContain::maximumVisionScale() const
 {
 	const auto* data = getActiveFormation();

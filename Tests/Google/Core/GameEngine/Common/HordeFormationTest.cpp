@@ -1530,3 +1530,15 @@ TEST(HordeFormation, ARankThatMayNotAttackNowDoesNotCountForAStrike)
 	EXPECT_FALSE(HordeAttackRanks::memberCountsForStrike(false, true, false));
 	EXPECT_FALSE(HordeAttackRanks::memberCountsForStrike(true, true, true));
 }
+
+TEST(HordeFormation, AnIdleHordeSeesUnitsToTheSideAndAComputersAllRound)
+{
+	EXPECT_EQ(HordeAttackRanks::idleScanVision(0.5f, true, false, true, false), 1.0f);
+	EXPECT_EQ(HordeAttackRanks::idleScanVision(0.25f, true, false, true, true), 0.25f);
+	EXPECT_EQ(HordeAttackRanks::idleScanVision(0.25f, true, false, false, true), 1.0f);
+	EXPECT_EQ(HordeAttackRanks::idleScanVision(0.5f, true, false, false, false), 1.0f);
+	EXPECT_EQ(HordeAttackRanks::idleScanVision(0.5f, false, false, true, false), 0.5f);
+	EXPECT_EQ(HordeAttackRanks::idleScanVision(0.25f, false, false, false, true), 0.25f);
+	EXPECT_EQ(HordeAttackRanks::idleScanVision(0.5f, true, true, true, false), 0.5f);
+	EXPECT_EQ(HordeAttackRanks::idleScanVision(0.25f, true, true, false, true), 0.25f);
+}

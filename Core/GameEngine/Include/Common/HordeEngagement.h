@@ -204,6 +204,13 @@ struct HordeAttackRanks
 		return !dead && rankMayAttack && ableToAttack;
 	}
 
+	static float idleScanVision(float cone, bool idleScan, bool building, bool human, bool behind)
+	{
+		if (!idleScan || building)
+			return cone;
+		return human && behind ? cone : 1.0f;
+	}
+
 	static bool rejectsOffered(float memberModifier, float hordeModifier)
 	{
 		return memberModifier == -1.0f || hordeModifier == -1.0f;
