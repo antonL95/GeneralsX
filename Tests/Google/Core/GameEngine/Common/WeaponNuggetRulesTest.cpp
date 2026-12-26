@@ -594,3 +594,28 @@ TEST(WeaponNuggetRulesTest, OnlyTheNearestBodyCoveringTheLandingSpotIsStruck)
 	EXPECT_FALSE(WeaponNuggetRules::nearerCoveringBody(65.0f, 8.0f, 1.0e9f));
 	EXPECT_FALSE(WeaponNuggetRules::nearerCoveringBody(36.0f, 8.0f, 25.0f));
 }
+
+TEST(WeaponNuggetRulesTest, AMissedShotFallsOutsideTheTargetOnTheShootersSide)
+{
+	const float pi = 3.14159265f;
+	const auto soldier = WeaponNuggetRules::missedShotSpread(8.0f, 16.0f, 1.0f);
+	EXPECT_FLOAT_EQ(soldier.nearest, 13.0f);
+	EXPECT_FLOAT_EQ(soldier.farthest, 16.0f);
+	EXPECT_FLOAT_EQ(soldier.firstBearing, 1.0f - pi / 2.0f);
+	EXPECT_FLOAT_EQ(soldier.lastBearing, 1.0f + pi / 2.0f);
+
+	const auto troll = WeaponNuggetRules::missedShotSpread(17.6f, 16.0f, 0.0f);
+	EXPECT_FLOAT_EQ(troll.nearest, 16.0f);
+	EXPECT_FLOAT_EQ(troll.farthest, 16.0f);
+}
+
+TEST(WeaponNuggetRulesTest, AMissedShotDistanceRunsFromTheNearestToTheFarthest)
+{
+	const auto wide = WeaponNuggetRules::missedShotSpread(8.0f, 20.0f, 0.0f);
+	EXPECT_FLOAT_EQ(WeaponNuggetRules::missedShotDistance(wide, 0.0f), 13.0f);
+	EXPECT_FLOAT_EQ(WeaponNuggetRules::missedShotDistance(wide, 0.5f), 16.5f);
+	EXPECT_FLOAT_EQ(WeaponNuggetRules::missedShotDistance(wide, 1.0f), 20.0f);
+	const auto narrow = WeaponNuggetRules::missedShotSpread(8.0f, 10.0f, 0.0f);
+	EXPECT_FLOAT_EQ(WeaponNuggetRules::missedShotDistance(narrow, 0.0f), 10.0f);
+	EXPECT_FLOAT_EQ(WeaponNuggetRules::missedShotDistance(narrow, 1.0f), 10.0f);
+}

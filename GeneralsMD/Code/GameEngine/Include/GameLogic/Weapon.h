@@ -569,9 +569,9 @@ protected:
 	void launchNuggetProjectiles(const Object* sourceObj, WeaponSlotType wslot, Int specificBarrelToUse, Object* victimObj,
 		const Coord3D& destination, Weapon* firingWeapon, ObjectID* projectileID,
 		Real independentScatterRadius, const Object* scatterTarget, Bool hasPreFireAimPos = FALSE,
-		Bool aimedOff = FALSE) const;
+		Bool aimedOff = FALSE, const Coord3D* missedFrom = nullptr) const;
 	Object* findContainedProjectile(const Object* source) const;
-	static Real scatterProjectile(Coord3D& destination, Real radius, const Object* target);
+	static Real scatterProjectile(Coord3D& destination, Real radius, const Object* target, const Coord3D* missedFrom);
 	Real estimateNuggetDamage(const Object* sourceObj, const Object* victimObj, const WeaponBonus& bonus, Int depth) const;
 
 	enum RadiusDamageVerdict

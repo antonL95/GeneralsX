@@ -805,10 +805,22 @@ Bool WeaponTemplate::hasRequiredProjectile(const Object* source) const
 	return TRUE;
 }
 
-Real WeaponTemplate::scatterProjectile(Coord3D& destination, Real radius, const Object* target)
+Real WeaponTemplate::scatterProjectile(Coord3D& destination, Real radius, const Object* target, const Coord3D* missedFrom)
 {
-	const Real distance = GameLogicRandomValueReal(0, radius);
-	const Real angle = GameLogicRandomValueReal(0, 2 * PI);
+	Real distance;
+	Real angle;
+	if (missedFrom)
+	{
+		const auto spread = WeaponNuggetRules::missedShotSpread(target->getGeometryInfo().getBoundingCircleRadius(), radius,
+			WWMath::Atan2(missedFrom->y - destination.y, missedFrom->x - destination.x));
+		distance = WeaponNuggetRules::missedShotDistance(spread, GameLogicRandomValueReal(0.0f, 1.0f));
+		angle = GameLogicRandomValueReal(spread.firstBearing, spread.lastBearing);
+	}
+	else
+	{
+		distance = GameLogicRandomValueReal(0, radius);
+		angle = GameLogicRandomValueReal(0, 2 * PI);
+	}
 	destination.x += distance * Cos(angle);
 	destination.y += distance * Sin(angle);
 	destination.z = TheTerrainLogic->getLayerHeight(destination.x, destination.y, target ? target->getLayer() : LAYER_GROUND);
@@ -817,7 +829,8 @@ Real WeaponTemplate::scatterProjectile(Coord3D& destination, Real radius, const 
 
 void WeaponTemplate::launchNuggetProjectiles(const Object* sourceObj, WeaponSlotType wslot, Int specificBarrelToUse,
 	Object* victimObj, const Coord3D& destination, Weapon* firingWeapon, ObjectID* projectileID,
-	Real independentScatterRadius, const Object* scatterTarget, Bool hasPreFireAimPos, Bool aimedOff) const
+	Real independentScatterRadius, const Object* scatterTarget, Bool hasPreFireAimPos, Bool aimedOff,
+	const Coord3D* missedFrom) const
 {
 	Player* owner = sourceObj->getControllingPlayer();
 	if (!owner)
@@ -855,7 +868,7 @@ void WeaponTemplate::launchNuggetProjectiles(const Object* sourceObj, WeaponSlot
 		}
 		Coord3D aim = destination;
 		if (independentScatterRadius > 0.0f)
-			scatterProjectile(aim, independentScatterRadius, scatterTarget);
+			scatterProjectile(aim, independentScatterRadius, scatterTarget, missedFrom);
 		if (projectileID)
 			*projectileID = projectile->getID();
 		if (!m_projectileSelf)

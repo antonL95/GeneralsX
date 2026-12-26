@@ -1349,19 +1349,22 @@ UnsignedInt WeaponTemplate::fireWeaponTemplate
 	if (scatter && victimObj && victimObj->isKindOf(KINDOF_STRUCTURE))
 		victimObj->getGeometryInfo().getCenterPosition(*victimObj->getPosition(), projectileDestination);
 
+	const Coord3D* missedFrom = hasNuggets() && !nuggetHit && !infantryScatter && !preFireAimPos && victimObj &&
+		!victimObj->isKindOf(KINDOF_STRUCTURE) ? sourcePos : nullptr;
+
 	const Bool independent = m_scatterIndependently && scatter && !isProjectileDetonation && hasProjectileNuggets();
-	Real scatterRadius = scatter && !independent ? scatterProjectile(projectileDestination, scatterLimit, victimObj) : 0.0f;
+	Real scatterRadius = scatter && !independent ? scatterProjectile(projectileDestination, scatterLimit, victimObj, missedFrom) : 0.0f;
 
 	if (hasNuggets() && !isProjectileDetonation && hasProjectileNuggets())
 	{
 		Object* projectileVictim = !preFireAimPos && nuggetHit && !forceScatter ? victimObj : nullptr;
 		launchNuggetProjectiles(sourceObj, wslot, specificBarrelToUse, projectileVictim,
 			projectileDestination, firingWeapon, projectileID, independent ? scatterLimit : 0.0f, victimObj,
-			preFireAimPos != nullptr, scatter && victimObj && !preFireAimPos);
+			preFireAimPos != nullptr, scatter && victimObj && !preFireAimPos, missedFrom);
 		if (!hasImpactNuggets())
 			return 0;
 		if (independent)
-			scatterRadius = scatterProjectile(projectileDestination, scatterLimit, victimObj);
+			scatterRadius = scatterProjectile(projectileDestination, scatterLimit, victimObj, missedFrom);
 	}
 
 	if (getProjectileTemplate() == nullptr || isProjectileDetonation)

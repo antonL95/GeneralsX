@@ -425,6 +425,27 @@ inline bool nearerCoveringBody(float centreDistanceSquared, float bodyRadius, fl
 	return centreDistanceSquared <= bodyRadius * bodyRadius && centreDistanceSquared < nearestSoFarSquared;
 }
 
+struct MissedShotSpread
+{
+	float nearest;
+	float farthest;
+	float firstBearing;
+	float lastBearing;
+};
+
+inline MissedShotSpread missedShotSpread(float targetRadius, float scatterRadius, float bearingToShooter)
+{
+	constexpr float CLEARANCE = 5.0f;
+	constexpr float QUARTER_TURN = 1.57079633f;
+	return {std::min(targetRadius + CLEARANCE, scatterRadius), scatterRadius,
+		bearingToShooter - QUARTER_TURN, bearingToShooter + QUARTER_TURN};
+}
+
+inline float missedShotDistance(const MissedShotSpread& spread, float fraction)
+{
+	return spread.nearest + fraction * (spread.farthest - spread.nearest);
+}
+
 inline unsigned int initialFlightPathStep(bool skipLaunchPoint, unsigned int pathPointCount)
 {
 	return skipLaunchPoint && pathPointCount >= 2u ? 1u : 0u;
