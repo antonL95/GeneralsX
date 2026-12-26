@@ -1512,3 +1512,12 @@ TEST(HordeFormation, ATargetTakenAgainStartsItsBeatThere)
 	EXPECT_FALSE(chase.halts(7, 15, 485.0f, 0.0f, 30.0f, 10.0f));
 	EXPECT_TRUE(chase.halts(7, 18, 480.0f, 0.0f, 30.0f, 10.0f));
 }
+
+TEST(HordeFormation, AChaseEndsWhenTheTargetIsNoLongerAnEnemy)
+{
+	EXPECT_TRUE(HordeAttackRanks::keepsChasing(true, true, true));
+	EXPECT_FALSE(HordeAttackRanks::keepsChasing(false, true, true));
+	EXPECT_FALSE(HordeAttackRanks::keepsChasing(false, false, true));
+	EXPECT_FALSE(HordeAttackRanks::keepsChasing(true, true, false));
+	EXPECT_TRUE(HordeAttackRanks::keepsChasing(true, false, false));
+}

@@ -1234,9 +1234,13 @@ UpdateSleepTime HordeAIUpdate::update()
 			horde->getCurrentWeapon()->getBonusAttackRange(horde)) &&
 		!bowBoxReaches(horde, target))
 		target = nullptr;
-	if (target && chasesOnAttackMove() && !target->isStructure() && !target->isAirborneTarget() &&
-		!mayChase(horde, target))
-		target = nullptr;
+	if (target && chasesOnAttackMove())
+	{
+		const Bool groundTarget = !target->isStructure() && !target->isAirborneTarget();
+		if (!HordeAttackRanks::keepsChasing(horde->getRelationship(target) == ENEMIES, groundTarget,
+			groundTarget && mayChase(horde, target)))
+			target = nullptr;
+	}
 	if (m_attackState == AttackState::IdleBow)
 	{
 		const auto action = idleBowAction(horde, target, m_order == NO_ORDER, m_orderHistory.ordered);
