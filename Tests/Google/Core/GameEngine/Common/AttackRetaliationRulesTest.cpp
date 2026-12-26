@@ -1,5 +1,6 @@
 #include <gtest/gtest.h>
 
+#include "Common/RetailAIKindOf.h"
 #include "GameLogic/AttackRetaliationRules.h"
 
 TEST(AttackRetaliationRulesTest, RetaliationRequiresGeneralAndSpecificAttackAbility)
@@ -76,4 +77,14 @@ TEST(AttackRetaliationRules, AnIdleHeroTakesAUnitBeforeABuilding)
 	EXPECT_EQ(AttackRetaliationRules::idleTarget(true, true, Scene{nullptr, building}), building);
 	EXPECT_EQ(AttackRetaliationRules::idleTarget(true, false, Scene{unit, building}), building);
 	EXPECT_EQ(AttackRetaliationRules::idleTarget(false, true, Scene{unit, building}), building);
+}
+
+TEST(AttackRetaliationRules, AGuardOfABuildingDoesNotComeBeforeTheBuilding)
+{
+	constexpr int INFANTRY = 0;
+	constexpr int NO_KIND = -1;
+	EXPECT_TRUE(AttackRetaliationRules::comesBeforeBuildings(false, INFANTRY));
+	EXPECT_TRUE(AttackRetaliationRules::comesBeforeBuildings(false, NO_KIND));
+	EXPECT_FALSE(AttackRetaliationRules::comesBeforeBuildings(false, RetailAIKindOf::PATROL));
+	EXPECT_FALSE(AttackRetaliationRules::comesBeforeBuildings(true, INFANTRY));
 }

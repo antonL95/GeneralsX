@@ -3230,6 +3230,20 @@ Bool beyondIdleLeash(const IdlePost& post, const Object* owner, const Object* ta
 		owner->getGeometryInfo().getBoundingCircleRadius(), target->getGeometryInfo().getBoundingCircleRadius());
 }
 
+class BeforeBuildingsFilter final : public PartitionFilter
+{
+public:
+	Bool allow(Object* other) override
+	{
+		const auto& threats = other->getTemplate()->getRotWKObjectData().threatBreakdowns;
+		return AttackRetaliationRules::comesBeforeBuildings(other->isStructure() != FALSE,
+			threats.empty() ? -1 : threats.back().aiKindOf);
+	}
+#if defined(RTS_DEBUG)
+	const char* debugGetName() override { return "BeforeBuildingsFilter"; }
+#endif
+};
+
 class IdlePostFilter final : public PartitionFilter
 {
 public:
@@ -5768,11 +5782,11 @@ Object* AIUpdateInterface::getNextMoodTarget( Bool calledByAI, Bool calledDuring
 
 	if (holdsGround)
 		flags |= AI::HOLD_GROUND_CLOSE_RANGE;
-	PartitionFilterRejectByKindOf noBuildings(MAKE_KINDOF_MASK(KINDOF_STRUCTURE), KINDOFMASK_NONE);
+	BeforeBuildingsFilter beforeBuildings;
 	Object *newVictim = AttackRetaliationRules::idleTarget(calledDuringIdle != FALSE,
 		obj->isKindOf(KINDOF_HERO) && !retaliation, [&](bool unitsOnly) {
 			PartitionFilter* narrowed = retaliation ? static_cast<PartitionFilter*>(&*retaliation) :
-				unitsOnly ? &noBuildings : nullptr;
+				unitsOnly ? &beforeBuildings : nullptr;
 			return TheAI->findClosestEnemy(obj, rangeToFindWithin, flags, getAttackInfo(), narrowed,
 				attackMoveRadius, groundUnitReach);
 		});

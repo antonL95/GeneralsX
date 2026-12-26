@@ -1,5 +1,7 @@
 #pragma once
 
+#include "Common/RetailAIKindOf.h"
+
 namespace AttackRetaliationRules
 {
 inline constexpr bool canStartRetaliation(bool ableToAttack, bool canAttackSpecificObject)
@@ -33,6 +35,11 @@ inline constexpr bool rejectsIdleSiegeBuildingInsideMinRange(bool calledDuringId
 	if (!calledDuringIdle || !isMobile || isStructure || !isSiegeEngine || !targetIsStructure)
 		return false;
 	return !hasUsableWeaponNotTooClose;
+}
+
+inline constexpr bool comesBeforeBuildings(bool structure, int aiKind)
+{
+	return !structure && aiKind != RetailAIKindOf::PATROL;
 }
 
 template<class Search>
