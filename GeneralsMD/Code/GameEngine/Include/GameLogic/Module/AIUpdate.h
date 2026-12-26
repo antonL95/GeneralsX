@@ -512,6 +512,8 @@ public:
 
 	Bool isMoving() const;
 	UnsignedInt getMoveStartFrame() const { return m_moveStartFrame; }
+	UnsignedInt getTracedOrderFrame() const { return m_tracedOrderFrame; }
+	StateID getAttackStep() const { return getStateMachine()->getAttackStep(); }
 	void holdForWeaponUntil(UnsignedInt frame);
 	Bool fleeFromFear(const Object* source, UnsignedInt duration, ModelConditionFlagType condition, Real durationScale = 1.0f,
 		Bool backAway = TRUE);
@@ -723,6 +725,8 @@ protected:
 	void chooseGoodLocomotorFromCurrentSet();
 
 	void setLastCommandSource( CommandSourceType source );
+	void traceOrder(const AICommandParms& parms);
+	virtual Bool isIssuingOwnCommand() const { return FALSE; }
 
 	// subclasses may want to override this, to use a subclass of AIStateMachine.
 	virtual AIStateMachine* makeStateMachine();
@@ -858,6 +862,7 @@ private:
 	*/
 	UnsignedInt	m_queueForPathFrame;
 	UnsignedInt m_moveStartFrame = 0;
+	UnsignedInt m_tracedOrderFrame = 0;
 	Coord3D			m_finalPosition;						///< Final position for the moveto states.
 	ObjectID		m_repulsor1;								///< First object we are running away from.
 	ObjectID		m_repulsor2;								///< Second object we are running away from.

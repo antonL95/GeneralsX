@@ -2347,6 +2347,7 @@ Weapon& Weapon::operator=(const Weapon& that)
 		this->m_status = OUT_OF_AMMO;
 		this->m_ammoInClip = 0;
 		this->m_whenPreAttackFinished = 0;
+		this->m_tracedWindUpFrame = 0;
 		this->m_whenFollowThroughFinished = 0;
 		this->m_whenLastReloadStarted = 0;
 		this->m_whenWeCanFireAgain = 0;
@@ -3802,6 +3803,7 @@ void Weapon::preFireWeapon( const Object *source, const Object *victim )
 		const UnsignedInt frame = TheGameLogic->getFrame();
 		if (!isHoldingMovementForReload(frame))
 			setStatus(PRE_ATTACK);
+		m_tracedWindUpFrame = frame;
 		setPreAttackFinishedFrame(frame + preAttackWait);
 		if (delay > 0 && m_template->m_requireFollowThru && m_template->getFiringDuration())
 			m_whenFollowThroughFinished = m_whenPreAttackFinished + m_template->getFiringDuration();

@@ -51,7 +51,15 @@ struct ObjectRow
 	float requestedDestinationX = 0.0f;
 	float requestedDestinationY = 0.0f;
 	float requestedDestinationZ = 0.0f;
+	const char* attackStep = nullptr;
+	unsigned int orderFrame = 0;
+	unsigned int windUpFrame = 0;
 };
+
+inline std::string frameText(unsigned int frame)
+{
+	return frame != 0 ? std::to_string(frame) : "-";
+}
 
 inline std::string formatObjectRow(const ObjectRow& row)
 {
@@ -124,13 +132,13 @@ inline std::string formatObjectRow(const ObjectRow& row)
 	else
 		std::snprintf(requestedDestinationBuf, sizeof(requestedDestinationBuf), "-");
 
-	char line[1280];
+	char line[1408];
 	const int n = std::snprintf(
 		line,
 		sizeof(line),
 		"%s%u\t%u\t%s\towner=%d\tpos=%.4f,%.4f,%.4f\theading=%.4f\thealth=%.4f\tmaxhealth=%.4f\taistate=%d"
 		"\tgoalobj=%u\tloctype=%s\tlocgoal=%s\tmove_speed=%s\tweapon_slot=%s\tweapon=%s\tcontained_by=%s\thorde=%s"
-		"\tstealth=%s\tmember_state=%s\tgoal=%s\treqdest=%s\n",
+		"\tstealth=%s\tmember_state=%s\tgoal=%s\treqdest=%s\tattack_step=%s\torder_frame=%s\twindup_frame=%s\n",
 		row.prefix ? row.prefix : "",
 		row.frame,
 		row.id,
@@ -154,7 +162,10 @@ inline std::string formatObjectRow(const ObjectRow& row)
 		stealthBuf,
 		memberStateBuf,
 		goalBuf,
-		requestedDestinationBuf);
+		requestedDestinationBuf,
+		row.attackStep ? row.attackStep : "-",
+		frameText(row.orderFrame).c_str(),
+		frameText(row.windUpFrame).c_str());
 	if (n <= 0)
 		return {};
 	const std::size_t len = static_cast<std::size_t>(n) < sizeof(line) ? static_cast<std::size_t>(n) : sizeof(line) - 1;

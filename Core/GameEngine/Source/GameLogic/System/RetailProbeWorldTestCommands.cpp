@@ -4,6 +4,7 @@
 #include "Common/Player.h"
 #include "Common/PlayerList.h"
 #include "Common/ThingTemplate.h"
+#include "GameLogic/AIStateMachine.h"
 #include "GameLogic/GameLogic.h"
 #include "GameLogic/Object.h"
 #include "GameLogic/Weapon.h"
@@ -85,6 +86,18 @@ const char* hordeAttackStateName(const Object* anchor)
 	return "none";
 }
 
+const char* attackStepName(StateID step)
+{
+	switch (step)
+	{
+		case AttackStateMachine::CHASE_TARGET: return "chase";
+		case AttackStateMachine::APPROACH_TARGET: return "approach";
+		case AttackStateMachine::AIM_AT_TARGET: return "aim";
+		case AttackStateMachine::FIRE_WEAPON: return "fire";
+		default: return nullptr;
+	}
+}
+
 RetailProbeWorld::ObjectRow buildRow(Object* obj, UnsignedInt frame, const char* prefix)
 {
 	RetailProbeWorld::ObjectRow row;
@@ -121,6 +134,8 @@ RetailProbeWorld::ObjectRow buildRow(Object* obj, UnsignedInt frame, const char*
 		row.requestedDestinationX = requested->x;
 		row.requestedDestinationY = requested->y;
 		row.requestedDestinationZ = requested->z;
+		row.attackStep = attackStepName(ai->getAttackStep());
+		row.orderFrame = ai->getTracedOrderFrame();
 		row.hasLocType = true;
 		row.locType = static_cast<int>(ai->getLocomotorGoalTypeInt());
 		if (ai->hasLocomotorGoalPosition())
@@ -146,6 +161,7 @@ RetailProbeWorld::ObjectRow buildRow(Object* obj, UnsignedInt frame, const char*
 		row.hasWeapon = true;
 		row.weaponSlot = static_cast<int>(weaponSlot);
 		row.weaponName = weapon->getTemplate()->getName().str();
+		row.windUpFrame = weapon->getTracedWindUpFrame();
 	}
 
 	const Object* container = obj->getContainedBy();

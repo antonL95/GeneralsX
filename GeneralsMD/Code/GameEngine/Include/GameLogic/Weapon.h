@@ -855,6 +855,7 @@ public:
 	Bool isInFollowThrough(UnsignedInt frame) const;
 	UnsignedInt getFollowThroughFinishedFrame() const { return m_whenFollowThroughFinished; }
 	UnsignedInt getPreAttackFinishedFrame() const { return m_whenPreAttackFinished; }
+	UnsignedInt getTracedWindUpFrame() const { return m_tracedWindUpFrame; }
 	UnsignedInt getLastReloadStartedFrame() const { return m_whenLastReloadStarted; }
 	Real getPercentReadyToFire() const;
 
@@ -1020,6 +1021,7 @@ private:
 	UnsignedInt								m_ammoInClip;								///< how many shots left in current clip
 	UnsignedInt								m_whenWeCanFireAgain;				///< the first frame the weapon can fire again
 	UnsignedInt								m_whenPreAttackFinished;		///< the frame the pre attack will complete.
+	UnsignedInt								m_tracedWindUpFrame = 0;
 	UnsignedInt								m_whenFollowThroughFinished = 0;
 	UnsignedInt								m_whenLastReloadStarted;		///< the frame the current reload/between-shots began. (only valid if status is RELOADING_CLIP or BETWEEN_FIRING_SHOTS)
 	ObjectID m_lastShotTarget = INVALID_ID;

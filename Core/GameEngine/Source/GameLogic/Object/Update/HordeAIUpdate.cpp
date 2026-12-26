@@ -642,6 +642,7 @@ void HordeAIUpdate::aiDoCommand(const AICommandParms* parms)
 
 	const Bool external = !m_updatingAnchor &&
 		(parms->m_cmdSource == CMD_FROM_PLAYER || parms->m_cmdSource == CMD_FROM_SCRIPT);
+	traceOrder(*parms);
 	if (external)
 		EmotionTrackerUpdate::endQuarrel(getObject());
 	const Bool objectAttack = command == AICMD_ATTACK_OBJECT || command == AICMD_FORCE_ATTACK_OBJECT;

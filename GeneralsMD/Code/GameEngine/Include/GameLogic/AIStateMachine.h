@@ -628,6 +628,7 @@ public:
 	//virtual ~AIAttackMoveToState();
 
 	virtual Bool isAttack() const override { return m_attackMoveMachine ? m_attackMoveMachine->isInAttackState() : FALSE; }
+	virtual StateID getAttackStep() const override { return m_attackMoveMachine ? m_attackMoveMachine->getAttackStep() : INVALID_STATE_ID; }
 	virtual StateReturnType onEnter() override;
 	virtual void onExit( StateExitType status ) override;
 	virtual StateReturnType update() override;
@@ -738,6 +739,7 @@ public:
 	//virtual ~AIAttackFollowWaypointPathState();
 
 	virtual Bool isAttack() const override { return m_attackFollowMachine ? m_attackFollowMachine->isInAttackState() : FALSE; }
+	virtual StateID getAttackStep() const override { return m_attackFollowMachine ? m_attackFollowMachine->getAttackStep() : INVALID_STATE_ID; }
 
 	virtual StateReturnType onEnter() override;
 	virtual void onExit( StateExitType status ) override;
@@ -1048,6 +1050,7 @@ public:
 	//~AIAttackState();
 
 	virtual Bool isAttack() const override { return TRUE; }
+	virtual StateID getAttackStep() const override { return m_attackMachine ? m_attackMachine->getCurrentStateID() : INVALID_STATE_ID; }
 	virtual StateReturnType onEnter() override;
 	virtual void onExit( StateExitType status ) override;
 	virtual StateReturnType update() override;
@@ -1099,6 +1102,7 @@ public:
 	//~AIAttackSquadState();
 
 	virtual Bool isAttack() const override { return m_attackSquadMachine ? m_attackSquadMachine->isInAttackState() : FALSE; }
+	virtual StateID getAttackStep() const override { return m_attackSquadMachine ? m_attackSquadMachine->getAttackStep() : INVALID_STATE_ID; }
 	virtual StateReturnType onEnter() override;
 	virtual void onExit( StateExitType status ) override;
 	virtual StateReturnType update() override;
@@ -1355,6 +1359,7 @@ public:
 		m_nextEnemyScanTime(0) { }
 	//~AIAttackAreaState();
 	virtual Bool isAttack() const override { return m_attackMachine ? m_attackMachine->isInAttackState() : FALSE; }
+	virtual StateID getAttackStep() const override { return m_attackMachine ? m_attackMachine->getAttackStep() : INVALID_STATE_ID; }
 	virtual StateReturnType onEnter() override;
 	virtual void onExit( StateExitType status ) override;
 	virtual StateReturnType update() override;

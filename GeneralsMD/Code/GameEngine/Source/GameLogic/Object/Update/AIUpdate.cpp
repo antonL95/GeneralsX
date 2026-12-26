@@ -3376,6 +3376,12 @@ void AIUpdateInterface::followIdlePost(Object* target)
 	}
 }
 
+void AIUpdateInterface::traceOrder(const AICommandParms& parms)
+{
+	if (parms.m_cmdSource != CMD_FROM_AI && parms.m_cmd != AICMD_IDLE && !isIssuingOwnCommand())
+		m_tracedOrderFrame = TheGameLogic->getFrame();
+}
+
 void AIUpdateInterface::aiDoCommand(const AICommandParms* parms)
 {
 	// TheSuperHackers @info The AiCommandParms for m_obj, m_otherObj and m_team should be null tested before use.
@@ -3387,6 +3393,7 @@ void AIUpdateInterface::aiDoCommand(const AICommandParms* parms)
 		return;
 	if (HeldAttackRules::ignoreReaction(m_hasHeldAttack, parms->m_cmd))
 		return;
+	traceOrder(*parms);
 	EmotionTrackerUpdate::interruptScriptedFear(getObject());
 	m_retailPlannerAttackTarget = INVALID_ID;
 	m_retailPlannerOrderActive = FALSE;

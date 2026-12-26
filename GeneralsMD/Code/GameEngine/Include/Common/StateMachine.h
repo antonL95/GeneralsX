@@ -149,6 +149,7 @@ public:
 
 	virtual Bool isIdle() const { return false; }
 	virtual Bool isAttack() const { return false; }
+	virtual StateID getAttackStep() const { return INVALID_STATE_ID; }
 	virtual Bool isGuardIdle() const { return FALSE; }
 	//Definition of busy -- when explicitly in the busy state. Moving or attacking is not considered busy!
 	virtual Bool isBusy() const { return false; }
@@ -253,6 +254,7 @@ public:
 	UnsignedByte Num_Refs() const { return m_refCount.Num_Refs(); }
 
 	StateID getCurrentStateID() const { return m_currentState ? m_currentState->getID() : INVALID_STATE_ID; }	///< return the id of the current state of the machine
+	StateID getAttackStep() const { return m_currentState ? m_currentState->getAttackStep() : INVALID_STATE_ID; }
 	Bool isInIdleState() const { return m_currentState ? m_currentState->isIdle() : true; }	// stateless things are considered 'idle'
 	Bool isInAttackState() const { return m_currentState ? m_currentState->isAttack() : true; }	// stateless things are considered 'idle'
 	Bool isInForceAttackState() const { return m_currentState ? m_currentState->isIdle() : true; }	// stateless things are considered 'idle'
