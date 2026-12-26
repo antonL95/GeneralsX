@@ -58,6 +58,7 @@
 #include "GameClient/TerrainVisual.h"
 #include "GameLogic/GameLogic.h"
 #include "GameLogic/LogicEvents.h"
+#include "GameLogic/PorterHomeRules.h"
 
 
 // FORWARD DECLARATIONS ///////////////////////////////////////////////////////////////////////////
@@ -1262,6 +1263,47 @@ void DozerPrimaryIdleState::onExit( StateExitType status )
 	}
 }
 
+namespace
+{
+Bool enemyUnitOrBuildingNear(const Object* dozer)
+{
+	PartitionFilterRelationship enemies(dozer, PartitionFilterRelationship::ALLOW_ENEMIES);
+	PartitionFilterAlive alive;
+	PartitionFilterSameMapStatus sameMap(dozer);
+	PartitionFilter* filters[] = {&enemies, &alive, &sameMap, nullptr};
+	SimpleObjectIterator* found = ThePartitionManager->iterateObjectsInRange(dozer, PorterHomeRules::enemyDistance,
+		FROM_CENTER_2D, filters);
+	MemoryPoolObjectHolder holder(found);
+	for (const Object* other = found->first(); other; other = found->next())
+	{
+		if (other->isKindOf(KINDOF_STRUCTURE) || (other->getAI() && !other->isKindOf(KINDOF_PROJECTILE)))
+			return TRUE;
+	}
+	return FALSE;
+}
+
+Bool sendPorterHome(Object* dozer, AIUpdateInterface* ai)
+{
+	Player* player = dozer->getControllingPlayer();
+	const Bool human = player->getPlayerType() != PLAYER_COMPUTER;
+	const Object* keep = human ? nullptr : player->findNaturalCommandCenter();
+	if (!keep || keep->isEffectivelyDead())
+		return FALSE;
+	const Coord3D& from = *dozer->getPosition();
+	const Coord3D& home = *keep->getPosition();
+	const Real distance = WWMath::Sqrt(sqr(from.x - home.x) + sqr(from.y - home.y));
+	if (distance <= PorterHomeRules::keepDistance)
+		return FALSE;
+	const auto goal = PorterHomeRules::goal({from.x, from.y}, {home.x, home.y}, distance, human,
+		enemyUnitOrBuildingNear(dozer));
+	if (!goal)
+		return FALSE;
+	Coord3D destination{goal->x, goal->y, home.z};
+	ai->aiMoveToPosition(&destination, CMD_FROM_AI);
+	return TRUE;
+}
+}
+
 //-------------------------------------------------------------------------------------------------
 /** Dozer idle behavior */
 //-------------------------------------------------------------------------------------------------
@@ -1334,7 +1376,7 @@ StateReturnType DozerPrimaryIdleState::update()
 			// we know we're in the idle state doing nothing so we don't really need to
 			//
 
-		} else {
+		} else if (!sendPorterHome(dozer, ai)) {
 			getMachineOwner()->setWeaponSetFlag(WEAPONSET_MINE_CLEARING_DETAIL);//maybe go clear some mines, if I feel like it
 			Object *mine = findMine(dozer);
 			if (mine!=nullptr) {
