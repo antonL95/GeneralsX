@@ -288,18 +288,45 @@ Real visionNow(const Object* horde)
 	return AI::getAdjustedVisionRangeForObject(horde, AI_VISIONFACTOR_MOOD);
 }
 
-Bool mayChase(const Object* horde, const Object* target)
+Bool seesNow(const Object* horde, const Object* target)
 {
-	const AIUpdateInterface* ai = horde->getAI();
-	if (!ai || target->getContainedBy())
-		return FALSE;
 	const Real vision = visionNow(horde);
 	PartitionFilterStealthedAndUndetected uncovered(horde, FALSE);
 	return anyLivingBody(target, [&](const Object* body) {
 		return ThePartitionManager->getDistanceSquared(horde, body, FROM_BOUNDINGSPHERE_2D) <= sqr(vision) &&
 			uncovered.allow(const_cast<Object*>(body));
-	}) && TheAI->pathfinder()->clientSafeQuickDoesPathExist(ai->getLocomotorSet(), horde->getPosition(),
-		target->getPosition(), horde);
+	});
+}
+
+Bool anyMemberStrikes(const Object* horde, const Object* target)
+{
+	const HordeContain* contain = HordeContain::get(horde);
+	if (!contain)
+		return FALSE;
+	const auto& members = *contain->getContainedItemsList();
+	return std::any_of(members.begin(), members.end(), [&](const Object* member) {
+		return !member->isEffectivelyDead() && anyLivingBody(target, [&](const Object* body) {
+			const CanAttackResult result = member->getAbleToAttackSpecificObject(ATTACK_NEW_TARGET, body, CMD_FROM_AI);
+			return result == ATTACKRESULT_POSSIBLE || result == ATTACKRESULT_POSSIBLE_AFTER_MOVING;
+		});
+	});
+}
+
+Bool mayChase(const Object* horde, const Object* target)
+{
+	const AIUpdateInterface* ai = horde->getAI();
+	if (!ai || target->getContainedBy())
+		return FALSE;
+	return seesNow(horde, target) && TheAI->pathfinder()->clientSafeQuickDoesPathExist(ai->getLocomotorSet(),
+		horde->getPosition(), target->getPosition(), horde);
+}
+
+Bool mayPursue(const Object* horde, const Object* target)
+{
+	const Bool ground = !target->isStructure() && !target->isAirborneTarget();
+	const Bool seen = ground ? mayChase(horde, target) : seesNow(horde, target);
+	return HordeAttackRanks::keepsChasing(horde->getRelationship(target) == ENEMIES, seen,
+		ground || (seen && anyMemberStrikes(horde, target)));
 }
 
 Real bowBoxShortfall(const Object* horde, const Object* target)
@@ -334,7 +361,8 @@ public:
 		const HordeContain* contain = HordeContain::get(m_horde);
 		const Real distanceSquared = ThePartitionManager->getDistanceSquared(m_horde, candidate, FROM_BOUNDINGSPHERE_2D);
 		const Real bowRadius = bowAttackMoveRadius(m_horde);
-		return distanceSquared <= sqr(visionNow(m_horde) * contain->directionalVisionScale(candidate)) &&
+		return mayPursue(m_horde, target) &&
+			distanceSquared <= sqr(visionNow(m_horde) * contain->directionalVisionScale(candidate)) &&
 			(bowRadius <= 0.0f || distanceSquared <= sqr(bowRadius));
 	}
 #if defined(RTS_DEBUG)
@@ -622,8 +650,7 @@ void HordeAIUpdate::aiDoCommand(const AICommandParms* parms)
 		const Object* victim = enemyHordeOrUnit(parms->m_obj);
 		const Bool groundUnit = isGroundUnit(victim);
 		const Bool chases = chasesOnAttackMove();
-		if (chases && !groundUnit && ThePartitionManager->getDistanceSquared(getObject(), victim,
-			FROM_BOUNDINGSPHERE_2D) > sqr(visionNow(getObject())))
+		if (chases && !groundUnit && !mayPursue(getObject(), victim))
 			return;
 		const Bool boundHorde = chases || isBowBoxHorde(getObject());
 		if (!HordeLayout::acceptsInternalAttack(TRUE, boundHorde, groundUnit, boundHorde && groundUnit &&
@@ -1239,13 +1266,8 @@ UpdateSleepTime HordeAIUpdate::update()
 			horde->getCurrentWeapon()->getBonusAttackRange(horde)) &&
 		!bowBoxReaches(horde, target))
 		target = nullptr;
-	if (target && chasesOnAttackMove())
-	{
-		const Bool groundTarget = !target->isStructure() && !target->isAirborneTarget();
-		if (!HordeAttackRanks::keepsChasing(horde->getRelationship(target) == ENEMIES, groundTarget,
-			groundTarget && mayChase(horde, target)))
-			target = nullptr;
-	}
+	if (target && chasesOnAttackMove() && !mayPursue(horde, target))
+		target = nullptr;
 	if (m_attackState == AttackState::IdleBow)
 	{
 		const auto action = idleBowAction(horde, target, m_order == NO_ORDER, m_orderHistory.ordered);

@@ -196,9 +196,9 @@ struct HordeAttackRanks
 		return targetHasNoKind && targetIsHero ? heroValue : chainValue;
 	}
 
-	static bool keepsChasing(bool enemy, bool groundTarget, bool seenAndReachable)
+	static bool keepsChasing(bool enemy, bool seen, bool strikable)
 	{
-		return enemy && (!groundTarget || seenAndReachable);
+		return enemy && seen && strikable;
 	}
 
 	static bool rejectsOffered(float memberModifier, float hordeModifier)

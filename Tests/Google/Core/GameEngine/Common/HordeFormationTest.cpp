@@ -1519,5 +1519,6 @@ TEST(HordeFormation, AChaseEndsWhenTheTargetIsNoLongerAnEnemy)
 	EXPECT_FALSE(HordeAttackRanks::keepsChasing(false, true, true));
 	EXPECT_FALSE(HordeAttackRanks::keepsChasing(false, false, true));
 	EXPECT_FALSE(HordeAttackRanks::keepsChasing(true, true, false));
-	EXPECT_TRUE(HordeAttackRanks::keepsChasing(true, false, false));
+	EXPECT_FALSE(HordeAttackRanks::keepsChasing(true, false, true));
+	EXPECT_FALSE(HordeAttackRanks::keepsChasing(true, false, false));
 }
