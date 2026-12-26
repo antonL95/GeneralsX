@@ -131,7 +131,7 @@ TEST(WeaponNuggetRulesTest, ArcIsTheTotalWidthAroundTheFacing)
 TEST(WeaponNuggetRulesTest, ScalarNamesUseOnlyTheTargetsOwnLink)
 {
 	const auto matches = [](int target, std::vector<int> links, int token) {
-		return WeaponNuggetRules::includesDamageName(target, links, token,
+		return WeaponNuggetRules::includesName(target, links, token,
 			[](int a, int b) { return a == b; });
 	};
 	EXPECT_TRUE(matches(2, {1}, 2));
@@ -140,6 +140,18 @@ TEST(WeaponNuggetRulesTest, ScalarNamesUseOnlyTheTargetsOwnLink)
 	EXPECT_FALSE(matches(3, {1}, 2));
 	EXPECT_FALSE(matches(4, {2}, 1));
 	EXPECT_FALSE(matches(5, {}, 1));
+}
+
+TEST(WeaponNuggetRulesTest, OnlyDamageLinesExcludeALinkedUnit)
+{
+	const auto excludes = [](bool damageScalar, int target, std::vector<int> links, int token) {
+		return WeaponNuggetRules::excludesName(damageScalar, target, links, token,
+			[](int a, int b) { return a == b; });
+	};
+	EXPECT_TRUE(excludes(true, 2, {1}, 1));
+	EXPECT_FALSE(excludes(false, 2, {1}, 1));
+	EXPECT_TRUE(excludes(false, 1, {}, 1));
+	EXPECT_FALSE(excludes(true, 1, {}, 2));
 }
 
 namespace
@@ -172,7 +184,7 @@ TEST(WeaponNuggetRulesTest, FirstMatchingDamageLineWinsInFileOrder)
 	EXPECT_FLOAT_EQ(3000 * firstMatch({{1.15f, true}, {0.75f, true}}), 3450);
 	EXPECT_FLOAT_EQ(110 * firstMatch({{1.2f, true}, {0.5f, true}}), 132);
 	const auto excluded = [](int target, std::vector<int> links) {
-		return WeaponNuggetRules::includesDamageName(target, links, 1,
+		return WeaponNuggetRules::includesName(target, links, 1,
 			[](int a, int b) { return a == b; });
 	};
 	EXPECT_FLOAT_EQ(400 * firstMatch({{0.05f, !excluded(2, {1})}, {0.7f, true}}), 280);

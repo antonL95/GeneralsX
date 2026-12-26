@@ -50,6 +50,11 @@ constexpr UnsignedInt FILTER_ENEMIES = 1u << 2;
 constexpr UnsignedInt FILTER_NEUTRALS = 1u << 3;
 constexpr UnsignedInt FILTER_SAME_PLAYER = 1u << 13;
 
+bool sameName(const AsciiString& a, const AsciiString& b)
+{
+	return stricmp(a.str(), b.str()) == 0;
+}
+
 Bool matchesObjectWithKindPolicy(const SpecialPowerObjectFilter& filter, const Object* source, const Object* target,
 	const Player* sourcePlayer, bool damageScalar)
 {
@@ -77,16 +82,17 @@ Bool matchesObjectWithKindPolicy(const SpecialPowerObjectFilter& filter, const O
 		return WeaponNuggetRules::relationshipMatches(facts);
 	};
 	const AsciiString& name = target->getTemplate()->getName();
-	const auto named = [&](const AsciiString& other)
+	const auto& equivalents = target->getTemplate()->getRotWKObjectData().equivalentTo;
+	const auto includesTarget = [&](const AsciiString& token)
 	{
-		const auto equal = [](const AsciiString& a, const AsciiString& b) { return stricmp(a.str(), b.str()) == 0; };
-		if (!damageScalar)
-			return equal(name, other);
-		return WeaponNuggetRules::includesDamageName(name, target->getTemplate()->getRotWKObjectData().equivalentTo,
-			other, equal);
+		return WeaponNuggetRules::includesName(name, equivalents, token, sameName);
+	};
+	const auto excludesTarget = [&](const AsciiString& token)
+	{
+		return WeaponNuggetRules::excludesName(damageScalar, name, equivalents, token, sameName);
 	};
 	const auto includedByName = [&]() {
-		return std::any_of(filter.m_includeObjects.begin(), filter.m_includeObjects.end(), named);
+		return std::any_of(filter.m_includeObjects.begin(), filter.m_includeObjects.end(), includesTarget);
 	};
 	const Bool requireAllKinds = damageScalar && WeaponNuggetRules::damageScalarRequiresAllIncludedKinds(
 		(filter.m_rules & SpecialPowerObjectFilter::RULE_NONE) != 0,
@@ -101,7 +107,7 @@ Bool matchesObjectWithKindPolicy(const SpecialPowerObjectFilter& filter, const O
 	const auto excluded = [&]()
 	{
 		return target->isAnyKindOf(filter.m_excludeKinds) ||
-			std::any_of(filter.m_excludeObjects.begin(), filter.m_excludeObjects.end(), named);
+			std::any_of(filter.m_excludeObjects.begin(), filter.m_excludeObjects.end(), excludesTarget);
 	};
 	return WeaponNuggetRules::filterMatchesLazily(rules, relationship, includedByName, includedByKind, excluded);
 }

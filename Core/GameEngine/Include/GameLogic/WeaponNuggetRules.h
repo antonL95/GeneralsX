@@ -191,7 +191,7 @@ inline bool rotatesWithoutMoving(float turnPivotOffset, float minTurnSpeed)
 }
 
 template<typename Name, typename Equal>
-inline bool includesDamageName(const Name& target, const std::vector<Name>& equivalents, const Name& token,
+inline bool includesName(const Name& target, const std::vector<Name>& equivalents, const Name& token,
 	Equal equal)
 {
 	if (equal(target, token))
@@ -200,6 +200,13 @@ inline bool includesDamageName(const Name& target, const std::vector<Name>& equi
 		if (equal(equivalent, token))
 			return true;
 	return false;
+}
+
+template<typename Name, typename Equal>
+inline bool excludesName(bool damageScalar, const Name& target, const std::vector<Name>& equivalents, const Name& token,
+	Equal equal)
+{
+	return damageScalar ? includesName(target, equivalents, token, equal) : equal(target, token);
 }
 
 template<class Scalars, class Matches>
