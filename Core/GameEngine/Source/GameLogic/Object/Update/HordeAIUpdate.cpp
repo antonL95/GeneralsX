@@ -152,11 +152,15 @@ Bool bowBoxReaches(const Object* horde, const Object* target)
 	const Coord3D& from = *horde->getPosition();
 	const Coord3D& facing = *horde->getUnitDirectionVector2D();
 	const HordeContain* contain = HordeContain::get(horde);
+	const Bool sightBound = horde->isKindOf(KINDOF_CAVALRY);
 	const Real vision = AI::getAdjustedVisionRangeForObject(horde, AI_VISIONFACTOR_MOOD);
 	const auto reaches = [&](const Object* body) {
 		const HordeBowBox box{shape.getMajorRadius(), shape.getMinorRadius(),
 			range + body->getGeometryInfo().getBoundingCircleRadius()};
-		return box.reachesSeen({body->getPosition()->x - from.x, body->getPosition()->y - from.y}, {facing.x, facing.y},
+		const HordePoint delta{body->getPosition()->x - from.x, body->getPosition()->y - from.y};
+		if (!sightBound)
+			return box.contains(delta, {facing.x, facing.y});
+		return box.reachesSeen(delta, {facing.x, facing.y},
 			ThePartitionManager->getDistanceSquared(horde, body, FROM_BOUNDINGSPHERE_2D),
 			vision * contain->directionalVisionScale(body));
 	};
