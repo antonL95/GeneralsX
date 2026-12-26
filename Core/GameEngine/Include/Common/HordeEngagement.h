@@ -2,6 +2,8 @@
 
 #include "Common/ApproachTarget.h"
 
+#include <algorithm>
+
 struct HordeEngagement
 {
 	int target = -1;
@@ -112,6 +114,12 @@ struct HordeAttackRanks
 	bool engageAtRange(bool rangedFinder, bool inRange) const
 	{
 		return melee && rangedFinder && inRange;
+	}
+
+	template<typename Bodies, typename Seen, typename Reaches>
+	static bool bodySupplies(const Bodies& bodies, Seen seen, Reaches reaches)
+	{
+		return std::any_of(bodies.begin(), bodies.end(), [&](const auto& body) { return seen(body) && reaches(body); });
 	}
 
 	static bool assignTarget(bool mixedRanged, bool memberMelee, bool structure)

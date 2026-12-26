@@ -1078,6 +1078,17 @@ TEST(HordeFormation, MeleeRanksStandWhenTheRangedFinderReaches)
 	EXPECT_FALSE(bows.engageAtRange(true, true));
 }
 
+TEST(HordeFormation, TheSoldierThatSuppliesTheReachMustItselfBeSeen)
+{
+	struct Body { bool seen; bool inReach; };
+	const auto seen = [](const Body& body) { return body.seen; };
+	const auto reaches = [](const Body& body) { return body.inReach; };
+	const std::vector<Body> apart{{true, false}, {false, true}};
+	EXPECT_FALSE(HordeAttackRanks::bodySupplies(apart, seen, reaches));
+	const std::vector<Body> together{{false, true}, {true, true}};
+	EXPECT_TRUE(HordeAttackRanks::bodySupplies(together, seen, reaches));
+}
+
 TEST(HordeFormation, MixedVolleyAssignsStructuresOnlyToRangedMembers)
 {
 	EXPECT_FALSE(HordeAttackRanks::assignTarget(true, true, true));

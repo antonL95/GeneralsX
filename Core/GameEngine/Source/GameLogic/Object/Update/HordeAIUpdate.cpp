@@ -133,6 +133,18 @@ Real bowAttackMoveRadius(const Object* anchor)
 		anchor->getGeometryInfo().getBoundingCircleRadius());
 }
 
+Bool isHumanOwned(const Object* object)
+{
+	const Player* owner = object->getControllingPlayer();
+	return owner && owner->getPlayerType() == PLAYER_HUMAN;
+}
+
+Bool isSeenBy(const Object* horde, const Object* body)
+{
+	return !isHumanOwned(horde) ||
+		body->getShroudedStatus(horde->getControllingPlayer()->getPlayerIndex()) <= OBJECTSHROUD_PARTIAL_CLEAR;
+}
+
 Bool isBowBoxHorde(const Object* horde)
 {
 	const HordeContain* contain = HordeContain::get(horde);
@@ -166,11 +178,11 @@ Bool bowBoxReaches(const Object* horde, const Object* target)
 	};
 	const HordeContain* group = HordeContain::get(target);
 	if (!group)
-		return reaches(target);
-	const auto& members = *group->getContainedItemsList();
-	return std::any_of(members.begin(), members.end(), [&](const Object* member) {
-		return !member->isEffectivelyDead() && reaches(member);
-	});
+		return isSeenBy(horde, target) && reaches(target);
+	const auto seen = [horde](const Object* body) {
+		return !body->isEffectivelyDead() && isSeenBy(horde, body);
+	};
+	return HordeAttackRanks::bodySupplies(*group->getContainedItemsList(), seen, reaches);
 }
 
 Real battleGuardRange(const Object* horde)
