@@ -245,10 +245,14 @@ protected:
 	Bool m_retailStrategicListed = FALSE;
 	Bool updateRetailFarmRaid(const std::vector<Object*>& soldiers, const Object* keep, Int phase,
 		UnsignedInt frame, Bool canStart, Bool trace);
-	UnsignedInt m_retailRoamNextFrame = 0;
+	struct RetailRoaming
+	{
+		ObjectID keep = INVALID_ID;
+		std::vector<ObjectID> resourceBuildings;
+	} m_retailRoaming;
 	UnsignedInt m_retailLastAttackWaveFrame = 0;
-	Bool updateRetailRoamingDefense(const std::vector<Object*>& soldiers, const std::vector<Object*>& resourceBuildings,
-		const Object& keep, UnsignedInt frame, Bool trace);
+	void openRetailRoamingDefense(const Object& keep, const std::vector<Object*>& resourceBuildings);
+	void updateRetailRoamingDefense(UnsignedInt frame);
 	struct RetailLumberMill
 	{
 		ObjectID builder = INVALID_ID;

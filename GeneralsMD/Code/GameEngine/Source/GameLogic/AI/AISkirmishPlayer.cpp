@@ -2311,6 +2311,7 @@ void AISkirmishPlayer::update()
 		updateRetailBattleSites(frame);
 		collectRetailAreaHeal();
 		updateRetail();
+		updateRetailRoamingDefense(frame);
 		return;
 	}
 	AIPlayer::update();
@@ -2903,22 +2904,39 @@ Bool AISkirmishPlayer::updateRetailFarmRaid(const std::vector<Object*>& soldiers
 	return TRUE;
 }
 
-Bool AISkirmishPlayer::updateRetailRoamingDefense(const std::vector<Object*>& soldiers, const std::vector<Object*>& resourceBuildings,
-	const Object& keep, UnsignedInt frame, Bool trace)
+void AISkirmishPlayer::openRetailRoamingDefense(const Object& keep, const std::vector<Object*>& resourceBuildings)
 {
-	if (frame < m_retailRoamNextFrame)
-		return FALSE;
-	m_retailRoamNextFrame = frame + 5 * LOGICFRAMES_PER_SECOND;
-	const auto recruit = std::find_if(soldiers.begin(), soldiers.end(), [&](const Object* object) {
-		return object->isAbleToAttack() && isRetailTacticRecruit(*object) &&
-			object->getAI()->canAcceptRetailPlannerOrder(FALSE);
-	});
-	if (recruit == soldiers.end())
-		return FALSE;
-	const Coord3D home = *keep.getPosition();
+	m_retailRoaming.keep = keep.getID();
+	for (const Object* building : resourceBuildings)
+		m_retailRoaming.resourceBuildings.push_back(building->getID());
+}
+
+void AISkirmishPlayer::updateRetailRoamingDefense(UnsignedInt frame)
+{
+	if (!RetailSkirmishBuildRules::isRoamDispatchFrame(frame))
+		return;
+	const Object* keep = TheGameLogic->findObjectByID(m_retailRoaming.keep);
+	if (!keep || keep->isEffectivelyDead() || keep->getControllingPlayer() != m_player)
+		return;
+	Object* recruit = nullptr;
+	for (Object* object = TheGameLogic->getFirstObject(); object; object = object->getNextObject())
+	{
+		if (object->getControllingPlayer() != m_player || object->isEffectivelyDead() ||
+			(recruit && recruit->getID() < object->getID()) ||
+			object->testStatus(OBJECT_STATUS_UNDER_CONSTRUCTION) || object->isKindOf(KINDOF_INERT) ||
+			object->isKindOf(KINDOF_AIRCRAFT) || object->isKindOf(KINDOF_GIANT_BIRD))
+			continue;
+		const AIUpdateInterface* ai = object->getAI();
+		if (ai && !ai->getDozerAIInterface() && object->isAbleToAttack() && isRetailTacticRecruit(*object) &&
+			ai->canAcceptRetailPlannerOrder(FALSE))
+			recruit = object;
+	}
+	if (!recruit)
+		return;
+	const Coord3D home = *keep->getPosition();
 	Coord3D point = home;
 	ObjectID destination = INVALID_ID;
-	if (resourceBuildings.empty())
+	if (m_retailRoaming.resourceBuildings.empty())
 	{
 		const Real angle = INT_TO_REAL(GameLogicRandomValue(0, 6));
 		point.x += 400.0f * WWMath::CosTrig(angle);
@@ -2927,21 +2945,22 @@ Bool AISkirmishPlayer::updateRetailRoamingDefense(const std::vector<Object*>& so
 	}
 	else
 	{
-		std::vector<Object*> nearby;
-		for (Object* building : resourceBuildings)
-			if ((*building->getPosition() - home).lengthSqr() < sqr(900.0f))
+		std::vector<const Object*> nearby;
+		for (ObjectID id : m_retailRoaming.resourceBuildings)
+			if (const Object* building = TheGameLogic->findObjectByID(id);
+				building && !building->isEffectivelyDead() && (*building->getPosition() - home).lengthSqr() < sqr(900.0f))
 				nearby.push_back(building);
 		if (nearby.empty())
-			return FALSE;
-		Object* building = nearby[GameLogicRandomValue(0, static_cast<Int>(nearby.size()) - 1)];
+			return;
+		const Object* building = nearby[GameLogicRandomValue(0, static_cast<Int>(nearby.size()) - 1)];
 		point = *building->getPosition();
 		destination = building->getID();
 	}
-	(*recruit)->getAI()->aiAttackMoveToPosition(&point, NO_MAX_SHOTS_LIMIT, CMD_FROM_AI);
+	recruit->getAI()->aiAttackMoveToPosition(&point, NO_MAX_SHOTS_LIMIT, CMD_FROM_AI);
+	static const Bool trace = std::getenv("GENERALSX_SKIRMISH_AI_TRACE") != nullptr;
 	if (trace)
 		std::fprintf(stderr, "AI_ROAMING_DEFENSE\t%u\t%d\t%d\t%d\t%a\t%a\n",
-			frame, m_player->getPlayerIndex(), (*recruit)->getID(), destination, point.x, point.y);
-	return TRUE;
+			frame, m_player->getPlayerIndex(), recruit->getID(), destination, point.x, point.y);
 }
 
 void AISkirmishPlayer::updateRetail()
@@ -2951,6 +2970,7 @@ void AISkirmishPlayer::updateRetail()
 		frame % (2 * LOGICFRAMES_PER_SECOND) != static_cast<UnsignedInt>(m_player->getPlayerIndex()))
 		return;
 	PROFILER_SECTION_NAME("AISkirmishPlayer::updateRetail");
+	m_retailRoaming = {};
 	const RetailSkirmishPolicy policy = retailPolicy(*m_player);
 	const RetailArmy* rules = policy.army;
 	if (!rules)
@@ -4530,8 +4550,6 @@ void AISkirmishPlayer::updateRetail()
 	};
 	if (canRunTargetless)
 	{
-		if (difficulty == DIFFICULTY_EASY && m_retailRoamNextFrame == 0)
-			m_retailRoamNextFrame = frame + 5 * LOGICFRAMES_PER_SECOND;
 		Bool millActive = updateLumberMill(FALSE);
 		const Bool raidActive = updateRetailFarmRaid(soldiers, keep, phase, frame, FALSE, trace);
 		const Bool flagActive = updateRetailFlagCapture(owned, frame, targetlessLimit > static_cast<Int>(raidActive) + static_cast<Int>(millActive), trace);
@@ -4544,7 +4562,7 @@ void AISkirmishPlayer::updateRetail()
 		{
 			const Bool startedRaid = !raidActive && updateRetailFarmRaid(soldiers, keep, phase, frame, TRUE, trace);
 			if (!startedRaid && difficulty == DIFFICULTY_EASY && keep)
-				updateRetailRoamingDefense(soldiers, roamBuildings, *keep, frame, trace);
+				openRetailRoamingDefense(*keep, roamBuildings);
 		}
 	}
 	{
@@ -5538,7 +5556,7 @@ void AISkirmishPlayer::newMap()
 	m_retailFlagIdleSince = 0;
 	m_retailFlagRetryFrame = 0;
 	m_retailFarmRaid = {};
-	m_retailRoamNextFrame = 0;
+	m_retailRoaming = {};
 	m_retailLastAttackWaveFrame = 0;
 	m_retailLumberMill = {};
 	m_retailLastFarmFrame = 0;
@@ -6003,9 +6021,10 @@ void AISkirmishPlayer::xferRetailBlocks(Xfer* xfer, Bool present)
 			m_retailFarmRaid.idleSince = 0;
 		}},
 		{"skirmish-roaming-defense", [this](Xfer* x) {
-			x->xferUnsignedInt(&m_retailRoamNextFrame);
+			x->xferObjectID(&m_retailRoaming.keep);
+			x->xferSTLObjectIDVector(&m_retailRoaming.resourceBuildings);
 		}, [this] {
-			m_retailRoamNextFrame = 0;
+			m_retailRoaming = {};
 		}},
 		{"skirmish-lumber-mill", [this](Xfer* x) {
 			x->xferObjectID(&m_retailLumberMill.builder);

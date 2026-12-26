@@ -8,6 +8,11 @@ namespace RetailSkirmishBuildRules
 {
 inline constexpr float MIDGAME_BUILDING_PRIORITY = 2000.0f;
 
+inline constexpr bool isRoamDispatchFrame(unsigned int frame)
+{
+	return frame >= 38 && frame % 30 >= 8 && frame % 30 <= 10;
+}
+
 inline constexpr bool shouldRecruitHero(int phase, bool needsArmy)
 {
 	return phase > 0 && !needsArmy;
