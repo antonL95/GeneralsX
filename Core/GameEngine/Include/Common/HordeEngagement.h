@@ -199,6 +199,11 @@ struct HordeAttackRanks
 		return enemy && seen && strikable;
 	}
 
+	static bool memberCountsForStrike(bool dead, bool rankMayAttack, bool ableToAttack)
+	{
+		return !dead && rankMayAttack && ableToAttack;
+	}
+
 	static bool rejectsOffered(float memberModifier, float hordeModifier)
 	{
 		return memberModifier == -1.0f || hordeModifier == -1.0f;

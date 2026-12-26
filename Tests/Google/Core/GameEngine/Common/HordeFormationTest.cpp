@@ -1522,3 +1522,11 @@ TEST(HordeFormation, AChaseEndsWhenTheTargetIsNoLongerAnEnemy)
 	EXPECT_FALSE(HordeAttackRanks::keepsChasing(true, false, true));
 	EXPECT_FALSE(HordeAttackRanks::keepsChasing(true, false, false));
 }
+
+TEST(HordeFormation, ARankThatMayNotAttackNowDoesNotCountForAStrike)
+{
+	EXPECT_TRUE(HordeAttackRanks::memberCountsForStrike(false, true, true));
+	EXPECT_FALSE(HordeAttackRanks::memberCountsForStrike(false, false, true));
+	EXPECT_FALSE(HordeAttackRanks::memberCountsForStrike(false, true, false));
+	EXPECT_FALSE(HordeAttackRanks::memberCountsForStrike(true, true, true));
+}

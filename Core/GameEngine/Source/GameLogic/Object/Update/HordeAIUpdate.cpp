@@ -305,7 +305,8 @@ Bool anyMemberStrikes(const Object* horde, const Object* target)
 		return FALSE;
 	const auto& members = *contain->getContainedItemsList();
 	return std::any_of(members.begin(), members.end(), [&](const Object* member) {
-		return !member->isEffectivelyDead() && anyLivingBody(target, [&](const Object* body) {
+		return HordeAttackRanks::memberCountsForStrike(member->isEffectivelyDead(), contain->rankCanAttack(member),
+			member->isAbleToAttack()) && anyLivingBody(target, [&](const Object* body) {
 			const CanAttackResult result = member->getAbleToAttackSpecificObject(ATTACK_NEW_TARGET, body, CMD_FROM_AI);
 			return result == ATTACKRESULT_POSSIBLE || result == ATTACKRESULT_POSSIBLE_AFTER_MOVING;
 		});
