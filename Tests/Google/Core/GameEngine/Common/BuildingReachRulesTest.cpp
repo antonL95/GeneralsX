@@ -227,6 +227,30 @@ TEST(BuildingReachRulesTest, AHordeHandsItsOwnTargetToRangedMembersOneFrameLater
 	EXPECT_EQ(rangedHandOverFrame(true, true, false, 11u), 0u);
 }
 
+TEST(BuildingReachRulesTest, RepeatedOrdersOnTheSameEnemyKeepTheFirstHandOver)
+{
+	using namespace BuildingReachRules;
+	unsigned int held = rangedHandOverFrame(true, false, false, 26u);
+	for (unsigned int again : {27u, 28u, 29u})
+	{
+		held = repeatedHandOverFrame(true, held, rangedHandOverFrame(true, false, false, again));
+		EXPECT_EQ(held, 26u) << again;
+		EXPECT_FALSE(holdsRangedOrder(again, held, false)) << again;
+	}
+	EXPECT_EQ(repeatedHandOverFrame(false, held, 40u), 40u);
+	EXPECT_EQ(repeatedHandOverFrame(true, 0u, 40u), 0u);
+}
+
+TEST(BuildingReachRulesTest, ArchersKeepTheirVictimWhenItsHordeIsOrderedAgain)
+{
+	using namespace BuildingReachRules;
+	EXPECT_TRUE(keepsVictimOnOrder(true, true, false, true));
+	EXPECT_TRUE(keepsVictimOnOrder(true, false, true, false));
+	EXPECT_FALSE(keepsVictimOnOrder(true, false, true, true));
+	EXPECT_FALSE(keepsVictimOnOrder(true, false, false, false));
+	EXPECT_FALSE(keepsVictimOnOrder(false, true, true, false));
+}
+
 TEST(BuildingReachRulesTest, MinimumRangeIncludesOffsetParts)
 {
 	using namespace BuildingReachRules;

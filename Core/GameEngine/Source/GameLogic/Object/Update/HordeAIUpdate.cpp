@@ -695,6 +695,7 @@ void HordeAIUpdate::aiDoCommand(const AICommandParms* parms)
 			m_maxShots = parms->m_intValue;
 			m_forceAttack = command == AICMD_FORCE_ATTACK_OBJECT;
 		}
+		const Bool sameEnemy = m_attackTarget == target->getID();
 		m_attackTarget = target->getID();
 		m_chase.take(target->getID(), TheGameLogic->getFrame(), target->getPosition()->x, target->getPosition()->y);
 		m_freshOrderAdvance = FALSE;
@@ -708,8 +709,9 @@ void HordeAIUpdate::aiDoCommand(const AICommandParms* parms)
 		const HordeContain* contain = HordeContain::get(getObject());
 		m_freshAttackOrder = !m_updatingAnchor && contain &&
 			(!contain->isPayloadCreated() || contain->getPayloadFrame() == TheGameLogic->getFrame());
-		m_rangedOrderFrame = BuildingReachRules::rangedHandOverFrame(external, m_freshAttackOrder,
-			m_updatingAnchor && m_order == NO_ORDER, TheGameLogic->getFrame());
+		m_rangedOrderFrame = BuildingReachRules::repeatedHandOverFrame(sameEnemy, m_rangedOrderFrame,
+			BuildingReachRules::rangedHandOverFrame(external, m_freshAttackOrder,
+				m_updatingAnchor && m_order == NO_ORDER, TheGameLogic->getFrame()));
 		if (!contain || m_updatingAnchor || parms->m_cmdSource == CMD_FROM_AI)
 		{
 			privateIdle(m_attackSource);
@@ -719,7 +721,13 @@ void HordeAIUpdate::aiDoCommand(const AICommandParms* parms)
 		for (Object* member : *contain->getContainedItemsList())
 		{
 			AIUpdateInterface* ai = member->getAI();
-			if (ai && !(ai->isAttacking() && ai->getGoalObject() == target))
+			if (!ai)
+				continue;
+			Object* victim = ai->getGoalObject();
+			const Weapon* weapon = member->getCurrentWeapon();
+			if (!BuildingReachRules::keepsVictimOnOrder(ai->isAttacking(), victim == target,
+				victim && !victim->isEffectivelyDead() && HordeContain::getAnchor(victim) == target,
+				!weapon || weapon->getTemplate()->isMeleeWeapon()))
 				ai->aiIdle(m_attackSource);
 		}
 		if (!contain->isPayloadCreated() && hasPrimaryMeleeWeapon(getObject()))

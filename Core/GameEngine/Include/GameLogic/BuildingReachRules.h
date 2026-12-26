@@ -244,6 +244,16 @@ inline unsigned int rangedHandOverFrame(bool external, bool orderedAtBirth, bool
 	return (external ? !orderedAtBirth : ownTarget) ? frame : 0u;
 }
 
+inline unsigned int repeatedHandOverFrame(bool sameEnemy, unsigned int previous, unsigned int fresh)
+{
+	return sameEnemy ? previous : fresh;
+}
+
+inline bool keepsVictimOnOrder(bool attacking, bool exactTarget, bool inTargetHorde, bool meleeWeapon)
+{
+	return attacking && (exactTarget || (inTargetHorde && !meleeWeapon));
+}
+
 inline bool holdsRangedOrder(unsigned int frame, unsigned int orderFrame, bool meleeWeapon)
 {
 	return !meleeWeapon && orderFrame != 0u && frame == orderFrame;
