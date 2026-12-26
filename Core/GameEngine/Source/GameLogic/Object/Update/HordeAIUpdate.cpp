@@ -707,7 +707,9 @@ void HordeAIUpdate::aiDoCommand(const AICommandParms* parms)
 		const HordeContain* contain = HordeContain::get(getObject());
 		m_freshAttackOrder = !m_updatingAnchor && contain &&
 			(!contain->isPayloadCreated() || contain->getPayloadFrame() == TheGameLogic->getFrame());
-		m_rangedOrderFrame = external && !m_freshAttackOrder ? TheGameLogic->getFrame() : 0;
+		m_rangedOrderFrame = BuildingReachRules::rangedHandOverFrame(external, m_freshAttackOrder,
+			m_updatingAnchor && m_order == NO_ORDER && contain && contain->isPayloadCreated(),
+			TheGameLogic->getFrame(), contain ? contain->getPayloadFrame() : 0u);
 		if (!contain || m_updatingAnchor || parms->m_cmdSource == CMD_FROM_AI)
 		{
 			privateIdle(m_attackSource);

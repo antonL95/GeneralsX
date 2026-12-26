@@ -2,7 +2,6 @@
 
 #include <algorithm>
 
-
 namespace BuildingReachRules
 {
 inline bool startsGuardScan(bool stances, bool member, bool activeOrder)
@@ -240,9 +239,19 @@ inline unsigned int rangedAimReadyFrame(bool eligible, bool ready, unsigned int 
 	return eligible && ready ? enterFrame : 0u;
 }
 
+inline constexpr unsigned int kFirstOwnTargetFrames = 2u;
+
+inline unsigned int rangedHandOverFrame(bool external, bool orderedAtBirth, bool ownTarget, unsigned int frame, unsigned int birthFrame)
+{
+	if (external)
+		return orderedAtBirth ? 0u : frame;
+	const unsigned int lastHeldFrame = birthFrame + kFirstOwnTargetFrames - 1u;
+	return ownTarget && frame <= lastHeldFrame ? lastHeldFrame : 0u;
+}
+
 inline bool holdsRangedOrder(unsigned int frame, unsigned int orderFrame, bool meleeWeapon)
 {
-	return !meleeWeapon && orderFrame != 0u && frame == orderFrame;
+	return !meleeWeapon && orderFrame != 0u && frame <= orderFrame;
 }
 
 inline bool handsOverRangedOrder(unsigned int frame, unsigned int orderFrame, bool meleeWeapon)
