@@ -134,6 +134,15 @@ struct HordeAttackRanks
 		return centreDistanceSquared > reach * reach;
 	}
 
+	static float archerTargetValue(bool targetIsArcher, bool targetHasNoKind, bool targetIsHero, float chainValue,
+		float heroValue)
+	{
+		constexpr float opposingArchers = 500.0f;
+		if (targetIsArcher)
+			return opposingArchers;
+		return targetHasNoKind && targetIsHero ? heroValue : chainValue;
+	}
+
 	static bool assignTarget(bool mixedRanged, bool memberMelee, bool structure)
 	{
 		return !(mixedRanged && memberMelee && structure);
@@ -147,20 +156,30 @@ struct HordeAttackMoveSearch
 
 	void consider(Unit* candidate, float distanceSquared, bool building = false, float bodyRadius = 0.0f)
 	{
-		const float reach = radius + bodyRadius;
-		if (distanceSquared > reach * reach || (target && !targetIsBuilding && building))
-			return;
-		if (target && targetIsBuilding == building && distanceSquared >= bestDistanceSquared)
-			return;
-		target = candidate;
-		targetIsBuilding = building;
-		bestDistanceSquared = distanceSquared;
+		rank(candidate, distanceSquared, building, bodyRadius, distanceSquared);
+	}
+
+	void considerByValue(Unit* candidate, float distanceSquared, float value, float edgeDistance, float bodyRadius = 0.0f)
+	{
+		rank(candidate, distanceSquared, false, bodyRadius, edgeDistance - value);
 	}
 
 	Unit* target = nullptr;
 
 private:
+	void rank(Unit* candidate, float distanceSquared, bool building, float bodyRadius, float order)
+	{
+		const float reach = radius + bodyRadius;
+		if (distanceSquared > reach * reach || (target && !targetIsBuilding && building))
+			return;
+		if (target && targetIsBuilding == building && order >= bestOrder)
+			return;
+		target = candidate;
+		targetIsBuilding = building;
+		bestOrder = order;
+	}
+
 	float radius;
-	float bestDistanceSquared = 0.0f;
+	float bestOrder = 0.0f;
 	bool targetIsBuilding = false;
 };

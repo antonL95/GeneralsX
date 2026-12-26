@@ -32,6 +32,7 @@
 #include "Common/ActionManager.h"
 #include "Common/GameMemory.h"
 #include "Common/GlobalData.h"
+#include "Common/HordeEngagement.h"
 #include "Common/INI.h"
 #include "Common/MapObject.h"
 #include "Common/Player.h"
@@ -1513,6 +1514,15 @@ Bool AISkirmishPlayer::hasRetailCombatChain(const ThingTemplate& attacker)
 		retailTuning.combatChains[kind].unit >= 0;
 }
 
+static Real combatChainValue(const RetailCombatChain& chain, Int targetKind)
+{
+	const size_t count = std::min<size_t>(17, std::min(chain.targets.size(), chain.modifiers.size()));
+	for (size_t slot = 0; slot < count; ++slot)
+		if (chain.targets[slot] == targetKind)
+			return chain.modifiers[slot];
+	return 0.0f;
+}
+
 Real AISkirmishPlayer::getRetailCombatChainModifier(const ThingTemplate& attacker, const ThingTemplate& target)
 {
 	if (!hasRetailCombatChain(attacker))
@@ -1520,12 +1530,21 @@ Real AISkirmishPlayer::getRetailCombatChainModifier(const ThingTemplate& attacke
 	const Int kind = combatKind(target);
 	if (kind < 0)
 		return 0.0f;
+	return combatChainValue(retailTuning.combatChains[combatKind(attacker)], kind);
+}
+
+Bool AISkirmishPlayer::hasRetailArcherChain(const ThingTemplate& attacker)
+{
+	return hasRetailCombatChain(attacker) && combatKind(attacker) == RetailAIKindOf::ARCHER;
+}
+
+Real AISkirmishPlayer::getRetailArcherTargetValue(const ThingTemplate& attacker, const ThingTemplate& target)
+{
 	const RetailCombatChain& chain = retailTuning.combatChains[combatKind(attacker)];
-	const size_t count = std::min<size_t>(17, std::min(chain.targets.size(), chain.modifiers.size()));
-	for (size_t slot = 0; slot < count; ++slot)
-		if (chain.targets[slot] == kind)
-			return chain.modifiers[slot];
-	return 0.0f;
+	const Int kind = combatKind(target);
+	return HordeAttackRanks::archerTargetValue(kind == RetailAIKindOf::ARCHER, kind < 0,
+		target.isKindOf(KINDOF_HERO) != FALSE, getRetailCombatChainModifier(attacker, target),
+		combatChainValue(chain, RetailAIKindOf::HERO));
 }
 
 Real RetailSkirmishSpending::brutalFactor(const Player& player, Bool time)

@@ -701,6 +701,24 @@ static Object* findRetailCombatTarget(const Object* attacker, Real range, Partit
 	return selected;
 }
 
+static Real edgeDistanceToNearestBody(const Object* me, const Object* enemy)
+{
+	Real nearest = WWMath::SqrtOrigin(ThePartitionManager->getDistanceSquared(me, enemy, FROM_BOUNDINGSPHERE_2D));
+	const HordeContain* contain = HordeContain::get(enemy);
+	if (!contain)
+		return nearest;
+	Bool found = FALSE;
+	for (const Object* body : *contain->getContainedItemsList())
+	{
+		if (body->isEffectivelyDead())
+			continue;
+		const Real distance = WWMath::SqrtOrigin(ThePartitionManager->getDistanceSquared(me, body, FROM_BOUNDINGSPHERE_2D));
+		nearest = found ? std::min(nearest, distance) : distance;
+		found = TRUE;
+	}
+	return nearest;
+}
+
 Object *AI::findClosestEnemy( const Object *me, Real range, UnsignedInt qualifiers,
 	const AttackPriorityInfo *info, PartitionFilter *optionalFilter, Real attackMoveRadius,
 	PartitionFilter *groundUnitReach)
@@ -831,6 +849,7 @@ Object *AI::findClosestEnemy( const Object *me, Real range, UnsignedInt qualifie
 		MemoryPoolObjectHolder holder(iter);
 		if (!info)
 			info = TheScriptEngine->getDefaultAttackInfo();
+		const Bool byValue = AISkirmishPlayer::hasRetailArcherChain(*me->getTemplate());
 		for (Object* enemy = iter->first(); enemy; enemy = iter->next())
 		{
 			if (info->getPriority(enemy->getTemplate()) == 0)
@@ -846,7 +865,17 @@ Object *AI::findClosestEnemy( const Object *me, Real range, UnsignedInt qualifie
 				extraReach = HordeLayout::attackMoveExtraReach(finder->getBonusAttackRange(me),
 					finder->getTemplate()->getUnmodifiedAttackRange(), enemy->getGeometryInfo().getBoundingCircleRadius());
 			}
-			search.consider(enemy, ThePartitionManager->getDistanceSquared(me, enemy, distanceType), building, extraReach);
+			const Real distanceSquared = ThePartitionManager->getDistanceSquared(me, enemy, distanceType);
+			if (!byValue || building)
+			{
+				search.consider(enemy, distanceSquared, building, extraReach);
+				continue;
+			}
+			const Object* anchor = HordeContain::getAnchor(enemy);
+			const Object* whole = anchor ? anchor : enemy;
+			search.considerByValue(enemy, distanceSquared,
+				AISkirmishPlayer::getRetailArcherTargetValue(*me->getTemplate(), *whole->getTemplate()),
+				edgeDistanceToNearestBody(me, enemy), extraReach);
 		}
 		return search.target;
 	}

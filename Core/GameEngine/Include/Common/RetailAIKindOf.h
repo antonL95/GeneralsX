@@ -11,4 +11,6 @@ inline constexpr const char* names[] = {
 };
 inline constexpr int ARCHER = 1;
 static_assert(std::string_view(names[ARCHER]) == "ARCHER");
+inline constexpr int HERO = 10;
+static_assert(std::string_view(names[HERO]) == "HERO");
 }

@@ -1126,6 +1126,44 @@ TEST(HordeFormation, BowAttackMoveChoosesNearestCentreDespiteFartherCandidates)
 	EXPECT_EQ(search.target, &near);
 }
 
+TEST(HordeFormation, BowAttackMoveTakesTheHighestValueLessEdgeDistance)
+{
+	int pikemen = 1, archers = 2, infantry = 3, hero = 4;
+	const auto take = [](int& first, float firstValue, float firstDistance, int& second, float secondValue,
+		float secondDistance)
+	{
+		HordeAttackMoveSearch<int> search(1000.0f);
+		search.considerByValue(&first, firstDistance * firstDistance, firstValue, firstDistance);
+		search.considerByValue(&second, secondDistance * secondDistance, secondValue, secondDistance);
+		return search.target;
+	};
+	EXPECT_EQ(take(archers, 500.0f, 200.0f, pikemen, 600.0f, 260.0f), &pikemen);
+	EXPECT_EQ(take(infantry, 500.0f, 260.0f, archers, 500.0f, 200.0f), &archers);
+	EXPECT_EQ(take(infantry, 500.0f, 200.0f, hero, 700.0f, 280.0f), &hero);
+	EXPECT_EQ(take(infantry, 500.0f, 260.0f, archers, 500.0f, 261.0f), &infantry);
+}
+
+TEST(HordeFormation, BowAttackMoveValueDoesNotStretchTheRadiusOrPreferABuilding)
+{
+	int archers = 1, pikemen = 2, tower = 3;
+	HordeAttackMoveSearch<int> search(300.0f);
+	search.considerByValue(&pikemen, 301.0f * 301.0f, 600.0f, 250.0f);
+	EXPECT_EQ(search.target, nullptr);
+	search.consider(&tower, 100.0f * 100.0f, true);
+	search.considerByValue(&archers, 280.0f * 280.0f, 500.0f, 230.0f);
+	EXPECT_EQ(search.target, &archers);
+	search.consider(&tower, 50.0f * 50.0f, true);
+	EXPECT_EQ(search.target, &archers);
+}
+
+TEST(HordeFormation, ArcherTargetValueCountsArcherHordesAndKindlessHeroes)
+{
+	EXPECT_EQ(HordeAttackRanks::archerTargetValue(true, false, false, 300.0f, 700.0f), 500.0f);
+	EXPECT_EQ(HordeAttackRanks::archerTargetValue(false, true, true, 0.0f, 700.0f), 700.0f);
+	EXPECT_EQ(HordeAttackRanks::archerTargetValue(false, false, true, 600.0f, 700.0f), 600.0f);
+	EXPECT_EQ(HordeAttackRanks::archerTargetValue(false, true, false, 0.0f, 700.0f), 0.0f);
+}
+
 TEST(HordeFormation, BowAttackMoveKeepsRouteWithoutTargetInReach)
 {
 	HordeAttackMoveSearch<int> search(300.0f);
