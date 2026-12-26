@@ -230,14 +230,23 @@ public:
 	Bool allow(Object* candidate) override
 	{
 		const Object* target = enemyHordeOrUnit(candidate);
+		const Bool horde = HordeContain::get(target) != nullptr;
+		if (horde)
+			for (const auto& [seen, taken] : m_hordes)
+				if (seen == target)
+					return taken;
 		const Bool groundUnit = isGroundUnit(target);
-		return HordeLayout::attackMoveTakes(groundUnit, groundUnit && bowBoxReaches(m_horde, target));
+		const Bool taken = HordeLayout::attackMoveTakes(groundUnit, groundUnit && bowBoxReaches(m_horde, target));
+		if (horde)
+			m_hordes.emplace_back(target, taken);
+		return taken;
 	}
 #if defined(RTS_DEBUG)
 	const char* debugGetName() override { return "BowBoxReachFilter"; }
 #endif
 private:
 	const Object* m_horde;
+	std::vector<std::pair<const Object*, Bool>> m_hordes;
 };
 
 Bool isAreaGuardOrder(AICommandType order)
