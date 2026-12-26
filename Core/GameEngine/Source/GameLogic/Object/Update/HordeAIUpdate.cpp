@@ -639,6 +639,7 @@ void HordeAIUpdate::aiDoCommand(const AICommandParms* parms)
 		return;
 	}
 
+	noteIdlePostCommand(*parms);
 	const Bool external = !m_updatingAnchor &&
 		(parms->m_cmdSource == CMD_FROM_PLAYER || parms->m_cmdSource == CMD_FROM_SCRIPT);
 	if (external)
@@ -839,6 +840,7 @@ Bool HordeAIUpdate::issuePlannerOrder(Object* target, const Coord3D& position)
 {
 	if (m_siegeDeployment.carrier != INVALID_ID)
 		return FALSE;
+	dropIdlePost();
 	AICommandParms parms(target ? AICMD_ATTACK_OBJECT : AICMD_ATTACKMOVE_TO_POSITION, CMD_FROM_AI);
 	parms.m_obj = target;
 	parms.m_pos = position;
@@ -1139,6 +1141,26 @@ void HordeAIUpdate::delayCavalryRiders(Real turn, Bool heldHeading)
 		m_cavalryWakeFrame = HordeLayout::cavalryRiderWakeFrame(TheGameLogic->getFrame(), turn, heldHeading);
 }
 
+void HordeAIUpdate::dropIdlePostTarget()
+{
+	getStateMachine()->markAttackExit(TheGameLogic->getFrame());
+	m_attackTarget = INVALID_ID;
+	m_chaseGiveUpFrame = 0;
+	m_attackState = AttackState::None;
+	m_freshAttackOrder = FALSE;
+	if (const HordeContain* contain = HordeContain::get(getObject()))
+		for (Object* member : *contain->getContainedItemsList())
+			if (AIUpdateInterface* ai = member->getAI(); ai && ai->isAttacking())
+				ai->aiIdle(CMD_FROM_AI);
+}
+
+void HordeAIUpdate::takeFromIdlePost(Object* enemy)
+{
+	m_updatingAnchor = TRUE;
+	AIUpdateInterface::takeFromIdlePost(enemy);
+	m_updatingAnchor = FALSE;
+}
+
 UpdateSleepTime HordeAIUpdate::update()
 {
 	if (advanceSiegeDeployment())
@@ -1289,6 +1311,11 @@ UpdateSleepTime HordeAIUpdate::update()
 		m_freshAttackOrder = FALSE;
 		privateIdle(m_attackSource);
 	}
+	if (getIdlePost().phase != IdlePost::Phase::None)
+	{
+		followIdlePost(target);
+		target = liveTarget(m_attackTarget);
+	}
 	if (isEngaging() && target && hasMeleeWeapon(horde))
 		horde->setStatus(MAKE_OBJECT_STATUS_MASK(OBJECT_STATUS_IS_MELEE_ATTACKING));
 	else
@@ -1317,7 +1344,7 @@ UpdateSleepTime HordeAIUpdate::update()
 	const Bool hold = autonomous && (StancesBehavior::holdsGround(stances->getStance()) ||
 		melee->name.compareNoCase("HoldGround") == 0);
 	const Bool defend = autonomous && stances->getStance() == AttributeModifierRules::STANCE_BATTLE;
-	if (target && defend)
+	if (target && defend && !getIdlePost().ownsLeash())
 	{
 		const UnsignedInt frame = TheGameLogic->getFrame();
 		if (m_chaseGiveUpFrame == 0)

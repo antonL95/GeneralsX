@@ -1404,6 +1404,9 @@ UpdateSleepTime AIUpdateInterface::update()
 	if (tmp < subMachineSleep)
 		subMachineSleep = tmp;
 	subMachineSleep = std::min(subMachineSleep, updateRetailEngaged());
+	updateIdlePost();
+	if (m_idlePost.phase != IdlePost::Phase::None)
+		subMachineSleep = UPDATE_SLEEP_NONE;
 
 	if (const auto pendingTeam = std::exchange(m_luaPendingTeam, TEAM_ID_INVALID); pendingTeam != TEAM_ID_INVALID)
 		if (Team* team = TheTeamFactory->findTeamByID(pendingTeam))
@@ -3213,6 +3216,142 @@ Bool AIUpdateInterface::waitsForFirstReload() const
 	return !isPanickingAflame() && getObject()->isHoldingForFirstReload(TheGameLogic->getFrame());
 }
 
+namespace
+{
+Object* idlePostBody(Object* target)
+{
+	Object* anchor = HordeContain::getAnchor(target);
+	return anchor ? anchor : target;
+}
+
+Bool beyondIdleLeash(const IdlePost& post, const Object* owner, const Object* target)
+{
+	return post.beyondLeash(target->getPosition()->x, target->getPosition()->y,
+		owner->getGeometryInfo().getBoundingCircleRadius(), target->getGeometryInfo().getBoundingCircleRadius());
+}
+
+class IdlePostFilter final : public PartitionFilter
+{
+public:
+	IdlePostFilter(const IdlePost& post, const Object* owner) : m_post(post), m_owner(owner) {}
+	Bool allow(Object* candidate) override
+	{
+		const Object* body = idlePostBody(candidate);
+		return !body->isStructure() && !body->isAirborneTarget() && !beyondIdleLeash(m_post, m_owner, body);
+	}
+#if defined(RTS_DEBUG)
+	const char* debugGetName() override { return "IdlePostFilter"; }
+#endif
+
+private:
+	const IdlePost& m_post;
+	const Object* m_owner;
+};
+}
+
+void AIUpdateInterface::noteIdlePostCommand(const AICommandParms& parms)
+{
+	const Bool internal = parms.m_cmdSource == CMD_FROM_AI;
+	if (internal && (parms.m_cmd == AICMD_IDLE || parms.m_cmd == AICMD_MOVE_AWAY_FROM_UNIT))
+		return;
+	m_idlePost.command(internal && !parms.m_retailPlannerOrder,
+		parms.m_cmd == AICMD_ATTACK_OBJECT || parms.m_cmd == AICMD_FORCE_ATTACK_OBJECT);
+}
+
+void AIUpdateInterface::holdIdlePost(const Object* enemy)
+{
+	Object* obj = getObject();
+	if (m_idlePost.phase == IdlePost::Phase::Returning && isIdle())
+		dropIdlePost();
+	if (!obj->isKindOf(KINDOF_HORDE) && HordeContain::getAnchor(obj))
+		return;
+	const Player* owner = obj->getControllingPlayer();
+	if (!owner || !owner->isPlayableSide() || obj->getContainedBy() || !obj->isMobile() || obj->isStructure() ||
+		obj->isKindOf(KINDOF_SIEGEENGINE) || obj->isKindOf(KINDOF_MONSTER) || !isDoingGroundMovement() ||
+		enemy->isStructure() || enemy->isAirborneTarget())
+		return;
+	const auto* stances = StancesBehavior::findForUnit(obj);
+	if (stances && stances->getStance() == AttributeModifierRules::STANCE_AGGRESSIVE)
+		return;
+	const Coord3D& at = *obj->getPosition();
+	m_idlePost.hold(at.x, at.y, at.z, obj->getOrientation(), obj->getVisionRange());
+}
+
+void AIUpdateInterface::updateIdlePost()
+{
+	if (m_idlePost.phase != IdlePost::Phase::None)
+		followIdlePost(isAttacking() ? getGoalObject() : nullptr);
+}
+
+void AIUpdateInterface::takeFromIdlePost(Object* enemy)
+{
+	AICommandParms attack(AICMD_ATTACK_OBJECT, CMD_FROM_AI);
+	attack.m_obj = enemy;
+	attack.m_intValue = NO_MAX_SHOTS_LIMIT;
+	aiDoCommand(&attack);
+}
+
+void AIUpdateInterface::followIdlePost(Object* target)
+{
+	Object* obj = getObject();
+	if (obj->isEffectivelyDead() || obj->getContainedBy())
+	{
+		dropIdlePost();
+		return;
+	}
+	const Object* body = target && !target->isEffectivelyDead() ? idlePostBody(target) : nullptr;
+	const Coord3D post = {m_idlePost.x, m_idlePost.y, m_idlePost.z};
+	const auto seek = [&]() {
+		IdlePostFilter filter(m_idlePost, obj);
+		return getNextMoodTarget(TRUE, FALSE, TRUE, 0.0f, FALSE, &filter);
+	};
+	const auto withinPost = [&](Real distance) {
+		const Coord3D& at = *obj->getPosition();
+		return sqr(at.x - post.x) + sqr(at.y - post.y) <= sqr(distance);
+	};
+	const auto walkHome = [&]() {
+		if (withinPost(PATHFIND_CELL_SIZE_F))
+		{
+			dropIdlePost();
+			return;
+		}
+		m_idlePost.startReturn();
+		privateIdle(CMD_FROM_AI);
+		privateMoveToPosition(&post, CMD_FROM_AI);
+	};
+	switch (m_idlePost.step(TheGameLogic->getFrame(), body != nullptr,
+		body && beyondIdleLeash(m_idlePost, obj, body), isIdle(), withinPost(2.0f * PATHFIND_CELL_SIZE_F)))
+	{
+		case IdlePost::Step::GiveUp:
+			dropIdlePostTarget();
+			walkHome();
+			break;
+		case IdlePost::Step::WalkHome:
+			if (Object* enemy = seek())
+				takeFromIdlePost(enemy);
+			else
+				walkHome();
+			break;
+		case IdlePost::Step::Scan:
+			if ((TheGameLogic->getFrame() + obj->getID()) % std::max(1u, LogicRate::HORDE_REFRESH_STEPS) == 0)
+				if (Object* enemy = seek())
+					takeFromIdlePost(enemy);
+			break;
+		case IdlePost::Step::Arrive:
+			dropIdlePost();
+			if (obj->getControllingPlayer()->getPlayerType() == PLAYER_HUMAN)
+			{
+				const Coord3D& at = *obj->getPosition();
+				const Coord3D ahead = {at.x + 100.0f * WWMath::Cos(m_idlePost.facing),
+					at.y + 100.0f * WWMath::Sin(m_idlePost.facing), at.z};
+				privateFacePosition(&ahead, CMD_FROM_AI);
+			}
+			break;
+		case IdlePost::Step::Stay:
+			break;
+	}
+}
+
 void AIUpdateInterface::aiDoCommand(const AICommandParms* parms)
 {
 	// TheSuperHackers @info The AiCommandParms for m_obj, m_otherObj and m_team should be null tested before use.
@@ -3228,6 +3367,7 @@ void AIUpdateInterface::aiDoCommand(const AICommandParms* parms)
 	m_retailPlannerAttackTarget = INVALID_ID;
 	m_retailPlannerOrderActive = FALSE;
 	m_retailRingReturn = FALSE;
+	noteIdlePostCommand(*parms);
 	m_hasHeldAttack = isAttackCommand(parms->m_cmd) && waitsForFirstReload();
 	if (m_hasHeldAttack)
 	{
@@ -6001,7 +6141,7 @@ void AIUpdateInterface::crcRetailLocomotion(Xfer* xfer)
 void AIUpdateInterface::xfer( Xfer *xfer )
 {
   // version
-	const XferVersion currentVersion = 17;
+	const XferVersion currentVersion = 18;
   XferVersion version = currentVersion;
   xfer->xferVersion( &version, currentVersion );
 
@@ -6263,6 +6403,20 @@ void AIUpdateInterface::xfer( Xfer *xfer )
 	else if (xfer->getXferMode() == XFER_LOAD)
 		m_preFearLocomotorSet = LOCOMOTORSET_INVALID;
 	xfer->xferUnsignedInt(&m_scriptIdleUntilFrame);
+	if (version >= 18)
+	{
+		xfer->xferUser(&m_idlePost.phase, sizeof(m_idlePost.phase));
+		xfer->xferUser(&m_idlePost.waiting, sizeof(m_idlePost.waiting));
+		xfer->xferUnsignedByte(&m_idlePost.walks);
+		xfer->xferUnsignedInt(&m_idlePost.waitingSince);
+		xfer->xferReal(&m_idlePost.x);
+		xfer->xferReal(&m_idlePost.y);
+		xfer->xferReal(&m_idlePost.z);
+		xfer->xferReal(&m_idlePost.facing);
+		xfer->xferReal(&m_idlePost.vision);
+	}
+	else if (xfer->getXferMode() == XFER_LOAD)
+		m_idlePost = {};
 
 
 	xferRetailBlocks(xfer, version >= 16);

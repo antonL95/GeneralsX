@@ -33,6 +33,7 @@
 #include "GameLogic/AI.h"
 #include "GameLogic/AIStateMachine.h"
 #include "GameLogic/GameLogic.h"
+#include "GameLogic/IdlePost.h"
 #include "GameLogic/LocomotorSet.h"
 #include "GameLogic/PathfindReachRules.h"
 
@@ -639,6 +640,8 @@ public:
 	Object *getNextMoodTarget( Bool calledByAI, Bool calledDuringIdle, Bool pursueBeyondWeaponRange = FALSE,
 		Real attackMoveRadius = 0.0f, Bool afterAttack = FALSE, PartitionFilter* groundUnitReach = nullptr );
 	UnsignedInt getNextMoodCheckTime() const { return m_nextMoodCheckTime; }
+	void holdIdlePost(const Object* enemy);
+	const IdlePost& getIdlePost() const { return m_idlePost; }
 
 	// This function will return a combination of MoodMatrixParameter flags.
 	UnsignedInt getMoodMatrixValue() const;
@@ -671,6 +674,12 @@ public:
 	void enterRetailRampage();
 	Bool isWithinHoldGroundCloseRange(const Object* target) const;
 	Bool canAttackFromGarrison() const { return getAIUpdateModuleData()->m_canAttackWhileContained; }
+	virtual void updateIdlePost();
+	virtual void dropIdlePostTarget() {}
+	virtual void takeFromIdlePost(Object* enemy);
+	void followIdlePost(Object* target);
+	void noteIdlePostCommand(const AICommandParms& parms);
+	void dropIdlePost() { m_idlePost.phase = IdlePost::Phase::None; }
 
   Bool canAutoAcquireWhileStealthed() const ;
 
@@ -869,6 +878,7 @@ private:
 	// AI -------------------------------------------------------------------------------------------
 	AttitudeType	m_attitude;
 	UnsignedInt		m_nextMoodCheckTime;
+	IdlePost			m_idlePost;
 
 	// Common AI "status" effects -------------------------------------------------------------------
 

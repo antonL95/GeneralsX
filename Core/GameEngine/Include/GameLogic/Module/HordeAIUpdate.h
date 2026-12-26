@@ -89,6 +89,11 @@ public:
 	void crcReformState(Xfer* xfer);
 	void xferRetailBlocks(Xfer* xfer, Bool present);
 
+protected:
+	void updateIdlePost() override {}
+	void dropIdlePostTarget() override;
+	void takeFromIdlePost(Object* enemy) override;
+
 private:
 	static Bool relaysContact(const Object* member, Object* other, const Object* memberTarget);
 	Bool hasRecentContactWith(const Object* other) const;
