@@ -297,10 +297,9 @@ Bool mayChase(const Object* horde, const Object* target)
 	PartitionFilterStealthedAndUndetected uncovered(horde, FALSE);
 	return anyLivingBody(target, [&](const Object* body) {
 		return ThePartitionManager->getDistanceSquared(horde, body, FROM_BOUNDINGSPHERE_2D) <= sqr(vision) &&
-			uncovered.allow(const_cast<Object*>(body)) &&
-			TheAI->pathfinder()->clientSafeQuickDoesPathExist(ai->getLocomotorSet(), horde->getPosition(),
-				body->getPosition(), horde);
-	});
+			uncovered.allow(const_cast<Object*>(body));
+	}) && TheAI->pathfinder()->clientSafeQuickDoesPathExist(ai->getLocomotorSet(), horde->getPosition(),
+		target->getPosition(), horde);
 }
 
 Real bowBoxShortfall(const Object* horde, const Object* target)
@@ -310,7 +309,10 @@ Real bowBoxShortfall(const Object* horde, const Object* target)
 	const Coord3D& from = *horde->getPosition();
 	const Coord3D& facing = *horde->getUnitDirectionVector2D();
 	Real nearest = HUGE_DIST;
+	PartitionFilterStealthedAndUndetected uncovered(horde, FALSE);
 	anyLivingBody(target, [&](const Object* body) {
+		if (!uncovered.allow(const_cast<Object*>(body)))
+			return FALSE;
 		const HordeBowBox box{shape.getMajorRadius(), shape.getMinorRadius(),
 			range + body->getGeometryInfo().getBoundingCircleRadius()};
 		nearest = std::min(nearest, box.shortfall({body->getPosition()->x - from.x, body->getPosition()->y - from.y},
@@ -620,6 +622,9 @@ void HordeAIUpdate::aiDoCommand(const AICommandParms* parms)
 		const Object* victim = enemyHordeOrUnit(parms->m_obj);
 		const Bool groundUnit = isGroundUnit(victim);
 		const Bool chases = chasesOnAttackMove();
+		if (chases && !groundUnit && ThePartitionManager->getDistanceSquared(getObject(), victim,
+			FROM_BOUNDINGSPHERE_2D) > sqr(visionNow(getObject())))
+			return;
 		const Bool boundHorde = chases || isBowBoxHorde(getObject());
 		if (!HordeLayout::acceptsInternalAttack(TRUE, boundHorde, groundUnit, boundHorde && groundUnit &&
 			(chases ? mayChase(getObject(), victim) : bowBoxReaches(getObject(), victim))))
