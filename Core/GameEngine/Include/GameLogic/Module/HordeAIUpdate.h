@@ -138,6 +138,7 @@ private:
 	Int m_maxShots = 0;
 	Bool m_forceAttack = FALSE;
 	Bool m_freshAttackOrder = FALSE;
+	UnsignedInt m_rangedOrderFrame = 0;
 	Bool m_freshOrderAdvance = FALSE;
 	AttackState m_attackState = AttackState::None;
 	HordeEngagement m_engagement;

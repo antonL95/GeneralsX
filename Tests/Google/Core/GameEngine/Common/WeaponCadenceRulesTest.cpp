@@ -4,6 +4,7 @@
 #include <sstream>
 
 #include "GameLogic/WeaponCadenceRules.h"
+#include "Common/RotwkDuration.h"
 #include "GameLogic/BuildingReachRules.h"
 #include "GameLogic/CellReach.h"
 

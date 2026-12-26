@@ -2,7 +2,6 @@
 
 #include <algorithm>
 
-#include "Common/RotwkDuration.h"
 
 namespace BuildingReachRules
 {
@@ -190,9 +189,7 @@ inline float approachAttackRange(float attackRange, bool isMeleeWeapon, bool isI
 	return attackRange;
 }
 
-inline constexpr unsigned int kInitialAimFrames = 2u;
 inline constexpr unsigned int kSingleUnitInitialAimFrames = 1u;
-inline constexpr unsigned int kEvenStartAimFrames = 1u;
 
 inline bool skipsContactAimOnEnter(bool isMeleeWeapon, bool rotatesInPlace, bool needsTurn)
 {
@@ -233,17 +230,24 @@ inline bool needsRangedMemberAim(bool melee, bool member, bool container, unsign
 	return !melee && member && !container && (lastShot == 0 || newTarget);
 }
 
-inline bool startsRangedShotOnEvenFrame(bool eligible, bool ready, unsigned int preAttackFrames)
+inline bool startsRangedShotOnEvenFrame(bool eligible, bool ready)
 {
-	return eligible && ready && preAttackFrames == RotwkDuration::retailFrames(1000);
+	return eligible && ready;
 }
 
-inline unsigned int rangedAimReadyFrame(bool eligible, bool ready, unsigned int preAttackFrames, unsigned int enterFrame)
+inline unsigned int rangedAimReadyFrame(bool eligible, bool ready, unsigned int enterFrame)
 {
-	if (!eligible || !ready)
-		return 0u;
-	return enterFrame + (startsRangedShotOnEvenFrame(eligible, ready, preAttackFrames) ?
-		kEvenStartAimFrames : kInitialAimFrames);
+	return eligible && ready ? enterFrame : 0u;
+}
+
+inline bool holdsRangedOrder(unsigned int frame, unsigned int orderFrame, bool meleeWeapon)
+{
+	return !meleeWeapon && orderFrame != 0u && frame == orderFrame;
+}
+
+inline bool handsOverRangedOrder(unsigned int frame, unsigned int orderFrame, bool meleeWeapon)
+{
+	return !meleeWeapon && orderFrame != 0u && frame == orderFrame + 1u;
 }
 
 inline bool waitingForInitialClipAim(unsigned int frame, unsigned int clipReadyFrame)

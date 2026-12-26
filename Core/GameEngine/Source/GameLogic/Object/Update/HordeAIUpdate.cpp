@@ -11,6 +11,7 @@
 #include "Common/ThingTemplate.h"
 #include "GameLogic/AI.h"
 #include "GameLogic/AIPathfind.h"
+#include "GameLogic/BuildingReachRules.h"
 #include "GameLogic/GameLogic.h"
 #include "GameLogic/HordeEntryRules.h"
 #include "GameLogic/HordeMelee.h"
@@ -706,6 +707,7 @@ void HordeAIUpdate::aiDoCommand(const AICommandParms* parms)
 		const HordeContain* contain = HordeContain::get(getObject());
 		m_freshAttackOrder = !m_updatingAnchor && contain &&
 			(!contain->isPayloadCreated() || contain->getPayloadFrame() == TheGameLogic->getFrame());
+		m_rangedOrderFrame = external && !m_freshAttackOrder ? TheGameLogic->getFrame() : 0;
 		if (!contain || m_updatingAnchor || parms->m_cmdSource == CMD_FROM_AI)
 		{
 			privateIdle(m_attackSource);
@@ -740,6 +742,7 @@ void HordeAIUpdate::aiDoCommand(const AICommandParms* parms)
 	m_chaseGiveUpFrame = 0;
 	m_attackState = AttackState::None;
 	m_freshAttackOrder = FALSE;
+	m_rangedOrderFrame = 0;
 	m_freshOrderAdvance = FALSE;
 	if (isGuardOrder(command) || command == AICMD_ATTACKMOVE_TO_POSITION ||
 		command == AICMD_ATTACK_POSITION || command == AICMD_HUNT)
@@ -1801,8 +1804,14 @@ UpdateSleepTime HordeAIUpdate::update()
 				const Bool needsRetarget = ai->isAttacking() && ((enemy && current == target) || stationaryMelee);
 				if (needsRetarget)
 					ai->aiIdle(CMD_FROM_SCRIPT);
+				const Weapon* orderedWeapon = member->getCurrentWeapon();
+				const Bool orderedMelee = !orderedWeapon || orderedWeapon->getTemplate()->isMeleeWeapon();
+				const UnsignedInt frame = TheGameLogic->getFrame();
+				if (BuildingReachRules::holdsRangedOrder(frame, m_rangedOrderFrame, orderedMelee))
+					continue;
 				Bool amoebaPaused = FALSE;
 				if ((refresh || !wasEngaging || needsRetarget || recovered ||
+					BuildingReachRules::handsOverRangedOrder(frame, m_rangedOrderFrame, orderedMelee) ||
 					(amoebaMelee && (ai->isIdle() || (useAmoebaPause && contain->isAmoebaMemberIdle(member->getID()))))) &&
 					member->isAbleToAttack())
 				{
@@ -1948,6 +1957,7 @@ void HordeAIUpdate::xferOrder(Xfer* xfer)
 	m_orderHistory.xfer(xfer);
 	m_bowOrder.xfer(xfer);
 	m_chase.xfer(xfer);
+	xfer->xferUnsignedInt(&m_rangedOrderFrame);
 	xfer->xferUser(&m_order, sizeof(m_order));
 	xfer->xferCoord3D(&m_orderPosition);
 	xfer->xferObjectID(&m_guardObject);

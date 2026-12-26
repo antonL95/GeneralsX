@@ -5966,11 +5966,9 @@ StateReturnType AIAttackAimAtTargetState::onEnter()
 			{
 				const Bool eligible = needsRangedMemberAim(source, weapon, victim);
 				const Bool ready = weaponStatus == READY_TO_FIRE;
-				const UnsignedInt preAttackFrames = weapon ? weapon->getTemplate()->getRawPreAttackDelay() : 0u;
 				static_cast<AttackStateMachine*>(getMachine())->setShotStartsOnEvenFrame(
-					BuildingReachRules::startsRangedShotOnEvenFrame(eligible, ready, preAttackFrames));
-				m_aimReadyFrame = BuildingReachRules::rangedAimReadyFrame(
-					eligible, ready, preAttackFrames, TheGameLogic->getFrame());
+					BuildingReachRules::startsRangedShotOnEvenFrame(eligible, ready));
+				m_aimReadyFrame = BuildingReachRules::rangedAimReadyFrame(eligible, ready, TheGameLogic->getFrame());
 			}
 			else if (!skipInitialHold)
 				m_aimReadyFrame = BuildingReachRules::meleeAimReadyFrame(
