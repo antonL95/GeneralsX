@@ -408,6 +408,25 @@ inline bool scatteredArrowContact(const ScatteredFlight& flight, bool arrowWarhe
 		!flight.crushStyle && !flight.thrownRock && arrowWarhead && collisionAllowed && intersects;
 }
 
+struct LandingShot
+{
+	bool fromProjectile;
+	bool objectTarget;
+	bool siege;
+	bool pierceDamage;
+	float radius;
+};
+
+inline bool strikesBodyAtLandingSpot(const LandingShot& shot)
+{
+	return shot.fromProjectile && !shot.objectTarget && !shot.siege && shot.pierceDamage && shot.radius <= 0.0f;
+}
+
+inline bool nearerCoveringBody(float centreDistanceSquared, float bodyRadius, float nearestSoFarSquared)
+{
+	return centreDistanceSquared <= bodyRadius * bodyRadius && centreDistanceSquared < nearestSoFarSquared;
+}
+
 inline unsigned int initialFlightPathStep(bool skipLaunchPoint, unsigned int pathPointCount)
 {
 	return skipLaunchPoint && pathPointCount >= 2u ? 1u : 0u;

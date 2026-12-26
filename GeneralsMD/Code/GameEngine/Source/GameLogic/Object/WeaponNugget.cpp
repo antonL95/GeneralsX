@@ -68,6 +68,29 @@ Bool hasUpgrade(const Object* obj, const UpgradeTemplate* upgrade)
 	return player && player->hasUpgradeComplete(upgrade);
 }
 
+Object* enemyBodyAt(const Object& attacker, const Coord3D& spot)
+{
+	SimpleObjectIterator* iter = ThePartitionManager->iterateObjectsInRange(&spot, 1.0f, FROM_BOUNDINGSPHERE_2D, nullptr,
+		ITER_SORTED_BY_ID);
+	MemoryPoolObjectHolder hold(iter);
+	Object* struck = nullptr;
+	Real nearest = HUGE_DIST;
+	for (Object* body = iter->first(); body; body = iter->next())
+	{
+		if (body->isEffectivelyDead() || !body->getAI() || body->isAirborneTarget() || HordeContain::get(body) ||
+			body->isKindOf(KINDOF_STRUCTURE) || body->isKindOf(KINDOF_PROJECTILE) ||
+			attacker.getRelationship(body) != ENEMIES)
+			continue;
+		const Real dx = body->getPosition()->x - spot.x;
+		const Real dy = body->getPosition()->y - spot.y;
+		if (!WeaponNuggetRules::nearerCoveringBody(dx * dx + dy * dy, body->getGeometryInfo().getBoundingCircleRadius(), nearest))
+			continue;
+		nearest = dx * dx + dy * dy;
+		struck = body;
+	}
+	return struck;
+}
+
 ProjectileUpdateInterface* projectileInterface(const Object* obj)
 {
 	if (!obj)
@@ -1382,6 +1405,10 @@ void WeaponTemplate::dealNuggetDamage(Int nuggetIndex, ObjectID sourceID, Object
 	else if (!curVictim && source && (m_affectsMask & WEAPON_AFFECTS_SELF) &&
 		source->getPosition()->x == pos->x && source->getPosition()->y == pos->y)
 		curVictim = source;
+	else if (!curVictim && source && pos && WeaponNuggetRules::strikesBodyAtLandingSpot({launchWeapon != nullptr,
+		victimID != INVALID_ID, source->isKindOf(KINDOF_SIEGEENGINE) != FALSE,
+		nugget.m_type == WEAPON_NUGGET_DAMAGE && nugget.m_damageType == DAMAGE_PIERCE, radius}))
+		curVictim = enemyBodyAt(*source, *pos);
 	MemoryPoolObjectHolder hold(iter);
 
 	for (; curVictim != nullptr; curVictim = iter ? iter->nextWithNumeric(&curVictimDistSqr) : nullptr)

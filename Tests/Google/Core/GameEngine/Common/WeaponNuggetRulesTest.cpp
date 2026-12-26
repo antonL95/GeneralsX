@@ -579,3 +579,20 @@ TEST(WeaponNuggetRulesTest, DelayedMeleeDamageNuggetAboveOneMsLandsOneFrameLater
 	EXPECT_EQ(WeaponNuggetRules::damageNuggetDelayFrames(1, false, true, true), 1u);
 	EXPECT_EQ(WeaponNuggetRules::damageNuggetDelayFrames(1, true, false, true), 1u);
 }
+
+TEST(WeaponNuggetRulesTest, AVictimlessArrowStrikesTheBodyItLandsOn)
+{
+	EXPECT_TRUE(WeaponNuggetRules::strikesBodyAtLandingSpot({true, false, false, true, 0.0f}));
+	EXPECT_FALSE(WeaponNuggetRules::strikesBodyAtLandingSpot({false, false, false, true, 0.0f}));
+	EXPECT_FALSE(WeaponNuggetRules::strikesBodyAtLandingSpot({true, true, false, true, 0.0f}));
+	EXPECT_FALSE(WeaponNuggetRules::strikesBodyAtLandingSpot({true, false, true, true, 0.0f}));
+	EXPECT_FALSE(WeaponNuggetRules::strikesBodyAtLandingSpot({true, false, false, false, 0.0f}));
+	EXPECT_FALSE(WeaponNuggetRules::strikesBodyAtLandingSpot({true, false, false, true, 5.0f}));
+}
+
+TEST(WeaponNuggetRulesTest, OnlyTheNearestBodyCoveringTheLandingSpotIsStruck)
+{
+	EXPECT_TRUE(WeaponNuggetRules::nearerCoveringBody(64.0f, 8.0f, 1.0e9f));
+	EXPECT_FALSE(WeaponNuggetRules::nearerCoveringBody(65.0f, 8.0f, 1.0e9f));
+	EXPECT_FALSE(WeaponNuggetRules::nearerCoveringBody(36.0f, 8.0f, 25.0f));
+}
