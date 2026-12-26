@@ -4187,7 +4187,8 @@ Object *PartitionManager::getClosestObjects(
 	SimpleObjectIterator *iterArg,	// if nonnull, append ALL satisfactory objects to the iterator (not just the single closest)
 	Real *closestDistArg,
 	Coord3D *closestVecArg,
-	const PartitionScanCandidates *prefetched
+	const PartitionScanCandidates *prefetched,
+	Real walkBeyond
 )
 {
 	//USE_PERF_TIMER(getClosestObjects)
@@ -4240,7 +4241,7 @@ Object *PartitionManager::getClosestObjects(
 
 #ifdef FASTER_GCO
 
-	Int maxRadius = gcoRadiusFor(maxDist);
+	Int maxRadius = gcoRadiusFor(maxDist + walkBeyond);
 #if defined(INTENSE_DEBUG)
 	/*
 		Note, if you ever enable this code, be forewarned that it can give
@@ -4285,7 +4286,7 @@ Object *PartitionManager::getClosestObjects(
 	if (prefetched)
 	{
 		if (LogicPhase::verify())
-			verifyScanCandidates(obj, maxDist, *prefetched);
+			verifyScanCandidates(obj, maxDist + walkBeyond, *prefetched);
 
 		for (Int i = 0; i < prefetched->count && prefetched->first[i].ring <= maxRadiusLimit; ++i)
 			consider(prefetched->first[i].object, prefetched->first[i].ring);
@@ -4316,7 +4317,7 @@ Object *PartitionManager::getClosestObjects(
 	if (maxDist < HUGE_DIST)
 	{
 		// don't go outwards any farther than necessary.
-		Int max = worldToCellDist(maxDist) + 1;
+		Int max = worldToCellDist(maxDist + walkBeyond) + 1;
 		// default value for "max" is largest possible, based on map size, so we should
 		// never make it any larger than that
 		if (max < iter.getMaxRadius())
@@ -4418,11 +4419,12 @@ Object *PartitionManager::getClosestObject(
 	PartitionFilter **filters,
 	Real *closestDist,
 	Coord3D *closestDistVec,
-	const PartitionScanCandidates *prefetched
+	const PartitionScanCandidates *prefetched,
+	Real walkBeyond
 )
 {
 	RetailLogicBenchmark::count(RetailLogicBenchmark::Counter::ClosestQueries);
-	return getClosestObjects(obj, nullptr, maxDist, dc, filters, nullptr, closestDist, closestDistVec, prefetched);
+	return getClosestObjects(obj, nullptr, maxDist, dc, filters, nullptr, closestDist, closestDistVec, prefetched, walkBeyond);
 }
 
 //-----------------------------------------------------------------------------
@@ -4567,7 +4569,8 @@ SimpleObjectIterator *PartitionManager::iterateObjectsInRange(
 	DistanceCalculationType dc,
 	PartitionFilter **filters,
 	IterOrderType order,
-	const PartitionScanCandidates *prefetched
+	const PartitionScanCandidates *prefetched,
+	Real walkBeyond
 )
 {
 	RT_ACCESS_WRITE("PartitionManager.iterFlag");
@@ -4575,7 +4578,7 @@ SimpleObjectIterator *PartitionManager::iterateObjectsInRange(
 	SimpleObjectIterator *iter = newInstance(SimpleObjectIterator);
 	iterHolder.hold(iter);
 
-	getClosestObjects(obj, nullptr, maxDist, dc, filters, iter, nullptr, nullptr, prefetched);
+	getClosestObjects(obj, nullptr, maxDist, dc, filters, iter, nullptr, nullptr, prefetched, walkBeyond);
 	RetailLogicBenchmark::count(RetailLogicBenchmark::Counter::RangeQueries);
 	RetailLogicBenchmark::count(RetailLogicBenchmark::Counter::RangeResults, static_cast<std::uint32_t>(iter->getCount()));
 

@@ -665,12 +665,12 @@ static void priorityFunc(Object *obj, void *userData)
  * Return the closest enemy, according to the qualifiers.
  */
 static Object* findRetailCombatTarget(const Object* attacker, Real range, PartitionFilter** filters,
-	const AttackPriorityInfo* info, Real distanceScale, const PartitionScanCandidates* prefetched)
+	const AttackPriorityInfo* info, Real distanceScale, const PartitionScanCandidates* prefetched, Real walkBeyond)
 {
 	if (!info)
 		info = TheScriptEngine->getDefaultAttackInfo();
 	ObjectIterator* iter = ThePartitionManager->iterateObjectsInRange(attacker, range, FROM_BOUNDINGSPHERE_2D,
-		filters, ITER_SORTED_NEAR_TO_FAR, prefetched);
+		filters, ITER_SORTED_NEAR_TO_FAR, prefetched, walkBeyond);
 	MemoryPoolObjectHolder holder(iter);
 	Object* selected = nullptr;
 	Real bestScore = 0.0f;
@@ -839,13 +839,14 @@ Object *AI::findClosestEnemy( const Object *me, Real range, UnsignedInt qualifie
 
 	const Bool useCombatChain = (qualifiers & CAN_ATTACK) &&
 		AISkirmishPlayer::hasRetailCombatChain(*me->getTemplate());
-	const PartitionScanCandidates *prefetched = TargetScanPrefetch::take(*me, range);
+	const Real walkBeyond = me->getGeometryInfo().getBoundingCircleRadius();
+	const PartitionScanCandidates *prefetched = TargetScanPrefetch::take(*me, range + walkBeyond);
 
 	if (attackMoveRadius > 0.0f)
 	{
 		HordeAttackMoveSearch<Object> search(attackMoveRadius);
 		ObjectIterator* iter = ThePartitionManager->iterateObjectsInRange(me, range, FROM_BOUNDINGSPHERE_2D,
-			filters, ITER_SORTED_NEAR_TO_FAR, prefetched);
+			filters, ITER_SORTED_NEAR_TO_FAR, prefetched, walkBeyond);
 		MemoryPoolObjectHolder holder(iter);
 		if (!info)
 			info = TheScriptEngine->getDefaultAttackInfo();
@@ -881,12 +882,14 @@ Object *AI::findClosestEnemy( const Object *me, Real range, UnsignedInt qualifie
 	}
 
 	if (useCombatChain)
-		return findRetailCombatTarget(me, range, filters, info, getAiData()->m_attackPriorityDistanceModifier, prefetched);
+		return findRetailCombatTarget(me, range, filters, info, getAiData()->m_attackPriorityDistanceModifier, prefetched,
+			walkBeyond);
 
 	if (info == nullptr || info == TheScriptEngine->getDefaultAttackInfo())
 	{
 		// No additional attack info, so just return the closest one.
-		Object* o = ThePartitionManager->getClosestObject( me, range, FROM_BOUNDINGSPHERE_2D, filters, nullptr, nullptr, prefetched );
+		Object* o = ThePartitionManager->getClosestObject( me, range, FROM_BOUNDINGSPHERE_2D, filters, nullptr, nullptr, prefetched,
+			walkBeyond );
 		return o;
 	}
 
@@ -894,7 +897,8 @@ Object *AI::findClosestEnemy( const Object *me, Real range, UnsignedInt qualifie
 	Int			effectivePriority=0;
 	Int			actualPriority=0;
 	Real		bestDistSqr=0.0f;
-	ObjectIterator *iter = ThePartitionManager->iterateObjectsInRange(me, range, FROM_BOUNDINGSPHERE_2D, filters, ITER_SORTED_NEAR_TO_FAR, prefetched);
+	ObjectIterator *iter = ThePartitionManager->iterateObjectsInRange(me, range, FROM_BOUNDINGSPHERE_2D, filters,
+		ITER_SORTED_NEAR_TO_FAR, prefetched, walkBeyond);
 	MemoryPoolObjectHolder holder(iter);
 	for (Object *theEnemy = iter->first(); theEnemy; theEnemy = iter->next())
 	{

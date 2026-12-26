@@ -1311,7 +1311,8 @@ protected:
 		SimpleObjectIterator *iter,	// if nonnull, append ALL satisfactory objects to the iterator (not just the single closest)
 		Real *closestDistArg,
 		Coord3D *closestVecArg,
-		const PartitionScanCandidates *prefetched = nullptr
+		const PartitionScanCandidates *prefetched = nullptr,
+		Real walkBeyond = 0.0f
 	);
 
 	Int gcoRadiusFor(Real maxDist);
@@ -1462,7 +1463,7 @@ public:
 		DistanceCalculationType dc,
 		PartitionFilter **filters = nullptr,
 		Real *closestDist = nullptr,
-		Coord3D *closestDistVec = nullptr, const PartitionScanCandidates *prefetched = nullptr
+		Coord3D *closestDistVec = nullptr, const PartitionScanCandidates *prefetched = nullptr, Real walkBeyond = 0.0f
 	);
 	Object *getClosestObject(
 		const Coord3D *pos,
@@ -1503,7 +1504,7 @@ public:
 		Real maxDist,
 		DistanceCalculationType dc,
 		PartitionFilter **filters = nullptr,
-		IterOrderType order = ITER_FASTEST, const PartitionScanCandidates *prefetched = nullptr
+		IterOrderType order = ITER_FASTEST, const PartitionScanCandidates *prefetched = nullptr, Real walkBeyond = 0.0f
 	);
 
 	SimpleObjectIterator *iterateObjectsInRange(
