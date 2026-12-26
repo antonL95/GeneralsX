@@ -1244,7 +1244,9 @@ Bool EmotionTrackerUpdate::startEmotion(EmotionType type, const Object* source, 
 				nugget->m_ai == EMOTION_AI_AVOID_SCARER, hordeAI != nullptr,
 				hordeAI && hordeAI->isOnAttackMoveOrder(), hordeAI && hordeAI->isMoving(),
 				hordeAI && anyMemberTargetsEnemy(self));
-			if (ai && !anchor && source && !marchLeftAlone && (retreat || nugget->m_ai == EMOTION_AI_AVOID_SCARER))
+			if (marchLeftAlone && !anchor && source)
+				return FALSE;
+			if (ai && !anchor && source && (retreat || nugget->m_ai == EMOTION_AI_AVOID_SCARER))
 				ai->fleeFromFear(source, movementDuration,
 					type == EMOTION_TERROR ? MODELCONDITION_EMOTION_TERROR :
 					(type == EMOTION_UNCONTROLLABLE_FEAR ? MODELCONDITION_EMOTION_UNCONTROLLABLY_AFRAID : MODELCONDITION_EMOTION_AFRAID),
