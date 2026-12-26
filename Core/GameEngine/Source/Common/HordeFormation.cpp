@@ -519,6 +519,11 @@ bool HordeBowBox::contains(HordePoint delta, HordePoint heading) const
 	return u * u + v * v <= range * range;
 }
 
+bool HordeBowBox::reachesSeen(HordePoint delta, HordePoint heading, float gapSquared, float vision) const
+{
+	return gapSquared <= vision * vision && contains(delta, heading);
+}
+
 HordePoint HordeBowBox::destination(HordePoint target, HordePoint from, float cellSize) const
 {
 	const HordePoint delta{target.x - from.x, target.y - from.y};

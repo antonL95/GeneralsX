@@ -19,6 +19,7 @@ struct HordeBowBox
 	float range;
 
 	bool contains(HordePoint delta, HordePoint heading) const;
+	bool reachesSeen(HordePoint delta, HordePoint heading, float gapSquared, float vision) const;
 	HordePoint destination(HordePoint target, HordePoint from, float cellSize) const;
 };
 

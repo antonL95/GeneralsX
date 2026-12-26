@@ -599,6 +599,14 @@ TEST(HordeFormation, BowAttackMoveTakesABuildingOrAircraftWithoutTheBox)
 	EXPECT_FALSE(HordeLayout::attackMoveTakes(true, false));
 }
 
+TEST(HordeFormation, BowBoxDoesNotReachBeyondTheHordesVision)
+{
+	const HordeBowBox box{30, 40, 290};
+	EXPECT_TRUE(box.reachesSeen({300, 0}, {1, 0}, 175.0f * 175.0f, 175.0f));
+	EXPECT_FALSE(box.reachesSeen({300, 0}, {1, 0}, 176.0f * 176.0f, 175.0f));
+	EXPECT_FALSE(box.reachesSeen({321, 0}, {1, 0}, 100.0f * 100.0f, 175.0f));
+}
+
 TEST(HordeFormation, ChargeAimsPastTheTarget)
 {
 	const HordePoint point = HordeLayout::pointBeyond({600.0f, 0.0f}, {0.0f, 0.0f}, 100.0f, 600.0f);

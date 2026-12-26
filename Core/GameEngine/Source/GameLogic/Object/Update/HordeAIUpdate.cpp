@@ -138,7 +138,7 @@ Bool isBowBoxHorde(const Object* horde)
 	const HordeContain* contain = HordeContain::get(horde);
 	const Weapon* finder = horde->getCurrentWeapon();
 	if (!contain || contain->isAodFormation() || !finder || finder->getTemplate()->isMeleeWeapon() ||
-		horde->getGeometryInfo().getGeomType() != GEOMETRY_BOX || horde->isKindOf(KINDOF_CAVALRY) ||
+		horde->getGeometryInfo().getGeomType() != GEOMETRY_BOX ||
 		horde->isKindOf(KINDOF_SIEGEENGINE) || horde->isKindOf(KINDOF_COMBO_HORDE))
 		return FALSE;
 	const HordeAttackRanks ranks = attackRanks(*contain);
@@ -151,10 +151,14 @@ Bool bowBoxReaches(const Object* horde, const Object* target)
 	const Real range = horde->getCurrentWeapon()->getBonusAttackRange(horde);
 	const Coord3D& from = *horde->getPosition();
 	const Coord3D& facing = *horde->getUnitDirectionVector2D();
+	const HordeContain* contain = HordeContain::get(horde);
+	const Real vision = AI::getAdjustedVisionRangeForObject(horde, AI_VISIONFACTOR_MOOD);
 	const auto reaches = [&](const Object* body) {
 		const HordeBowBox box{shape.getMajorRadius(), shape.getMinorRadius(),
 			range + body->getGeometryInfo().getBoundingCircleRadius()};
-		return box.contains({body->getPosition()->x - from.x, body->getPosition()->y - from.y}, {facing.x, facing.y});
+		return box.reachesSeen({body->getPosition()->x - from.x, body->getPosition()->y - from.y}, {facing.x, facing.y},
+			ThePartitionManager->getDistanceSquared(horde, body, FROM_BOUNDINGSPHERE_2D),
+			vision * contain->directionalVisionScale(body));
 	};
 	const HordeContain* group = HordeContain::get(target);
 	if (!group)
