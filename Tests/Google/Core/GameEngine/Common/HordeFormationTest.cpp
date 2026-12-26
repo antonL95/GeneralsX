@@ -607,6 +607,13 @@ TEST(HordeFormation, BowBoxDoesNotReachBeyondTheHordesVision)
 	EXPECT_FALSE(box.reachesSeen({321, 0}, {1, 0}, 100.0f * 100.0f, 175.0f));
 }
 
+TEST(HordeFormation, AHaltedBowHordeLetsGoOfATargetThatGotAway)
+{
+	EXPECT_FALSE(HordeAttackRanks::targetGotAway(365.0f * 365.0f, 250.0f));
+	EXPECT_TRUE(HordeAttackRanks::targetGotAway(366.0f * 366.0f, 250.0f));
+	EXPECT_FALSE(HordeAttackRanks::targetGotAway(415.0f * 415.0f, 300.0f));
+}
+
 TEST(HordeFormation, ChargeAimsPastTheTarget)
 {
 	const HordePoint point = HordeLayout::pointBeyond({600.0f, 0.0f}, {0.0f, 0.0f}, 100.0f, 600.0f);

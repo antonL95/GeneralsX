@@ -122,6 +122,13 @@ struct HordeAttackRanks
 		return std::any_of(bodies.begin(), bodies.end(), [&](const auto& body) { return seen(body) && reaches(body); });
 	}
 
+	static bool targetGotAway(float centreDistanceSquared, float finderRange)
+	{
+		constexpr float keptBeyondFinder = 115.0f;
+		const float reach = finderRange + keptBeyondFinder;
+		return centreDistanceSquared > reach * reach;
+	}
+
 	static bool assignTarget(bool mixedRanged, bool memberMelee, bool structure)
 	{
 		return !(mixedRanged && memberMelee && structure);

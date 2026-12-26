@@ -1130,6 +1130,12 @@ UpdateSleepTime HordeAIUpdate::update()
 	}
 
 	target = liveTarget(m_attackTarget);
+	if (target && m_order == AICMD_ATTACKMOVE_TO_POSITION && m_attackState == AttackState::Engaged &&
+		isHumanOwned(horde) && isGroundUnit(target) && isBowBoxHorde(horde) &&
+		HordeAttackRanks::targetGotAway(distanceSquared(*horde->getPosition(), *target->getPosition()),
+			horde->getCurrentWeapon()->getBonusAttackRange(horde)) &&
+		!bowBoxReaches(horde, target))
+		target = nullptr;
 	if (m_attackState == AttackState::IdleBow)
 	{
 		const auto action = idleBowAction(horde, target, m_order == NO_ORDER, m_orderHistory.ordered);
