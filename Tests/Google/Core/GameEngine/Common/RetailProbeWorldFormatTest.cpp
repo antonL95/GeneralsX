@@ -87,3 +87,12 @@ TEST(RetailProbeWorldFormat, WritesGlobalResourcesRow)
 		RetailProbeWorld::formatGlobalResourcesRow("PROBE\t", 7, 4, 1000),
 		"PROBE\t7\t0\tglobal\towner=4\tresources=1000\n");
 }
+
+TEST(RetailProbeWorldFormat, AMemberKeepsItsFirstHandOverUntilTheHordeIsOrderedAgain)
+{
+	using RetailProbeWorld::tracedHandOver;
+	EXPECT_EQ(tracedHandOver(0u, 26u, 27u), 27u);
+	EXPECT_EQ(tracedHandOver(27u, 26u, 45u), 27u);
+	EXPECT_EQ(tracedHandOver(27u, 60u, 61u), 61u);
+	EXPECT_EQ(tracedHandOver(27u, 0u, 45u), 45u);
+}

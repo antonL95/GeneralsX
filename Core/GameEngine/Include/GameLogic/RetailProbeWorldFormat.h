@@ -56,6 +56,11 @@ struct ObjectRow
 	unsigned int windUpFrame = 0;
 };
 
+inline unsigned int tracedHandOver(unsigned int previous, unsigned int hordeOrder, unsigned int frame)
+{
+	return hordeOrder != 0 && previous >= hordeOrder ? previous : frame;
+}
+
 inline std::string frameText(unsigned int frame)
 {
 	return frame != 0 ? std::to_string(frame) : "-";

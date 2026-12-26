@@ -642,7 +642,6 @@ void HordeAIUpdate::aiDoCommand(const AICommandParms* parms)
 
 	const Bool external = !m_updatingAnchor &&
 		(parms->m_cmdSource == CMD_FROM_PLAYER || parms->m_cmdSource == CMD_FROM_SCRIPT);
-	traceOrder(*parms);
 	if (external)
 		EmotionTrackerUpdate::endQuarrel(getObject());
 	const Bool objectAttack = command == AICMD_ATTACK_OBJECT || command == AICMD_FORCE_ATTACK_OBJECT;
@@ -682,6 +681,7 @@ void HordeAIUpdate::aiDoCommand(const AICommandParms* parms)
 			command == AICMD_ATTACK_OBJECT && parms->m_cmdSource == CMD_FROM_AI && isIdle(), m_orderHistory.ordered);
 		if (bowAction == IdleBowAction::Wait)
 			return;
+		traceOrder(*parms);
 		noteIdlePostCommand(*parms);
 		if (!m_updatingAnchor || m_order == NO_ORDER)
 		{
@@ -738,6 +738,7 @@ void HordeAIUpdate::aiDoCommand(const AICommandParms* parms)
 		return;
 	}
 
+	traceOrder(*parms);
 	if (command == AICMD_MOVE_AWAY_FROM_UNIT && m_order != NO_ORDER)
 	{
 		m_advanceAttempts = 0;

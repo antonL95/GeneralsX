@@ -64,6 +64,7 @@
 #include "GameLogic/AIPathfind.h"
 #include "GameLogic/AttackRetaliationRules.h"
 #include "GameLogic/BuildingReachRules.h"
+#include "GameLogic/RetailProbeWorldFormat.h"
 #include "GameLogic/RetailSkirmishProbe.h"
 #include "GameLogic/Locomotor.h"
 #include "GameLogic/Module/AIUpdate.h"
@@ -1288,7 +1289,9 @@ UpdateSleepTime AIUpdateInterface::update()
 		if (HeldAttackRules::mayRelease(waitsForFirstReload(), isAllowedToRespondToAiCommands(&held)))
 		{
 			m_hasHeldAttack = FALSE;
+			const UnsignedInt firstHandOver = m_tracedOrderFrame;
 			aiDoCommand(&held);
+			m_tracedOrderFrame = firstHandOver;
 		}
 	}
 
@@ -3378,8 +3381,12 @@ void AIUpdateInterface::followIdlePost(Object* target)
 
 void AIUpdateInterface::traceOrder(const AICommandParms& parms)
 {
-	if (parms.m_cmdSource != CMD_FROM_AI && parms.m_cmd != AICMD_IDLE && !isIssuingOwnCommand())
-		m_tracedOrderFrame = TheGameLogic->getFrame();
+	if (parms.m_cmdSource == CMD_FROM_AI || parms.m_cmd == AICMD_IDLE || isIssuingOwnCommand())
+		return;
+	const Object* anchor = HordeContain::getAnchor(getObject());
+	const AIUpdateInterface* horde = anchor ? anchor->getAI() : nullptr;
+	m_tracedOrderFrame = RetailProbeWorld::tracedHandOver(m_tracedOrderFrame,
+		horde && horde != this ? horde->getTracedOrderFrame() : 0, TheGameLogic->getFrame());
 }
 
 void AIUpdateInterface::aiDoCommand(const AICommandParms* parms)
