@@ -552,6 +552,11 @@ bool HordeLayout::attackMoveTakes(bool groundUnit, bool boxReaches)
 	return !groundUnit || boxReaches;
 }
 
+float HordeLayout::attackMoveExtraReach(float bonusRange, float baseRange, float targetRadius)
+{
+	return targetRadius + std::max(0.0f, bonusRange - baseRange);
+}
+
 bool HordeLayout::idleScanRuns(bool attackMove, bool bowBoxHorde)
 {
 	return !attackMove || !bowBoxHorde;

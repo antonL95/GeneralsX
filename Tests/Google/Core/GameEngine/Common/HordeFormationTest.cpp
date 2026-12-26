@@ -1110,6 +1110,18 @@ TEST(HordeFormation, BowAttackMoveReachesAUnitByItsBodyRadiusBeyondTheSearchRadi
 	EXPECT_EQ(search.target, &ram);
 }
 
+TEST(HordeFormation, BowAttackMoveSearchesAtLeastAsFarAsItsBoostedBox)
+{
+	const HordeBowBox box{30, 50, 319};
+	EXPECT_TRUE(box.contains({345, 0}, {1, 0}));
+	HordeAttackMoveSearch<int> search(308.0f);
+	int ram = 1;
+	search.consider(&ram, 345.0f * 345.0f, false, HordeLayout::attackMoveExtraReach(300.0f, 250.0f, 19.0f));
+	EXPECT_EQ(search.target, &ram);
+	EXPECT_EQ(19.0f, HordeLayout::attackMoveExtraReach(250.0f, 250.0f, 19.0f));
+	EXPECT_EQ(19.0f, HordeLayout::attackMoveExtraReach(200.0f, 250.0f, 19.0f));
+}
+
 TEST(HordeFormation, BowAttackMovePrefersUnitOverCloserTowerInEitherOrder)
 {
 	int tower = 1, unit = 2;

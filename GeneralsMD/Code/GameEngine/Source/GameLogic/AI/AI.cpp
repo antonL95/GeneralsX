@@ -53,6 +53,7 @@
 #include "GameLogic/RetailLogicBenchmark.h"
 #include "GameLogic/RetailSkirmishAttackRules.h"
 #include "GameLogic/Weapon.h"
+#include "Common/HordeFormation.h"
 
 extern void addIcon(const Coord3D *pos, Real width, Int numFramesDuration, RGBColor color);
 
@@ -838,9 +839,14 @@ Object *AI::findClosestEnemy( const Object *me, Real range, UnsignedInt qualifie
 				continue;
 			const Bool building = enemy->isKindOf(KINDOF_STRUCTURE);
 			const auto distanceType = building ? FROM_BOUNDINGSPHERE_2D : FROM_CENTER_2D;
-			search.consider(enemy, ThePartitionManager->getDistanceSquared(me, enemy, distanceType), building,
-				groundUnitReach && !building && !enemy->isAirborneTarget()
-					? enemy->getGeometryInfo().getBoundingCircleRadius() : 0.0f);
+			Real extraReach = 0.0f;
+			if (groundUnitReach && !building && !enemy->isAirborneTarget())
+			{
+				const Weapon* finder = me->getCurrentWeapon();
+				extraReach = HordeLayout::attackMoveExtraReach(finder->getBonusAttackRange(me),
+					finder->getTemplate()->getUnmodifiedAttackRange(), enemy->getGeometryInfo().getBoundingCircleRadius());
+			}
+			search.consider(enemy, ThePartitionManager->getDistanceSquared(me, enemy, distanceType), building, extraReach);
 		}
 		return search.target;
 	}
