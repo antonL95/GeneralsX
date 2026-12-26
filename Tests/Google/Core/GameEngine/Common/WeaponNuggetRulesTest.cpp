@@ -582,12 +582,10 @@ TEST(WeaponNuggetRulesTest, DelayedMeleeDamageNuggetAboveOneMsLandsOneFrameLater
 
 TEST(WeaponNuggetRulesTest, AVictimlessArrowStrikesTheBodyItLandsOn)
 {
-	EXPECT_TRUE(WeaponNuggetRules::strikesBodyAtLandingSpot({true, false, false, true, 0.0f}));
-	EXPECT_FALSE(WeaponNuggetRules::strikesBodyAtLandingSpot({false, false, false, true, 0.0f}));
-	EXPECT_FALSE(WeaponNuggetRules::strikesBodyAtLandingSpot({true, true, false, true, 0.0f}));
-	EXPECT_FALSE(WeaponNuggetRules::strikesBodyAtLandingSpot({true, false, true, true, 0.0f}));
-	EXPECT_FALSE(WeaponNuggetRules::strikesBodyAtLandingSpot({true, false, false, false, 0.0f}));
-	EXPECT_FALSE(WeaponNuggetRules::strikesBodyAtLandingSpot({true, false, false, true, 5.0f}));
+	EXPECT_TRUE(WeaponNuggetRules::strikesBodyAtLandingSpot({true, true, 0.0f}));
+	EXPECT_FALSE(WeaponNuggetRules::strikesBodyAtLandingSpot({false, true, 0.0f}));
+	EXPECT_FALSE(WeaponNuggetRules::strikesBodyAtLandingSpot({true, false, 0.0f}));
+	EXPECT_FALSE(WeaponNuggetRules::strikesBodyAtLandingSpot({true, true, 5.0f}));
 }
 
 TEST(WeaponNuggetRulesTest, OnlyTheNearestBodyCoveringTheLandingSpotIsStruck)

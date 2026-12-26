@@ -410,16 +410,14 @@ inline bool scatteredArrowContact(const ScatteredFlight& flight, bool arrowWarhe
 
 struct LandingShot
 {
-	bool fromProjectile;
-	bool objectTarget;
-	bool siege;
+	bool strayBodyFound;
 	bool pierceDamage;
 	float radius;
 };
 
 inline bool strikesBodyAtLandingSpot(const LandingShot& shot)
 {
-	return shot.fromProjectile && !shot.objectTarget && !shot.siege && shot.pierceDamage && shot.radius <= 0.0f;
+	return shot.strayBodyFound && shot.pierceDamage && shot.radius <= 0.0f;
 }
 
 inline bool nearerCoveringBody(float centreDistanceSquared, float bodyRadius, float nearestSoFarSquared)

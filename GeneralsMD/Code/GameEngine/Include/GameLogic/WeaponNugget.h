@@ -54,6 +54,7 @@ struct WeaponNuggetDamage
 	Real amount;
 	UnsignedInt sourcePlayerMask;
 	Bool forceKill;
+	Bool enemiesOnly = FALSE;
 };
 
 struct WeaponNugget

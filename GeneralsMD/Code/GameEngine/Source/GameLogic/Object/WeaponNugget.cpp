@@ -817,7 +817,7 @@ Real WeaponTemplate::scatterProjectile(Coord3D& destination, Real radius, const 
 
 void WeaponTemplate::launchNuggetProjectiles(const Object* sourceObj, WeaponSlotType wslot, Int specificBarrelToUse,
 	Object* victimObj, const Coord3D& destination, Weapon* firingWeapon, ObjectID* projectileID,
-	Real independentScatterRadius, const Object* scatterTarget, Bool hasPreFireAimPos) const
+	Real independentScatterRadius, const Object* scatterTarget, Bool hasPreFireAimPos, Bool aimedOff) const
 {
 	Player* owner = sourceObj->getControllingPlayer();
 	if (!owner)
@@ -866,6 +866,7 @@ void WeaponTemplate::launchNuggetProjectiles(const Object* sourceObj, WeaponSlot
 			pui->projectileSetLaunchWeapon(this);
 			if (hasPreFireAimPos)
 				pui->projectileSetSkipLaunchPoint(TRUE);
+			pui->projectileSetAimedOff(aimedOff && !sourceObj->isKindOf(KINDOF_SIEGEENGINE));
 			pui->projectileLaunchAtObjectOrPosition(victimObj, &aim, sourceObj, wslot, specificBarrelToUse,
 				nugget.m_warheadTemplate, m_projectileExhausts[veterancy]);
 			if (!victimObj && !hasPreFireAimPos && scatterTarget && scatterTarget->isKindOf(KINDOF_STRUCTURE))
@@ -1058,6 +1059,10 @@ void WeaponTemplate::dealNuggetsAtImpact(ObjectID sourceID, ObjectID victimID, c
 			m_name.str(), static_cast<unsigned>(nuggetSourceID), static_cast<unsigned>(victimID), pos->x, pos->y,
 			bonus.getField(WeaponBonus::DAMAGE), bonus.getField(WeaponBonus::RADIUS));
 
+	const Object* stray = attacker && projectile && projectile->projectileIsAimedOff() && victimID == INVALID_ID ?
+		enemyBodyAt(*attacker, *pos) : nullptr;
+	const ObjectID strayVictimID = stray ? stray->getID() : INVALID_ID;
+
 	for (size_t index = 0; index < m_nuggets.size(); ++index)
 	{
 		const WeaponNugget& nugget = m_nuggets[index];
@@ -1071,7 +1076,8 @@ void WeaponTemplate::dealNuggetsAtImpact(ObjectID sourceID, ObjectID victimID, c
 			continue;
 		if (nugget.m_delayFrames == 0 || nugget.dealsDamage())
 			dealNuggetDamage(static_cast<Int>(index), nuggetSourceID, victimID, pos, bonus, FALSE, contactHit, &velocity, launchTrigger, launchWeapon,
-				nullptr, FALSE, WeaponNuggetRules::directMeleeCreation(immediate, isMeleeWeapon(), projectile != nullptr, nugget.m_delayFrames));
+				nullptr, FALSE, WeaponNuggetRules::directMeleeCreation(immediate, isMeleeWeapon(), projectile != nullptr, nugget.m_delayFrames),
+				strayVictimID);
 		else if (TheWeaponStore && nugget.m_type == WEAPON_NUGGET_META_IMPACT)
 		{
 			const RetailDamageFXTrigger warheadTrigger = damageFXTrigger(m_fxTrigger);
@@ -1168,7 +1174,8 @@ void WeaponTemplate::applyMetaImpactNugget(Int nuggetIndex, const Object* source
 
 void WeaponTemplate::dealNuggetDamage(Int nuggetIndex, ObjectID sourceID, ObjectID victimID, const Coord3D* pos, const WeaponBonus& bonus,
 	Bool dotTick, Bool contactHit, const Coord3D* impactVelocity, RetailDamageFXTrigger launchTrigger,
-	const WeaponTemplate* launchWeapon, const WeaponNuggetDamage* capturedDamage, Bool fromQueue, Bool meleeCreation) const
+	const WeaponTemplate* launchWeapon, const WeaponNuggetDamage* capturedDamage, Bool fromQueue, Bool meleeCreation,
+	ObjectID strayVictimID) const
 {
 	const WeaponNugget& nugget = m_nuggets[nuggetIndex];
 	Object* source = TheGameLogic->findObjectByID(sourceID);
@@ -1379,6 +1386,9 @@ void WeaponTemplate::dealNuggetDamage(Int nuggetIndex, ObjectID sourceID, Object
 
 	if (dotTick || capturedDamage)
 	{
+		if (capturedDamage && capturedDamage->enemiesOnly && source && primaryVictim &&
+			source->getRelationship(primaryVictim) != ENEMIES)
+			return;
 		damage(primaryVictim, capturedDamage ? *capturedDamage : capture(primaryVictim, FALSE));
 		return;
 	}
@@ -1405,10 +1415,12 @@ void WeaponTemplate::dealNuggetDamage(Int nuggetIndex, ObjectID sourceID, Object
 	else if (!curVictim && source && (m_affectsMask & WEAPON_AFFECTS_SELF) &&
 		source->getPosition()->x == pos->x && source->getPosition()->y == pos->y)
 		curVictim = source;
-	else if (!curVictim && source && pos && WeaponNuggetRules::strikesBodyAtLandingSpot({launchWeapon != nullptr,
-		victimID != INVALID_ID, source->isKindOf(KINDOF_SIEGEENGINE) != FALSE,
+	else if (!curVictim && WeaponNuggetRules::strikesBodyAtLandingSpot({strayVictimID != INVALID_ID,
 		nugget.m_type == WEAPON_NUGGET_DAMAGE && nugget.m_damageType == DAMAGE_PIERCE, radius}))
-		curVictim = enemyBodyAt(*source, *pos);
+	{
+		Object* body = TheGameLogic->findObjectByID(strayVictimID);
+		curVictim = body && !body->isEffectivelyDead() ? body : nullptr;
+	}
 	MemoryPoolObjectHolder hold(iter);
 
 	for (; curVictim != nullptr; curVictim = iter ? iter->nextWithNumeric(&curVictimDistSqr) : nullptr)
@@ -1445,7 +1457,8 @@ void WeaponTemplate::dealNuggetDamage(Int nuggetIndex, ObjectID sourceID, Object
 				continue;
 			impactDistance = WWMath::SqrtfOrigin(distanceSquared);
 		}
-		const WeaponNuggetDamage hit = capture(curVictim, verdict == RADIUS_DAMAGE_KILL_SELF, iter ? &impactDistance : nullptr);
+		WeaponNuggetDamage hit = capture(curVictim, verdict == RADIUS_DAMAGE_KILL_SELF, iter ? &impactDistance : nullptr);
+		hit.enemiesOnly = strayVictimID != INVALID_ID && curVictim->getID() == strayVictimID;
 		const UnsignedInt delay = fromQueue ? 0 : WeaponNuggetRules::damageNuggetDelayFrames(
 			nugget.m_delayFrames, isMeleeWeapon() != FALSE, nugget.m_type == WEAPON_NUGGET_DAMAGE,
 			nugget.m_delayAboveOneMs != FALSE);

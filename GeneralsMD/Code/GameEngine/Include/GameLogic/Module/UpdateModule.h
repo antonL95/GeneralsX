@@ -268,6 +268,8 @@ public:
 	virtual void projectileSetLaunchWeapon(const WeaponTemplate*) {}
 	virtual const WeaponTemplate* projectileGetLaunchWeapon() const { return nullptr; }
 	virtual void projectileSetSkipLaunchPoint(Bool) {}
+	virtual void projectileSetAimedOff(Bool) {}
+	virtual Bool projectileIsAimedOff() const { return FALSE; }
 	virtual Bool projectileGetImpactVelocity(Coord3D&) const { return FALSE; }
 	virtual Bool projectileIsFlying() const { return FALSE; }
 	virtual Bool projectileIsFollowingFlightPath() const { return FALSE; }

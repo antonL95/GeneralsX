@@ -1357,7 +1357,7 @@ UnsignedInt WeaponTemplate::fireWeaponTemplate
 		Object* projectileVictim = !preFireAimPos && nuggetHit && !forceScatter ? victimObj : nullptr;
 		launchNuggetProjectiles(sourceObj, wslot, specificBarrelToUse, projectileVictim,
 			projectileDestination, firingWeapon, projectileID, independent ? scatterLimit : 0.0f, victimObj,
-			preFireAimPos != nullptr);
+			preFireAimPos != nullptr, scatter && victimObj && !preFireAimPos);
 		if (!hasImpactNuggets())
 			return 0;
 		if (independent)
@@ -2199,6 +2199,7 @@ void WeaponStore::xferRetailBlocks(Xfer* xfer, Bool present)
 				x->xferReal(&damage.amount);
 				x->xferUnsignedInt(&damage.sourcePlayerMask);
 				x->xferBool(&damage.forceKill);
+				x->xferBool(&damage.enemiesOnly);
 			}
 		}, [this] {
 			for (WeaponDelayedDamageInfo& hit : m_weaponDDI)

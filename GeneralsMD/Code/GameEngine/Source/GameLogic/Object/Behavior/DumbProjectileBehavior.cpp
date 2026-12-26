@@ -857,6 +857,7 @@ void DumbProjectileBehavior::crc( Xfer *xfer )
 	// extend base class
 	UpdateModule::crc( xfer );
 	xfer->xferBool(&m_storedAimFlight);
+	xfer->xferBool(&m_aimedOff);
 
 }
 
@@ -889,7 +890,7 @@ void DumbProjectileBehavior::xfer( Xfer *xfer )
 {
 
 	// version
-	XferVersion currentVersion = 5;
+	XferVersion currentVersion = 6;
 	XferVersion version = currentVersion;
 	xfer->xferVersion( &version, currentVersion );
 
@@ -961,6 +962,10 @@ void DumbProjectileBehavior::xfer( Xfer *xfer )
 		xfer->xferBool(&m_storedAimFlight);
 	else if (xfer->getXferMode() == XFER_LOAD)
 		m_storedAimFlight = FALSE;
+	if (version >= 6)
+		xfer->xferBool(&m_aimedOff);
+	else if (xfer->getXferMode() == XFER_LOAD)
+		m_aimedOff = FALSE;
 
 }
 

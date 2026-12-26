@@ -564,10 +564,12 @@ protected:
 	void dealNuggetDamage(Int nuggetIndex, ObjectID sourceID, ObjectID victimID, const Coord3D* pos, const WeaponBonus& bonus,
 		Bool dotTick, Bool contactHit, const Coord3D* impactVelocity = nullptr,
 		RetailDamageFXTrigger launchTrigger = RETAIL_DAMAGE_FX_NONE, const WeaponTemplate* launchWeapon = nullptr,
-		const WeaponNuggetDamage* capturedDamage = nullptr, Bool fromQueue = FALSE, Bool meleeCreation = FALSE) const;
+		const WeaponNuggetDamage* capturedDamage = nullptr, Bool fromQueue = FALSE, Bool meleeCreation = FALSE,
+		ObjectID strayVictimID = INVALID_ID) const;
 	void launchNuggetProjectiles(const Object* sourceObj, WeaponSlotType wslot, Int specificBarrelToUse, Object* victimObj,
 		const Coord3D& destination, Weapon* firingWeapon, ObjectID* projectileID,
-		Real independentScatterRadius, const Object* scatterTarget, Bool hasPreFireAimPos = FALSE) const;
+		Real independentScatterRadius, const Object* scatterTarget, Bool hasPreFireAimPos = FALSE,
+		Bool aimedOff = FALSE) const;
 	Object* findContainedProjectile(const Object* source) const;
 	static Real scatterProjectile(Coord3D& destination, Real radius, const Object* target);
 	Real estimateNuggetDamage(const Object* sourceObj, const Object* victimObj, const WeaponBonus& bonus, Int depth) const;
