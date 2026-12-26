@@ -701,7 +701,8 @@ static Object* findRetailCombatTarget(const Object* attacker, Real range, Partit
 }
 
 Object *AI::findClosestEnemy( const Object *me, Real range, UnsignedInt qualifiers,
-	const AttackPriorityInfo *info, PartitionFilter *optionalFilter, Real attackMoveRadius)
+	const AttackPriorityInfo *info, PartitionFilter *optionalFilter, Real attackMoveRadius,
+	PartitionFilter *groundUnitReach)
 {
 
 	if ((qualifiers & CAN_ATTACK) && !me->isAbleToAttack())
@@ -812,6 +813,8 @@ Object *AI::findClosestEnemy( const Object *me, Real range, UnsignedInt qualifie
 	{
 		filters[numFilters++] = optionalFilter;
 	}
+	if (groundUnitReach)
+		filters[numFilters++] = groundUnitReach;
 
 	filters[numFilters] = nullptr;
 

@@ -7,6 +7,7 @@
 #include "Common/HordeFormation.h"
 #include "Common/HordePlacement.h"
 #include "Common/HordeEngagement.h"
+#include "GameLogic/RouteMapView.h"
 
 TEST(HordeFormation, IdleBowBoxUsesForwardReachInsteadOfDiagonal)
 {
@@ -549,6 +550,36 @@ TEST(HordeFormation, BowArrivalChecksTheTurnedBoxAgainstTheLiveTarget)
 	}
 	EXPECT_TRUE((HordeBowBox{30, 50, 267.6f}.contains({297, 0}, {1, 0})));
 	EXPECT_TRUE((HordeBowBox{30, 50, 323.6656f}.contains({353, 0}, {1, 0})));
+}
+
+TEST(HordeFormation, BowAttackMoveHoldsNoTargetOutsideItsBox)
+{
+	const HordeBowBox box{30, 50, 258};
+	HordeAttackMoveSearch<int> search(330.0f);
+	int outside = 1;
+	if (HordeLayout::attackMoveTakes(true, box.contains({296, 0}, {1, 0})))
+		search.consider(&outside, 296.0f * 296.0f);
+	EXPECT_EQ(search.target, nullptr);
+	EXPECT_TRUE(RouteMapView::asksAgainAfterShortWay(true, true, search.target != nullptr));
+}
+
+TEST(HordeFormation, BowAttackMoveLooksPastTheNearestUnitForOneItsBoxReaches)
+{
+	const HordeBowBox box{30, 50, 258};
+	HordeAttackMoveSearch<int> search(330.0f);
+	int ahead = 1, aside = 2;
+	if (HordeLayout::attackMoveTakes(true, box.contains({295, 0}, {1, 0})))
+		search.consider(&ahead, 295.0f * 295.0f);
+	if (HordeLayout::attackMoveTakes(true, box.contains({0, 300}, {1, 0})))
+		search.consider(&aside, 300.0f * 300.0f);
+	EXPECT_EQ(search.target, &aside);
+}
+
+TEST(HordeFormation, BowAttackMoveTakesABuildingOrAircraftWithoutTheBox)
+{
+	EXPECT_TRUE(HordeLayout::attackMoveTakes(false, false));
+	EXPECT_TRUE(HordeLayout::attackMoveTakes(true, true));
+	EXPECT_FALSE(HordeLayout::attackMoveTakes(true, false));
 }
 
 TEST(HordeFormation, ChargeAimsPastTheTarget)

@@ -305,7 +305,8 @@ public:
 		FULL_STRUCTURE_VISION = 1 << 8
 	};
 	Object *findClosestEnemy( const Object *me, Real range, UnsignedInt qualifiers,
-		const AttackPriorityInfo *info=nullptr, PartitionFilter *optionalFilter=nullptr, Real attackMoveRadius=0.0f);
+		const AttackPriorityInfo *info=nullptr, PartitionFilter *optionalFilter=nullptr, Real attackMoveRadius=0.0f,
+		PartitionFilter *groundUnitReach=nullptr);
 
 	Object *findClosestRepulsor( const Object *me, Real range);
 

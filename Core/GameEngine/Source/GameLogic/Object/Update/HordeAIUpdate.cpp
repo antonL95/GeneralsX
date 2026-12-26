@@ -133,6 +133,38 @@ Real bowAttackMoveRadius(const Object* anchor)
 		anchor->getGeometryInfo().getBoundingCircleRadius());
 }
 
+Bool isBowBoxHorde(const Object* horde)
+{
+	const HordeContain* contain = HordeContain::get(horde);
+	const Weapon* finder = horde->getCurrentWeapon();
+	if (!contain || contain->isAodFormation() || !finder || finder->getTemplate()->isMeleeWeapon() ||
+		horde->getGeometryInfo().getGeomType() != GEOMETRY_BOX || horde->isKindOf(KINDOF_CAVALRY) ||
+		horde->isKindOf(KINDOF_SIEGEENGINE) || horde->isKindOf(KINDOF_COMBO_HORDE))
+		return FALSE;
+	const HordeAttackRanks ranks = attackRanks(*contain);
+	return ranks.ranged && !ranks.melee;
+}
+
+Bool bowBoxReaches(const Object* horde, const Object* target)
+{
+	const auto& shape = horde->getGeometryInfo();
+	const Real range = horde->getCurrentWeapon()->getBonusAttackRange(horde);
+	const Coord3D& from = *horde->getPosition();
+	const Coord3D& facing = *horde->getUnitDirectionVector2D();
+	const auto reaches = [&](const Object* body) {
+		const HordeBowBox box{shape.getMajorRadius(), shape.getMinorRadius(),
+			range + body->getGeometryInfo().getBoundingCircleRadius()};
+		return box.contains({body->getPosition()->x - from.x, body->getPosition()->y - from.y}, {facing.x, facing.y});
+	};
+	const HordeContain* group = HordeContain::get(target);
+	if (!group)
+		return reaches(target);
+	const auto& members = *group->getContainedItemsList();
+	return std::any_of(members.begin(), members.end(), [&](const Object* member) {
+		return !member->isEffectivelyDead() && reaches(member);
+	});
+}
+
 Real battleGuardRange(const Object* horde)
 {
 	Real range = TheAI && TheAI->getAiData() ? TheAI->getAiData()->m_maxRetaliateDistance : 0.0f;
@@ -185,6 +217,28 @@ Object* enemyHordeOrUnit(Object* target)
 		return anchor;
 	return target;
 }
+
+Bool isGroundUnit(const Object* target)
+{
+	return !target->isStructure() && !target->isAirborneTarget() && !target->getContainedBy();
+}
+
+class BowBoxReachFilter final : public PartitionFilter
+{
+public:
+	explicit BowBoxReachFilter(const Object* horde) : m_horde(horde) {}
+	Bool allow(Object* candidate) override
+	{
+		const Object* target = enemyHordeOrUnit(candidate);
+		const Bool groundUnit = isGroundUnit(target);
+		return HordeLayout::attackMoveTakes(groundUnit, groundUnit && bowBoxReaches(m_horde, target));
+	}
+#if defined(RTS_DEBUG)
+	const char* debugGetName() override { return "BowBoxReachFilter"; }
+#endif
+private:
+	const Object* m_horde;
+};
 
 Bool isAreaGuardOrder(AICommandType order)
 {
@@ -690,8 +744,12 @@ Object* HordeAIUpdate::updateOrder(Object* anchor, Object* target, Bool refresh)
 	switch (m_order)
 	{
 		case AICMD_ATTACKMOVE_TO_POSITION:
-			target = getNextMoodTarget(TRUE, FALSE, FALSE, bowAttackMoveRadius(anchor));
+		{
+			BowBoxReachFilter boxReach(anchor);
+			target = getNextMoodTarget(TRUE, FALSE, FALSE, bowAttackMoveRadius(anchor), FALSE,
+				isBowBoxHorde(anchor) ? &boxReach : nullptr);
 			break;
+		}
 		case AICMD_HUNT:
 			target = TheAI->findClosestEnemy(anchor, 9999.9f, AI::CAN_ATTACK, getAttackInfo());
 			break;
@@ -1123,6 +1181,8 @@ UpdateSleepTime HordeAIUpdate::update()
 		m_engagement = {};
 	const Bool keepEngaged = autonomousMelee && wasEngaging &&
 		m_engagement.remainsStationary(target->getID(), target->getPosition()->x, target->getPosition()->y);
+	const Bool bowHalts = m_order == AICMD_ATTACKMOVE_TO_POSITION && target && !wasEngaging &&
+		isBowBoxHorde(horde) && isGroundUnit(target) && bowBoxReaches(horde, target);
 	if (idleBow)
 	{
 		if (isMoving())
@@ -1133,6 +1193,10 @@ UpdateSleepTime HordeAIUpdate::update()
 		m_attackState = mixedRanged ? AttackState::MixedRanged : AttackState::Engaged;
 		if (isMoving())
 			privateIdle(m_attackSource);
+	}
+	else if (bowHalts)
+	{
+		approach(*horde->getPosition(), TRUE, AttackState::Approach);
 	}
 	else if (target && release != Release::Legacy && !wasEngaging)
 	{

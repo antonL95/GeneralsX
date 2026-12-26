@@ -5414,7 +5414,7 @@ Bool AIUpdateInterface::canAutoAcquireWhileStealthed() const
  * Return the next object that our mood suggests we should attack.
  */
 Object* AIUpdateInterface::getNextMoodTarget( Bool calledByAI, Bool calledDuringIdle, Bool pursueBeyondWeaponRange,
-	Real attackMoveRadius, Bool afterAttack )
+	Real attackMoveRadius, Bool afterAttack, PartitionFilter* groundUnitReach )
 {
 	if (m_rampageUntil || m_fearUntil > TheGameLogic->getFrame() || waitsForFirstReload())
 		return nullptr;
@@ -5495,6 +5495,9 @@ Object* AIUpdateInterface::getNextMoodTarget( Bool calledByAI, Bool calledDuring
 			}
 		}
 
+		if (teamVictim && groundUnitReach && !groundUnitReach->allow(teamVictim))
+			teamVictim = nullptr;
+
 		if (teamVictim && getAttitude()>=ATTITUDE_NORMAL)
 			return teamVictim;
 	}
@@ -5552,7 +5555,8 @@ Object* AIUpdateInterface::getNextMoodTarget( Bool calledByAI, Bool calledDuring
 					return attacker;
 				CanAttackResult result = obj->getAbleToAttackSpecificObject(ATTACK_NEW_TARGET, attacker, CMD_FROM_AI, (WeaponSlotType)-1,
 					KnockbackRules::TargetSearch::Acquire);
-				if (result == ATTACKRESULT_POSSIBLE || result == ATTACKRESULT_POSSIBLE_AFTER_MOVING)
+				if ((result == ATTACKRESULT_POSSIBLE || result == ATTACKRESULT_POSSIBLE_AFTER_MOVING) &&
+					(!groundUnitReach || groundUnitReach->allow(attacker)))
 					return attacker;
 				return nullptr;
 			}
@@ -5606,7 +5610,7 @@ Object* AIUpdateInterface::getNextMoodTarget( Bool calledByAI, Bool calledDuring
 	if (holdsGround)
 		flags |= AI::HOLD_GROUND_CLOSE_RANGE;
 	Object *newVictim = TheAI->findClosestEnemy(obj, rangeToFindWithin, flags, getAttackInfo(),
-		retaliation ? &*retaliation : nullptr, attackMoveRadius);
+		retaliation ? &*retaliation : nullptr, attackMoveRadius, groundUnitReach);
 	if (newVictim && newVictim->isStructure() && calledDuringIdle &&
 		obj->isMobile() && !obj->isStructure() && obj->isKindOf(KINDOF_SIEGEENGINE))
 	{

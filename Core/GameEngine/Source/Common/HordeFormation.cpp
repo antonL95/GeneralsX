@@ -547,6 +547,11 @@ HordePoint HordeBowBox::destination(HordePoint target, HordePoint from, float ce
 	}
 }
 
+bool HordeLayout::attackMoveTakes(bool groundUnit, bool boxReaches)
+{
+	return !groundUnit || boxReaches;
+}
+
 HordePoint HordeLayout::standOffPoint(HordePoint target, HordePoint from, float distance, float separation)
 {
 	if (separation <= distance)
