@@ -505,6 +505,7 @@ public:
 	Int getNumFramesBlocked() const {return m_blockedFrames;}
 	Bool isBlockedAndStuck() const {return m_isBlockedAndStuck;}
 	virtual Bool canComputeQuickPath(); ///< Returns true if we can quickly comput a path.  Usually missiles & the like that just move straight to the destination.
+	virtual Bool allowsIdleScan() const { return TRUE; }
 	Bool computeQuickPath(const Coord3D *destination); ///< Computes a quick path to the destination.
 
 	Bool isMoving() const;

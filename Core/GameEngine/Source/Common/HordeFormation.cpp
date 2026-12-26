@@ -552,6 +552,16 @@ bool HordeLayout::attackMoveTakes(bool groundUnit, bool boxReaches)
 	return !groundUnit || boxReaches;
 }
 
+bool HordeLayout::idleScanRuns(bool attackMove, bool bowBoxHorde)
+{
+	return !attackMove || !bowBoxHorde;
+}
+
+bool HordeLayout::acceptsInternalAttack(bool attackMove, bool bowBoxHorde, bool groundUnit, bool boxReaches)
+{
+	return !attackMove || !bowBoxHorde || attackMoveTakes(groundUnit, boxReaches);
+}
+
 HordePoint HordeLayout::standOffPoint(HordePoint target, HordePoint from, float distance, float separation)
 {
 	if (separation <= distance)

@@ -511,6 +511,15 @@ void HordeAIUpdate::aiDoCommand(const AICommandParms* parms)
 		EmotionTrackerUpdate::endQuarrel(getObject());
 	const Bool objectAttack = command == AICMD_ATTACK_OBJECT || command == AICMD_FORCE_ATTACK_OBJECT;
 	const Bool anchorAttack = objectAttack && firesOwnRangedWeapon(getObject());
+	if (objectAttack && m_updatingAnchor && m_order == AICMD_ATTACKMOVE_TO_POSITION && parms->m_obj &&
+		enemyHordeOrUnit(parms->m_obj)->getID() != m_attackTarget)
+	{
+		const Object* victim = enemyHordeOrUnit(parms->m_obj);
+		const Bool groundUnit = isGroundUnit(victim);
+		if (!HordeLayout::acceptsInternalAttack(TRUE, isBowBoxHorde(getObject()), groundUnit,
+			groundUnit && bowBoxReaches(getObject(), victim)))
+			return;
+	}
 	if (anchorAttack && m_updatingAnchor && m_order != NO_ORDER)
 	{
 		AIUpdateInterface::aiDoCommand(parms);
@@ -869,6 +878,12 @@ Bool HordeAIUpdate::isFootAttack() const
 		return weapon && !member->isEffectivelyDead() && contain->rankCanAttack(member) &&
 			weapon->getTemplate()->isMeleeWeapon();
 	});
+}
+
+Bool HordeAIUpdate::allowsIdleScan() const
+{
+	const Bool attackMove = m_order == AICMD_ATTACKMOVE_TO_POSITION;
+	return HordeLayout::idleScanRuns(attackMove, attackMove && isBowBoxHorde(getObject()));
 }
 
 Bool HordeAIUpdate::processCollision(PhysicsBehavior* physics, Object* other)

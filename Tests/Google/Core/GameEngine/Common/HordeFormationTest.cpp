@@ -575,6 +575,23 @@ TEST(HordeFormation, BowAttackMoveLooksPastTheNearestUnitForOneItsBoxReaches)
 	EXPECT_EQ(search.target, &aside);
 }
 
+TEST(HordeFormation, BowAttackMoveOrderStopsTheIdleScan)
+{
+	EXPECT_FALSE(HordeLayout::idleScanRuns(true, true));
+	EXPECT_TRUE(HordeLayout::idleScanRuns(false, true));
+	EXPECT_TRUE(HordeLayout::idleScanRuns(true, false));
+}
+
+TEST(HordeFormation, BowAttackMoveAcceptsAnInternalAttackOnlyInsideTheBox)
+{
+	const HordeBowBox box{30, 50, 258};
+	EXPECT_FALSE(HordeLayout::acceptsInternalAttack(true, true, true, box.contains({296, 0}, {1, 0})));
+	EXPECT_TRUE(HordeLayout::acceptsInternalAttack(true, true, true, box.contains({285, 0}, {1, 0})));
+	EXPECT_TRUE(HordeLayout::acceptsInternalAttack(true, true, false, false));
+	EXPECT_TRUE(HordeLayout::acceptsInternalAttack(false, true, true, false));
+	EXPECT_TRUE(HordeLayout::acceptsInternalAttack(true, false, true, false));
+}
+
 TEST(HordeFormation, BowAttackMoveTakesABuildingOrAircraftWithoutTheBox)
 {
 	EXPECT_TRUE(HordeLayout::attackMoveTakes(false, false));

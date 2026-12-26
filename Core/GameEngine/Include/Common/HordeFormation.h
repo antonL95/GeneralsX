@@ -120,6 +120,8 @@ public:
 	static HordePoint standOffPoint(HordePoint target, HordePoint from, float distance, float separation);
 	static bool useOrderedBowReach(bool ordered, bool pureBowBox, bool eligibleGroundUnit);
 	static bool attackMoveTakes(bool groundUnit, bool boxReaches);
+	static bool idleScanRuns(bool attackMove, bool bowBoxHorde);
+	static bool acceptsInternalAttack(bool attackMove, bool bowBoxHorde, bool groundUnit, bool boxReaches);
 	static float bowReach(float finder, float forwardRadius, float targetRadius);
 	static bool idleBowInRange(float distanceSquared, float reach, bool finderInRange);
 

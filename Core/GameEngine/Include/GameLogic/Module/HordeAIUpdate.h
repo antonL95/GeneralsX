@@ -26,6 +26,7 @@ public:
 	void aiDoCommand(const AICommandParms* parms) override;
 	Bool canComputeQuickPath() override;
 	Bool processCollision(PhysicsBehavior* physics, Object* other) override;
+	Bool allowsIdleScan() const override;
 	void startSiegeDeployment(ObjectID carrier, ObjectID wall);
 	Bool issuePlannerOrder(Object* target, const Coord3D& position);
 	static void retaliate(Object* victim, Object* attacker);

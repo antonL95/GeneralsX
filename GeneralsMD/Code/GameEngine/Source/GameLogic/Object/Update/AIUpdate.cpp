@@ -5429,6 +5429,9 @@ Object* AIUpdateInterface::getNextMoodTarget( Bool calledByAI, Bool calledDuring
 	if (obj->isEffectivelyDead() || obj->testStatus(OBJECT_STATUS_NO_AUTO_ACQUIRE))
 		return nullptr;
 
+	if (calledDuringIdle && !allowsIdleScan())
+		return nullptr;
+
 	if (obj->testStatus(OBJECT_STATUS_IS_USING_ABILITY)) {
 		return nullptr;  // we are doing a special ability.  Shouldn't auto-acquire a target at this time.  jba.
 	}
