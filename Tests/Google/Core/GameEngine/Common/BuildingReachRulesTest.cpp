@@ -211,23 +211,20 @@ TEST(BuildingReachRulesTest, AnOrderedHordeHandsItsTargetToRangedMembersOneFrame
 	EXPECT_FALSE(handsOverRangedOrder(1u, 0u, false));
 }
 
-TEST(BuildingReachRulesTest, ANewbornHordeHandsItsOwnTargetToRangedMembersTwoFramesAfterBirth)
+TEST(BuildingReachRulesTest, AHordeHandsItsOwnTargetToRangedMembersOneFrameLater)
 {
 	using namespace BuildingReachRules;
-	const unsigned int birth = 11u;
-	for (unsigned int picked : {11u, 12u})
+	for (unsigned int picked : {12u, 13u, 14u})
 	{
-		const unsigned int held = rangedHandOverFrame(false, false, true, picked, birth);
+		const unsigned int held = rangedHandOverFrame(false, false, true, picked);
 		EXPECT_TRUE(holdsRangedOrder(picked, held, false)) << picked;
-		EXPECT_TRUE(holdsRangedOrder(12u, held, false)) << picked;
-		EXPECT_FALSE(holdsRangedOrder(13u, held, false)) << picked;
-		EXPECT_TRUE(handsOverRangedOrder(13u, held, false)) << picked;
-		EXPECT_FALSE(holdsRangedOrder(12u, held, true)) << picked;
+		EXPECT_FALSE(holdsRangedOrder(picked + 1u, held, false)) << picked;
+		EXPECT_TRUE(handsOverRangedOrder(picked + 1u, held, false)) << picked;
+		EXPECT_FALSE(holdsRangedOrder(picked, held, true)) << picked;
 	}
-	EXPECT_EQ(rangedHandOverFrame(false, false, true, 13u, birth), 0u);
-	EXPECT_EQ(rangedHandOverFrame(false, false, false, 12u, birth), 0u);
-	EXPECT_EQ(rangedHandOverFrame(true, false, false, 26u, birth), 26u);
-	EXPECT_EQ(rangedHandOverFrame(true, true, false, 11u, birth), 0u);
+	EXPECT_EQ(rangedHandOverFrame(false, false, false, 12u), 0u);
+	EXPECT_EQ(rangedHandOverFrame(true, false, false, 26u), 26u);
+	EXPECT_EQ(rangedHandOverFrame(true, true, false, 11u), 0u);
 }
 
 TEST(BuildingReachRulesTest, MinimumRangeIncludesOffsetParts)
