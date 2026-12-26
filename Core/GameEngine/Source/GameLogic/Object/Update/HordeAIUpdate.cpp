@@ -525,8 +525,9 @@ void HordeAIUpdate::aiDoCommand(const AICommandParms* parms)
 	{
 		const Object* victim = enemyHordeOrUnit(parms->m_obj);
 		const Bool groundUnit = isGroundUnit(victim);
-		if (!HordeLayout::acceptsInternalAttack(TRUE, isBowBoxHorde(getObject()), groundUnit,
-			groundUnit && bowBoxReaches(getObject(), victim)))
+		const Bool bowBoxHorde = isBowBoxHorde(getObject());
+		if (!HordeLayout::acceptsInternalAttack(TRUE, bowBoxHorde, groundUnit,
+			bowBoxHorde && groundUnit && bowBoxReaches(getObject(), victim)))
 			return;
 	}
 	if (anchorAttack && m_updatingAnchor && m_order != NO_ORDER)
