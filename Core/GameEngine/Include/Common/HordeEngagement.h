@@ -65,6 +65,54 @@ struct HordeBowOrder
 	}
 };
 
+struct HordeChase
+{
+	static constexpr unsigned interval = 5;
+
+	int target = -1;
+	unsigned taken = 0;
+	unsigned followed = 0;
+	float x = 0;
+	float y = 0;
+
+	bool follows(unsigned frame)
+	{
+		if (followed != 0 && frame < followed + interval)
+			return false;
+		followed = frame;
+		return true;
+	}
+
+	bool halts(int id, unsigned frame, float targetX, float targetY, float shortfall, float speed)
+	{
+		if (target != id)
+		{
+			target = id;
+			taken = frame;
+			x = targetX;
+			y = targetY;
+		}
+		const bool moved = x != targetX || y != targetY;
+		const bool beat = frame != taken && (frame - taken) % interval == 0;
+		if (beat)
+		{
+			x = targetX;
+			y = targetY;
+		}
+		return moved ? beat && shortfall <= static_cast<float>(interval) * speed : shortfall <= 0.0f;
+	}
+
+	template<typename Transfer>
+	void xfer(Transfer* transfer)
+	{
+		transfer->xferInt(&target);
+		transfer->xferUnsignedInt(&taken);
+		transfer->xferUnsignedInt(&followed);
+		transfer->xferReal(&x);
+		transfer->xferReal(&y);
+	}
+};
+
 struct HordeOrderHistory
 {
 	bool ordered = false;
@@ -141,6 +189,11 @@ struct HordeAttackRanks
 		if (targetIsArcher)
 			return opposingArchers;
 		return targetHasNoKind && targetIsHero ? heroValue : chainValue;
+	}
+
+	bool chasesOnAttackMove(bool human, bool bowBoxHorde) const
+	{
+		return !human && (bowBoxHorde || (melee && !ranged));
 	}
 
 	static bool assignTarget(bool mixedRanged, bool memberMelee, bool structure)

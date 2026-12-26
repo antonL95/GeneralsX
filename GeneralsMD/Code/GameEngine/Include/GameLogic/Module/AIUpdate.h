@@ -350,6 +350,7 @@ public:
 
 	// AI Interface implementation -----------------------------------------------------------------------
 	virtual Bool isIdle() const;
+	virtual Bool scansAllRound() const { return FALSE; }
 	Bool hasHeldAttack() const { return m_hasHeldAttack; }
 	void dropHeldAttack() { m_hasHeldAttack = FALSE; }
 	virtual Bool isAttacking() const;

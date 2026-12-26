@@ -5565,7 +5565,9 @@ Object* AIUpdateInterface::getNextMoodTarget( Bool calledByAI, Bool calledDuring
 			}
 		}
 	}
-	UnsignedInt flags = AI::CAN_ATTACK | AI::USE_HORDE_VISION;
+	UnsignedInt flags = AI::CAN_ATTACK;
+	if (!scansAllRound())
+		flags |= AI::USE_HORDE_VISION;
 	if (TheAI->getAiData()->m_attackUsesLineOfSight) {
 		if (obj->isKindOf(KINDOF_ATTACK_NEEDS_LINE_OF_SIGHT)) {
 			flags |= AI::CAN_SEE;

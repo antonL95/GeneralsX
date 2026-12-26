@@ -1104,6 +1104,64 @@ TEST(HordeFormation, TheSoldierThatSuppliesTheReachMustItselfBeSeen)
 	EXPECT_TRUE(HordeAttackRanks::bodySupplies(together, seen, reaches));
 }
 
+TEST(HordeFormation, AComputerOwnedHordeChasesOnAttackMoveUnlessItIsMixed)
+{
+	HordeAttackRanks bows;
+	bows.addWeapon(false);
+	EXPECT_TRUE(bows.chasesOnAttackMove(false, true));
+	EXPECT_FALSE(bows.chasesOnAttackMove(true, true));
+	EXPECT_FALSE(bows.chasesOnAttackMove(false, false));
+	HordeAttackRanks swords;
+	swords.addWeapon(true);
+	EXPECT_TRUE(swords.chasesOnAttackMove(false, false));
+	EXPECT_FALSE(swords.chasesOnAttackMove(true, false));
+	HordeAttackRanks mixed;
+	mixed.addWeapon(true);
+	mixed.addWeapon(false);
+	EXPECT_FALSE(mixed.chasesOnAttackMove(false, false));
+}
+
+TEST(HordeFormation, AFollowingHordeAsksForANewPathAtMostEveryFifthStep)
+{
+	HordeChase chase;
+	EXPECT_TRUE(chase.follows(100));
+	EXPECT_FALSE(chase.follows(104));
+	EXPECT_TRUE(chase.follows(105));
+}
+
+TEST(HordeFormation, AChaseStopsDeadOnTheFifthStepWhenAWalkingTargetIsFiveStepsShort)
+{
+	HordeChase chase;
+	EXPECT_FALSE(chase.halts(7, 20, 500.0f, 0.0f, 90.0f, 10.0f));
+	for (unsigned frame = 21; frame < 25; ++frame)
+		EXPECT_FALSE(chase.halts(7, frame, 500.0f - static_cast<float>(frame), 0.0f, 30.0f, 10.0f));
+	EXPECT_TRUE(chase.halts(7, 25, 475.0f, 0.0f, 30.0f, 10.0f));
+}
+
+TEST(HordeFormation, AChaseBetweenBeatsIgnoresTheBoxWhileTheTargetWalks)
+{
+	HordeChase chase;
+	EXPECT_FALSE(chase.halts(7, 20, 500.0f, 0.0f, 90.0f, 10.0f));
+	EXPECT_FALSE(chase.halts(7, 22, 490.0f, 0.0f, 0.0f, 10.0f));
+	EXPECT_FALSE(chase.halts(7, 25, 480.0f, 0.0f, 51.0f, 10.0f));
+	EXPECT_TRUE(chase.halts(7, 30, 470.0f, 0.0f, 50.0f, 10.0f));
+}
+
+TEST(HordeFormation, AChaseOfAStandingTargetWalksOnUntilTheBoxReaches)
+{
+	HordeChase chase;
+	for (unsigned frame = 20; frame < 30; ++frame)
+		EXPECT_FALSE(chase.halts(7, frame, 500.0f, 0.0f, 30.0f, 10.0f));
+	EXPECT_TRUE(chase.halts(7, 30, 500.0f, 0.0f, 0.0f, 10.0f));
+}
+
+TEST(HordeFormation, BowBoxShortfallIsTheDistanceTheBoxStillLacks)
+{
+	const HordeBowBox box{30, 50, 250};
+	EXPECT_FLOAT_EQ(box.shortfall({310, 0}, {1, 0}), 30.0f);
+	EXPECT_EQ(box.shortfall({280, 0}, {1, 0}), 0.0f);
+}
+
 TEST(HordeFormation, MixedVolleyAssignsStructuresOnlyToRangedMembers)
 {
 	EXPECT_FALSE(HordeAttackRanks::assignTarget(true, true, true));

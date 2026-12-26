@@ -27,6 +27,7 @@ public:
 	Bool canComputeQuickPath() override;
 	Bool processCollision(PhysicsBehavior* physics, Object* other) override;
 	Bool allowsIdleScan() const override;
+	Bool scansAllRound() const override;
 	void startSiegeDeployment(ObjectID carrier, ObjectID wall);
 	Bool issuePlannerOrder(Object* target, const Coord3D& position);
 	static void retaliate(Object* victim, Object* attacker);
@@ -107,12 +108,14 @@ private:
 	enum class AttackState : UnsignedByte { None, Approach, Charge, Engaged, Opening, FollowingMembers, MixedRanged, IdleBow, BowApproach, BowEngaged, BowWalk };
 	void approach(const Coord3D& position, Bool inRange, AttackState moving);
 	void advance(const Coord3D& position);
+	Bool chasesOnAttackMove() const;
 	Bool isFootAttack() const;
 	void xferOrder(Xfer* xfer);
 	void xferRestOrder(Xfer* xfer);
 
 	HordeOrderHistory m_orderHistory;
 	HordeBowOrder m_bowOrder;
+	HordeChase m_chase;
 	ObjectID m_attackTarget = INVALID_ID;
 	ObjectID m_contactTarget = INVALID_ID;
 	UnsignedInt m_contactUntil = 0;

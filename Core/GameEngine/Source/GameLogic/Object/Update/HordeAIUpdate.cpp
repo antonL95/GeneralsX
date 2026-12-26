@@ -47,6 +47,7 @@ constexpr Real FORMATION_REFORM_ANGLE = PI / 6.0f;
 constexpr Int MAX_ADVANCE_ATTEMPTS = 2;
 constexpr Real BATTLE_MELEE_RANGE_FACTOR = 1.15f;
 constexpr UnsignedInt CONTACT_CHASE_EXTEND_SECONDS = 4;
+constexpr Real CHASE_SEARCH_RADIUS = 100000.0f;
 constexpr Real CONTACT_RELAY_REACH = 100.0f;
 
 constexpr Real RANGED_STAND_OFF_SLACK = 1.0f;
@@ -175,7 +176,7 @@ Bool bowBoxReaches(const Object* horde, const Object* target)
 			return box.contains(delta, {facing.x, facing.y});
 		return box.reachesSeen(delta, {facing.x, facing.y},
 			ThePartitionManager->getDistanceSquared(horde, body, FROM_BOUNDINGSPHERE_2D),
-			vision * contain->directionalVisionScale(body));
+			isHumanOwned(horde) ? vision * contain->directionalVisionScale(body) : vision);
 	};
 	const HordeContain* group = HordeContain::get(target);
 	if (!group)
@@ -268,6 +269,77 @@ public:
 private:
 	const Object* m_horde;
 	std::vector<std::pair<const Object*, Bool>> m_hordes;
+};
+
+template<typename Predicate>
+Bool anyLivingBody(const Object* target, Predicate predicate)
+{
+	const HordeContain* group = HordeContain::get(target);
+	if (!group)
+		return !target->isEffectivelyDead() && predicate(target);
+	const auto& members = *group->getContainedItemsList();
+	return std::any_of(members.begin(), members.end(), [&](const Object* member) {
+		return !member->isEffectivelyDead() && predicate(member);
+	});
+}
+
+Real visionNow(const Object* horde)
+{
+	return AI::getAdjustedVisionRangeForObject(horde, AI_VISIONFACTOR_MOOD);
+}
+
+Bool mayChase(const Object* horde, const Object* target)
+{
+	const AIUpdateInterface* ai = horde->getAI();
+	if (!ai || target->getContainedBy())
+		return FALSE;
+	const Real vision = visionNow(horde);
+	PartitionFilterStealthedAndUndetected uncovered(horde, FALSE);
+	return anyLivingBody(target, [&](const Object* body) {
+		return ThePartitionManager->getDistanceSquared(horde, body, FROM_BOUNDINGSPHERE_2D) <= sqr(vision) &&
+			uncovered.allow(const_cast<Object*>(body)) &&
+			TheAI->pathfinder()->clientSafeQuickDoesPathExist(ai->getLocomotorSet(), horde->getPosition(),
+				body->getPosition(), horde);
+	});
+}
+
+Real bowBoxShortfall(const Object* horde, const Object* target)
+{
+	const auto& shape = horde->getGeometryInfo();
+	const Real range = horde->getCurrentWeapon()->getBonusAttackRange(horde);
+	const Coord3D& from = *horde->getPosition();
+	const Coord3D& facing = *horde->getUnitDirectionVector2D();
+	Real nearest = HUGE_DIST;
+	anyLivingBody(target, [&](const Object* body) {
+		const HordeBowBox box{shape.getMajorRadius(), shape.getMinorRadius(),
+			range + body->getGeometryInfo().getBoundingCircleRadius()};
+		nearest = std::min(nearest, box.shortfall({body->getPosition()->x - from.x, body->getPosition()->y - from.y},
+			{facing.x, facing.y}));
+		return FALSE;
+	});
+	return nearest;
+}
+
+class HordeChaseFilter final : public PartitionFilter
+{
+public:
+	explicit HordeChaseFilter(const Object* horde) : m_horde(horde) {}
+	Bool allow(Object* candidate) override
+	{
+		const Object* target = enemyHordeOrUnit(candidate);
+		if (!target->isStructure() && !target->isAirborneTarget())
+			return mayChase(m_horde, target);
+		const HordeContain* contain = HordeContain::get(m_horde);
+		const Real distanceSquared = ThePartitionManager->getDistanceSquared(m_horde, candidate, FROM_BOUNDINGSPHERE_2D);
+		const Real bowRadius = bowAttackMoveRadius(m_horde);
+		return distanceSquared <= sqr(visionNow(m_horde) * contain->directionalVisionScale(candidate)) &&
+			(bowRadius <= 0.0f || distanceSquared <= sqr(bowRadius));
+	}
+#if defined(RTS_DEBUG)
+	const char* debugGetName() override { return "HordeChaseFilter"; }
+#endif
+private:
+	const Object* m_horde;
 };
 
 Bool isAreaGuardOrder(AICommandType order)
@@ -546,9 +618,10 @@ void HordeAIUpdate::aiDoCommand(const AICommandParms* parms)
 	{
 		const Object* victim = enemyHordeOrUnit(parms->m_obj);
 		const Bool groundUnit = isGroundUnit(victim);
-		const Bool bowBoxHorde = isBowBoxHorde(getObject());
-		if (!HordeLayout::acceptsInternalAttack(TRUE, bowBoxHorde, groundUnit,
-			bowBoxHorde && groundUnit && bowBoxReaches(getObject(), victim)))
+		const Bool chases = chasesOnAttackMove();
+		const Bool boundHorde = chases || isBowBoxHorde(getObject());
+		if (!HordeLayout::acceptsInternalAttack(TRUE, boundHorde, groundUnit, boundHorde && groundUnit &&
+			(chases ? mayChase(getObject(), victim) : bowBoxReaches(getObject(), victim))))
 			return;
 	}
 	if (anchorAttack && m_updatingAnchor && m_order != NO_ORDER)
@@ -786,8 +859,14 @@ Object* HordeAIUpdate::updateOrder(Object* anchor, Object* target, Bool refresh)
 		case AICMD_ATTACKMOVE_TO_POSITION:
 		{
 			BowBoxReachFilter boxReach(anchor);
-			target = getNextMoodTarget(TRUE, FALSE, FALSE, bowAttackMoveRadius(anchor), FALSE,
-				isBowBoxHorde(anchor) ? &boxReach : nullptr);
+			HordeChaseFilter chaseReach(anchor);
+			const Bool chases = chasesOnAttackMove();
+			PartitionFilter* reach = chases ? static_cast<PartitionFilter*>(&chaseReach) :
+				isBowBoxHorde(anchor) ? &boxReach : nullptr;
+			target = getNextMoodTarget(TRUE, FALSE, FALSE, chases ? CHASE_SEARCH_RADIUS : bowAttackMoveRadius(anchor),
+				FALSE, reach);
+			if (target && chases)
+				m_chase.target = INVALID_ID;
 			break;
 		}
 		case AICMD_HUNT:
@@ -893,7 +972,24 @@ void HordeAIUpdate::approach(const Coord3D& position, Bool inRange, AttackState 
 	if (inRange && isMoving())
 		privateIdle(m_attackSource);
 	else if (!inRange && (isIdle() || distanceSquared(*getGoalPosition(), position) > 100.0f))
+	{
+		if (chasesOnAttackMove() && !m_chase.follows(TheGameLogic->getFrame()))
+			return;
 		advance(position);
+	}
+}
+
+Bool HordeAIUpdate::chasesOnAttackMove() const
+{
+	const Object* horde = getObject();
+	const HordeContain* contain = HordeContain::get(horde);
+	return m_order == AICMD_ATTACKMOVE_TO_POSITION && contain && !horde->isKindOf(KINDOF_SIEGEENGINE) &&
+		attackRanks(*contain).chasesOnAttackMove(isHumanOwned(horde), isBowBoxHorde(horde));
+}
+
+Bool HordeAIUpdate::scansAllRound() const
+{
+	return chasesOnAttackMove();
 }
 
 Bool HordeAIUpdate::isFootAttack() const
@@ -1137,6 +1233,9 @@ UpdateSleepTime HordeAIUpdate::update()
 			horde->getCurrentWeapon()->getBonusAttackRange(horde)) &&
 		!bowBoxReaches(horde, target))
 		target = nullptr;
+	if (target && chasesOnAttackMove() && !target->isStructure() && !target->isAirborneTarget() &&
+		!mayChase(horde, target))
+		target = nullptr;
 	if (m_attackState == AttackState::IdleBow)
 	{
 		const auto action = idleBowAction(horde, target, m_order == NO_ORDER, m_orderHistory.ordered);
@@ -1233,8 +1332,17 @@ UpdateSleepTime HordeAIUpdate::update()
 		m_engagement = {};
 	const Bool keepEngaged = autonomousMelee && wasEngaging &&
 		m_engagement.remainsStationary(target->getID(), target->getPosition()->x, target->getPosition()->y);
-	const Bool bowHalts = m_order == AICMD_ATTACKMOVE_TO_POSITION && target && !wasEngaging &&
-		isBowBoxHorde(horde) && isGroundUnit(target) && bowBoxReaches(horde, target);
+	Bool bowHalts = FALSE;
+	if (m_order == AICMD_ATTACKMOVE_TO_POSITION && target && !wasEngaging && isBowBoxHorde(horde) &&
+		isGroundUnit(target))
+	{
+		if (!chasesOnAttackMove())
+			bowHalts = bowBoxReaches(horde, target);
+		else if (locomotor)
+			bowHalts = m_chase.halts(target->getID(), TheGameLogic->getFrame(), target->getPosition()->x,
+				target->getPosition()->y, bowBoxShortfall(horde, target),
+				locomotor->getMaxSpeedForCondition(horde->getBodyModule()->getDamageState(), horde));
+	}
 	if (idleBow)
 	{
 		if (isMoving())
@@ -1315,7 +1423,9 @@ UpdateSleepTime HordeAIUpdate::update()
 					!target->isAirborneTarget() && target->getAI() && m_bowOrder.eligible);
 			const HordePoint to{destination.x, destination.y};
 			const HordePoint from{horde->getPosition()->x, horde->getPosition()->y};
-			if (!ordered)
+			if (chasesOnAttackMove() && target && isGroundUnit(target))
+				approach(destination, FALSE, AttackState::Approach);
+			else if (!ordered)
 			{
 				const Real reach = range + PATHFIND_CELL_SIZE_F;
 				const Real separation = WWMath::SqrtfOrigin(distanceSquared(*horde->getPosition(), destination));
@@ -1757,6 +1867,7 @@ void HordeAIUpdate::xferOrder(Xfer* xfer)
 {
 	m_orderHistory.xfer(xfer);
 	m_bowOrder.xfer(xfer);
+	m_chase.xfer(xfer);
 	xfer->xferUser(&m_order, sizeof(m_order));
 	xfer->xferCoord3D(&m_orderPosition);
 	xfer->xferObjectID(&m_guardObject);

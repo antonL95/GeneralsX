@@ -7,6 +7,7 @@
 #include <climits>
 #include <cmath>
 #include <cstdlib>
+#include <limits>
 #include <map>
 #include <tuple>
 #include <utility>
@@ -509,14 +510,19 @@ bool HordeLayout::idleBowInRange(float distanceSquared, float reach, bool finder
 	return finderInRange && distanceSquared <= reach * reach;
 }
 
-bool HordeBowBox::contains(HordePoint delta, HordePoint heading) const
+float HordeBowBox::shortfall(HordePoint delta, HordePoint heading) const
 {
 	const float length = std::sqrt(heading.x * heading.x + heading.y * heading.y);
 	if (length == 0)
-		return delta.x == 0 && delta.y == 0;
+		return delta.x == 0 && delta.y == 0 ? 0.f : std::numeric_limits<float>::max();
 	const float u = std::max(0.f, std::abs(delta.x * heading.x + delta.y * heading.y) / length - forward);
 	const float v = std::max(0.f, std::abs(delta.x * heading.y - delta.y * heading.x) / length - side);
-	return u * u + v * v <= range * range;
+	return u * u + v * v <= range * range ? 0.f : std::sqrt(u * u + v * v) - range;
+}
+
+bool HordeBowBox::contains(HordePoint delta, HordePoint heading) const
+{
+	return shortfall(delta, heading) == 0.f;
 }
 
 bool HordeBowBox::reachesSeen(HordePoint delta, HordePoint heading, float gapSquared, float vision) const

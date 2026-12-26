@@ -860,9 +860,9 @@ Object *AI::findClosestEnemy( const Object *me, Real range, UnsignedInt qualifie
 			const Bool building = enemy->isKindOf(KINDOF_STRUCTURE);
 			const auto distanceType = building ? FROM_BOUNDINGSPHERE_2D : FROM_CENTER_2D;
 			Real extraReach = 0.0f;
-			if (groundUnitReach && !building && !enemy->isAirborneTarget())
+			const Weapon* finder = me->getCurrentWeapon();
+			if (groundUnitReach && finder && !building && !enemy->isAirborneTarget())
 			{
-				const Weapon* finder = me->getCurrentWeapon();
 				extraReach = HordeLayout::attackMoveExtraReach(finder->getBonusAttackRange(me),
 					finder->getTemplate()->getUnmodifiedAttackRange(), enemy->getGeometryInfo().getBoundingCircleRadius());
 			}
