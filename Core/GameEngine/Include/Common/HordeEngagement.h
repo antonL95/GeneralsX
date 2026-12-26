@@ -123,11 +123,12 @@ struct HordeAttackRanks
 template<typename Unit>
 struct HordeAttackMoveSearch
 {
-	explicit HordeAttackMoveSearch(float radius) : radiusSquared(radius * radius) {}
+	explicit HordeAttackMoveSearch(float radius) : radius(radius) {}
 
-	void consider(Unit* candidate, float distanceSquared, bool building = false)
+	void consider(Unit* candidate, float distanceSquared, bool building = false, float bodyRadius = 0.0f)
 	{
-		if (distanceSquared > radiusSquared || (target && !targetIsBuilding && building))
+		const float reach = radius + bodyRadius;
+		if (distanceSquared > reach * reach || (target && !targetIsBuilding && building))
 			return;
 		if (target && targetIsBuilding == building && distanceSquared >= bestDistanceSquared)
 			return;
@@ -139,7 +140,7 @@ struct HordeAttackMoveSearch
 	Unit* target = nullptr;
 
 private:
-	float radiusSquared;
+	float radius;
 	float bestDistanceSquared = 0.0f;
 	bool targetIsBuilding = false;
 };

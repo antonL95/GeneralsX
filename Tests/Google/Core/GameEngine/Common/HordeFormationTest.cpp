@@ -1083,6 +1083,16 @@ TEST(HordeFormation, BowAttackMoveKeepsRouteWithoutTargetInReach)
 	EXPECT_EQ(search.target, nullptr);
 }
 
+TEST(HordeFormation, BowAttackMoveReachesAUnitByItsBodyRadiusBeyondTheSearchRadius)
+{
+	HordeAttackMoveSearch<int> search(304.0f);
+	int ram = 1;
+	search.consider(&ram, 324.0f * 324.0f, false, 19.0f);
+	EXPECT_EQ(search.target, nullptr);
+	search.consider(&ram, 306.0f * 306.0f, false, 19.0f);
+	EXPECT_EQ(search.target, &ram);
+}
+
 TEST(HordeFormation, BowAttackMovePrefersUnitOverCloserTowerInEitherOrder)
 {
 	int tower = 1, unit = 2;

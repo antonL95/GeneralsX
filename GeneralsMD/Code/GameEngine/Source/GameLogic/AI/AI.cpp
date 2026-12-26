@@ -838,7 +838,9 @@ Object *AI::findClosestEnemy( const Object *me, Real range, UnsignedInt qualifie
 				continue;
 			const Bool building = enemy->isKindOf(KINDOF_STRUCTURE);
 			const auto distanceType = building ? FROM_BOUNDINGSPHERE_2D : FROM_CENTER_2D;
-			search.consider(enemy, ThePartitionManager->getDistanceSquared(me, enemy, distanceType), building);
+			search.consider(enemy, ThePartitionManager->getDistanceSquared(me, enemy, distanceType), building,
+				groundUnitReach && !building && !enemy->isAirborneTarget()
+					? enemy->getGeometryInfo().getBoundingCircleRadius() : 0.0f);
 		}
 		return search.target;
 	}
