@@ -94,26 +94,51 @@ public:
 
 	int width() const { return m_source.width(); }
 	int height() const { return m_source.height(); }
-	bool solid(RouteGrid::Cell cell) const { return m_source.closed(cell); }
-	bool ownHorde(RouteGrid::Cell cell) const { return m_source.ownHorde(cell); }
-	bool enemy(RouteGrid::Cell cell) const { return m_source.enemy(cell); }
+	bool solid(RouteGrid::Cell cell) const
+	{
+		return remembered(cell, Question::Solid, [&] { return m_source.closed(cell); });
+	}
+
+	bool ownHorde(RouteGrid::Cell cell) const
+	{
+		return remembered(cell, Question::OwnHorde, [&] { return m_source.ownHorde(cell); });
+	}
+
+	bool enemy(RouteGrid::Cell cell) const
+	{
+		return remembered(cell, Question::Enemy, [&] { return m_source.enemy(cell); });
+	}
 
 	bool pinched(RouteGrid::Cell cell) const
 	{
-		std::uint32_t& known = m_cache.cells[static_cast<std::size_t>(cell.y) * width() + cell.x];
-		if ((known & ~kFlagMask) != m_cache.search)
-			known = m_cache.search | (narrowOrByObstacle(cell) ? kPinched : 0u);
-		return known & kPinched;
+		return remembered(cell, Question::Pinched, [&] { return narrowOrByObstacle(cell); });
 	}
 
 private:
-	static constexpr int kFlagBits = 1;
-	static constexpr std::uint32_t kPinched = 1;
+	enum class Question { Pinched, Solid, OwnHorde, Enemy, Count };
+
+	static constexpr int kFlagBits = 2 * static_cast<int>(Question::Count);
 	static constexpr std::uint32_t kFlagMask = (1u << kFlagBits) - 1;
+
+	template<class Answer>
+	bool remembered(RouteGrid::Cell cell, Question question, Answer answer) const
+	{
+		std::uint32_t& known = m_cache.cells[static_cast<std::size_t>(cell.y) * width() + cell.x];
+		if ((known & ~kFlagMask) != m_cache.search)
+			known = m_cache.search;
+		const std::uint32_t asked = 1u << (2 * static_cast<int>(question));
+		const std::uint32_t yes = asked << 1;
+		if (!(known & asked))
+		{
+			const bool found = answer();
+			known |= asked | (found ? yes : 0u);
+		}
+		return known & yes;
+	}
 
 	bool narrowOrByObstacle(RouteGrid::Cell cell) const
 	{
-		if (m_source.closed(cell))
+		if (solid(cell))
 			return false;
 		int open = 0;
 		int openSides = 0;
@@ -125,7 +150,7 @@ private:
 				if ((dx == 0 && dy == 0) || !RouteGrid::inBounds(m_source, near))
 					continue;
 				const bool side = dx == 0 || dy == 0;
-				if (!m_source.closed(near))
+				if (!solid(near))
 				{
 					++open;
 					openSides += side;

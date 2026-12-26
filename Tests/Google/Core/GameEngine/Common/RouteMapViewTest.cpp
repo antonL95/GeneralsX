@@ -1,7 +1,11 @@
+#include "GameLogic/BlockRoute.h"
 #include "GameLogic/RouteMapView.h"
+#include "GameLogic/RouteStraightening.h"
+#include "RouteFixtures.h"
 
 #include <gtest/gtest.h>
 
+#include <map>
 #include <set>
 #include <utility>
 
@@ -19,6 +23,48 @@ struct Ground
 	bool ownHorde(RouteGrid::Cell) const { return false; }
 	bool enemy(RouteGrid::Cell) const { return false; }
 };
+
+struct Asked
+{
+	std::map<std::pair<int, int>, int> cells;
+
+	int total() const
+	{
+		int sum = 0;
+		for (const auto& [cell, times] : cells)
+			sum += times;
+		return sum;
+	}
+};
+
+struct CountingLane
+{
+	const RouteFixtures::Map& map;
+	Asked& closedAsked;
+	Asked& ownAsked;
+	Asked& enemyAsked;
+
+	int width() const { return map.width(); }
+	int height() const { return map.height(); }
+	bool closed(RouteGrid::Cell cell) const { return count(closedAsked, cell), map.solid(cell); }
+	bool obstacle(RouteGrid::Cell) const { return false; }
+	bool ownHorde(RouteGrid::Cell cell) const { return count(ownAsked, cell), map.ownHorde(cell); }
+	bool enemy(RouteGrid::Cell cell) const { return count(enemyAsked, cell), map.enemy(cell); }
+
+	static void count(Asked& asked, RouteGrid::Cell cell) { ++asked.cells[{cell.x, cell.y}]; }
+};
+
+template<class Map>
+std::vector<RouteGrid::Cell> searchLane(const Map& map, const RouteFixtures::Lane& lane)
+{
+	const CellRoute::Mover mover = {lane.body, lane.horde};
+	BlockRoute::Search blocks;
+	CellRoute::Search cells;
+	std::vector<RouteGrid::Cell> kept;
+	const auto& path = cells.find(map, mover, lane.start, lane.end, blocks.find(map, lane.start, lane.ordered, lane.end));
+	RouteStraightening::keptCells(map, mover, path, kept);
+	return path;
+}
 
 RouteMapView::Traveller walker()
 {
@@ -183,4 +229,23 @@ TEST(RouteMapView, SearchesAHordeAsThreeByThree)
 	ASSERT_TRUE(body.has_value());
 	EXPECT_EQ(body->radius, 1);
 	EXPECT_TRUE(body->centered);
+}
+
+TEST(RouteMapView, AsksTheWorldOnceForEachCellOfASearch)
+{
+	const RouteFixtures::Lane& lane = RouteFixtures::blockTwice;
+	const RouteFixtures::Map map(lane);
+	Asked closed, own, enemy;
+	const CountingLane source{map, closed, own, enemy};
+	RouteMapView::Cache cache;
+	EXPECT_FALSE(searchLane(RouteMapView::View(source, cache), lane).empty());
+	EXPECT_GT(closed.total(), 0);
+	EXPECT_GT(own.total(), 0);
+	EXPECT_GT(enemy.total(), 0);
+	EXPECT_EQ(closed.total(), static_cast<int>(closed.cells.size()));
+	EXPECT_EQ(own.total(), static_cast<int>(own.cells.size()));
+	EXPECT_EQ(enemy.total(), static_cast<int>(enemy.cells.size()));
+	const int first = closed.total();
+	searchLane(RouteMapView::View(source, cache), lane);
+	EXPECT_EQ(closed.total(), 2 * first);
 }
