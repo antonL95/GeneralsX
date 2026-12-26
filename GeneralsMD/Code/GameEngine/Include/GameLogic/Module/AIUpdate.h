@@ -640,7 +640,9 @@ public:
 	Object *getNextMoodTarget( Bool calledByAI, Bool calledDuringIdle, Bool pursueBeyondWeaponRange = FALSE,
 		Real attackMoveRadius = 0.0f, Bool afterAttack = FALSE, PartitionFilter* groundUnitReach = nullptr );
 	UnsignedInt getNextMoodCheckTime() const { return m_nextMoodCheckTime; }
-	void holdIdlePost(const Object* enemy);
+	void attackFromIdle(Object* enemy, const AICommandParms& attack);
+	void changeIdlePostOwner(Bool anotherPlayer) { m_idlePost.changeOwner(anotherPlayer); }
+	virtual Bool hasOrderInForce() const { return getCurrentStateID() != AI_IDLE; }
 	const IdlePost& getIdlePost() const { return m_idlePost; }
 
 	// This function will return a combination of MoodMatrixParameter flags.
@@ -677,6 +679,12 @@ public:
 	virtual void updateIdlePost();
 	virtual void dropIdlePostTarget() {}
 	virtual void takeFromIdlePost(Object* enemy);
+	virtual Bool isFreeForIdlePost() const { return IdlePost::isFree(hasOrderInForce(), false, false); }
+	virtual Bool targetsIdleEnemy(Object* enemy)
+	{
+		return hasHeldAttack() || (isAttacking() && getGoalObject() == enemy);
+	}
+	void holdIdlePost(const Object* enemy);
 	void followIdlePost(Object* target);
 	void noteIdlePostCommand(const AICommandParms& parms);
 	void dropIdlePost() { m_idlePost.phase = IdlePost::Phase::None; }

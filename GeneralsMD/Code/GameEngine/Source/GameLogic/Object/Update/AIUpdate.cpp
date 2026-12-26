@@ -3258,11 +3258,18 @@ void AIUpdateInterface::noteIdlePostCommand(const AICommandParms& parms)
 		parms.m_cmd == AICMD_ATTACK_OBJECT || parms.m_cmd == AICMD_FORCE_ATTACK_OBJECT);
 }
 
+void AIUpdateInterface::attackFromIdle(Object* enemy, const AICommandParms& attack)
+{
+	const Bool free = isFreeForIdlePost();
+	const Bool returnEnded = m_idlePost.phase == IdlePost::Phase::Returning && isIdle();
+	aiDoCommand(&attack);
+	if (m_idlePost.acceptTake(free, targetsIdleEnemy(enemy), returnEnded))
+		holdIdlePost(enemy);
+}
+
 void AIUpdateInterface::holdIdlePost(const Object* enemy)
 {
 	Object* obj = getObject();
-	if (m_idlePost.phase == IdlePost::Phase::Returning && isIdle())
-		dropIdlePost();
 	if (!obj->isKindOf(KINDOF_HORDE) && HordeContain::getAnchor(obj))
 		return;
 	const Player* owner = obj->getControllingPlayer();
@@ -3310,8 +3317,11 @@ void AIUpdateInterface::followIdlePost(Object* target)
 		return sqr(at.x - post.x) + sqr(at.y - post.y) <= sqr(distance);
 	};
 	const auto walkHome = [&]() {
-		if (withinPost(PATHFIND_CELL_SIZE_F))
+		const IdlePost::Homeward way = IdlePost::homeward(withinPost(PATHFIND_CELL_SIZE_F), isIdle());
+		if (!way.walks)
 		{
+			if (way.endsAttack)
+				privateIdle(CMD_FROM_AI);
 			dropIdlePost();
 			return;
 		}

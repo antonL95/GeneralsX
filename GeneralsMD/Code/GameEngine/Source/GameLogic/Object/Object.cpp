@@ -5815,6 +5815,8 @@ void Object::onCapture( Player *oldOwner, Player *newOwner )
 		m_attributeModifierHelper->removeTimed();
 	if (getAIUpdateInterface() && !HeldAttackRules::survivesOwnerChange(oldOwner, newOwner))
 		getAIUpdateInterface()->dropHeldAttack();
+	if (getAIUpdateInterface())
+		getAIUpdateInterface()->changeIdlePostOwner(oldOwner != newOwner);
 
 	// Everybody chills when they captured so they don't keep doing something the new player might not want him to be doing
 	// TheSuperHackers @tweak Stubbjax 19/11/2025 Except when the new owner is an ally, so that Hackers keep on hacking, etc.

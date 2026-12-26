@@ -29,6 +29,7 @@ public:
 	Bool allowsIdleScan() const override;
 	Bool scansAllRound() const override;
 	void startSiegeDeployment(ObjectID carrier, ObjectID wall);
+	Bool hasOrderInForce() const override { return m_order != NO_ORDER; }
 	Bool issuePlannerOrder(Object* target, const Coord3D& position);
 	static void retaliate(Object* victim, Object* attacker);
 	Bool hasAttackOrder() const { return m_attackTarget != INVALID_ID || m_order == AICMD_ATTACKMOVE_TO_POSITION; }
@@ -93,6 +94,8 @@ protected:
 	void updateIdlePost() override {}
 	void dropIdlePostTarget() override;
 	void takeFromIdlePost(Object* enemy) override;
+	Bool isFreeForIdlePost() const override;
+	Bool targetsIdleEnemy(Object* enemy) override;
 
 private:
 	static Bool relaysContact(const Object* member, Object* other, const Object* memberTarget);

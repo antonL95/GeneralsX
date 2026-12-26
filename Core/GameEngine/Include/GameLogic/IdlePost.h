@@ -32,6 +32,37 @@ struct IdlePost
 		vision = sight;
 	}
 
+	struct Homeward
+	{
+		bool endsAttack;
+		bool walks;
+	};
+
+	static bool isFree(bool orderInForce, bool ownTarget, bool humanBowHorde)
+	{
+		return !orderInForce && !ownTarget && !humanBowHorde;
+	}
+
+	bool acceptTake(bool wasFree, bool targetsEnemy, bool returnEnded)
+	{
+		if (!wasFree || !targetsEnemy)
+			return false;
+		if (returnEnded)
+			phase = Phase::None;
+		return true;
+	}
+
+	void changeOwner(bool anotherPlayer)
+	{
+		if (anotherPlayer)
+			phase = Phase::None;
+	}
+
+	static Homeward homeward(bool withinCell, bool idle)
+	{
+		return {!idle, !withinCell};
+	}
+
 	bool beyondLeash(float targetX, float targetY, float ownRadius, float targetRadius) const
 	{
 		const float leash = vision + ownRadius + targetRadius;

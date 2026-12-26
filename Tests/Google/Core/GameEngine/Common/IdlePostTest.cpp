@@ -106,3 +106,51 @@ TEST(IdlePostTest, TheLeashKeepsTheVisionOfTheFirstTake)
 	post.hold(10.0f, 20.0f, 0.0f, 0.0f, 350.0f);
 	EXPECT_TRUE(post.beyondLeash(10.0f + 300.0f, 20.0f, 54.0f, 50.0f));
 }
+
+TEST(IdlePostTest, OnlyAUnitWithoutAnOrderOrATargetOfItsOwnIsFree)
+{
+	EXPECT_TRUE(IdlePost::isFree(false, false, false));
+	EXPECT_FALSE(IdlePost::isFree(true, false, false));
+	EXPECT_FALSE(IdlePost::isFree(false, true, false));
+}
+
+TEST(IdlePostTest, AHumanBowHordeIsNotFree)
+{
+	EXPECT_FALSE(IdlePost::isFree(false, false, true));
+}
+
+TEST(IdlePostTest, APostIsHeldOnlyForAnAcceptedAttackOfAFreeUnit)
+{
+	IdlePost post;
+	EXPECT_FALSE(post.acceptTake(false, true, false));
+	EXPECT_FALSE(post.acceptTake(true, false, false));
+	EXPECT_TRUE(post.acceptTake(true, true, false));
+}
+
+TEST(IdlePostTest, ARejectedAttackLeavesTheExistingPost)
+{
+	IdlePost post = held();
+	post.startReturn();
+	EXPECT_FALSE(post.acceptTake(true, false, true));
+	EXPECT_EQ(post.phase, IdlePost::Phase::Returning);
+	EXPECT_TRUE(post.acceptTake(true, true, true));
+	EXPECT_EQ(post.phase, IdlePost::Phase::None);
+}
+
+TEST(IdlePostTest, ANewOwnerLosesThePost)
+{
+	IdlePost post = held();
+	post.changeOwner(false);
+	EXPECT_EQ(post.phase, IdlePost::Phase::Held);
+	post.changeOwner(true);
+	EXPECT_EQ(post.phase, IdlePost::Phase::None);
+}
+
+TEST(IdlePostTest, GivingUpEndsTheAttackAlsoWithinACellOfThePost)
+{
+	EXPECT_TRUE(IdlePost::homeward(true, false).endsAttack);
+	EXPECT_FALSE(IdlePost::homeward(true, false).walks);
+	EXPECT_FALSE(IdlePost::homeward(true, true).endsAttack);
+	EXPECT_TRUE(IdlePost::homeward(false, false).endsAttack);
+	EXPECT_TRUE(IdlePost::homeward(false, false).walks);
+}

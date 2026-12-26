@@ -639,13 +639,14 @@ void HordeAIUpdate::aiDoCommand(const AICommandParms* parms)
 		return;
 	}
 
-	noteIdlePostCommand(*parms);
 	const Bool external = !m_updatingAnchor &&
 		(parms->m_cmdSource == CMD_FROM_PLAYER || parms->m_cmdSource == CMD_FROM_SCRIPT);
 	if (external)
 		EmotionTrackerUpdate::endQuarrel(getObject());
 	const Bool objectAttack = command == AICMD_ATTACK_OBJECT || command == AICMD_FORCE_ATTACK_OBJECT;
 	const Bool anchorAttack = objectAttack && firesOwnRangedWeapon(getObject());
+	if (!objectAttack || anchorAttack)
+		noteIdlePostCommand(*parms);
 	if (objectAttack && m_updatingAnchor && m_order == AICMD_ATTACKMOVE_TO_POSITION && parms->m_obj &&
 		enemyHordeOrUnit(parms->m_obj)->getID() != m_attackTarget)
 	{
@@ -679,6 +680,7 @@ void HordeAIUpdate::aiDoCommand(const AICommandParms* parms)
 			command == AICMD_ATTACK_OBJECT && parms->m_cmdSource == CMD_FROM_AI && isIdle(), m_orderHistory.ordered);
 		if (bowAction == IdleBowAction::Wait)
 			return;
+		noteIdlePostCommand(*parms);
 		if (!m_updatingAnchor || m_order == NO_ORDER)
 		{
 			m_plannerOrder = FALSE;
@@ -1152,6 +1154,24 @@ void HordeAIUpdate::dropIdlePostTarget()
 		for (Object* member : *contain->getContainedItemsList())
 			if (AIUpdateInterface* ai = member->getAI(); ai && ai->isAttacking())
 				ai->aiIdle(CMD_FROM_AI);
+}
+
+Bool HordeAIUpdate::isFreeForIdlePost() const
+{
+	const Object* horde = getObject();
+	const HordeContain* contain = HordeContain::get(horde);
+	Bool humanBows = FALSE;
+	if (contain && isHumanOwned(horde))
+	{
+		const HordeAttackRanks ranks = attackRanks(*contain);
+		humanBows = ranks.ranged && !ranks.melee;
+	}
+	return IdlePost::isFree(hasOrderInForce(), liveTarget(m_attackTarget) != nullptr, humanBows);
+}
+
+Bool HordeAIUpdate::targetsIdleEnemy(Object* enemy)
+{
+	return m_attackTarget == enemyHordeOrUnit(enemy)->getID() || AIUpdateInterface::targetsIdleEnemy(enemy);
 }
 
 void HordeAIUpdate::takeFromIdlePost(Object* enemy)

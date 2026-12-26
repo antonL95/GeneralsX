@@ -1666,8 +1666,7 @@ StateReturnType AIIdleState::update()
 						(obj->isKindOf(KINDOF_HERO) || afterAttack) &&
 						obj->getControllingPlayer()->getPlayerType() == PLAYER_HUMAN &&
 						enemy->isStructure() && enemy->isKindOf(KINDOF_IMMOBILE);
-					ai->holdIdlePost(enemy);
-					ai->aiDoCommand(&attack);
+					ai->attackFromIdle(enemy, attack);
 					// weird but true. return state_continue, because if we're here, we're actually an attack state
 					// since we just changed the state, it doesn't really matter what we return here.
 					return STATE_CONTINUE;
