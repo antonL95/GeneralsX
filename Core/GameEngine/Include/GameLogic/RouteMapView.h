@@ -49,6 +49,21 @@ inline bool asksAgainAfterShortWay(bool cutShort, bool computerPlayer, bool hasT
 	return cutShort && computerPlayer && !hasTarget;
 }
 
+struct AdvanceStep
+{
+	int attempts;
+	bool givesUp;
+	bool blocksAdvance;
+};
+
+inline AdvanceStep advanceStep(int attempts, int limit, bool startsOver, bool plannerOrder, bool afterShortWay)
+{
+	const int counted = startsOver ? 0 : attempts;
+	if (counted >= limit)
+		return {counted, true, plannerOrder && !afterShortWay};
+	return {counted + 1, false, false};
+}
+
 inline bool takesRouteSearch(const Traveller& traveller)
 {
 	return traveller.walksGroundOnly && !traveller.flies && !traveller.climbsWalls && traveller.startsOnGround &&

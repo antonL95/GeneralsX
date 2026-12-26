@@ -747,7 +747,8 @@ void HordeAIUpdate::advance(const Coord3D& position)
 	m_freshOrderAdvance = FALSE;
 	if (isWaitingForPath())
 		return;
-	if (asksAgainAfterShortWay())
+	const Bool retry = asksAgainAfterShortWay();
+	if (retry)
 	{
 		const UnsignedInt frame = TheGameLogic->getFrame();
 		if (!m_askAgainFrame)
@@ -755,21 +756,20 @@ void HordeAIUpdate::advance(const Coord3D& position)
 		if (frame < m_askAgainFrame)
 			return;
 		m_askAgainFrame = 0;
-		m_advanceAttempts = 0;
 	}
-	else if (m_attackTarget != INVALID_ID)
+	if (m_attackTarget != INVALID_ID)
 		m_advanceAttempts = 0;
 	else if (m_order == AICMD_ATTACKMOVE_TO_POSITION || m_plannerOrder)
 	{
 		const Coord3D& origin = *getObject()->getPosition();
 		const UnsignedInt revision = TheAI->pathfinder()->getRetailRouteRevision();
-		if (m_advanceRouteRevision != revision ||
-			(m_advanceAttempts && distanceSquared(m_advanceOrigin, origin) > sqr(FORMATION_REPATH_DISTANCE) &&
-				distanceSquared(origin, position) < distanceSquared(m_advanceOrigin, position)))
-			m_advanceAttempts = 0;
-		if (m_advanceAttempts >= MAX_ADVANCE_ATTEMPTS)
+		const Bool cameNearer = m_advanceAttempts && distanceSquared(m_advanceOrigin, origin) > sqr(FORMATION_REPATH_DISTANCE) &&
+			distanceSquared(origin, position) < distanceSquared(m_advanceOrigin, position);
+		const auto step = RouteMapView::advanceStep(m_advanceAttempts, MAX_ADVANCE_ATTEMPTS,
+			m_advanceRouteRevision != revision || cameNearer, m_plannerOrder != FALSE, retry != FALSE);
+		if (step.givesUp)
 		{
-			if (m_plannerOrder)
+			if (step.blocksAdvance)
 				m_blockedPlannerRevision = m_advanceRouteRevision;
 			m_order = NO_ORDER;
 			m_attackTarget = INVALID_ID;
@@ -778,10 +778,10 @@ void HordeAIUpdate::advance(const Coord3D& position)
 			privateIdle(m_attackSource);
 			return;
 		}
-		if (!m_advanceAttempts)
+		m_advanceAttempts = step.attempts;
+		if (step.attempts == 1)
 			m_advanceOrigin = origin;
 		m_advanceRouteRevision = revision;
-		++m_advanceAttempts;
 	}
 	privateMoveToPosition(&position, m_attackSource);
 }

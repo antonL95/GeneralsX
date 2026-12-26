@@ -153,6 +153,30 @@ TEST(RouteMapView, AWayCutShortIsNoArrivalForAComputersAttackMove)
 	EXPECT_FALSE(RouteMapView::asksAgainAfterShortWay(true, true, true));
 }
 
+TEST(RouteMapView, RetriesAfterAShortWayEndAtTheAttemptLimitWithoutBlockingTheAdvance)
+{
+	const auto retry = RouteMapView::advanceStep(1, 2, false, true, true);
+	EXPECT_EQ(retry.attempts, 2);
+	EXPECT_FALSE(retry.givesUp);
+	const auto last = RouteMapView::advanceStep(retry.attempts, 2, false, true, true);
+	EXPECT_TRUE(last.givesUp);
+	EXPECT_FALSE(last.blocksAdvance);
+}
+
+TEST(RouteMapView, ARetryThatCameNearerStartsTheCountAgain)
+{
+	const auto retry = RouteMapView::advanceStep(2, 2, true, true, true);
+	EXPECT_EQ(retry.attempts, 1);
+	EXPECT_FALSE(retry.givesUp);
+}
+
+TEST(RouteMapView, AnAdvanceThatNeverCameNearerBlocksAPlannerOrder)
+{
+	EXPECT_TRUE(RouteMapView::advanceStep(2, 2, false, true, false).blocksAdvance);
+	EXPECT_FALSE(RouteMapView::advanceStep(2, 2, false, false, false).blocksAdvance);
+	EXPECT_FALSE(RouteMapView::advanceStep(1, 2, false, true, false).givesUp);
+}
+
 TEST(RouteMapView, SearchesAHordeAsThreeByThree)
 {
 	const auto body = RouteMapView::searchedBody({2, true}, true);
