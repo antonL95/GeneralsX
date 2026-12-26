@@ -436,6 +436,7 @@ void HordeAIUpdate::aiDoCommand(const AICommandParms* parms)
 		return;
 	if (!m_updatingAnchor)
 	{
+		setWayCutShort(FALSE);
 		m_reformUntil = 0;
 		m_restSource = LogicRate::RestSource::None;
 		m_restEndSet = FALSE;
