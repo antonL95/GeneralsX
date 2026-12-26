@@ -5720,6 +5720,8 @@ Object* AIUpdateInterface::getNextMoodTarget( Bool calledByAI, Bool calledDuring
 		flags |= AI::USE_HORDE_VISION;
 	if (calledDuringIdle)
 		flags |= AI::IDLE_SCAN;
+	if (hasOrderInForce())
+		flags |= AI::ORDER_IN_FORCE;
 	if (TheAI->getAiData()->m_attackUsesLineOfSight) {
 		if (obj->isKindOf(KINDOF_ATTACK_NEEDS_LINE_OF_SIGHT)) {
 			flags |= AI::CAN_SEE;

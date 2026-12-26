@@ -766,14 +766,14 @@ Object *AI::findClosestEnemy( const Object *me, Real range, UnsignedInt qualifie
 	class HordeVisionFilter final : public PartitionFilter
 	{
 	public:
-		HordeVisionFilter(const Object* observer, const HordeContain* horde, Real radius, bool fullStructureVision, bool idleScan) :
+		HordeVisionFilter(const Object* observer, const HordeContain* horde, Real radius, bool fullStructureVision, bool idleScan, bool ordered) :
 			m_observer(observer), m_horde(horde), m_radius(radius), m_fullStructureVision(fullStructureVision),
-			m_idleScan(idleScan), m_human(observer->getControllingPlayer()->getPlayerType() == PLAYER_HUMAN) {}
+			m_idleScan(idleScan), m_ordered(ordered), m_human(observer->getControllingPlayer()->getPlayerType() == PLAYER_HUMAN) {}
 		Bool allow(Object* candidate) override
 		{
 			const Bool building = candidate->isStructure();
 			const Real radius = m_fullStructureVision && building ? m_radius : m_radius * HordeAttackRanks::idleScanVision(
-				m_horde->directionalVisionScale(candidate), m_idleScan, building, m_human, m_horde->isBehind(candidate));
+				m_horde->directionalVisionScale(candidate), m_idleScan, building, m_human, m_horde->isBehind(candidate), m_ordered);
 			return ThePartitionManager->getDistanceSquared(m_observer, candidate, FROM_BOUNDINGSPHERE_2D) <= radius * radius;
 		}
 #if defined(RTS_DEBUG)
@@ -785,11 +785,12 @@ Object *AI::findClosestEnemy( const Object *me, Real range, UnsignedInt qualifie
 		Real m_radius;
 		bool m_fullStructureVision;
 		bool m_idleScan;
+		bool m_ordered;
 		bool m_human;
 	};
 	const HordeContain* horde = (qualifiers & USE_HORDE_VISION) ? HordeContain::get(me) : nullptr;
 	HordeVisionFilter hordeVision(me, horde, range, (qualifiers & FULL_STRUCTURE_VISION) != 0,
-		(qualifiers & IDLE_SCAN) != 0);
+		(qualifiers & IDLE_SCAN) != 0, (qualifiers & ORDER_IN_FORCE) != 0);
 	if (horde)
 		range *= horde->maximumVisionScale();
 

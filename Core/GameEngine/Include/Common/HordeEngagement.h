@@ -204,9 +204,9 @@ struct HordeAttackRanks
 		return !dead && rankMayAttack && ableToAttack;
 	}
 
-	static float idleScanVision(float cone, bool idleScan, bool building, bool human, bool behind)
+	static float idleScanVision(float cone, bool idleScan, bool building, bool human, bool behind, bool ordered)
 	{
-		if (!idleScan || building)
+		if (!idleScan || building || (human && ordered))
 			return cone;
 		return human && behind ? cone : 1.0f;
 	}

@@ -1533,12 +1533,18 @@ TEST(HordeFormation, ARankThatMayNotAttackNowDoesNotCountForAStrike)
 
 TEST(HordeFormation, AnIdleHordeSeesUnitsToTheSideAndAComputersAllRound)
 {
-	EXPECT_EQ(HordeAttackRanks::idleScanVision(0.5f, true, false, true, false), 1.0f);
-	EXPECT_EQ(HordeAttackRanks::idleScanVision(0.25f, true, false, true, true), 0.25f);
-	EXPECT_EQ(HordeAttackRanks::idleScanVision(0.25f, true, false, false, true), 1.0f);
-	EXPECT_EQ(HordeAttackRanks::idleScanVision(0.5f, true, false, false, false), 1.0f);
-	EXPECT_EQ(HordeAttackRanks::idleScanVision(0.5f, false, false, true, false), 0.5f);
-	EXPECT_EQ(HordeAttackRanks::idleScanVision(0.25f, false, false, false, true), 0.25f);
-	EXPECT_EQ(HordeAttackRanks::idleScanVision(0.5f, true, true, true, false), 0.5f);
-	EXPECT_EQ(HordeAttackRanks::idleScanVision(0.25f, true, true, false, true), 0.25f);
+	EXPECT_EQ(HordeAttackRanks::idleScanVision(0.5f, true, false, true, false, false), 1.0f);
+	EXPECT_EQ(HordeAttackRanks::idleScanVision(0.25f, true, false, true, true, false), 0.25f);
+	EXPECT_EQ(HordeAttackRanks::idleScanVision(0.25f, true, false, false, true, false), 1.0f);
+	EXPECT_EQ(HordeAttackRanks::idleScanVision(0.5f, true, false, false, false, false), 1.0f);
+	EXPECT_EQ(HordeAttackRanks::idleScanVision(0.5f, false, false, true, false, false), 0.5f);
+	EXPECT_EQ(HordeAttackRanks::idleScanVision(0.25f, false, false, false, true, false), 0.25f);
+	EXPECT_EQ(HordeAttackRanks::idleScanVision(0.5f, true, true, true, false, false), 0.5f);
+	EXPECT_EQ(HordeAttackRanks::idleScanVision(0.25f, true, true, false, true, false), 0.25f);
+}
+
+TEST(HordeFormation, AHumanHordeUnderAnOrderKeepsItsCone)
+{
+	EXPECT_EQ(HordeAttackRanks::idleScanVision(0.5f, true, false, true, false, true), 0.5f);
+	EXPECT_EQ(HordeAttackRanks::idleScanVision(0.25f, true, false, false, true, true), 1.0f);
 }
