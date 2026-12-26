@@ -536,6 +536,7 @@ void HordeAIUpdate::respondToAttack(Object* attacker, Int maxShots, CommandSourc
 		return;
 
 	m_attackTarget = target->getID();
+	m_chase.forget();
 	m_freshOrderAdvance = FALSE;
 	if (m_order == NO_ORDER)
 	{
@@ -657,6 +658,7 @@ void HordeAIUpdate::aiDoCommand(const AICommandParms* parms)
 			m_forceAttack = command == AICMD_FORCE_ATTACK_OBJECT;
 		}
 		m_attackTarget = target->getID();
+		m_chase.forget();
 		m_freshOrderAdvance = FALSE;
 		m_orderHistory.accept(external, true);
 		m_bowOrder = {};
@@ -865,8 +867,6 @@ Object* HordeAIUpdate::updateOrder(Object* anchor, Object* target, Bool refresh)
 				isBowBoxHorde(anchor) ? &boxReach : nullptr;
 			target = getNextMoodTarget(TRUE, FALSE, FALSE, chases ? CHASE_SEARCH_RADIUS : bowAttackMoveRadius(anchor),
 				FALSE, reach);
-			if (target && chases)
-				m_chase.target = INVALID_ID;
 			break;
 		}
 		case AICMD_HUNT:
@@ -891,6 +891,7 @@ Object* HordeAIUpdate::updateOrder(Object* anchor, Object* target, Bool refresh)
 	{
 		target = enemyHordeOrUnit(target);
 		m_attackTarget = target->getID();
+		m_chase.forget();
 		m_freshOrderAdvance = FALSE;
 		return target;
 	}
