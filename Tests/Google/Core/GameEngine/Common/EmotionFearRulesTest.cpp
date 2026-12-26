@@ -38,3 +38,23 @@ TEST(EmotionFearRules, ImmuneToFearLevelBlocksFearSignalAtOrAboveRank)
 	EXPECT_TRUE(radiatedFearApplied(true, true, false, false, 2, 2, 25, 0.0f));
 	EXPECT_TRUE(fearSignalAllowed(true, true, false, 2, 5));
 }
+
+TEST(EmotionFearRules, OnlyAMarchingHordeWithoutTargetLeavesRadiatedFearAlone)
+{
+	int accepted = 0;
+	for (int mask = 0; mask < 128; ++mask)
+	{
+		const bool radiated = mask & 1;
+		const bool isFear = mask & 2;
+		const bool avoidScarer = mask & 4;
+		const bool horde = mask & 8;
+		const bool attackMoveOrder = mask & 16;
+		const bool moving = mask & 32;
+		const bool memberHasTarget = mask & 64;
+		const bool expected = radiated && isFear && avoidScarer && horde && attackMoveOrder && moving && !memberHasTarget;
+		EXPECT_EQ(radiatedFearLeavesMarchAlone(radiated, isFear, avoidScarer, horde, attackMoveOrder, moving, memberHasTarget),
+			expected);
+		accepted += expected;
+	}
+	EXPECT_EQ(accepted, 1);
+}

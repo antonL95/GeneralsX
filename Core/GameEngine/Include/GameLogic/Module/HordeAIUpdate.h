@@ -45,6 +45,7 @@ public:
 	Bool searchesPastOrderedCell() const { return m_restSource == LogicRate::RestSource::Script; }
 	void adoptRestEnd(const Coord3D& ordered, const Coord3D& pathEnd);
 	void claimCellOfRestEnd(Coord3D& goal) const;
+	Bool isOnAttackMoveOrder() const { return m_order == AICMD_ATTACKMOVE_TO_POSITION; }
 	Bool hasActiveAttack() const { return m_order == AICMD_ATTACK_POSITION || getAttackTarget() != nullptr; }
 	Bool hasGuardOrder() const;
 	ObjectID getGuardObject() const override { return m_order == AICMD_GUARD_OBJECT ? m_guardObject : INVALID_ID; }

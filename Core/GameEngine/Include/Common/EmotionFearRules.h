@@ -24,6 +24,12 @@ inline unsigned scaledFearDuration(unsigned duration, float resistance)
 	return static_cast<unsigned>(duration * fearDurationScale(resistance));
 }
 
+inline bool radiatedFearLeavesMarchAlone(bool radiated, bool isFear, bool avoidScarer, bool horde,
+	bool attackMoveOrder, bool moving, bool memberHasTarget)
+{
+	return radiated && isFear && avoidScarer && horde && attackMoveOrder && moving && !memberHasTarget;
+}
+
 inline bool radiatedFearApplied(bool hasTracker, bool hasMatchingNugget, bool isFear, bool ignoreVeterancy,
 	int immuneRank, int subjectRank, unsigned baseDuration, float resistance)
 {

@@ -998,13 +998,13 @@ void EmotionTrackerUpdate::endQuarrel(Object* object)
 	tracker->setWakeFrame(object, UPDATE_SLEEP_NONE);
 }
 
-Bool EmotionTrackerUpdate::signal(Object* victim, EmotionType type, const Object* source)
+Bool EmotionTrackerUpdate::signal(Object* victim, EmotionType type, const Object* source, Bool radiated)
 {
 	if (!victim || victim->isEffectivelyDead() || victim->isDestroyed())
 		return FALSE;
 	auto* tracker = static_cast<EmotionTrackerUpdate*>(victim->findUpdateModule(NAMEKEY("EmotionTrackerUpdate")));
 	if (!tracker || (tracker->m_forced && TheGameLogic->getFrame() < tracker->m_endFrame) ||
-		!tracker->startEmotion(type, source, -1.0f))
+		!tracker->startEmotion(type, source, -1.0f, 0, 0, FALSE, radiated))
 		return FALSE;
 	tracker->setWakeFrame(victim, UPDATE_SLEEP_NONE);
 	return TRUE;
@@ -1125,6 +1125,23 @@ Bool EmotionTrackerUpdate::ownsCrushBraceCondition(const Object* object)
 		tracker->m_appliedConditions.test(MODELCONDITION_EMOTION_BRACE_FOR_BEING_CRUSHED);
 }
 
+static Bool anyMemberTargetsEnemy(const Object* horde)
+{
+	const HordeContain* contain = HordeContain::get(horde);
+	if (!contain)
+		return FALSE;
+	for (const Object* member : *contain->getContainedItemsList())
+	{
+		if (member->isEffectivelyDead())
+			continue;
+		const AIUpdateInterface* memberAI = member->getAI();
+		const Object* victim = memberAI ? memberAI->getGoalObject() : nullptr;
+		if (victim && !victim->isEffectivelyDead() && member->getRelationship(victim) == ENEMIES)
+			return TRUE;
+	}
+	return FALSE;
+}
+
 static Int emotionPriority(Int type)
 {
 	switch (type)
@@ -1146,7 +1163,7 @@ static Int emotionPriority(Int type)
 }
 
 Bool EmotionTrackerUpdate::startEmotion(EmotionType type, const Object* source, Real enemyThreat, UnsignedInt forcedDuration,
-	UnsignedInt weaponDuration, Bool scriptedFear)
+	UnsignedInt weaponDuration, Bool scriptedFear, Bool radiated)
 {
 	Object* self = getObject();
 	const auto* data = getEmotionTrackerUpdateModuleData();
@@ -1222,7 +1239,12 @@ Bool EmotionTrackerUpdate::startEmotion(EmotionType type, const Object* source, 
 			duration = EmotionFearRules::scaledFearDuration(duration, resistanceValue);
 			if (!duration)
 				continue;
-			if (ai && !anchor && source && (retreat || nugget->m_ai == EMOTION_AI_AVOID_SCARER))
+			const auto* hordeAI = dynamic_cast<const HordeAIUpdate*>(ai);
+			const Bool marchLeftAlone = EmotionFearRules::radiatedFearLeavesMarchAlone(radiated, type == EMOTION_FEAR,
+				nugget->m_ai == EMOTION_AI_AVOID_SCARER, hordeAI != nullptr,
+				hordeAI && hordeAI->isOnAttackMoveOrder(), hordeAI && hordeAI->isMoving(),
+				hordeAI && anyMemberTargetsEnemy(self));
+			if (ai && !anchor && source && !marchLeftAlone && (retreat || nugget->m_ai == EMOTION_AI_AVOID_SCARER))
 				ai->fleeFromFear(source, movementDuration,
 					type == EMOTION_TERROR ? MODELCONDITION_EMOTION_TERROR :
 					(type == EMOTION_UNCONTROLLABLE_FEAR ? MODELCONDITION_EMOTION_UNCONTROLLABLY_AFRAID : MODELCONDITION_EMOTION_AFRAID),
@@ -1551,7 +1573,7 @@ UpdateSleepTime RadiateFearUpdate::update()
 		(data->m_generateUncontrollableFear ? EMOTION_UNCONTROLLABLE_FEAR : EMOTION_FEAR);
 	for (Object* victim : targets)
 	{
-		if (EmotionTrackerUpdate::signal(victim, emotion, self) && RetailTestCommands::tracesCombat())
+		if (EmotionTrackerUpdate::signal(victim, emotion, self, TRUE) && RetailTestCommands::tracesCombat())
 		{
 			const auto* ai = victim->getAI();
 			const UnsignedInt now = TheGameLogic->getFrame();

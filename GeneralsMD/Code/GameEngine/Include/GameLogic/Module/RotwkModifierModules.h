@@ -171,7 +171,7 @@ public:
 	static void parseEmotionNugget(INI* ini);
 	static void parseEmotionType(INI* ini, void* instance, void* store, const void* userData);
 	static void clearEmotionNuggets();
-	static Bool signal(Object* victim, EmotionType type, const Object* source);
+	static Bool signal(Object* victim, EmotionType type, const Object* source, Bool radiated = FALSE);
 	static void queuePromotionEmotion(Object* object, const AsciiString& name);
 	static void force(Object* victim, Int type, Real seconds);
 	static Bool signalWeaponEmotion(Object* victim, EmotionType type, const Object* source, UnsignedInt duration);
@@ -193,7 +193,7 @@ public:
 
 private:
 	Bool startEmotion(EmotionType type, const Object* source, Real enemyThreat, UnsignedInt forcedDuration = 0,
-		UnsignedInt weaponDuration = 0, Bool scriptedFear = FALSE);
+		UnsignedInt weaponDuration = 0, Bool scriptedFear = FALSE, Bool radiated = FALSE);
 	void finishEmotion();
 	Bool activeIsQuarrel() const;
 	void xferRetailBlocks(Xfer* xfer, Bool present);
