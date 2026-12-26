@@ -54,6 +54,32 @@ struct CountingLane
 	static void count(Asked& asked, RouteGrid::Cell cell) { ++asked.cells[{cell.x, cell.y}]; }
 };
 
+struct CountingBodies
+{
+	const RouteMapView::View<CountingLane>& view;
+	Asked& solidScans;
+	Asked& enemyScans;
+
+	int width() const { return view.width(); }
+	int height() const { return view.height(); }
+	bool solid(RouteGrid::Cell cell) const { return view.solid(cell); }
+	bool pinched(RouteGrid::Cell cell) const { return view.pinched(cell); }
+	bool ownHorde(RouteGrid::Cell cell) const { return view.ownHorde(cell); }
+	bool enemy(RouteGrid::Cell cell) const { return view.enemy(cell); }
+
+	template<class Scan>
+	bool rememberSolidUnderBody(const PathfindReachRules::Footprint& body, RouteGrid::Cell center, Scan scan) const
+	{
+		return view.rememberSolidUnderBody(body, center, [&] { return CountingLane::count(solidScans, center), scan(); });
+	}
+
+	template<class Scan>
+	bool rememberEnemyUnderBody(const PathfindReachRules::Footprint& body, RouteGrid::Cell center, Scan scan) const
+	{
+		return view.rememberEnemyUnderBody(body, center, [&] { return CountingLane::count(enemyScans, center), scan(); });
+	}
+};
+
 template<class Map>
 std::vector<RouteGrid::Cell> searchLane(const Map& map, const RouteFixtures::Lane& lane)
 {
@@ -248,4 +274,20 @@ TEST(RouteMapView, AsksTheWorldOnceForEachCellOfASearch)
 	const int first = closed.total();
 	searchLane(RouteMapView::View(source, cache), lane);
 	EXPECT_EQ(closed.total(), 2 * first);
+}
+
+TEST(RouteMapView, ScansTheBodyOnceForEachCentreOfASearch)
+{
+	const RouteFixtures::Lane& lane = RouteFixtures::standingEnemyHorde;
+	const RouteFixtures::Map map(lane);
+	Asked closed, own, enemy, solidScans, enemyScans;
+	const CountingLane source{map, closed, own, enemy};
+	RouteMapView::Cache cache;
+	const RouteMapView::View view(source, cache);
+	const CountingBodies counted{view, solidScans, enemyScans};
+	EXPECT_EQ(searchLane(counted, lane), searchLane(map, lane));
+	EXPECT_GT(solidScans.total(), 0);
+	EXPECT_GT(enemyScans.total(), 0);
+	EXPECT_EQ(solidScans.total(), static_cast<int>(solidScans.cells.size()));
+	EXPECT_EQ(enemyScans.total(), static_cast<int>(enemyScans.cells.size()));
 }

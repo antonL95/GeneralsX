@@ -114,8 +114,20 @@ public:
 		return remembered(cell, Question::Pinched, [&] { return narrowOrByObstacle(cell); });
 	}
 
+	template<class Scan>
+	bool rememberSolidUnderBody(const PathfindReachRules::Footprint& body, RouteGrid::Cell center, Scan scan) const
+	{
+		return rememberedForBody(body, center, Question::SolidUnderBody, scan);
+	}
+
+	template<class Scan>
+	bool rememberEnemyUnderBody(const PathfindReachRules::Footprint& body, RouteGrid::Cell center, Scan scan) const
+	{
+		return rememberedForBody(body, center, Question::EnemyUnderBody, scan);
+	}
+
 private:
-	enum class Question { Pinched, Solid, OwnHorde, Enemy, Count };
+	enum class Question { Pinched, Solid, OwnHorde, Enemy, SolidUnderBody, EnemyUnderBody, Count };
 
 	static constexpr int kFlagBits = 2 * static_cast<int>(Question::Count);
 	static constexpr std::uint32_t kFlagMask = (1u << kFlagBits) - 1;
@@ -134,6 +146,17 @@ private:
 			known |= asked | (found ? yes : 0u);
 		}
 		return known & yes;
+	}
+
+	template<class Scan>
+	bool rememberedForBody(const PathfindReachRules::Footprint& body, RouteGrid::Cell center, Question question,
+		Scan scan) const
+	{
+		if (!m_body)
+			m_body = body;
+		if (m_body->radius != body.radius || m_body->centered != body.centered || !RouteGrid::inBounds(*this, center))
+			return scan();
+		return remembered(center, question, scan);
 	}
 
 	bool narrowOrByObstacle(RouteGrid::Cell cell) const
@@ -163,5 +186,6 @@ private:
 
 	const Source& m_source;
 	Cache& m_cache;
+	mutable std::optional<PathfindReachRules::Footprint> m_body;
 };
 }

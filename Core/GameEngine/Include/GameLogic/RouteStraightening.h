@@ -18,6 +18,9 @@ bool lineClear(const Map& map, const CellRoute::Mover& mover, RouteGrid::Cell fr
 		};
 		if (small)
 			return !held(cell) && !RouteGrid::pinched(map, cell);
+		if (mover.horde)
+			return !CellRoute::solidUnderBody(map, mover.body, cell) &&
+				(cell == from || !CellRoute::enemyUnderBody(map, mover.body, cell));
 		return !RouteGrid::anyBodyCell(mover.body, cell, held);
 	};
 	return clear(from) && RouteGrid::walkLine(from, to, clear);

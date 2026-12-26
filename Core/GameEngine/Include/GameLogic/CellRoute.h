@@ -48,6 +48,30 @@ bool enemyAt(const Map& map, RouteGrid::Cell cell)
 }
 
 template<class Map>
+bool solidUnderBody(const Map& map, const PathfindReachRules::Footprint& body, RouteGrid::Cell center)
+{
+	const auto scan = [&] {
+		return RouteGrid::anyBodyCell(body, center, [&](RouteGrid::Cell covered) { return RouteGrid::solid(map, covered); });
+	};
+	if constexpr (requires { map.rememberSolidUnderBody(body, center, scan); })
+		return map.rememberSolidUnderBody(body, center, scan);
+	else
+		return scan();
+}
+
+template<class Map>
+bool enemyUnderBody(const Map& map, const PathfindReachRules::Footprint& body, RouteGrid::Cell center)
+{
+	const auto scan = [&] {
+		return RouteGrid::anyBodyCell(body, center, [&](RouteGrid::Cell covered) { return enemyAt(map, covered); });
+	};
+	if constexpr (requires { map.rememberEnemyUnderBody(body, center, scan); })
+		return map.rememberEnemyUnderBody(body, center, scan);
+	else
+		return scan();
+}
+
+template<class Map>
 int standingCost(const Map& map, const Mover& mover, RouteGrid::Cell cell)
 {
 	if (!mover.horde)
@@ -188,10 +212,7 @@ private:
 	template<class Map>
 	bool blocked(const Map& map, const Mover& mover, RouteGrid::Cell cell) const
 	{
-		return RouteGrid::solid(map, cell) ||
-			(mover.horde && RouteGrid::anyBodyCell(mover.body, cell, [&](RouteGrid::Cell covered) {
-				return enemyAt(map, covered);
-			}));
+		return RouteGrid::solid(map, cell) || (mover.horde && enemyUnderBody(map, mover.body, cell));
 	}
 
 	template<class Map>
