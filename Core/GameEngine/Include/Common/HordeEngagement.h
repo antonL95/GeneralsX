@@ -191,6 +191,11 @@ struct HordeAttackRanks
 		return targetHasNoKind && targetIsHero ? heroValue : chainValue;
 	}
 
+	static bool rejectsOffered(float memberModifier, float hordeModifier)
+	{
+		return memberModifier == -1.0f || hordeModifier == -1.0f;
+	}
+
 	bool chasesOnAttackMove(bool human, bool bowBoxHorde) const
 	{
 		return !human && (bowBoxHorde || (melee && !ranged));

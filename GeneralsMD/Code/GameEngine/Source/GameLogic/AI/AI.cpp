@@ -855,7 +855,11 @@ Object *AI::findClosestEnemy( const Object *me, Real range, UnsignedInt qualifie
 		{
 			if (info->getPriority(enemy->getTemplate()) == 0)
 				continue;
-			if (useCombatChain && AISkirmishPlayer::getRetailCombatChainModifier(*me->getTemplate(), *enemy->getTemplate()) == -1.0f)
+			const Object* anchor = HordeContain::getAnchor(enemy);
+			const Object* whole = anchor ? anchor : enemy;
+			if (useCombatChain && HordeAttackRanks::rejectsOffered(
+				AISkirmishPlayer::getRetailCombatChainModifier(*me->getTemplate(), *enemy->getTemplate()),
+				AISkirmishPlayer::getRetailCombatChainModifier(*me->getTemplate(), *whole->getTemplate())))
 				continue;
 			const Bool building = enemy->isKindOf(KINDOF_STRUCTURE);
 			const auto distanceType = building ? FROM_BOUNDINGSPHERE_2D : FROM_CENTER_2D;
@@ -872,8 +876,6 @@ Object *AI::findClosestEnemy( const Object *me, Real range, UnsignedInt qualifie
 				search.consider(enemy, distanceSquared, building, extraReach);
 				continue;
 			}
-			const Object* anchor = HordeContain::getAnchor(enemy);
-			const Object* whole = anchor ? anchor : enemy;
 			search.considerByValue(enemy, distanceSquared,
 				AISkirmishPlayer::getRetailArcherTargetValue(*me->getTemplate(), *whole->getTemplate()),
 				edgeDistanceToNearestBody(me, enemy), extraReach);

@@ -1495,3 +1495,10 @@ TEST(HordeFormationTest, OnlySeatedLivingMembersThatHaveJoinedCountInMelee)
 	EXPECT_FALSE(HordeLayout::countsInMelee(true, false, true));
 	EXPECT_FALSE(HordeLayout::countsInMelee(false, false, false));
 }
+
+TEST(HordeFormation, TheVetoOfAHordeCountsWhenOnlyItsMemberIsOffered)
+{
+	EXPECT_TRUE(HordeAttackRanks::rejectsOffered(0.0f, -1.0f));
+	EXPECT_TRUE(HordeAttackRanks::rejectsOffered(-1.0f, 500.0f));
+	EXPECT_FALSE(HordeAttackRanks::rejectsOffered(0.0f, 500.0f));
+}
