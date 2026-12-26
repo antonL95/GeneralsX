@@ -75,9 +75,12 @@ struct HordeChase
 	float x = 0;
 	float y = 0;
 
-	void forget()
+	void take(int id, unsigned frame, float targetX, float targetY)
 	{
-		target = -1;
+		target = id;
+		taken = frame;
+		x = targetX;
+		y = targetY;
 	}
 
 	bool follows(unsigned frame)
@@ -91,12 +94,7 @@ struct HordeChase
 	bool halts(int id, unsigned frame, float targetX, float targetY, float shortfall, float speed)
 	{
 		if (target != id)
-		{
-			target = id;
-			taken = frame;
-			x = targetX;
-			y = targetY;
-		}
+			take(id, frame, targetX, targetY);
 		const bool moved = x != targetX || y != targetY;
 		const bool beat = frame != taken && (frame - taken) % interval == 0;
 		if (beat)

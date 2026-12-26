@@ -1507,8 +1507,8 @@ TEST(HordeFormation, ATargetTakenAgainStartsItsBeatThere)
 {
 	HordeChase chase;
 	EXPECT_FALSE(chase.halts(7, 10, 500.0f, 0.0f, 90.0f, 10.0f));
-	chase.forget();
-	EXPECT_FALSE(chase.halts(7, 13, 490.0f, 0.0f, 30.0f, 10.0f));
+	chase.take(7, 13, 490.0f, 0.0f);
+	EXPECT_FALSE(chase.halts(7, 14, 488.0f, 0.0f, 30.0f, 10.0f));
 	EXPECT_FALSE(chase.halts(7, 15, 485.0f, 0.0f, 30.0f, 10.0f));
 	EXPECT_TRUE(chase.halts(7, 18, 480.0f, 0.0f, 30.0f, 10.0f));
 }
