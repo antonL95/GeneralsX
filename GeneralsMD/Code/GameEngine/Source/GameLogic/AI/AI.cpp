@@ -789,7 +789,7 @@ Object *AI::findClosestEnemy( const Object *me, Real range, UnsignedInt qualifie
 	};
 	const HordeContain* horde = (qualifiers & USE_HORDE_VISION) ? HordeContain::get(me) : nullptr;
 	HordeVisionFilter hordeVision(me, horde, range, (qualifiers & FULL_STRUCTURE_VISION) != 0,
-		(qualifiers & IDLE_HORDE_VISION) != 0);
+		(qualifiers & IDLE_SCAN) != 0);
 	if (horde)
 		range *= horde->maximumVisionScale();
 

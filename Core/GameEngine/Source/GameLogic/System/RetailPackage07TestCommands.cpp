@@ -67,7 +67,7 @@ void runRetailPackage07TestCommand(std::string_view action, Object* source, Obje
 			const Object* m_target;
 		} filter(target);
 		const Bool acquired = TheAI->findClosestEnemy(source, source->getVisionRange(),
-			AI::USE_HORDE_VISION | AI::ATTACK_BUILDINGS, nullptr, &filter) == target;
+			AI::USE_HORDE_VISION | AI::ATTACK_BUILDINGS | AI::IDLE_SCAN, nullptr, &filter) == target;
 		std::fprintf(stderr, "TEST pkg07 vision frame=%u scale=%.2f acquired=%d\n", frame, horde->directionalVisionScale(target), acquired);
 	}
 	else if (action == "pkg07-rank-stop" && horde)

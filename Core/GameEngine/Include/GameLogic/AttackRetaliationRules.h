@@ -35,6 +35,15 @@ inline constexpr bool rejectsIdleSiegeBuildingInsideMinRange(bool calledDuringId
 	return !hasUsableWeaponNotTooClose;
 }
 
+template<class Search>
+auto idleTarget(bool calledDuringIdle, bool hero, Search search)
+{
+	if (calledDuringIdle && hero)
+		if (auto unit = search(true))
+			return unit;
+	return search(false);
+}
+
 struct IdleMoodCandidate
 {
 	bool isStructure;

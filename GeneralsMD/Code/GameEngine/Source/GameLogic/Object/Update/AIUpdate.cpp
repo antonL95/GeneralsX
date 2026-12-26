@@ -5569,7 +5569,7 @@ Object* AIUpdateInterface::getNextMoodTarget( Bool calledByAI, Bool calledDuring
 	if (!scansAllRound())
 		flags |= AI::USE_HORDE_VISION;
 	if (calledDuringIdle)
-		flags |= AI::IDLE_HORDE_VISION;
+		flags |= AI::IDLE_SCAN;
 	if (TheAI->getAiData()->m_attackUsesLineOfSight) {
 		if (obj->isKindOf(KINDOF_ATTACK_NEEDS_LINE_OF_SIGHT)) {
 			flags |= AI::CAN_SEE;
@@ -5616,8 +5616,14 @@ Object* AIUpdateInterface::getNextMoodTarget( Bool calledByAI, Bool calledDuring
 
 	if (holdsGround)
 		flags |= AI::HOLD_GROUND_CLOSE_RANGE;
-	Object *newVictim = TheAI->findClosestEnemy(obj, rangeToFindWithin, flags, getAttackInfo(),
-		retaliation ? &*retaliation : nullptr, attackMoveRadius, groundUnitReach);
+	PartitionFilterRejectByKindOf noBuildings(MAKE_KINDOF_MASK(KINDOF_STRUCTURE), KINDOFMASK_NONE);
+	Object *newVictim = AttackRetaliationRules::idleTarget(calledDuringIdle != FALSE,
+		obj->isKindOf(KINDOF_HERO) && !retaliation, [&](bool unitsOnly) {
+			PartitionFilter* narrowed = retaliation ? static_cast<PartitionFilter*>(&*retaliation) :
+				unitsOnly ? &noBuildings : nullptr;
+			return TheAI->findClosestEnemy(obj, rangeToFindWithin, flags, getAttackInfo(), narrowed,
+				attackMoveRadius, groundUnitReach);
+		});
 	if (newVictim && newVictim->isStructure() && calledDuringIdle &&
 		obj->isMobile() && !obj->isStructure() && obj->isKindOf(KINDOF_SIEGEENGINE))
 	{

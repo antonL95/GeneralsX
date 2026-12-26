@@ -61,3 +61,19 @@ TEST(AttackRetaliationRulesTest, IdleMobileSiegeStopsBuildingSearchWhenNearestIs
 	EXPECT_EQ(AttackRetaliationRules::selectIdleMoodCandidate(false, true, false, true, closeAndFarBuildings, 2), 0);
 	EXPECT_EQ(AttackRetaliationRules::selectIdleMoodCandidate(true, true, false, true, unitThenBuilding, 2), 0);
 }
+
+TEST(AttackRetaliationRules, AnIdleHeroTakesAUnitBeforeABuilding)
+{
+	struct Scene
+	{
+		const char* unit;
+		const char* building;
+		const char* operator()(bool unitsOnly) const { return unitsOnly ? unit : building; }
+	};
+	const char* const unit = "unit";
+	const char* const building = "building";
+	EXPECT_EQ(AttackRetaliationRules::idleTarget(true, true, Scene{unit, building}), unit);
+	EXPECT_EQ(AttackRetaliationRules::idleTarget(true, true, Scene{nullptr, building}), building);
+	EXPECT_EQ(AttackRetaliationRules::idleTarget(true, false, Scene{unit, building}), building);
+	EXPECT_EQ(AttackRetaliationRules::idleTarget(false, true, Scene{unit, building}), building);
+}
