@@ -151,6 +151,7 @@ Bool isBowBoxHorde(const Object* horde)
 	const Weapon* finder = horde->getCurrentWeapon();
 	if (!contain || contain->isAodFormation() || !finder || finder->getTemplate()->isMeleeWeapon() ||
 		horde->getGeometryInfo().getGeomType() != GEOMETRY_BOX ||
+		!HordeAttackRanks::haltsAtBox(horde->isKindOf(KINDOF_CAVALRY), isHumanOwned(horde)) ||
 		horde->isKindOf(KINDOF_SIEGEENGINE) || horde->isKindOf(KINDOF_COMBO_HORDE))
 		return FALSE;
 	const HordeAttackRanks ranks = attackRanks(*contain);

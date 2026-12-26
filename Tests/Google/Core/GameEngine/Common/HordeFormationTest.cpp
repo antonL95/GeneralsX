@@ -614,6 +614,14 @@ TEST(HordeFormation, AHaltedBowHordeLetsGoOfATargetThatGotAway)
 	EXPECT_FALSE(HordeAttackRanks::targetGotAway(415.0f * 415.0f, 300.0f));
 }
 
+TEST(HordeFormation, ACavalryBowHordeHaltsAtItsBoxOnlyForAHumanOwner)
+{
+	EXPECT_TRUE(HordeAttackRanks::haltsAtBox(true, true));
+	EXPECT_FALSE(HordeAttackRanks::haltsAtBox(true, false));
+	EXPECT_TRUE(HordeAttackRanks::haltsAtBox(false, true));
+	EXPECT_TRUE(HordeAttackRanks::haltsAtBox(false, false));
+}
+
 TEST(HordeFormation, ChargeAimsPastTheTarget)
 {
 	const HordePoint point = HordeLayout::pointBeyond({600.0f, 0.0f}, {0.0f, 0.0f}, 100.0f, 600.0f);
