@@ -13,6 +13,21 @@ inline constexpr bool isRoamDispatchFrame(unsigned int frame)
 	return frame >= 38 && frame % 30 >= 8 && frame % 30 <= 10;
 }
 
+inline constexpr bool startsRoamCycle(unsigned int frame)
+{
+	return isRoamDispatchFrame(frame) && frame % 30 == 8;
+}
+
+inline constexpr bool mayRoam(bool firingAtPlace, bool takenThisCycle)
+{
+	return !firingAtPlace && !takenThisCycle;
+}
+
+inline constexpr bool isRoamDestination(bool alive, bool ours)
+{
+	return alive && ours;
+}
+
 inline constexpr bool shouldRecruitHero(int phase, bool needsArmy)
 {
 	return phase > 0 && !needsArmy;

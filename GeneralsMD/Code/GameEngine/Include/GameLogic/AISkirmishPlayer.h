@@ -250,6 +250,7 @@ protected:
 		ObjectID keep = INVALID_ID;
 		std::vector<ObjectID> resourceBuildings;
 	} m_retailRoaming;
+	std::vector<ObjectID> m_retailRoamingSent;
 	UnsignedInt m_retailLastAttackWaveFrame = 0;
 	void openRetailRoamingDefense(const Object& keep, const std::vector<Object*>& resourceBuildings);
 	void updateRetailRoamingDefense(UnsignedInt frame);

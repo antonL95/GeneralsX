@@ -319,3 +319,25 @@ TEST(RetailSkirmishBuildRulesTest, RoamingDefenseSendsOnThreeFramesOfEveryThirty
 	for (unsigned int frame : {8u, 9u, 10u, 34u, 37u, 41u, 67u, 71u})
 		EXPECT_FALSE(RetailSkirmishBuildRules::isRoamDispatchFrame(frame)) << frame;
 }
+
+TEST(RetailSkirmishBuildRulesTest, RoamingDefenseLeavesBusyUnitsAndTakesNoneTwice)
+{
+	EXPECT_TRUE(RetailSkirmishBuildRules::mayRoam(false, false));
+	EXPECT_FALSE(RetailSkirmishBuildRules::mayRoam(true, false));
+	EXPECT_FALSE(RetailSkirmishBuildRules::mayRoam(false, true));
+}
+
+TEST(RetailSkirmishBuildRulesTest, RoamingDefenseSendsNobodyToAFarmItNoLongerOwns)
+{
+	EXPECT_TRUE(RetailSkirmishBuildRules::isRoamDestination(true, true));
+	EXPECT_FALSE(RetailSkirmishBuildRules::isRoamDestination(true, false));
+	EXPECT_FALSE(RetailSkirmishBuildRules::isRoamDestination(false, true));
+}
+
+TEST(RetailSkirmishBuildRulesTest, ARoamCycleStartsOnItsFirstDispatchFrame)
+{
+	for (unsigned int frame : {38u, 68u, 98u})
+		EXPECT_TRUE(RetailSkirmishBuildRules::startsRoamCycle(frame)) << frame;
+	for (unsigned int frame : {8u, 39u, 40u, 69u})
+		EXPECT_FALSE(RetailSkirmishBuildRules::startsRoamCycle(frame)) << frame;
+}

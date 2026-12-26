@@ -50,6 +50,7 @@ public:
 	Bool isOnAttackMoveOrder() const { return m_order == AICMD_ATTACKMOVE_TO_POSITION; }
 	Bool hasActiveAttack() const { return m_order == AICMD_ATTACK_POSITION || getAttackTarget() != nullptr; }
 	Bool hasGuardOrder() const;
+	Bool firesAtPlace() const { return m_order == AICMD_ATTACK_POSITION; }
 	ObjectID getGuardObject() const override { return m_order == AICMD_GUARD_OBJECT ? m_guardObject : INVALID_ID; }
 	Object* getAttackTarget() const;
 	std::optional<WeaponSlotType> rangedAttackSlot(const Object* victim, CommandSourceType source) const;
