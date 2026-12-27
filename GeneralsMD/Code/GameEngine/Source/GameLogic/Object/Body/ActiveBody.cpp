@@ -752,8 +752,11 @@ void ActiveBody::attemptDamage( DamageInfo *damageInfo )
 
 		if (m_maxHealth > 0.0f && damageInfo->out.m_actualDamageClipped > 0.0f)
 		{
+			const Bool byEnemy = damager && obj->getRelationship(damager) == ENEMIES;
+			if (byEnemy)
+				m_lastEnemyHitFrame = TheGameLogic->getFrame();
 			if (Object* horde = HordeContain::getAnchor(obj))
-				static_cast<HordeContain*>(horde->getContain())->recordMemberDamage(TheGameLogic->getFrame());
+				static_cast<HordeContain*>(horde->getContain())->recordMemberDamage(TheGameLogic->getFrame(), byEnemy);
 			const Object* source = damager;
 			if (source)
 				if (Player* player = source->getControllingPlayer())
@@ -1921,6 +1924,7 @@ void ActiveBody::xfer( Xfer *xfer )
 
 	// last damage timestamp
 	xfer->xferUnsignedInt( &m_lastDamageTimestamp );
+	xfer->xferUnsignedInt( &m_lastEnemyHitFrame );
 
 	// last damage timestamp
 	xfer->xferUnsignedInt( &m_lastHealingTimestamp );

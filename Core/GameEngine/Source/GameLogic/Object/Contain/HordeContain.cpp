@@ -1345,6 +1345,7 @@ void HordeContain::crc( Xfer *xfer )
 	xfer->xferUnsignedInt(&m_unitSpawnFrame);
 	xfer->xferUnsignedInt(&m_lastMeleeFrame);
 	xfer->xferUnsignedInt(&m_lastMemberDamageFrame);
+	xfer->xferUnsignedInt(&m_lastEnemyHitFrame);
 	xferRetailFormationCombat(xfer);
 	xferRetailBlocks(xfer, TRUE);
 }
@@ -1562,6 +1563,7 @@ void HordeContain::xfer( Xfer *xfer )
 		xfer->xferUnsignedInt(&m_lastMemberDamageFrame);
 	else if (xfer->getXferMode() == XFER_LOAD)
 		m_lastMemberDamageFrame = 0;
+	xfer->xferUnsignedInt(&m_lastEnemyHitFrame);
 	if (version >= 6)
 		xferRetailFormationCombat(xfer, version >= 7);
 	xferRetailBlocks(xfer, version >= 8);

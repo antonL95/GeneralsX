@@ -54,6 +54,7 @@ set(GAMEENGINE_SRC
     Include/Common/GameMemoryNull.inl
     Include/Common/GameMusic.h
     Include/Common/GameSounds.h
+    Include/Common/HelpSpellRules.h
 #    Include/Common/GameState.h
 #    Include/Common/GameStateMap.h
     Include/Common/GameType.h

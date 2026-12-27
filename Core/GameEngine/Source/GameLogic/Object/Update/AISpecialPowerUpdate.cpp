@@ -6,6 +6,7 @@
 #include "Common/AbilityRules.h"
 #include "Common/ActionManager.h"
 #include "Common/AttributeModifierRules.h"
+#include "Common/HelpSpellRules.h"
 #include "Common/Money.h"
 #include "Common/Player.h"
 #include "Common/PlayerList.h"
@@ -561,6 +562,40 @@ void runPowerScan(PowerScan& scan)
 		scanTarget(scan, target);
 	if (verify)
 		verifyPowerScan(scan, candidates, validated, untouched);
+}
+
+UnsignedInt lastEnemyHitFrame(const Object& unit)
+{
+	const HordeContain* horde = HordeContain::get(&unit);
+	return std::max(unit.getBodyModule()->getLastEnemyHitFrame(), horde ? horde->getLastEnemyHitFrame() : 0u);
+}
+
+Bool isFighting(const Object& unit)
+{
+	const AIUpdateInterface& ai = *unit.getAI();
+	const auto* horde = dynamic_cast<const HordeAIUpdate*>(&ai);
+	return ai.isAttacking() || (horde && (horde->isEngaging() || horde->getAttackTarget()));
+}
+
+Object* selectHelpSpellTarget(const Object& source, const CommandButton& button, const SpecialPowerTemplate& power)
+{
+	std::vector<Object*> objects;
+	std::vector<HelpSpellRules::Unit> units;
+	for (Object* unit = TheGameLogic->getFirstObject(); unit; unit = unit->getNextObject())
+	{
+		if (!powerScanSees(*unit, FALSE) || !unit->getAI() || unit->isKindOf(KINDOF_STRUCTURE) || unit->isKindOf(KINDOF_DOZER) ||
+			source.getRelationship(unit) != ALLIES)
+			continue;
+		const Coord3D& position = *unit->getPosition();
+		objects.push_back(unit);
+		units.push_back({unit->getID(), position.x, position.y, isFighting(*unit) != FALSE, lastEnemyHitFrame(*unit)});
+	}
+	const int chosen = HelpSpellRules::chooseTarget(units, TheGameLogic->getFrame());
+	if (chosen < 0)
+		return nullptr;
+	const Coord3D* location = objects[chosen]->getPosition();
+	return button.isValidToUseOn(&source, nullptr, location, CMD_FROM_AI) &&
+		power.isValidRetailTarget(&source, nullptr, location, CMD_FROM_AI) ? objects[chosen] : nullptr;
 }
 
 void tracePowerTarget(const Object& source, const SpecialPowerTemplate& power, const Object& target, ObjectShroudStatus shroud)
@@ -1566,6 +1601,21 @@ UpdateSleepTime AISpecialPowerUpdate::update()
 		if (usable &&
 			AISkirmishPlayer::rollRetailSpecialPowerActivation(*player))
 			source->doSpecialPower(power, options);
+		return checkAgain;
+	}
+
+	if (book && policy == "AI_SPELLBOOK_ASSIST_BATTLE_BUFF" && positionTarget && !objectTarget &&
+		power->getName() == HelpSpellRules::MEASURED_POWER)
+	{
+		if (TheGameLogic->getFrame() < HelpSpellRules::FIRST_LOOK_FRAME)
+			return UPDATE_SLEEP(HelpSpellRules::FIRST_LOOK_FRAME - TheGameLogic->getFrame());
+		Object* target = selectHelpSpellTarget(*source, *button, *power);
+		if (!target)
+			return UPDATE_SLEEP(HelpSpellRules::LOOK_FRAMES);
+		if (!AISkirmishPlayer::rollRetailSpecialPowerActivation(*player))
+			return UPDATE_SLEEP(HelpSpellRules::RETRY_FRAMES);
+		tracePowerTarget(*source, *power, *target, target->getShroudedStatus(player->getPlayerIndex()));
+		source->doSpecialPowerAtLocation(power, target->getPosition(), INVALID_ANGLE, options);
 		return checkAgain;
 	}
 

@@ -55,6 +55,7 @@ set(COREI_GOOGLETEST_SRC
     GameEngine/Common/DefaultPhysicsRulesTest.cpp
     GameEngine/Common/RetailEconomyRulesTest.cpp
     GameEngine/Common/CommandButtonRulesTest.cpp
+    GameEngine/Common/HelpSpellRulesTest.cpp
     GameEngine/Common/HeroRulesTest.cpp
     GameEngine/Common/AbilityRulesTest.cpp
     GameEngine/Common/AttributeModifierRulesTest.cpp

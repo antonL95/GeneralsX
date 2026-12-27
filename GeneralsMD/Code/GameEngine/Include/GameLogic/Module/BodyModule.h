@@ -169,6 +169,7 @@ public:
 
 	virtual const DamageInfo *getLastDamageInfo() const = 0;
 	virtual const UnsignedInt *getLastDamageTimestamp() const = 0;
+	virtual UnsignedInt getLastEnemyHitFrame() const = 0;
 	virtual const UnsignedInt *getLastHealingTimestamp() const = 0;
 	virtual ObjectID getClearableLastAttacker() const = 0;
 	virtual void clearLastAttacker() = 0;
@@ -232,6 +233,7 @@ public:
 	{
 		return nullptr;
 	}
+	virtual UnsignedInt getLastEnemyHitFrame() const override { return 0; }
 	virtual const UnsignedInt *getLastHealingTimestamp() const override	///< return frame of last healing, or nullptr if none
 	{
 		return nullptr;

@@ -213,7 +213,13 @@ public:
 	void admitPendingMember(ObjectID id);
 	void admitPendingMembers();
 	UnsignedInt getLastMemberDamageFrame() const { return m_lastMemberDamageFrame; }
-	void recordMemberDamage(UnsignedInt frame) { m_lastMemberDamageFrame = frame; }
+	UnsignedInt getLastEnemyHitFrame() const { return m_lastEnemyHitFrame; }
+	void recordMemberDamage(UnsignedInt frame, Bool byEnemy)
+	{
+		m_lastMemberDamageFrame = frame;
+		if (byEnemy)
+			m_lastEnemyHitFrame = frame;
+	}
 	const HordeContainModuleData* getActiveFormation() const;
 	const std::vector<AsciiString>& getFormationModifiers() const { return getActiveFormation()->m_attributeModifiers; }
 	static Object* getAnchor(Object* member);
@@ -268,6 +274,7 @@ private:
 	UnsignedInt m_unitSpawnFrame = 0;
 	UnsignedInt m_lastMeleeFrame = 0;
 	UnsignedInt m_lastMemberDamageFrame = 0;
+	UnsignedInt m_lastEnemyHitFrame = 0;
 	std::deque<Real> m_flankHeadings;
 	std::map<ObjectID, UnsignedInt> m_flankedUntil;
 	struct BackingMove
