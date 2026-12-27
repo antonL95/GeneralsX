@@ -7682,13 +7682,10 @@ Path *Pathfinder::getMoveAwayFromPath(Object* obj, Object *otherObj,
 
 	// determine start cell
 	ICoord2D startCellNdx;
-	Coord3D startPos = *obj->getPosition();
-	if (!restsInCellCenter(obj, centerInCell)) {
-		startPos.x += PATHFIND_CELL_SIZE_F*0.5f;
-		startPos.x += PATHFIND_CELL_SIZE_F*0.5f;
-	}
+	const PathfindReachRules::RestAlignment rest{restsInCellCenter(obj, centerInCell) != FALSE};
+	const Coord3D startPos = rest.startOf(*obj->getPosition(), PATHFIND_CELL_SIZE_F);
 	worldToCell(&startPos, &startCellNdx);
-	PathfindCell *parentCell = getClippedCell( obj->getLayer(), obj->getPosition() );
+	PathfindCell *parentCell = getClippedCell( obj->getLayer(), &startPos );
 	if (!parentCell)
 		return nullptr;
 
@@ -7879,14 +7876,11 @@ Path *Pathfinder::patchPath( const Object *obj, const LocomotorSet& locomotorSet
 
 	// determine start cell
 	ICoord2D startCellNdx;
-	Coord3D startPos = *obj->getPosition();
-	if (!restsInCellCenter(obj, centerInCell)) {
-		startPos.x += PATHFIND_CELL_SIZE_F*0.5f;
-		startPos.x += PATHFIND_CELL_SIZE_F*0.5f;
-	}
+	const PathfindReachRules::RestAlignment rest{restsInCellCenter(obj, centerInCell) != FALSE};
+	const Coord3D startPos = rest.startOf(*obj->getPosition(), PATHFIND_CELL_SIZE_F);
 	worldToCell(&startPos, &startCellNdx);
 	//worldToCell(obj->getPosition(), &startCellNdx);
-	PathfindCell *parentCell = getClippedCell( obj->getLayer(), &currentPosition);
+	PathfindCell *parentCell = getClippedCell( obj->getLayer(), &startPos);
 	if (parentCell == nullptr)
 		return nullptr;
 	if (!obj->getAIUpdateInterface()) {

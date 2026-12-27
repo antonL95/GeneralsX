@@ -399,3 +399,23 @@ TEST(PathfindReachRulesTest, AnObstacleOnTheOuterRowCountsAsBeforeAtTheNewRestin
 	for (const int column : {157, 162})
 		EXPECT_FALSE(claims(trebuchet, 1605.0f, column));
 }
+
+TEST(PathfindReachRulesTest, AUnitAtACornerStartsItsSearchInTheCellItClaims)
+{
+	struct Position
+	{
+		float x;
+		float y;
+	};
+	for (const bool centered : {false, true})
+	{
+		const RestAlignment rest{centered};
+		const float at = rest.coordinate(160, 10.0f);
+		const Position start = rest.startOf(Position{at, at}, 10.0f);
+		EXPECT_EQ(static_cast<int>(std::floor(start.x / 10.0f)), 160);
+		EXPECT_EQ(static_cast<int>(std::floor(start.y / 10.0f)), 160);
+	}
+	const Position left = RestAlignment{false}.startOf(Position{1597.0f, 1597.0f}, 10.0f);
+	EXPECT_EQ(static_cast<int>(std::floor(left.x / 10.0f)), 160);
+	EXPECT_EQ(static_cast<int>(std::floor(left.y / 10.0f)), 160);
+}
