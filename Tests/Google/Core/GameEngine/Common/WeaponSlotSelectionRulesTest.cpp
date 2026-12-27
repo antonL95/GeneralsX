@@ -332,4 +332,25 @@ TEST(WeaponSlotSelectionRulesTest, LoadedWeaponBeatsAReloadingOneWhileTheUnitMov
 		EXPECT_EQ(selectBestSlot({makeSlot(1, false, true), makeSlot(0, false, true)}, criteria), 0);
 	}
 }
+
+TEST(WeaponSlotSelectionRulesTest, ReloadingPreferredWeaponIsNotPromotedWhileTheUnitMoves)
+{
+	auto makeSlot = [](int slot, bool loaded, bool preferred, bool canFireInMovement) {
+		SlotCandidateInput in;
+		in.slot = slot;
+		in.damage = 1.0f;
+		in.attackRange = 100.0f;
+		in.distance = 50.0f;
+		in.baseReady = loaded;
+		in.preferredMatch = preferred;
+		SlotEvaluation out = evaluateSlotCandidate(in);
+		applyMovement(out, loaded, canFireInMovement);
+		return out;
+	};
+
+	EXPECT_EQ(selectBestSlot({makeSlot(1, false, true, false), makeSlot(0, false, false, false)}, Criteria::PreferLeastMovement), 0);
+	EXPECT_EQ(selectBestSlot({makeSlot(1, false, true, false), makeSlot(0, true, false, false)}, Criteria::PreferMostDamage), 0);
+	EXPECT_EQ(selectBestSlot({makeSlot(1, true, true, false), makeSlot(0, false, false, false)}, Criteria::PreferMostDamage), 1);
+	EXPECT_EQ(selectBestSlot({makeSlot(1, false, true, true), makeSlot(0, true, false, true)}, Criteria::PreferMostDamage), 1);
+}
 }

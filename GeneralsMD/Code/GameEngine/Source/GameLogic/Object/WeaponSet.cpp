@@ -1244,8 +1244,7 @@ Bool WeaponSet::chooseBestWeaponForTarget(const Object* obj, const Object* victi
 			candidate.hasOnlyInCondition = hasOnlyInCondition != FALSE;
 			candidate.onlyInConditionMatched = onlyInConditionMatched != FALSE;
 			auto evaluated = WeaponSlotSelectionRules::evaluateSlotCandidate(candidate);
-			evaluated.loadedButMoving = evaluated.ready && !weapon->canFireInCurrentMovement(obj);
-			evaluated.ready = evaluated.ready && !evaluated.loadedButMoving;
+			WeaponSlotSelectionRules::applyMovement(evaluated, weaponIsReady != FALSE, weapon->canFireInCurrentMovement(obj));
 			evaluated.canGrab = criteria == PREFER_GRAB_OVER_DAMAGE && !evaluated.disqualified &&
 				weapon->getTemplate()->canGrabTarget(obj, victim);
 			retailCandidates.push_back(evaluated);

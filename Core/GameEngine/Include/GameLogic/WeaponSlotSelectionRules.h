@@ -130,6 +130,14 @@ inline SlotEvaluation evaluateSlotCandidate(const SlotCandidateInput& in)
 	return out;
 }
 
+inline void applyMovement(SlotEvaluation& evaluation, bool loaded, bool canFireInCurrentMovement)
+{
+	if (canFireInCurrentMovement)
+		return;
+	evaluation.loadedButMoving = evaluation.ready && loaded;
+	evaluation.ready = false;
+}
+
 enum class Readiness
 {
 	Ready,
