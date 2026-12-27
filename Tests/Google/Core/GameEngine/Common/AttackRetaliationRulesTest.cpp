@@ -29,6 +29,15 @@ TEST(AttackRetaliationRulesTest, ACloseThrowDoesDamageAndIsOpenToTheComputer)
 	EXPECT_FALSE(isCloseThrow({0.0f, 400.0f, false}));
 }
 
+TEST(AttackRetaliationRulesTest, AnEarlyLookKeepsTheRandomDrawForTheNextOne)
+{
+	using namespace AttackRetaliationRules;
+	const MoodCheck early = lookEarly({100u, true}, 20u);
+	EXPECT_EQ(20u, early.nextFrame);
+	EXPECT_TRUE(early.drawPending);
+	EXPECT_FALSE(lookEarly({100u, false}, 20u).drawPending);
+}
+
 TEST(AttackRetaliationRulesTest, RetaliationRequiresGeneralAndSpecificAttackAbility)
 {
 	EXPECT_TRUE(AttackRetaliationRules::canStartRetaliation(true, true));

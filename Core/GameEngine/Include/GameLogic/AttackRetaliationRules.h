@@ -105,6 +105,17 @@ inline constexpr bool isCloseThrow(const AlternateWeapon& weapon)
 	return weapon.minimum <= 0.0f && weapon.damage > 0.0f && weapon.forComputer;
 }
 
+struct MoodCheck
+{
+	unsigned nextFrame;
+	bool drawPending;
+};
+
+inline constexpr MoodCheck lookEarly(const MoodCheck& check, unsigned frame)
+{
+	return {frame, check.drawPending};
+}
+
 inline constexpr bool comesBeforeBuildings(bool structure, int aiKind)
 {
 	return !structure && aiKind != RetailAIKindOf::PATROL;

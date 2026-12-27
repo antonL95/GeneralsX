@@ -640,6 +640,7 @@ public:
 	//that unit to stop. In this case, instead of the unit autoacquiring another unit, and preventing him from stealthing,
 	//we will instead delay the autoacquire until later to give him enough time to stealth properly.
 	void setNextMoodCheckTime( UnsignedInt frame );
+	void lookForTargetEarly(UnsignedInt frame);
 
 	///< States should call this with calledByAI set true to prevent them from checking every frame
 	///< States that are doing idle checks should call with calledDuringIdle set true so that they check their

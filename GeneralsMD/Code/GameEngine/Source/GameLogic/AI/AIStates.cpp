@@ -1637,7 +1637,7 @@ StateReturnType AIIdleState::update()
 		if (ai->waitsForFirstReload() && ai->firstWeaponOfIdleFarThrower())
 		{
 			m_initialSleepOffset = oldSleepOffset;
-			ai->setNextMoodCheckTime(TheGameLogic->getFrame() + 1);
+			ai->lookForTargetEarly(TheGameLogic->getFrame() + 1);
 			return STATE_CONTINUE;
 		}
 

@@ -5622,6 +5622,13 @@ void AIUpdateInterface::setNextMoodCheckTime( UnsignedInt frame )
 	m_randomlyOffsetMoodCheck = false;
 }
 
+void AIUpdateInterface::lookForTargetEarly(UnsignedInt frame)
+{
+	const auto check = AttackRetaliationRules::lookEarly({m_nextMoodCheckTime, m_randomlyOffsetMoodCheck != FALSE}, frame);
+	m_nextMoodCheckTime = check.nextFrame;
+	m_randomlyOffsetMoodCheck = check.drawPending;
+}
+
 
 
 Bool AIUpdateInterface::canAutoAcquireWhileStealthed() const
