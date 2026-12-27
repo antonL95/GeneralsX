@@ -19,13 +19,7 @@ inline bool directMeleeCreation(bool immediate, bool melee, bool projectileKind,
 template<class Place>
 Place creationPlace(bool meleeCreation, const Place& attacker, const Place& impact)
 {
-	Place place = impact;
-	if (meleeCreation)
-	{
-		place.x = attacker.x;
-		place.y = attacker.y;
-	}
-	return place;
+	return meleeCreation ? attacker : impact;
 }
 
 struct FilterFacts

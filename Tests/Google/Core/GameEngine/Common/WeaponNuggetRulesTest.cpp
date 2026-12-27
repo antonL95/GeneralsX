@@ -47,7 +47,16 @@ TEST(WeaponNuggetRulesTest, MeleeBlowCreatesItsObjectWhereTheAttackerStoodAtTheB
 	attacker.x += 5.0f;
 	EXPECT_FLOAT_EQ(created.x, 304.9f);
 	EXPECT_FLOAT_EQ(created.y, 3068.7f);
-	EXPECT_FLOAT_EQ(created.z, victim.z);
+	EXPECT_FLOAT_EQ(created.z, 12.0f);
+}
+
+TEST(WeaponNuggetRulesTest, MeleeBlowBetweenWallAndGroundCreatesItsObjectAtTheAttackersHeight)
+{
+	const Place onWall{300.0f, 3070.0f, 50.0f};
+	const Place onGround{300.0f, 3090.0f, 10.0f};
+	EXPECT_FLOAT_EQ(WeaponNuggetRules::creationPlace(true, onWall, onGround).z, 50.0f);
+	EXPECT_FLOAT_EQ(WeaponNuggetRules::creationPlace(true, onGround, onWall).z, 10.0f);
+	EXPECT_FLOAT_EQ(WeaponNuggetRules::creationPlace(false, onWall, onGround).z, 10.0f);
 }
 
 TEST(WeaponNuggetRulesTest, ProjectileCreatesItsObjectAtTheImpact)
