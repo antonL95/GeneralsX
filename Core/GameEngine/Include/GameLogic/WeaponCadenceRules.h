@@ -220,6 +220,29 @@ inline constexpr bool holdsNewbornRankBow(unsigned frame, unsigned birth, unsign
 	return frame <= birth + ready + (ready & 1u);
 }
 
+struct SetChange
+{
+	bool sameWeapon = false;
+	unsigned lastShot = 0;
+	bool rankBow = false;
+	bool loadsAtOnce = false;
+	bool sharedBefore = false;
+	bool sharedAfter = false;
+};
+
+inline constexpr bool remembersShot(const SetChange& change)
+{
+	return change.sameWeapon && change.lastShot != 0 && change.rankBow && !change.loadsAtOnce &&
+		!change.sharedBefore && !change.sharedAfter;
+}
+
+template <typename Weapon, typename Load> void loadAfterSetChange(Weapon& weapon, const Weapon* remembered, Load load)
+{
+	if (remembered)
+		weapon.rememberShotOf(*remembered);
+	load(weapon);
+}
+
 inline constexpr unsigned changedRankBowWait(unsigned reload, unsigned sinceShot, bool anotherLoaded)
 {
 	const unsigned even = reload + (reload & 1u);

@@ -2467,20 +2467,22 @@ void Weapon::activate(const Object* source)
 	reloadWithBonus(source, bonus, m_template->instantLoadClipOnActivate(), FALSE);
 }
 
-void Weapon::rememberShotOf(const Weapon& replaced, const Object& source)
+Bool Weapon::remembersShotOf(const Weapon& replaced, const Object& source, Bool sharedAfter) const
 {
-	if (replaced.m_template != m_template || replaced.m_lastFireFrame == 0 || m_status != RELOADING_CLIP ||
-		!rankBow(source).reloadsEveryClip())
-		return;
+	return WeaponCadenceRules::remembersShot({replaced.m_template == m_template, replaced.m_lastFireFrame,
+		rankBow(source).reloadsEveryClip(), m_template->instantLoadClipOnActivate() != FALSE,
+		source.isReloadTimeShared() != FALSE, sharedAfter != FALSE});
+}
+
+void Weapon::rememberShotOf(const Weapon& replaced)
+{
 	m_lastFireFrame = replaced.m_lastFireFrame;
 	m_lastFireOrigin = replaced.m_lastFireOrigin;
 	m_lastShotTarget = replaced.m_lastShotTarget;
 	m_hasLastFirePosition = replaced.m_hasLastFirePosition;
 	m_lastFireSourcePos = replaced.m_lastFireSourcePos;
 	m_lastFireTargetPos = replaced.m_lastFireTargetPos;
-	m_setChangeFrame = m_whenLastReloadStarted;
-	m_whenWeCanFireAgain = m_whenLastReloadStarted +
-		RotwkDuration::clipReloadFrames(m_whenWeCanFireAgain - m_whenLastReloadStarted);
+	m_setChangeFrame = TheGameLogic->getFrame();
 }
 
 void Weapon::loadAmmoNow(const Object *sourceObj)

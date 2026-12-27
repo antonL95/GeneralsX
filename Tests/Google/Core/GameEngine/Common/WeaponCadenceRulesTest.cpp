@@ -706,3 +706,39 @@ TEST(WeaponCadenceRules, RankShotLeavesClipsAloneThatDoNotReloadByThemselves)
 	sword.melee = true;
 	EXPECT_FALSE(startsReloadWithRankShot(false, sword));
 }
+
+TEST(WeaponCadenceRules, RankBowForgetsItsShotWhenEitherSetSharesTheReload)
+{
+	using namespace WeaponCadenceRules;
+	const SetChange change{true, 100, true};
+	EXPECT_TRUE(remembersShot(change));
+	SetChange toShared = change;
+	toShared.sharedAfter = true;
+	EXPECT_FALSE(remembersShot(toShared));
+	SetChange fromShared = change;
+	fromShared.sharedBefore = true;
+	EXPECT_FALSE(remembersShot(fromShared));
+	SetChange instant = change;
+	instant.loadsAtOnce = true;
+	EXPECT_FALSE(remembersShot(instant));
+}
+
+TEST(WeaponCadenceRules, RememberedRankBowLoadsLikeAfterAnOrdinaryShotUnderARateBonus)
+{
+	struct Bow
+	{
+		unsigned lastShot = 0;
+		unsigned reload = 0;
+		void rememberShotOf(const Bow& replaced) { lastShot = replaced.lastShot; }
+		void load(unsigned roll) { reload = RotwkDuration::clipReloadFrames(roll, lastShot == 0) / 2; }
+	};
+	Bow fired{100};
+	fired.load(10);
+	EXPECT_EQ(fired.reload, 4u);
+	Bow changed;
+	WeaponCadenceRules::loadAfterSetChange(changed, &fired, [](Bow& bow) { bow.load(10); });
+	EXPECT_EQ(changed.reload, fired.reload);
+	Bow unused;
+	WeaponCadenceRules::loadAfterSetChange<Bow>(unused, nullptr, [](Bow& bow) { bow.load(10); });
+	EXPECT_EQ(unused.reload, 5u);
+}

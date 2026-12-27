@@ -193,7 +193,8 @@ UpdateSleepTime FiringTracker::update()
  	if( m_idleReload.frame != 0  &&  now >= m_idleReload.frame )
  	{
 		Object* source = getObject();
-		const Bool rankBowFired = m_idleReload.rankBowSlot != WeaponCadenceRules::IdleReload::NO_SLOT;
+		const Bool rankBowFired = m_idleReload.rankBowSlot != WeaponCadenceRules::IdleReload::NO_SLOT &&
+			!source->isReloadTimeShared();
 		for (Int slot = 0; slot < WEAPONSLOT_COUNT; ++slot)
 		{
 			Weapon* weapon = source->getWeaponInWeaponSlot(static_cast<WeaponSlotType>(slot));

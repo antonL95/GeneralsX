@@ -839,7 +839,8 @@ public:
 		units, who presumably come into existence with fully loaded weapons.
 	*/
 	void activate(const Object* source);
-	void rememberShotOf(const Weapon& replaced, const Object& source);
+	void rememberShotOf(const Weapon& replaced);
+	Bool remembersShotOf(const Weapon& replaced, const Object& source, Bool sharedAfter) const;
 	void loadAmmoNow(const Object *source);
 	void reloadAmmo(const Object *source, Bool restart = FALSE);
 

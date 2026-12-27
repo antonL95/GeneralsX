@@ -504,9 +504,9 @@ void WeaponSet::updateWeaponSet(const Object* obj)
 			if (set->getNth((WeaponSlotType)i))
 			{
 				m_weapons[i] = TheWeaponStore->allocateNewWeapon(set->getNth((WeaponSlotType)i), (WeaponSlotType)i);
-				m_weapons[i]->activate(obj);
-				if (replaced)
-					m_weapons[i]->rememberShotOf(*replaced, *obj);
+				const Bool remembers = replaced && m_weapons[i]->remembersShotOf(*replaced, *obj, set->isSharedReloadTime());
+				WeaponCadenceRules::loadAfterSetChange<Weapon>(*m_weapons[i], remembers ? replaced : nullptr,
+					[obj](Weapon& weapon) { weapon.activate(obj); });
 				m_filledWeaponSlotMask |= (1 << i);
 				m_totalAntiMask |= m_weapons[i]->getAntiMask();
 				m_totalDamageTypeMask.set(m_weapons[i]->getDamageType());
