@@ -20,6 +20,7 @@ struct RecordedGoal
 	float major = 40.0f;
 	float undersizedMinimum = 97.5f;
 	std::vector<RouteFixtures::Box> walls{};
+	float targetRadius = 8.0f;
 };
 
 float root(float value)
@@ -41,12 +42,12 @@ Point2D firstGoal(const RecordedGoal& lane)
 	const MathOps math{root};
 	const SiegeBox box{lane.major, 15.0f, lane.offset};
 	const RouteGrid::Cell start = cellAt(lane.source, 5);
-	const RouteGrid::Cell entry = cellAt(siegeRouteEntry(lane.source, lane.target, 8.0f, math), 0);
+	const RouteGrid::Cell entry = cellAt(siegeRouteEntry(lane.source, lane.target, lane.targetRadius, math), 0);
 	BlockRoute::Search blocks;
 	CellRoute::Search cells;
 	const auto accepts = [&](RouteGrid::Cell cell) {
 		const float gap = siegeBoxGap(lane.target.x - (cell.x * 10 + 5), lane.target.y - (cell.y * 10 + 5),
-			lane.facing.x, lane.facing.y, box, 8.0f, math);
+			lane.facing.x, lane.facing.y, box, lane.targetRadius, math);
 		return cell != start && siegeGoalLeavesPlace(lane.source, {cell.x * 10.0f + 5, cell.y * 10.0f + 5}) && siegeGoalFarEnough(gap, lane.undersizedMinimum) && siegeGoalNearEnough(gap, 0.0f, 497.5f) &&
 			!CellRoute::solidUnderBody(map, body, cell);
 	};
@@ -87,6 +88,15 @@ TEST(SiegeCell, FirstCellTakenThatFitsIsTheRecordedGoal)
 		EXPECT_EQ(found.x, lane.goal.x) << lane.source.x << ',' << lane.source.y << " offset " << lane.offset;
 		EXPECT_EQ(found.y, lane.goal.y) << lane.source.x << ',' << lane.source.y << " offset " << lane.offset;
 	}
+}
+
+TEST(SiegeCell, RetreatFromASolidTowerLeavesThePlaceOfTheEngine)
+{
+	const RecordedGoal lane{0.0f, {-0.9060f, 0.4232f}, {1065.0328f, 2104.998f}, {1225, 2100}, {}, 29.0f, 97.5f,
+		{{120, 208, 124, 211}}, 30.0f};
+	const Point2D found = firstGoal(lane);
+	ASSERT_NE(found.x, 0.0f);
+	EXPECT_TRUE(siegeGoalLeavesPlace(lane.source, found)) << found.x << ',' << found.y;
 }
 
 TEST(SiegeCell, RetreatInAClosedLaneNeverEndsWhereTheEngineStands)

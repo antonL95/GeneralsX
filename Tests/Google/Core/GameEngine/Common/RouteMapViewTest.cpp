@@ -300,9 +300,18 @@ TEST(RouteMapView, LooksForNoFiringCellThroughTheCellOfABuilding)
 	const Ground ground{{}, {{8, 8}}};
 	RouteMapView::Cache cache;
 	const RouteMapView::View view(ground, cache);
-	EXPECT_FALSE(RouteMapView::takesFiringSearch(view, {8, 8}, {4, 4}));
-	EXPECT_TRUE(RouteMapView::takesFiringSearch(view, {9, 8}, {4, 4}));
-	EXPECT_FALSE(RouteMapView::takesFiringSearch(view, {9, 8}, {-1, 4}));
+	EXPECT_FALSE(RouteMapView::takesFiringSearch(view, {8, 8}, {4, 4}, false));
+	EXPECT_TRUE(RouteMapView::takesFiringSearch(view, {9, 8}, {4, 4}, false));
+	EXPECT_FALSE(RouteMapView::takesFiringSearch(view, {9, 8}, {-1, 4}, false));
+}
+
+TEST(RouteMapView, LooksForAFiringCellWhenTheVictimIsTheBuildingItself)
+{
+	const Ground ground{{}, {{8, 8}}};
+	RouteMapView::Cache cache;
+	const RouteMapView::View view(ground, cache);
+	EXPECT_TRUE(RouteMapView::takesFiringSearch(view, {8, 8}, {4, 4}, true));
+	EXPECT_FALSE(RouteMapView::takesFiringSearch(view, {8, 8}, {-1, 4}, true));
 }
 
 TEST(RouteMapView, OnlyAFreeSingleUnitOfTheSameOwnerWithoutAnOrderHoldsItsCells)

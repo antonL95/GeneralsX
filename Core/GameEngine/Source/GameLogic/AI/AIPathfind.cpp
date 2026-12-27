@@ -3588,7 +3588,7 @@ Path *Pathfinder::findSearchedRoute( Object *obj, const LocomotorSet& locomotorS
 	const CellRoute::Mover mover = {*RouteMapView::searchedBody(traveller.body, traveller.horde), traveller.horde};
 	const RouteGrid::Cell first = {start.x, start.y};
 	const RouteGrid::Cell goal = {goalIndex.x, goalIndex.y};
-	if (firing ? !RouteMapView::takesFiringSearch(view, goal, {firing->entry.x, firing->entry.y}) : view.solid(goal))
+	if (firing ? !RouteMapView::takesFiringSearch(view, goal, {firing->entry.x, firing->entry.y}, firing->victimIsBuilding != FALSE) : view.solid(goal))
 		return nullptr;
 
 	RouteGrid::Cell end = goal;
@@ -8096,8 +8096,8 @@ Path *Pathfinder::patchPath( const Object *obj, const LocomotorSet& locomotorSet
 Path* Pathfinder::findSiegeFiringCell(const Object* obj, const LocomotorSet& locomotorSet, const Coord3D* from,
 	const Object* victim, const Coord3D* victimPos, const Weapon* weapon)
 {
-	Coord3D entry;
-	if (!weapon->findSiegeRouteEntry(obj, victim, entry))
+	const auto retreat = weapon->findSiegeRetreat(obj, victim);
+	if (!retreat)
 		return nullptr;
 	Int radius;
 	Bool centerInCell;
@@ -8110,7 +8110,8 @@ Path* Pathfinder::findSiegeFiringCell(const Object* obj, const LocomotorSet& loc
 	FiringCell firing;
 	worldToCell(&shifted, &start);
 	worldToCell(victim->getPosition(), &victimCell);
-	worldToCell(&entry, &firing.entry);
+	worldToCell(&retreat->entry, &firing.entry);
+	firing.victimIsBuilding = retreat->fromBuilding;
 	if (!getCell(LAYER_GROUND, victimCell.x, victimCell.y) || !getCell(LAYER_GROUND, start.x, start.y))
 		return nullptr;
 	const Bool rests = restsInCellCenter(obj, centerInCell);
@@ -8270,6 +8271,8 @@ Path *Pathfinder::findAttackPath( const Object *obj, const LocomotorSet& locomot
 	if (victim && !victim->isSignificantlyAboveTerrain()) {
 		checkLOS = true;
 	}
+	const auto siegeRetreat = weapon->findSiegeRetreat(obj, victim);
+	const Bool leavesABuilding = siegeRetreat && siegeRetreat->fromBuilding;
 
 	while( !m_openList.empty() )
 	{
@@ -8307,6 +8310,9 @@ Path *Pathfinder::findAttackPath( const Object *obj, const LocomotorSet& locomot
 				if (sqr(dx) + sqr(dy) < sqr(PATHFIND_CELL_SIZE_F*0.5f)) {
 					viewBlocked = true;
 				}
+				const Coord3D& standing = *obj->getPosition();
+				if (leavesABuilding && !BuildingReachRules::siegeGoalLeavesPlace({standing.x, standing.y}, {cellPos.x, cellPos.y}))
+					viewBlocked = true;
 			}
 			if (!viewBlocked)
 			{

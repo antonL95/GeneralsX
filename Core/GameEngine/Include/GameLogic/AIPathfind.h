@@ -336,6 +336,7 @@ protected:
 	struct FiringCell
 	{
 		ICoord2D entry;
+		Bool victimIsBuilding = FALSE;
 		std::function<Bool(Int, Int)> accepts;
 	};
 

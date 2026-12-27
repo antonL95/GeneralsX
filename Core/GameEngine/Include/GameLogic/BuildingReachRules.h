@@ -165,12 +165,12 @@ inline bool siegeGoalNearEnough(float gap, float height, float undersizedRange)
 struct StandingSiege
 {
 	bool againstOwnTarget = false;
-	bool againstStructure = false;
+	bool againstWall = false;
 	bool reloadsAfterShot = false;
 
 	bool isMeasuredByTurnedBox() const
 	{
-		return againstOwnTarget && !againstStructure && !reloadsAfterShot;
+		return againstOwnTarget && !againstWall && !reloadsAfterShot;
 	}
 };
 

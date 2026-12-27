@@ -461,10 +461,10 @@ TEST(BuildingReachRules, ATurningSiegeBoxCanComeTooClose)
 TEST(BuildingReachRules, OnlyALoadedSiegeEngineLeavesItsTargetByTheTurnedBox)
 {
 	using BuildingReachRules::StandingSiege;
-	EXPECT_TRUE((StandingSiege{true, false, false}.isMeasuredByTurnedBox()));
-	EXPECT_FALSE((StandingSiege{true, false, true}.isMeasuredByTurnedBox()));
-	EXPECT_FALSE((StandingSiege{true, true, false}.isMeasuredByTurnedBox()));
-	EXPECT_FALSE((StandingSiege{false, false, false}.isMeasuredByTurnedBox()));
+	EXPECT_TRUE((StandingSiege{.againstOwnTarget = true}.isMeasuredByTurnedBox()));
+	EXPECT_FALSE((StandingSiege{.againstOwnTarget = true, .reloadsAfterShot = true}.isMeasuredByTurnedBox()));
+	EXPECT_FALSE((StandingSiege{.againstOwnTarget = true, .againstWall = true}.isMeasuredByTurnedBox()));
+	EXPECT_FALSE((StandingSiege{}.isMeasuredByTurnedBox()));
 }
 
 TEST(BuildingReachRules, SiegeGoalReachesFromTheTurnedBoxToTheMaximumRange)

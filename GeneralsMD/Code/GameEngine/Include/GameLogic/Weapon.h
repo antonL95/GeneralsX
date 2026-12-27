@@ -823,7 +823,12 @@ public:
 	Bool isTooClose(const Object *source, const Object *target) const;
 	Bool isTooClose(const Object *source, const Coord3D *pos) const;
 
-	Bool findSiegeRouteEntry(const Object* source, const Object* target, Coord3D& entry) const;
+	struct SiegeRetreat
+	{
+		Coord3D entry;
+		Bool fromBuilding;
+	};
+	std::optional<SiegeRetreat> findSiegeRetreat(const Object* source, const Object* target) const;
 	Bool isGoalPosWithinAttackRange(const Object *source, const Coord3D* goalPos, const Object *target, const Coord3D* targetPos) const;
 
 	//Used only by garrison contains that move objects around before doing the range check.

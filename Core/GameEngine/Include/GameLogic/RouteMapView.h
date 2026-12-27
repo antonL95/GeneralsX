@@ -222,8 +222,8 @@ private:
 };
 
 template<class Map>
-bool takesFiringSearch(const Map& map, RouteGrid::Cell victim, RouteGrid::Cell entry)
+bool takesFiringSearch(const Map& map, RouteGrid::Cell victim, RouteGrid::Cell entry, bool victimIsBuilding)
 {
-	return !map.solid(victim) && RouteGrid::inBounds(map, entry);
+	return (victimIsBuilding || !map.solid(victim)) && RouteGrid::inBounds(map, entry);
 }
 }

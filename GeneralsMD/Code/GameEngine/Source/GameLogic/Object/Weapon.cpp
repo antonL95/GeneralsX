@@ -695,6 +695,13 @@ WeaponTemplate::TargetReach WeaponTemplate::getTargetReach(const Object* source,
 	return reach;
 }
 
+static Bool isWallPiece(const Object& target)
+{
+	return target.getLayer() == LAYER_WALL || target.isKindOf(KINDOF_WALL_UPGRADE) || target.isKindOf(KINDOF_WALL_HUB) ||
+		target.isKindOf(KINDOF_WALL_SEGMENT) || target.isKindOf(KINDOF_WALL_GATE) || target.isKindOf(KINDOF_WALK_ON_TOP_OF_WALL) ||
+		target.isKindOf(KINDOF_DEFENSIVE_WALL);
+}
+
 std::optional<Real> WeaponTemplate::shotDistanceSqrToBuilding(const Object* source, const Coord3D& from, const Object* target) const
 {
 	if (!source || !target || !target->isKindOf(KINDOF_STRUCTURE) || target->isKindOf(KINDOF_BRIDGE))
@@ -703,9 +710,7 @@ std::optional<Real> WeaponTemplate::shotDistanceSqrToBuilding(const Object* sour
 	const UnsignedInt count = GeometryUpgrade::collectStructureReachParts(*target, parts, 16u);
 	BuildingReachRules::BuildingShot shot;
 	shot.structure = true;
-	shot.wall = target->getLayer() == LAYER_WALL || target->isKindOf(KINDOF_WALL_UPGRADE) || target->isKindOf(KINDOF_WALL_HUB) ||
-		target->isKindOf(KINDOF_WALL_SEGMENT) || target->isKindOf(KINDOF_WALL_GATE) || target->isKindOf(KINDOF_WALK_ON_TOP_OF_WALL) ||
-		target->isKindOf(KINDOF_DEFENSIVE_WALL);
+	shot.wall = isWallPiece(*target);
 	shot.contactWeapon = isContactWeapon();
 	shot.hordeAnchor = source->isKindOf(KINDOF_HORDE);
 	const Coord3D& to = *target->getPosition();
@@ -2749,7 +2754,7 @@ Real Weapon::standingMinimumDistanceSqr(const Object& source, const Object& targ
 	{
 		BuildingReachRules::StandingSiege stand;
 		stand.againstOwnTarget = source.getAI() && source.getAI()->getGoalObject() == &target;
-		stand.againstStructure = target.isKindOf(KINDOF_STRUCTURE);
+		stand.againstWall = target.isKindOf(KINDOF_STRUCTURE) && isWallPiece(target);
 		stand.reloadsAfterShot = m_lastFireFrame != 0 && TheGameLogic->getFrame() < getPossibleNextShotFrame();
 		if (stand.isMeasuredByTurnedBox())
 			return sqr(std::max(siegeGapAt(&source, *box, source.getPosition(), &target), 0.0f));
@@ -3441,16 +3446,15 @@ Bool Weapon::isTooClose( const Object *source, const Coord3D *pos ) const
 	return false;
 }
 
-Bool Weapon::findSiegeRouteEntry(const Object* source, const Object* target, Coord3D& entry) const
+std::optional<Weapon::SiegeRetreat> Weapon::findSiegeRetreat(const Object* source, const Object* target) const
 {
 	if (!siegeBoxOf(source, target, m_template->getMinimumAttackRange()) || !isTooClose(source, target))
-		return FALSE;
+		return std::nullopt;
 	const Coord3D& from = *source->getPosition();
 	const Coord3D& to = *target->getPosition();
 	const auto point = BuildingReachRules::siegeRouteEntry({from.x, from.y}, {to.x, to.y}, minimumRangeRadius(target),
 		{&WWMath::SqrtfOrigin});
-	entry = {point.x, point.y, to.z};
-	return TRUE;
+	return SiegeRetreat{{point.x, point.y, to.z}, target->isKindOf(KINDOF_STRUCTURE) && !isWallPiece(*target)};
 }
 
 //-------------------------------------------------------------------------------------------------
