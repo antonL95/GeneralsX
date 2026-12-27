@@ -1818,6 +1818,19 @@ Real SpecialAbilityUpdate::getStartAbilityRangeFor(const SpecialPowerTemplate* p
 	return data->m_specialPowerTemplate == power ? data->m_startAbilityRange : 0.0f;
 }
 
+UnsignedInt SpecialAbilityUpdate::getUnpackMillisecondsFor(const SpecialPowerTemplate* power) const
+{
+	const auto* data = getSpecialAbilityUpdateModuleData();
+	return data->m_specialPowerTemplate == power ? data->m_unpackMilliseconds : 0u;
+}
+
+void SpecialAbilityUpdateModuleData::parseUnpackTime(INI* ini, void* instance, void* store, const void*)
+{
+	const UnsignedInt milliseconds = INI::scanUnsignedInt(ini->getNextToken());
+	static_cast<SpecialAbilityUpdateModuleData*>(instance)->m_unpackMilliseconds = milliseconds;
+	*static_cast<UnsignedInt*>(store) = RotwkDuration::retailFrames(milliseconds);
+}
+
 const SpecialPowerTemplate* SpecialAbilityUpdate::getTemplate() const
 {
 	const SpecialAbilityUpdateModuleData* data = getSpecialAbilityUpdateModuleData();

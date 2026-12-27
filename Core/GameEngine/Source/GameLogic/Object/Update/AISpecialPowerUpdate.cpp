@@ -31,6 +31,7 @@
 #include "GameLogic/Locomotor.h"
 #include "GameLogic/Module/AutoPickUpUpdate.h"
 #include "GameLogic/Module/OCLSpecialPower.h"
+#include "GameLogic/Module/RotwkAbilityModules.h"
 #include "GameLogic/Module/RotwkParseOnlyModules.h"
 #include "GameLogic/Module/SpecialAbilityUpdate.h"
 #include "GameLogic/Weapon.h"
@@ -391,6 +392,24 @@ Real specialPowerSearchRange(const Object& source, const SpecialPowerTemplate& p
 			return range;
 	}
 	return 0.0f;
+}
+
+Bool holdsBackSlowThrow(Object& source, const SpecialPowerTemplate& power, CombatPowerTargets targets)
+{
+	AbilityRules::CombatThrow slowThrow;
+	slowThrow.heroTargets = targets == CombatPowerTargets::EnemyHeroes;
+	slowThrow.hero = source.isKindOf(KINDOF_HERO);
+	slowThrow.aimsAtVisibleObject = power.getSpecialPowerType() == SPECIAL_AT_VISIBLE_OBJECT;
+	for (BehaviorModule** mod = source.getBehaviorModules(); *mod; ++mod)
+	{
+		const auto* update = (*mod)->getSpecialPowerUpdateInterface();
+		if (update && update->isSpecialAbility())
+			slowThrow.unpackMilliseconds = std::max(slowThrow.unpackMilliseconds,
+				static_cast<const SpecialAbilityUpdate*>(update)->getUnpackMillisecondsFor(&power));
+	}
+	const auto* autoAbility = AutoAbilityBehavior::find(&source, &power);
+	slowThrow.startsActive = autoAbility && autoAbility->startsActive();
+	return AbilityRules::holdsBackSlowThrow(slowThrow);
 }
 
 struct PowerScan
@@ -1559,7 +1578,7 @@ UpdateSleepTime AISpecialPowerUpdate::updatePolicy()
 	const auto combatTargets = combatPowerTargets(policy);
 	if (combatTargets != CombatPowerTargets::None)
 	{
-		if (!combatVictim(*source))
+		if (!combatVictim(*source) || holdsBackSlowThrow(*source, *power, combatTargets))
 			return retailPolicyPoll;
 		const Real range = specialPowerSearchRange(*source, *power, data->m_specialPowerRange);
 		Object* target = selectCombatPowerTarget(*source, *player, *button, *power, *module, combatTargets, range);

@@ -173,6 +173,22 @@ inline bool toggleActivated(bool siege, bool melee, float coin, DifficultyRoll d
 	return coin > 0.5f && ((siege && !melee) || difficultyRoll());
 }
 
+struct CombatThrow
+{
+	bool heroTargets = false;
+	bool hero = false;
+	bool startsActive = false;
+	unsigned unpackMilliseconds = 0;
+	bool aimsAtVisibleObject = false;
+};
+
+inline constexpr bool holdsBackSlowThrow(const CombatThrow& power)
+{
+	constexpr unsigned slowUnpackMilliseconds = 1500;
+	return power.heroTargets && power.hero && power.aimsAtVisibleObject && !power.startsActive &&
+		power.unpackMilliseconds >= slowUnpackMilliseconds;
+}
+
 inline bool mountButtonAllowed(bool mountedOnly, bool unmountedOnly, bool mounted)
 {
 	if (mountedOnly && !mounted)

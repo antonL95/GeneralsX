@@ -667,6 +667,7 @@ public:
 
 	const SpecialPowerTemplate *getSpecialAbility() const;
 	Bool isAutoActive() const;
+	Bool startsActive() const { return getAutoAbilityBehaviorModuleData()->m_startsActive; }
 	void setToggledState( Int state ) { m_toggledState = state; }
 
 	static AutoAbilityBehavior *find( Object *obj, const SpecialPowerTemplate *power );

@@ -67,6 +67,7 @@ public:
 	UnsignedInt m_requiredConditions = 0;
 	AsciiString m_triggerAttributeModifier;
 	Int m_unpackingVariation = 0;
+	UnsignedInt m_unpackMilliseconds = 0;
 	UnsignedInt m_freezeAfterTriggerDuration = 0;
 	Bool m_disableWhenWearingTheRing = FALSE;
 	Bool m_needCollisionBeforeTrigger = FALSE;
@@ -146,6 +147,8 @@ public:
     m_persistenceRequiresRecharge = FALSE;
 	}
 
+	static void parseUnpackTime(INI* ini, void* instance, void* store, const void* userData);
+
 	static void buildFieldParse(MultiIniFieldParse& p)
 	{
     UpdateModuleData::buildFieldParse(p);
@@ -188,7 +191,7 @@ public:
 			{ "PreparationTime",						INI::parseDurationUnsignedInt,		nullptr, offsetof( SpecialAbilityUpdateModuleData, m_preparationFrames ) },
 			{ "PersistentPrepTime",					INI::parseDurationUnsignedInt,		nullptr, offsetof( SpecialAbilityUpdateModuleData, m_persistentPrepFrames ) },
 			{ "PackTime",										INI::parseDurationUnsignedInt,		nullptr, offsetof( SpecialAbilityUpdateModuleData, m_packTime ) },
-			{ "UnpackTime",									INI::parseDurationUnsignedInt,		nullptr, offsetof( SpecialAbilityUpdateModuleData, m_unpackTime ) },
+			{ "UnpackTime",									parseUnpackTime,		nullptr, offsetof( SpecialAbilityUpdateModuleData, m_unpackTime ) },
 			{ "PreTriggerUnstealthTime",	  INI::parseDurationUnsignedInt,		nullptr, offsetof( SpecialAbilityUpdateModuleData, m_preTriggerUnstealthFrames ) },
 			{ "SkipPackingWithNoTarget",		INI::parseBool,										nullptr, offsetof( SpecialAbilityUpdateModuleData, m_skipPackingWithNoTarget ) },
 			{ "PackUnpackVariationFactor",	INI::parseReal,										nullptr, offsetof( SpecialAbilityUpdateModuleData, m_packUnpackVariationFactor ) },
@@ -236,6 +239,7 @@ public:
 
 	SpecialAbilityUpdate( Thing *thing, const ModuleData* moduleData );
 	Real getStartAbilityRangeFor(const SpecialPowerTemplate* power) const;
+	UnsignedInt getUnpackMillisecondsFor(const SpecialPowerTemplate* power) const;
 	const SpecialPowerAnimation& getGrabPassengerAnimation() const { return getSpecialAbilityUpdateModuleData()->m_grabPassengerAnimAndDuration; }
 	Real getGrabPassengerHealFraction() const { return getSpecialAbilityUpdateModuleData()->m_grabPassengerHealGainPercent; }
 	Bool hasAbilityTargetPos() const { return m_hasTargetPos || m_targetPos.x || m_targetPos.y || m_targetPos.z; }

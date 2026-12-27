@@ -147,3 +147,17 @@ TEST(AbilityRules, OnlyRangedSiegeTogglesSkipTheDifficultyRoll)
 	EXPECT_EQ(32u, siegeToggleRetryDelay(0));
 	EXPECT_EQ(40u, siegeToggleRetryDelay(SIEGE_TOGGLE_RETRY_SPREAD));
 }
+
+TEST(AbilityRulesTest, AComputerHeroInAFightHoldsBackThrowsThatTakeLongToUnpack)
+{
+	const auto holds = [](unsigned milliseconds) { return holdsBackSlowThrow({true, true, false, milliseconds, true}); };
+	EXPECT_FALSE(holdsBackSlowThrow({true, true, false, 2000, false}));
+	EXPECT_TRUE(holds(1500));
+	EXPECT_TRUE(holds(2000));
+	EXPECT_FALSE(holds(1499));
+	EXPECT_FALSE(holds(1200));
+	EXPECT_FALSE(holds(0));
+	EXPECT_FALSE(holdsBackSlowThrow({false, true, false, 1500, true}));
+	EXPECT_FALSE(holdsBackSlowThrow({true, false, false, 1500, true}));
+	EXPECT_FALSE(holdsBackSlowThrow({true, true, true, 1500, true}));
+}
