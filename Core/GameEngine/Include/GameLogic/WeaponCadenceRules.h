@@ -113,13 +113,32 @@ struct RankRepeat
 	float dy = 0;
 	float rate = 1;
 
+	bool isRankBow() const
+	{
+		return rangedMember && !hero && perPosition && autoReload && clipSize == 1 && variableReload && !sharedReload;
+	}
+
+	bool reloadsEveryClip() const
+	{
+		return isRankBow() && idleReload > 0;
+	}
+
 	bool applies() const
 	{
-		return rangedMember && !hero && perPosition && autoReload && clipSize == 1 && variableReload &&
-			idleReload == 0 && !sharedReload && hasPrevious && sameTarget && !moving &&
+		return isRankBow() && idleReload == 0 && hasPrevious && sameTarget && !moving &&
 			dx == 0.0f && dy == 0.0f && rate == 1.0f;
 	}
 };
+
+inline constexpr bool isAlwaysLoaded(int clipSize, unsigned longestReload)
+{
+	return clipSize <= 0 || longestReload == 0;
+}
+
+inline constexpr bool startsReloadWithRankShot(bool firedWeapon, int clipSize, unsigned longestReload)
+{
+	return !firedWeapon && !isAlwaysLoaded(clipSize, longestReload);
+}
 
 inline constexpr unsigned rankRepeatWait(unsigned frame, unsigned ready, unsigned previousShot)
 {

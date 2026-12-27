@@ -190,6 +190,34 @@ TEST(WeaponCadenceRulesTest, RankRepeatRequiresAnUnchangedDirectShot)
 	EXPECT_FALSE(changed.applies());
 }
 
+TEST(WeaponCadenceRulesTest, AShotOfARankBowWithIdleReloadStartsEveryOtherClip)
+{
+	WeaponCadenceRules::RankRepeat repeat{};
+	repeat.rangedMember = true;
+	repeat.perPosition = true;
+	repeat.autoReload = true;
+	repeat.clipSize = 1;
+	repeat.variableReload = true;
+	repeat.idleReload = 1;
+	EXPECT_TRUE(repeat.reloadsEveryClip());
+	auto changed = repeat;
+	changed.idleReload = 0;
+	EXPECT_FALSE(changed.reloadsEveryClip());
+	changed = repeat;
+	changed.hero = true;
+	EXPECT_FALSE(changed.reloadsEveryClip());
+	changed = repeat;
+	changed.rangedMember = false;
+	EXPECT_FALSE(changed.reloadsEveryClip());
+	changed = repeat;
+	changed.sharedReload = true;
+	EXPECT_FALSE(changed.reloadsEveryClip());
+	EXPECT_TRUE(WeaponCadenceRules::startsReloadWithRankShot(false, 1, 10));
+	EXPECT_FALSE(WeaponCadenceRules::startsReloadWithRankShot(true, 1, 10));
+	EXPECT_FALSE(WeaponCadenceRules::startsReloadWithRankShot(false, 0, 10));
+	EXPECT_FALSE(WeaponCadenceRules::startsReloadWithRankShot(false, 1, 0));
+}
+
 TEST(WeaponCadenceRulesTest, RankRepeatResumesFromSavedClipAndPreAttackDeadlines)
 {
 	const unsigned ready = 29;

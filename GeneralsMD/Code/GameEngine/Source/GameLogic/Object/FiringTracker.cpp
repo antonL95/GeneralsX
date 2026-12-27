@@ -184,6 +184,19 @@ void FiringTracker::shotFired(const Weapon* weaponFired, ObjectID victimID)
 }
 
 //-------------------------------------------------------------------------------------------------
+static const Weapon* firedRankBow(const Object& source, UnsignedInt idleDeadline)
+{
+	for (Int slot = 0; slot < WEAPONSLOT_COUNT; ++slot)
+	{
+		const Weapon* weapon = source.getWeaponInWeaponSlot(static_cast<WeaponSlotType>(slot));
+		if (weapon && weapon->getLastShotFrame() != 0 && weapon->rankBow(source).reloadsEveryClip() &&
+			weapon->getLastShotFrame() + weapon->getAutoReloadWhenIdleFrames() == idleDeadline)
+			return weapon;
+	}
+	return nullptr;
+}
+
+//-------------------------------------------------------------------------------------------------
 UpdateSleepTime FiringTracker::update()
 {
 	//DEBUG_ASSERTCRASH(m_frameToStartCooldown != 0 || m_frameToStopLoopingSound != 0, ("hmm, should be asleep"));
@@ -194,11 +207,18 @@ UpdateSleepTime FiringTracker::update()
  	if( m_frameToForceReload != 0  &&  now >= m_frameToForceReload )
  	{
 		Object* source = getObject();
+		const Weapon* rankBow = firedRankBow(*source, m_frameToForceReload);
 		for (Int slot = 0; slot < WEAPONSLOT_COUNT; ++slot)
 		{
 			Weapon* weapon = source->getWeaponInWeaponSlot(static_cast<WeaponSlotType>(slot));
 			if (!weapon)
 				continue;
+			if (rankBow && WeaponCadenceRules::startsReloadWithRankShot(weapon == rankBow, weapon->getClipSize(),
+				weapon->getTemplate()->getLongestClipReloadFrames()))
+			{
+				weapon->reloadAmmo(source, TRUE);
+				continue;
+			}
 			const UnsignedInt idle = weapon->getAutoReloadWhenIdleFrames();
 			if (!HeldAttackRules::applyIdleDeadline(weapon->getTemplate()->holdsDuringReload(),
 				weapon->getLastShotFrame(), idle, m_frameToForceReload))

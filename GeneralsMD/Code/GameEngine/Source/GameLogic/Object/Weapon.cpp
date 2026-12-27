@@ -4047,6 +4047,35 @@ Bool Weapon::isDamageWeapon() const
 }
 
 //-------------------------------------------------------------------------------------------------
+WeaponCadenceRules::RankRepeat Weapon::rankBow(const Object& source) const
+{
+	WeaponCadenceRules::RankRepeat repeat;
+	repeat.rangedMember = !m_template->isMeleeWeapon() && HordeContain::get(source.getContainedBy());
+	repeat.hero = source.isKindOf(KINDOF_HERO);
+	repeat.perPosition = m_template->getPrefireType() == PREFIRE_PER_POSITION;
+	repeat.autoReload = m_template->getAutoReloadsClip();
+	repeat.clipSize = m_template->getClipSize();
+	repeat.variableReload = m_template->m_maxClipReloadTime > m_template->m_clipReloadTime;
+	repeat.idleReload = m_template->getAutoReloadWhenIdleFrames();
+	repeat.sharedReload = source.isReloadTimeShared();
+	return repeat;
+}
+
+WeaponCadenceRules::RankRepeat Weapon::rankRepeat(const Object& source, const Object& victim, const WeaponBonus& bonus) const
+{
+	WeaponCadenceRules::RankRepeat repeat = rankBow(source);
+	repeat.hasPrevious = m_lastFireFrame != 0 && m_hasLastFirePosition;
+	repeat.sameTarget = victim.getID() == m_lastShotTarget;
+	const PhysicsBehavior* physics = source.getPhysics();
+	const Coord3D* velocity = physics ? physics->getVelocity() : nullptr;
+	repeat.moving = velocity && (velocity->x != 0.0f || velocity->y != 0.0f);
+	repeat.dx = source.getPosition()->x - m_lastFireSourcePos.x;
+	repeat.dy = source.getPosition()->y - m_lastFireSourcePos.y;
+	repeat.rate = bonus.getField(WeaponBonus::RATE_OF_FIRE);
+	return repeat;
+}
+
+//-------------------------------------------------------------------------------------------------
 Int Weapon::getPreAttackDelay(const Object* source, const Object* victim, Int randomDelay) const
 {
 	// Look for a reason to return zero and have no delay.
@@ -4077,24 +4106,7 @@ Int Weapon::getPreAttackDelay(const Object* source, const Object* victim, Int ra
 	computeBonus(source, 0, bonus);
 	if (source && victim && source->getCurrentWeapon() == this)
 	{
-		WeaponCadenceRules::RankRepeat repeat;
-		repeat.rangedMember = !m_template->isMeleeWeapon() && HordeContain::get(source->getContainedBy());
-		repeat.hero = source->isKindOf(KINDOF_HERO);
-		repeat.perPosition = type == PREFIRE_PER_POSITION;
-		repeat.autoReload = m_template->getAutoReloadsClip();
-		repeat.clipSize = m_template->getClipSize();
-		repeat.variableReload = m_template->m_maxClipReloadTime > m_template->m_clipReloadTime;
-		repeat.idleReload = m_template->getAutoReloadWhenIdleFrames();
-		repeat.sharedReload = source->isReloadTimeShared();
-		repeat.hasPrevious = m_lastFireFrame != 0 && m_hasLastFirePosition;
-		repeat.sameTarget = victim->getID() == m_lastShotTarget;
-		const PhysicsBehavior* physics = source->getPhysics();
-		const Coord3D* velocity = physics ? physics->getVelocity() : nullptr;
-		repeat.moving = velocity && (velocity->x != 0.0f || velocity->y != 0.0f);
-		repeat.dx = source->getPosition()->x - m_lastFireSourcePos.x;
-		repeat.dy = source->getPosition()->y - m_lastFireSourcePos.y;
-		repeat.rate = bonus.getField(WeaponBonus::RATE_OF_FIRE);
-		if (repeat.applies())
+		if (rankRepeat(*source, *victim, bonus).applies())
 			return WeaponCadenceRules::rankRepeatWait(TheGameLogic->getFrame(), getPossibleNextShotFrame(), m_lastFireFrame);
 	}
 	return m_template->getPreAttackDelay(bonus) + randomDelay;

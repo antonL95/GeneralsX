@@ -490,6 +490,7 @@ public:
 	WeaponPrefireType getPrefireType() const { return m_prefireType; }
 	Bool getAutoReloadsClip() const { return m_reloadType == AUTO_RELOAD; }
 	Int getClipSize() const { return m_clipSize; }
+	UnsignedInt getLongestClipReloadFrames() const { return std::max(m_clipReloadTime, m_maxClipReloadTime); }
 	Bool usesPerShotCooldown() const;
 	UnsignedInt getFiringDuration() const { return m_firingDuration; }
 	Bool usesFixedPerPositionReloadCadence(const Object* source) const;
@@ -931,6 +932,8 @@ public:
 	Real getPrimaryDamageRadius(const Object *source) const;
 
 	Int getPreAttackDelay(const Object* source, const Object* victim, Int randomDelay) const;
+	WeaponCadenceRules::RankRepeat rankBow(const Object& source) const;
+	WeaponCadenceRules::RankRepeat rankRepeat(const Object& source, const Object& victim, const WeaponBonus& bonus) const;
 
 	Bool isDamageWeapon() const;
 
