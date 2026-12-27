@@ -2084,10 +2084,8 @@ Bool HordeContain::rankCanAttack(const Object* member) const
 {
 	if (isBannerCarrier(member))
 	{
-		const Object* horde = getObject();
-		const Weapon* rangefinder = horde->getCurrentWeapon();
-		return HordeLayout::bannerCarrierCanAttack(horde->isKindOf(KINDOF_ARCHER),
-			rangefinder && !rangefinder->getTemplate()->isMeleeWeapon());
+		const Weapon* rangefinder = getObject()->getCurrentWeapon();
+		return HordeLayout::bannerCarrierCanAttack(rangefinder && !rangefinder->getTemplate()->isMeleeWeapon());
 	}
 	const Int slot = getMemberSlot(member->getID());
 	const auto* data = getActiveFormation();

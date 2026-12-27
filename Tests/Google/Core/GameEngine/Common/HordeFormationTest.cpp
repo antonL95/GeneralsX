@@ -1291,11 +1291,10 @@ TEST(HordeFormation, MeleeAndMixedRanksKeepNormalAttackMoveSearch)
 	EXPECT_EQ(ranks.attackMoveRadius(250.0f, 50.0f), 0.0f);
 }
 
-TEST(HordeFormation, ABannerCarrierStrikesInAMeleeHordeOnly)
+TEST(HordeFormation, ABannerCarrierStrikesWhileTheHordesWeaponIsMelee)
 {
-	EXPECT_TRUE(HordeLayout::bannerCarrierCanAttack(false, false));
-	EXPECT_FALSE(HordeLayout::bannerCarrierCanAttack(true, false));
-	EXPECT_FALSE(HordeLayout::bannerCarrierCanAttack(false, true));
+	EXPECT_TRUE(HordeLayout::bannerCarrierCanAttack(false));
+	EXPECT_FALSE(HordeLayout::bannerCarrierCanAttack(true));
 }
 
 namespace
