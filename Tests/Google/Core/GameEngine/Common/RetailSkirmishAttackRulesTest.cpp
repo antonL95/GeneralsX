@@ -1,3 +1,4 @@
+#include <vector>
 #include <gtest/gtest.h>
 
 #include "GameLogic/RetailSkirmishAttackRules.h"
@@ -190,4 +191,85 @@ TEST(RetailSkirmishAttackRulesTest, OnTheSameSplitTheLowerCoordinateIsTaken)
 	EXPECT_TRUE((TargetPlace{3, 100.0f, 800.0f}.precedes(low)));
 	EXPECT_TRUE((TargetPlace{0, 900.0f, 900.0f}.precedes(low)));
 }
+}
+
+namespace
+{
+constexpr float BARRACKS_RADIUS = 85.2f;
+constexpr float TOWER_RADIUS = 30.0f;
+constexpr float SOLDIER_RADIUS = 8.0f;
+constexpr float STRUCTURE_VALUE = 100.0f;
+constexpr float INFANTRY_VALUE = 400.0f;
+constexpr float DISTANCE_SCALE = 100.0f;
+
+RetailSkirmishAttackRules::HeroCandidate candidate(float center, float radius, float value, float y = 0.0f)
+{
+	return {1, value, center - radius, {0, y, 0.0f}};
+}
+
+int choiceOf(const std::vector<RetailSkirmishAttackRules::HeroCandidate>& offered)
+{
+	int chosen = -1;
+	for (int i = 0; i < static_cast<int>(offered.size()); ++i)
+		if (RetailSkirmishAttackRules::heroPrefers(offered[i], chosen < 0 ? nullptr : &offered[chosen], DISTANCE_SCALE))
+			chosen = i;
+	return chosen;
+}
+}
+
+TEST(RetailSkirmishAttackRulesTest, IdleHeroWeighsABattleTowerAgainstABarracksByTheirWholeCircles)
+{
+	const auto barracks = candidate(240.0f, BARRACKS_RADIUS, STRUCTURE_VALUE);
+	for (const float nearer : {130.0f, 145.0f, 152.0f})
+	{
+		EXPECT_EQ(choiceOf({candidate(240.0f - nearer, TOWER_RADIUS, 0.0f), barracks}), 1) << nearer;
+		EXPECT_EQ(choiceOf({barracks, candidate(240.0f - nearer, TOWER_RADIUS, 0.0f)}), 0) << nearer;
+	}
+	for (const float nearer : {158.0f, 165.0f, 180.0f})
+	{
+		EXPECT_EQ(choiceOf({candidate(240.0f - nearer, TOWER_RADIUS, 0.0f), barracks}), 0) << nearer;
+		EXPECT_EQ(choiceOf({barracks, candidate(240.0f - nearer, TOWER_RADIUS, 0.0f)}), 1) << nearer;
+	}
+}
+
+TEST(RetailSkirmishAttackRulesTest, IdleHeroTakesTheSoldierBehindANearerBarracks)
+{
+	EXPECT_EQ(choiceOf({candidate(130.0f, BARRACKS_RADIUS, STRUCTURE_VALUE),
+		candidate(170.0f, SOLDIER_RADIUS, INFANTRY_VALUE)}), 1);
+}
+
+TEST(RetailSkirmishAttackRulesTest, IdleHeroNeverTakesAPatrolOrATargetWithoutPriority)
+{
+	const auto patrol = candidate(110.0f, SOLDIER_RADIUS, RetailSkirmishAttackRules::NEVER_CHOSEN);
+	EXPECT_EQ(choiceOf({patrol}), -1);
+	EXPECT_EQ(choiceOf({patrol, candidate(200.0f, BARRACKS_RADIUS, STRUCTURE_VALUE)}), 1);
+	auto worthless = candidate(50.0f, SOLDIER_RADIUS, INFANTRY_VALUE);
+	worthless.priority = 0;
+	EXPECT_EQ(choiceOf({worthless}), -1);
+}
+
+TEST(RetailSkirmishAttackRulesTest, IdleHeroSettlesAnEqualScoreByThePlaceOnTheMapBeforeTheDistance)
+{
+	const auto north = candidate(200.0f, 50.0f, 100.0f, 900.0f);
+	const auto south = candidate(250.0f, 0.0f, 200.0f, 300.0f);
+	EXPECT_EQ(choiceOf({north, south}), 1);
+	EXPECT_EQ(choiceOf({south, north}), 0);
+	EXPECT_EQ(choiceOf({candidate(250.0f, 0.0f, 200.0f), candidate(200.0f, 50.0f, 100.0f)}), 1);
+}
+
+TEST(RetailSkirmishAttackRulesTest, IdleHeroHigherPriorityOutweighsNearness)
+{
+	auto valued = candidate(300.0f, SOLDIER_RADIUS, INFANTRY_VALUE);
+	valued.priority = 10;
+	EXPECT_EQ(choiceOf({candidate(50.0f, SOLDIER_RADIUS, INFANTRY_VALUE), valued}), 1);
+}
+
+TEST(RetailSkirmishAttackRulesTest, UnitsWithoutAKindCountAsHeroStructureOrInfantry)
+{
+	using namespace RetailSkirmishAttackRules;
+	EXPECT_EQ(idleHeroKind(-1), RetailAIKindOf::HERO);
+	EXPECT_EQ(idleHeroKind(RetailAIKindOf::ARCHER), RetailAIKindOf::ARCHER);
+	EXPECT_EQ(idleHeroTargetKind(-1, true), RetailAIKindOf::STRUCTURE);
+	EXPECT_EQ(idleHeroTargetKind(-1, false), RetailAIKindOf::INFANTRY);
+	EXPECT_EQ(idleHeroTargetKind(RetailAIKindOf::PATROL, false), RetailAIKindOf::PATROL);
 }

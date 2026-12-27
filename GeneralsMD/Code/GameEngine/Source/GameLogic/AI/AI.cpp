@@ -677,12 +677,17 @@ static Real wholeBodyRadius(const Object& object)
 	return radius;
 }
 
-static RetailSkirmishAttackRules::TargetPlace placeOnMap(const Object& object)
+static RetailSkirmishAttackRules::TargetPlace circleOnMap(const Object& object, Real radius)
 {
 	Region3D map;
 	TheTerrainLogic->getExtent(&map);
 	const Coord3D& at = *object.getPosition();
-	return RetailSkirmishAttackRules::targetPlace(at.x, at.y, wholeBodyRadius(object), map.lo.x, map.lo.y, map.hi.x, map.hi.y);
+	return RetailSkirmishAttackRules::targetPlace(at.x, at.y, radius, map.lo.x, map.lo.y, map.hi.x, map.hi.y);
+}
+
+static RetailSkirmishAttackRules::TargetPlace placeOnMap(const Object& object)
+{
+	return circleOnMap(object, wholeBodyRadius(object));
 }
 
 class OtherTargetFilter final : public PartitionFilter
@@ -766,6 +771,56 @@ static Object* findNearestTarget(const Object* attacker, Real range, PartitionFi
 	});
 }
 
+struct CombatValue
+{
+	Int priority = 0;
+	Real modifier = 0.0f;
+};
+
+static CombatValue combatValueOf(Object& target, Real chainModifier, const AttackPriorityInfo* info, const Player* strategicEnemy)
+{
+	if (chainModifier == RetailSkirmishAttackRules::NEVER_CHOSEN)
+		return {};
+	TPriorityInfo priorityInfo;
+	priorityInfo.priority = info->getPriority(target.getTemplate());
+	priorityInfo.info = info;
+	if (priorityInfo.priority == 0)
+		return {};
+	if (ContainModuleInterface* contain = target.getContain())
+		contain->iterateContained(priorityFunc, &priorityInfo, false);
+	return {priorityInfo.priority,
+		chainModifier + AISkirmishPlayer::getRetailStrategicEnemyBias(strategicEnemy, target.getControllingPlayer())};
+}
+
+static Object* findIdleHeroTarget(const Object* hero, Real range, PartitionFilter** filters,
+	const AttackPriorityInfo* info, Real distanceScale, const PartitionScanCandidates* prefetched, Real walkBeyond)
+{
+	if (!info)
+		info = TheScriptEngine->getDefaultAttackInfo();
+	ObjectIterator* iter = ThePartitionManager->iterateObjectsInRange(hero, range, FROM_BOUNDINGSPHERE_2D,
+		filters, ITER_SORTED_NEAR_TO_FAR, prefetched, walkBeyond);
+	MemoryPoolObjectHolder holder(iter);
+	const Player* const strategicEnemy = AISkirmishPlayer::retailTargetBiasEnemy(hero->getControllingPlayer());
+	Object* selected = nullptr;
+	RetailSkirmishAttackRules::HeroCandidate best;
+	for (Object* target = iter->first(); target; target = iter->next())
+	{
+		const CombatValue value = combatValueOf(*target,
+			AISkirmishPlayer::getRetailIdleHeroChainModifier(*hero->getTemplate(), *target->getTemplate()), info, strategicEnemy);
+		if (value.priority == 0)
+			continue;
+		const Real center = WWMath::SqrtOrigin(ThePartitionManager->getDistanceSquared(hero, target, FROM_CENTER_2D));
+		const Real radius = wholeBodyRadius(*target);
+		const RetailSkirmishAttackRules::HeroCandidate offered{value.priority, value.modifier,
+			center - radius, circleOnMap(*target, radius)};
+		if (!RetailSkirmishAttackRules::heroPrefers(offered, selected ? &best : nullptr, distanceScale))
+			continue;
+		selected = target;
+		best = offered;
+	}
+	return selected;
+}
+
 /**
  * Return the closest enemy, according to the qualifiers.
  */
@@ -780,35 +835,20 @@ static Object* findRetailCombatTarget(const Object* attacker, Real range, Partit
 	Object* selected = nullptr;
 	Real bestScore = 0.0f;
 	Real bestDistance = 0.0f;
-	struct Value
-	{
-		Int priority = 0;
-		Real modifier = 0.0f;
-	};
-	Value bestValue;
+	CombatValue bestValue;
 	const Player* const strategicEnemy = AISkirmishPlayer::retailTargetBiasEnemy(attacker->getControllingPlayer());
 	const auto valueOf = [&](Object& target)
 	{
-		const Real chainModifier = AISkirmishPlayer::getRetailCombatChainModifier(*attacker->getTemplate(), *target.getTemplate());
-		if (chainModifier == -1.0f)
-			return Value{};
-		TPriorityInfo priorityInfo;
-		priorityInfo.priority = info->getPriority(target.getTemplate());
-		priorityInfo.info = info;
-		if (priorityInfo.priority == 0)
-			return Value{};
-		if (ContainModuleInterface* contain = target.getContain())
-			contain->iterateContained(priorityFunc, &priorityInfo, false);
-		return Value{priorityInfo.priority,
-			chainModifier + AISkirmishPlayer::getRetailStrategicEnemyBias(strategicEnemy, target.getControllingPlayer())};
+		return combatValueOf(target, AISkirmishPlayer::getRetailCombatChainModifier(*attacker->getTemplate(), *target.getTemplate()),
+			info, strategicEnemy);
 	};
-	const auto scoreAt = [&](const Value& value, Real distance)
+	const auto scoreAt = [&](const CombatValue& value, Real distance)
 	{
 		return INT_TO_REAL(value.priority) + WWMath::Div_FixNaN(value.modifier - distance, distanceScale, 0.0f);
 	};
 	for (Object* target = iter->first(); target; target = iter->next())
 	{
-		const Value value = valueOf(*target);
+		const CombatValue value = valueOf(*target);
 		if (value.priority == 0)
 			continue;
 		const Real distance = wallDistance(*attacker, *target);
@@ -828,7 +868,7 @@ static Object* findRetailCombatTarget(const Object* attacker, Real range, Partit
 	{
 		if (!isTwin.allow(&target))
 			return false;
-		const Value value = valueOf(target);
+		const CombatValue value = valueOf(target);
 		return value.priority == bestValue.priority && value.modifier == bestValue.modifier;
 	};
 	RetailSkirmishAttackRules::TwinChoice choice;
@@ -844,7 +884,7 @@ static Object* findRetailCombatTarget(const Object* attacker, Real range, Partit
 		const Real twinScore = scoreAt(bestValue, twinDistance);
 		for (Object* other = iter->first(); other; other = iter->next())
 		{
-			const Value value = valueOf(*other);
+			const CombatValue value = valueOf(*other);
 			if (value.priority == 0 || isEqualTwin(*other))
 				continue;
 			const Real distance = wallDistance(*attacker, *other);
@@ -1042,6 +1082,9 @@ Object *AI::findClosestEnemy( const Object *me, Real range, UnsignedInt qualifie
 		}
 		return search.target;
 	}
+
+	if (qualifiers & IDLE_HERO)
+		return findIdleHeroTarget(me, range, filters, info, getAiData()->m_attackPriorityDistanceModifier, prefetched, walkBeyond);
 
 	if (useCombatChain)
 		return findRetailCombatTarget(me, range, filters, info, getAiData()->m_attackPriorityDistanceModifier, prefetched,

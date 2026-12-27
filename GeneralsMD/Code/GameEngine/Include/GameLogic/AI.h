@@ -304,7 +304,8 @@ public:
 		HOLD_GROUND_CLOSE_RANGE = 1 << 7,
 		FULL_STRUCTURE_VISION = 1 << 8,
 		IDLE_SCAN = 1 << 9,
-		ORDER_IN_FORCE = 1 << 10
+		ORDER_IN_FORCE = 1 << 10,
+		IDLE_HERO = 1 << 11
 	};
 	Object *findClosestEnemy( const Object *me, Real range, UnsignedInt qualifiers,
 		const AttackPriorityInfo *info=nullptr, PartitionFilter *optionalFilter=nullptr, Real attackMoveRadius=0.0f,

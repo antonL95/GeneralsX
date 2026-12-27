@@ -5592,7 +5592,7 @@ Bool AIUpdateInterface::canAutoAcquireWhileStealthed() const
  * Return the next object that our mood suggests we should attack.
  */
 Object* AIUpdateInterface::getNextMoodTarget( Bool calledByAI, Bool calledDuringIdle, Bool pursueBeyondWeaponRange,
-	Real attackMoveRadius, Bool afterAttack, PartitionFilter* groundUnitReach )
+	Real attackMoveRadius, Bool afterAttack, PartitionFilter* groundUnitReach, Bool independentTurret )
 {
 	if (m_rampageUntil || m_fearUntil > TheGameLogic->getFrame() || waitsForFirstReload())
 		return nullptr;
@@ -5797,9 +5797,14 @@ Object* AIUpdateInterface::getNextMoodTarget( Bool calledByAI, Bool calledDuring
 
 	if (holdsGround)
 		flags |= AI::HOLD_GROUND_CLOSE_RANGE;
+	const Bool freeHero = obj->isKindOf(KINDOF_HERO) && !retaliation;
+	const Bool weighsByCircle = AttackRetaliationRules::weighsWholeCircles({calledDuringIdle != FALSE,
+		obj->isKindOf(KINDOF_HERO) != FALSE, retaliation.has_value(), attackMoveRadius > 0.0f, independentTurret != FALSE});
+	if (weighsByCircle)
+		flags |= AI::IDLE_HERO;
 	BeforeBuildingsFilter beforeBuildings;
 	Object *newVictim = AttackRetaliationRules::idleTarget(calledDuringIdle != FALSE,
-		obj->isKindOf(KINDOF_HERO) && !retaliation, [&](bool unitsOnly) {
+		freeHero && !weighsByCircle, [&](bool unitsOnly) {
 			PartitionFilter* narrowed = retaliation ? static_cast<PartitionFilter*>(&*retaliation) :
 				unitsOnly ? &beforeBuildings : nullptr;
 			return TheAI->findClosestEnemy(obj, rangeToFindWithin, flags, getAttackInfo(), narrowed,

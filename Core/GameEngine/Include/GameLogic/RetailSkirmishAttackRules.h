@@ -1,5 +1,7 @@
 #pragma once
 
+#include "Common/RetailAIKindOf.h"
+
 namespace RetailSkirmishAttackRules
 {
 inline constexpr int RUSH_HOME_DEFENSE_RESERVE = 2;
@@ -51,6 +53,48 @@ inline constexpr TargetPlace targetPlace(float x, float y, float radius, float l
 inline constexpr bool replacesCombatTarget(float score, float bestScore, float distance, float bestDistance)
 {
 	return score > bestScore || (score == bestScore && distance == bestDistance);
+}
+
+inline constexpr float NEVER_CHOSEN = -1.0f;
+
+struct HeroCandidate
+{
+	int priority = 0;
+	float value = 0.0f;
+	float circleDistance = 0.0f;
+	TargetPlace place;
+};
+
+inline constexpr bool heroPrefers(const HeroCandidate& offered, const HeroCandidate* chosen, float distanceScale)
+{
+	if (offered.priority == 0 || offered.value == NEVER_CHOSEN)
+		return false;
+	if (!chosen)
+		return true;
+	const auto score = [distanceScale](const HeroCandidate& target)
+	{
+		const float nearness = distanceScale != 0.0f ? (target.value - target.circleDistance) / distanceScale : 0.0f;
+		return static_cast<float>(target.priority) + nearness;
+	};
+	const float offeredScore = score(offered);
+	const float chosenScore = score(*chosen);
+	if (offeredScore != chosenScore)
+		return offeredScore > chosenScore;
+	if (offered.place.precedes(chosen->place) || chosen->place.precedes(offered.place))
+		return offered.place.precedes(chosen->place);
+	return offered.circleDistance < chosen->circleDistance;
+}
+
+inline constexpr int idleHeroKind(int authoredKind)
+{
+	return authoredKind >= 0 ? authoredKind : RetailAIKindOf::HERO;
+}
+
+inline constexpr int idleHeroTargetKind(int authoredKind, bool structure)
+{
+	if (authoredKind >= 0)
+		return authoredKind;
+	return structure ? RetailAIKindOf::STRUCTURE : RetailAIKindOf::INFANTRY;
 }
 
 class TwinChoice

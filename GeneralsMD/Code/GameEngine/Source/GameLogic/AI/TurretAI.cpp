@@ -899,7 +899,7 @@ void TurretAI::friend_checkForIdleMoodTarget()
 		return;
 
 	// If we're supposed to attack based on mood, etc, then we will do so.
-	Object* enemy = ai->getNextMoodTarget( true, true );
+	Object* enemy = ai->getNextMoodTarget( true, true, FALSE, 0.0f, FALSE, nullptr, TRUE );
 	if (enemy)
 	{
 		setTurretTargetObject(enemy, FALSE);

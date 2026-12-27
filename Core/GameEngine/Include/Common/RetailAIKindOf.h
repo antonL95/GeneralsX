@@ -9,6 +9,10 @@ inline constexpr const char* names[] = {
 	"SLAYER", "WALL", "HERO", "BATTLE_TOWER", "SHIP_BATTLESHIP", "SHIP_BOMBARD", "MONSTER", "FLYERS",
 	"PATROL", "SPAM", nullptr
 };
+inline constexpr int INFANTRY = 0;
+static_assert(std::string_view(names[INFANTRY]) == "INFANTRY");
+inline constexpr int STRUCTURE = 6;
+static_assert(std::string_view(names[STRUCTURE]) == "STRUCTURE");
 inline constexpr int ARCHER = 1;
 static_assert(std::string_view(names[ARCHER]) == "ARCHER");
 inline constexpr int HERO = 10;

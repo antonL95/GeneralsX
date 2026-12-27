@@ -147,3 +147,22 @@ TEST(AttackRetaliationRulesTest, TheMarchAfterARefusalCountsFromTheFrameItsPathI
 	EXPECT_FALSE(refused.marches(204, true));
 	EXPECT_FALSE(refused.marches(205, true));
 }
+
+TEST(AttackRetaliationRulesTest, OnlyTheIdleHeroItselfWeighsWholeCirclesNotItsTurret)
+{
+	using namespace AttackRetaliationRules;
+	const TargetScan idleHero{true, true, false, false, false};
+	EXPECT_TRUE(weighsWholeCircles(idleHero));
+	for (bool TargetScan::* needed : {&TargetScan::idle, &TargetScan::hero})
+	{
+		TargetScan scan = idleHero;
+		scan.*needed = false;
+		EXPECT_FALSE(weighsWholeCircles(scan));
+	}
+	for (bool TargetScan::* excluded : {&TargetScan::retaliating, &TargetScan::attackMove, &TargetScan::independentTurret})
+	{
+		TargetScan scan = idleHero;
+		scan.*excluded = true;
+		EXPECT_FALSE(weighsWholeCircles(scan));
+	}
+}

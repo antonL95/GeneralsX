@@ -1533,6 +1533,15 @@ Real AISkirmishPlayer::getRetailCombatChainModifier(const ThingTemplate& attacke
 	return combatChainValue(retailTuning.combatChains[combatKind(attacker)], kind);
 }
 
+Real AISkirmishPlayer::getRetailIdleHeroChainModifier(const ThingTemplate& hero, const ThingTemplate& target)
+{
+	const size_t kind = RetailSkirmishAttackRules::idleHeroKind(combatKind(hero));
+	if (kind >= retailTuning.combatChains.size())
+		return 0.0f;
+	return combatChainValue(retailTuning.combatChains[kind],
+		RetailSkirmishAttackRules::idleHeroTargetKind(combatKind(target), target.isKindOf(KINDOF_STRUCTURE) != FALSE));
+}
+
 Bool AISkirmishPlayer::hasRetailArcherChain(const ThingTemplate& attacker)
 {
 	return hasRetailCombatChain(attacker) && combatKind(attacker) == RetailAIKindOf::ARCHER;

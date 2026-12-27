@@ -81,6 +81,20 @@ inline constexpr bool comesBeforeBuildings(bool structure, int aiKind)
 	return !structure && aiKind != RetailAIKindOf::PATROL;
 }
 
+struct TargetScan
+{
+	bool idle;
+	bool hero;
+	bool retaliating;
+	bool attackMove;
+	bool independentTurret;
+};
+
+inline constexpr bool weighsWholeCircles(const TargetScan& scan)
+{
+	return scan.idle && scan.hero && !scan.retaliating && !scan.attackMove && !scan.independentTurret;
+}
+
 template<class Search>
 auto idleTarget(bool calledDuringIdle, bool hero, Search search)
 {

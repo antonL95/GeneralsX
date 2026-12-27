@@ -644,7 +644,8 @@ public:
 	///< States that are doing idle checks should call with calledDuringIdle set true so that they check their
 
 	Object *getNextMoodTarget( Bool calledByAI, Bool calledDuringIdle, Bool pursueBeyondWeaponRange = FALSE,
-		Real attackMoveRadius = 0.0f, Bool afterAttack = FALSE, PartitionFilter* groundUnitReach = nullptr );
+		Real attackMoveRadius = 0.0f, Bool afterAttack = FALSE, PartitionFilter* groundUnitReach = nullptr,
+		Bool independentTurret = FALSE );
 	UnsignedInt getNextMoodCheckTime() const { return m_nextMoodCheckTime; }
 	void attackFromIdle(Object* enemy, const AICommandParms& attack);
 	void changeIdlePostOwner(Bool anotherPlayer) { m_idlePost.changeOwner(anotherPlayer); }

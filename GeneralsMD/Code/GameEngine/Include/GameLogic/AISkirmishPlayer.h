@@ -72,6 +72,7 @@ public:	 // AISkirmish specific methods.
 	const std::vector<RetailBattleSiteRecord>& getRetailBattleSites() const { return m_retailBattleSites; }
 	const Team::HealRequest* getRetailAreaHeal() const { return m_retailAreaHealHeld ? &m_retailAreaHeal : nullptr; }
 	static Real getRetailCombatChainModifier(const ThingTemplate& attacker, const ThingTemplate& target);
+	static Real getRetailIdleHeroChainModifier(const ThingTemplate& hero, const ThingTemplate& target);
 	static Bool hasRetailArcherChain(const ThingTemplate& attacker);
 	static Real getRetailArcherTargetValue(const ThingTemplate& attacker, const ThingTemplate& target);
 	static const Player* retailTargetBiasEnemy(Player* attackerOwner);
