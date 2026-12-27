@@ -38,10 +38,15 @@ struct CrushApproach
 	bool reachesCrushSpeed;
 };
 
-inline bool continuesCrushApproach(const CrushApproach& approach)
+inline bool ridesVictimDown(const CrushApproach& approach)
 {
 	return approach.useCrushAttack && !approach.hordeOrMember && approach.canCrush && !approach.victimIsStructure &&
-		approach.meleeWeapon && !approach.hasCrushContact && approach.reachesCrushSpeed;
+		approach.meleeWeapon;
+}
+
+inline bool continuesCrushApproach(const CrushApproach& approach)
+{
+	return ridesVictimDown(approach) && !approach.hasCrushContact && approach.reachesCrushSpeed;
 }
 
 template<class Id>

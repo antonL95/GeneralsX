@@ -198,6 +198,30 @@ TEST(MeleeApproachRulesTest, AFastEnoughCrusherWalksOnThroughMeleeRangeUntilTheF
 	EXPECT_FALSE(continuesCrushApproach(light));
 }
 
+TEST(MeleeApproachRulesTest, ARiderGoesStraightAtAVictimItCanRideDownAlsoFromAStand)
+{
+	using MeleeApproachRules::ridesVictimDown;
+	using MeleeApproachRules::CrushApproach;
+	const CrushApproach standing{true, false, true, false, true, false, false};
+	EXPECT_TRUE(ridesVictimDown(standing));
+	EXPECT_FALSE(MeleeApproachRules::continuesCrushApproach(standing));
+	CrushApproach onFoot = standing;
+	onFoot.canCrush = false;
+	EXPECT_FALSE(ridesVictimDown(onFoot));
+	CrushApproach troll = standing;
+	troll.useCrushAttack = false;
+	EXPECT_FALSE(ridesVictimDown(troll));
+	CrushApproach member = standing;
+	member.hordeOrMember = true;
+	EXPECT_FALSE(ridesVictimDown(member));
+	CrushApproach building = standing;
+	building.victimIsStructure = true;
+	EXPECT_FALSE(ridesVictimDown(building));
+	CrushApproach archer = standing;
+	archer.meleeWeapon = false;
+	EXPECT_FALSE(ridesVictimDown(archer));
+}
+
 TEST(MeleeApproachRulesTest, EnteringCrushApproachHoldsSpeedForOneStepOnly)
 {
 	using MeleeApproachRules::advanceCrushApproachHold;

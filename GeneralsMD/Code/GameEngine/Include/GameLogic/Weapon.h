@@ -810,6 +810,7 @@ public:
 	static MeleeApproachRules::HugeWalk hugeWalkOf(const Object& source, const Object& victim);
 	static Bool standsOnContactCell(const Object& source, const Object& victim);
 	Bool riderStepEndsInContact(const Object *source, const Object *target, Real stepLength) const;
+	Bool ridesVictimDown(const Object* source, const Object* target) const;
 	Bool continuesCrushApproach(const Object *source, const Object *target) const;
 	Bool findContactGoal(const Object *source, const Object *target, Coord3D& goal) const;
 	Bool isWithinAttackRange(const Object *source, const Coord3D* pos) const;

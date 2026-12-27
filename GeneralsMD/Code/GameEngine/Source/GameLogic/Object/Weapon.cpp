@@ -2963,22 +2963,30 @@ static Real speedOf(const Object* object)
 	return object->getPhysics() ? object->getPhysics()->getVelocityMagnitude() : 0.0f;
 }
 
+static MeleeApproachRules::CrushApproach crushApproachOf(const Object& source, const Object& target,
+	const PhysicsBehavior& physics, const WeaponTemplate& weapon)
+{
+	MeleeApproachRules::CrushApproach approach;
+	approach.useCrushAttack = source.getTemplate()->getRotWKObjectData().useCrushAttack != FALSE;
+	approach.hordeOrMember = source.isKindOf(KINDOF_HORDE) || HordeContain::isHordeMember(&source);
+	approach.canCrush = source.canCrushOrSquish(const_cast<Object*>(&target)) != FALSE;
+	approach.victimIsStructure = target.isKindOf(KINDOF_STRUCTURE) != FALSE;
+	approach.meleeWeapon = weapon.isMeleeWeapon() != FALSE;
+	approach.hasCrushContact = physics.hasCrushContact(target.getID()) != FALSE;
+	approach.reachesCrushSpeed = physics.hasCrushSpeed() != FALSE;
+	return approach;
+}
+
+Bool Weapon::ridesVictimDown(const Object* source, const Object* target) const
+{
+	const PhysicsBehavior* physics = source && target ? source->getPhysics() : nullptr;
+	return physics && MeleeApproachRules::ridesVictimDown(crushApproachOf(*source, *target, *physics, *m_template));
+}
+
 Bool Weapon::continuesCrushApproach(const Object* source, const Object* target) const
 {
-	if (!source || !target)
-		return FALSE;
-	const PhysicsBehavior* physics = source->getPhysics();
-	if (!physics)
-		return FALSE;
-	MeleeApproachRules::CrushApproach approach;
-	approach.useCrushAttack = source->getTemplate()->getRotWKObjectData().useCrushAttack != FALSE;
-	approach.hordeOrMember = source->isKindOf(KINDOF_HORDE) || HordeContain::isHordeMember(source);
-	approach.canCrush = source->canCrushOrSquish(const_cast<Object*>(target)) != FALSE;
-	approach.victimIsStructure = target->isKindOf(KINDOF_STRUCTURE) != FALSE;
-	approach.meleeWeapon = m_template->isMeleeWeapon() != FALSE;
-	approach.hasCrushContact = physics->hasCrushContact(target->getID()) != FALSE;
-	approach.reachesCrushSpeed = physics->hasCrushSpeed() != FALSE;
-	return MeleeApproachRules::continuesCrushApproach(approach);
+	const PhysicsBehavior* physics = source && target ? source->getPhysics() : nullptr;
+	return physics && MeleeApproachRules::continuesCrushApproach(crushApproachOf(*source, *target, *physics, *m_template));
 }
 
 static Bool footprintsTouch(const CellReach::Footprint& attacker, const Object* target,

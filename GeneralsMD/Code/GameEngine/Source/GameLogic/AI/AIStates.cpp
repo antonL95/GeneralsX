@@ -2896,7 +2896,7 @@ static Bool canChargeToContact(Object* source, Object* victim, const Weapon* wea
 	AIUpdateInterface* ai = source->getAI();
 	const Locomotor* loco = ai->getCurLocomotor();
 	if (!weapon || !weapon->isContactWeapon() || !weapon->getTemplate()->isMeleeWeapon() ||
-		!source->isKindOf(KINDOF_HERO) || !source->isKindOf(KINDOF_INFANTRY) || source->getContainedBy() ||
+		weapon->ridesVictimDown(source, victim) || !source->isKindOf(KINDOF_HERO) || !source->isKindOf(KINDOF_INFANTRY) || source->getContainedBy() ||
 		source->isKindOf(KINDOF_HORDE) || HordeContain::getAnchor(source) || HordeContain::getAnchor(victim) ||
 		source->getGeometryInfo().getBoundingCircleRadius() != victim->getGeometryInfo().getBoundingCircleRadius() ||
 		source->testStatus(OBJECT_STATUS_LEASHED_RETURNING) || !ai->isDoingGroundMovement() ||
@@ -3013,7 +3013,7 @@ Bool AIAttackApproachTargetState::computePath()
 				? meleeStaging(tuning, victim->getGeometryInfo().getBoundingCircleRadius()).required(distanceSquared)
 				: stage.required(distanceSquared);
 			if (charging || (staged && (!loco || !loco->requestsMonsterContact()) &&
-				!weapon->continuesCrushApproach(source, victim)))
+				!weapon->ridesVictimDown(source, victim)))
 			{
 				const Real leg = staged ? stage.distance : weapon->getAttackRange(source);
 				if (distanceSquared <= 0.0f)
