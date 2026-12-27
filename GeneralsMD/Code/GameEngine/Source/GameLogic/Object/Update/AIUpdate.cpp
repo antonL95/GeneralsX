@@ -3225,17 +3225,22 @@ const Weapon* AIUpdateInterface::firstWeaponOfIdleFarThrower() const
 	const Weapon* first = obj->getWeaponInWeaponSlot(PRIMARY_WEAPON);
 	if (!first)
 		return nullptr;
+	const auto forComputer = [obj](WeaponSlotType slot) {
+		return (obj->getWeaponInWeaponSlotCommandSourceMask(slot) & (1u << CMD_FROM_AI)) != 0;
+	};
 	AttackRetaliationRules::FarThrower unit{};
 	unit.freeIdleScan = !hasOrderInForce() && !obj->isCurWeaponLocked();
 	unit.mobileUnit = obj->isMobile() && !obj->isStructure();
 	unit.siegeEngine = obj->isKindOf(KINDOF_SIEGEENGINE);
 	unit.monster = obj->isKindOf(KINDOF_MONSTER);
 	unit.firstWeaponMinimum = first->getTemplate()->getMinimumAttackRange();
-	for (Int slot = PRIMARY_WEAPON + 1; slot < WEAPONSLOT_COUNT; ++slot)
+	unit.firstWeaponForComputer = forComputer(PRIMARY_WEAPON);
+	for (Int number = PRIMARY_WEAPON + 1; number < WEAPONSLOT_COUNT; ++number)
 	{
-		const Weapon* weapon = obj->getWeaponInWeaponSlot(static_cast<WeaponSlotType>(slot));
-		unit.hasCloseThrow |= weapon && weapon->getTemplate()->getMinimumAttackRange() <= 0.0f &&
-			(weapon->getTemplate()->hasNuggets() || weapon->getTemplate()->getPrimaryDamage(WeaponBonus()) > 0.0f);
+		const WeaponSlotType slot = static_cast<WeaponSlotType>(number);
+		Weapon* weapon = obj->getWeaponInWeaponSlot(slot);
+		unit.hasCloseThrow |= weapon && AttackRetaliationRules::isCloseThrow({weapon->getTemplate()->getMinimumAttackRange(),
+			weapon->estimateWeaponDamage(obj, obj->getPosition()), forComputer(slot)});
 	}
 	return AttackRetaliationRules::picksPastMinimumRange(unit) ? first : nullptr;
 }

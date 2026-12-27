@@ -6,10 +6,10 @@
 TEST(AttackRetaliationRulesTest, AnIdleRockThrowerPicksOnlyPastTheMinimumRangeOfItsFirstWeapon)
 {
 	using namespace AttackRetaliationRules;
-	const FarThrower giant{true, true, true, true, 200.0f, true};
+	const FarThrower giant{true, true, true, true, 200.0f, true, true};
 	EXPECT_TRUE(picksPastMinimumRange(giant));
 	for (bool FarThrower::* needed : {&FarThrower::freeIdleScan, &FarThrower::mobileUnit, &FarThrower::siegeEngine,
-		&FarThrower::monster, &FarThrower::hasCloseThrow})
+		&FarThrower::monster, &FarThrower::firstWeaponForComputer, &FarThrower::hasCloseThrow})
 	{
 		FarThrower other = giant;
 		other.*needed = false;
@@ -18,6 +18,15 @@ TEST(AttackRetaliationRulesTest, AnIdleRockThrowerPicksOnlyPastTheMinimumRangeOf
 	FarThrower fists = giant;
 	fists.firstWeaponMinimum = 0.0f;
 	EXPECT_FALSE(picksPastMinimumRange(fists));
+}
+
+TEST(AttackRetaliationRulesTest, ACloseThrowDoesDamageAndIsOpenToTheComputer)
+{
+	using namespace AttackRetaliationRules;
+	EXPECT_TRUE(isCloseThrow({0.0f, 400.0f, true}));
+	EXPECT_FALSE(isCloseThrow({200.0f, 400.0f, true}));
+	EXPECT_FALSE(isCloseThrow({0.0f, 0.0f, true}));
+	EXPECT_FALSE(isCloseThrow({0.0f, 400.0f, false}));
 }
 
 TEST(AttackRetaliationRulesTest, RetaliationRequiresGeneralAndSpecificAttackAbility)

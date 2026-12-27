@@ -83,13 +83,26 @@ struct FarThrower
 	bool siegeEngine;
 	bool monster;
 	float firstWeaponMinimum;
+	bool firstWeaponForComputer;
 	bool hasCloseThrow;
 };
 
 inline constexpr bool picksPastMinimumRange(const FarThrower& unit)
 {
 	return unit.freeIdleScan && unit.mobileUnit && unit.siegeEngine && unit.monster &&
-		unit.firstWeaponMinimum > 0.0f && unit.hasCloseThrow;
+		unit.firstWeaponMinimum > 0.0f && unit.firstWeaponForComputer && unit.hasCloseThrow;
+}
+
+struct AlternateWeapon
+{
+	float minimum;
+	float damage;
+	bool forComputer;
+};
+
+inline constexpr bool isCloseThrow(const AlternateWeapon& weapon)
+{
+	return weapon.minimum <= 0.0f && weapon.damage > 0.0f && weapon.forComputer;
 }
 
 inline constexpr bool comesBeforeBuildings(bool structure, int aiKind)
