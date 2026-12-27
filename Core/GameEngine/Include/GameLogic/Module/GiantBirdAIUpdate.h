@@ -30,6 +30,8 @@ class GiantBirdAIUpdate final : public AIUpdateInterface
 
 public:
 	GiantBirdAIUpdate(Thing* thing, const ModuleData* data);
+	GiantBirdAIUpdate* getGiantBirdAIUpdate() override { return this; }
+	const GiantBirdAIUpdate* getGiantBirdAIUpdate() const override { return this; }
 	UpdateSleepTime update() override;
 	void aiDoCommand(const AICommandParms* parms) override;
 	static Bool attacksInPasses(const WeaponTemplate& weapon);

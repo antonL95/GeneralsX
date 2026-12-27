@@ -38,6 +38,18 @@ namespace
 constexpr Real GRAB_TOSS_SPEED_SCALE = 0.5f;
 constexpr Real GRAB_TOSS_VERTICAL_VELOCITY = -6.0f;
 
+GiantBirdAIUpdate* findGiantBird(Object& object)
+{
+	AIUpdateInterface* ai = object.getAI();
+	return ai ? ai->getGiantBirdAIUpdate() : nullptr;
+}
+
+const GiantBirdAIUpdate* findGiantBird(const Object& object)
+{
+	const AIUpdateInterface* ai = object.getAI();
+	return ai ? ai->getGiantBirdAIUpdate() : nullptr;
+}
+
 Real flightLength(const Coord3D& delta)
 {
 	return WWMath::SqrtfOrigin(delta.lengthSqr());
@@ -151,7 +163,7 @@ void GiantBirdAIUpdate::leaveContact()
 
 Bool GiantBirdAIUpdate::recordShotAtContact(Object& bird)
 {
-	auto* ai = static_cast<GiantBirdAIUpdate*>(bird.findUpdateModule(NAMEKEY("GiantBirdAIUpdate")));
+	auto* ai = findGiantBird(bird);
 	const Weapon* weapon = bird.getCurrentWeapon();
 	if (!ai || !weapon || !ai->m_swooping || !strikesAtContact(*weapon) || !ai->isAtContact())
 		return FALSE;
@@ -162,7 +174,7 @@ Bool GiantBirdAIUpdate::recordShotAtContact(Object& bird)
 
 Bool GiantBirdAIUpdate::endsApproachInRange(const Object& bird)
 {
-	if (!bird.findUpdateModule(NAMEKEY("GiantBirdAIUpdate")))
+	if (!findGiantBird(bird))
 		return FALSE;
 	const Weapon* weapon = bird.getCurrentWeapon();
 	if (!weapon || !attacksInPasses(*weapon->getTemplate()))
@@ -199,7 +211,7 @@ Bool GiantBirdAIUpdate::isWithinSwoopRange(const Object* bird, const Object* vic
 {
 	if (!bird || !victim)
 		return FALSE;
-	const auto* ai = static_cast<const GiantBirdAIUpdate*>(bird->findUpdateModule(NAMEKEY("GiantBirdAIUpdate")));
+	const auto* ai = findGiantBird(*bird);
 	if (!ai || !ai->m_swooping || ai->m_strikeFired || ai->m_followingThrough ||
 		ai->m_swoopVictim != victim->getID() || ai->m_flightSampleCount == 0)
 		return FALSE;
@@ -208,7 +220,7 @@ Bool GiantBirdAIUpdate::isWithinSwoopRange(const Object* bird, const Object* vic
 
 Bool GiantBirdAIUpdate::canStrike(const Object& bird, const Coord3D& target)
 {
-	const auto* ai = static_cast<const GiantBirdAIUpdate*>(bird.findUpdateModule(NAMEKEY("GiantBirdAIUpdate")));
+	const auto* ai = findGiantBird(bird);
 	if (!ai)
 		return TRUE;
 	const Weapon* weapon = bird.getCurrentWeapon();
@@ -232,7 +244,7 @@ Bool GiantBirdAIUpdate::canStrike(const Object& bird, const Coord3D& target)
 
 void GiantBirdAIUpdate::trackGrabbedPassenger(Object& bird, const Object& passenger)
 {
-	if (auto* ai = static_cast<GiantBirdAIUpdate*>(bird.findUpdateModule(NAMEKEY("GiantBirdAIUpdate"))))
+	if (auto* ai = findGiantBird(bird))
 	{
 		ai->m_grabbedPassenger = passenger.getID();
 		ai->m_killPassengerOnLanding = passenger.isKindOf(KINDOF_GRAB_AND_DROP);

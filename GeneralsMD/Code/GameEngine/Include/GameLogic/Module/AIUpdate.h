@@ -42,6 +42,7 @@ class AIStateMachine;
 class AttackPriorityInfo;
 class DamageInfo;
 class DozerAIInterface;
+class GiantBirdAIUpdate;
 class Object;
 class Path;
 class PathfindServicesInterface;
@@ -327,6 +328,8 @@ public:
 	virtual const SupplyTruckAIInterface* getSupplyTruckAIInterface() const {return nullptr;}
 	virtual WorkerAIInterface* getWorkerAIInterface() { return nullptr; }
 	virtual const WorkerAIInterface* getWorkerAIInterface() const { return nullptr; }
+	virtual GiantBirdAIUpdate* getGiantBirdAIUpdate() { return nullptr; }
+	virtual const GiantBirdAIUpdate* getGiantBirdAIUpdate() const { return nullptr; }
 
 	virtual void joinTeam();			///< This unit just got added to a team & needs to catch up.
 
