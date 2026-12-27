@@ -646,7 +646,14 @@ void GiantBirdAIUpdate::advanceFlightPath(Locomotor& locomotor, Real desiredSpee
 	if (!advanceBeforeSpeed)
 		m_flightDistance = std::min(end, m_flightDistance + m_flightSpeed);
 	m_flightAdvanceFrame = now;
-	const Coord3D sampled = flightPosition(m_flightDistance);
+	Coord3D sampled = flightPosition(m_flightDistance);
+	if (climbing)
+	{
+		Region3D map;
+		TheTerrainLogic->getExtent(&map);
+		sampled.x = PathfindReachRules::stepInside(sampled.x, previousPosition.x, map.lo.x, map.hi.x);
+		sampled.y = PathfindReachRules::stepInside(sampled.y, previousPosition.y, map.lo.y, map.hi.y);
+	}
 	Matrix3D transform = *bird.getTransformMatrix();
 	transform.Set_Translation(Vector3(sampled.x, sampled.y, sampled.z));
 	if (locomotor.getNonDirtyTransform())
@@ -943,13 +950,14 @@ Coord3D GiantBirdAIUpdate::findBirthClimbGoal(const Locomotor& locomotor) const
 	const auto shape = PathfindReachRules::flightDestinationFootprint(bird.getGeometryInfo().getBoundingCircleRadius(),
 		bird.getTemplate()->getRotWKObjectData().pathfindDiameter, PATHFIND_CELL_SIZE_F);
 	const PathfindReachRules::GoalShape cells{shape.radius, shape.centered};
-	const auto snapped = [&](Real value)
-	{
-		const Int cell = REAL_TO_INT_FLOOR(value / PATHFIND_CELL_SIZE_F + (shape.centered ? 0.0f : 0.5f));
-		return cells.coordinate(cell, PATHFIND_CELL_SIZE_F);
-	};
+	Region3D map;
+	TheTerrainLogic->getExtent(&map);
 	const Coord3D& birth = *bird.getPosition();
-	Coord3D goal = {snapped(birth.x), snapped(birth.y), 0.0f};
+	Coord3D goal = {
+		PathfindReachRules::restInside(birth.x, cells, PATHFIND_CELL_SIZE_F, map.lo.x, map.hi.x),
+		PathfindReachRules::restInside(birth.y, cells, PATHFIND_CELL_SIZE_F, map.lo.y, map.hi.y),
+		0.0f
+	};
 	goal.z = TheTerrainLogic->getGroundHeight(goal.x, goal.y) + locomotor.getPreferredHeight();
 	return goal;
 }

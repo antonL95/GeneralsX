@@ -1,5 +1,6 @@
 #pragma once
 
+#include <algorithm>
 #include <array>
 #include <cmath>
 
@@ -71,6 +72,25 @@ struct GoalShape
 		field(ground);
 	}
 };
+
+inline float restInside(float position, const GoalShape& shape, float cellSize, float low, float high)
+{
+	const auto below = [](float value)
+	{
+		const int cell = static_cast<int>(value);
+		return static_cast<float>(cell) > value ? cell - 1 : cell;
+	};
+	const float share = shape.centered ? 0.5f : 0.05f;
+	const int first = -below(share - low / cellSize);
+	const int last = below(high / cellSize - share);
+	const int cell = below(position / cellSize + (shape.centered ? 0.0f : 0.5f));
+	return shape.coordinate(std::clamp(cell, first, std::max(first, last)), cellSize);
+}
+
+inline float stepInside(float next, float current, float low, float high)
+{
+	return std::clamp(next, std::min(low, current), std::max(high, current));
+}
 
 inline bool keepExactDestination(bool human, bool single, bool plainGround, bool plainFlight)
 {

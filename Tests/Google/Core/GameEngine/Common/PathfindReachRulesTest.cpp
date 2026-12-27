@@ -296,3 +296,27 @@ TEST(PathfindReachRulesTest, GuardKeepsExactSingleBirdDestination)
 	EXPECT_FALSE(keepExactDestination(true, true, false, true));
 }
 }
+
+TEST(PathfindReachRulesTest, AClimbRestsOnTheNearestCellInsideTheMap)
+{
+	const GoalShape corner{3, false};
+	const GoalShape middle{2, true};
+	const auto rest = [](float at, const GoalShape& shape) { return restInside(at, shape, 10.0f, 0.0f, 4000.0f); };
+	EXPECT_FLOAT_EQ(rest(1996.0f, corner), 2000.5f);
+	EXPECT_FLOAT_EQ(rest(1994.0f, corner), 1990.5f);
+	EXPECT_FLOAT_EQ(rest(1996.0f, middle), 1995.0f);
+	EXPECT_FLOAT_EQ(rest(3998.0f, corner), 3990.5f);
+	EXPECT_FLOAT_EQ(rest(4000.0f, middle), 3995.0f);
+	EXPECT_FLOAT_EQ(rest(2.0f, corner), 0.5f);
+	EXPECT_FLOAT_EQ(rest(0.0f, middle), 5.0f);
+	EXPECT_FLOAT_EQ(rest(-60.0f, corner), 0.5f);
+}
+
+TEST(PathfindReachRulesTest, AClimbNeverStepsFurtherOffTheMap)
+{
+	EXPECT_EQ(stepInside(-3.0f, 2.0f, 0.0f, 4000.0f), 0.0f);
+	EXPECT_EQ(stepInside(4006.0f, 3998.0f, 0.0f, 4000.0f), 4000.0f);
+	EXPECT_EQ(stepInside(120.0f, 100.0f, 0.0f, 4000.0f), 120.0f);
+	EXPECT_EQ(stepInside(-40.0f, -50.0f, 0.0f, 4000.0f), -40.0f);
+	EXPECT_EQ(stepInside(-60.0f, -50.0f, 0.0f, 4000.0f), -50.0f);
+}
