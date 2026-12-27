@@ -109,6 +109,15 @@ static void adjustVector(Coord3D *vec, const Matrix3D* mtx)
 	}
 }
 
+static const Object* producerOfCreation(const Object* source)
+{
+	if (!source || !source->isKindOf(KINDOF_PROJECTILE))
+		return source;
+	const ProjectileUpdateInterface* projectile = source->getProjectileUpdateInterface();
+	const Object* launcher = projectile ? TheGameLogic->findObjectByID(projectile->projectileGetLauncherID()) : nullptr;
+	return WeaponNuggetRules::creationProducer(true, source, launcher);
+}
+
 ///////////////////////////////////////////////////////////////////////////////////////////////////
 // PRIVATE CLASSES ///////////////////////////////////////////////////////////////////////////////////
 ///////////////////////////////////////////////////////////////////////////////////////////////////
@@ -714,7 +723,7 @@ protected:
 		const Coord3D* impactVelocity
 	) const
 	{
-		obj->setProducer(sourceObj);
+		obj->setProducer(producerOfCreation(sourceObj));
 
 		static NameKeyType key_LifetimeUpdate = NAMEKEY("LifetimeUpdate");
 		LifetimeUpdate* lup = (LifetimeUpdate*)obj->findUpdateModule(key_LifetimeUpdate);
@@ -1232,7 +1241,7 @@ protected:
 					return firstObject;
 				}
 				firstObject = container;
-				container->setProducer(sourceObj);
+				container->setProducer(producerOfCreation(sourceObj));
 			}
 		}
 
@@ -1276,7 +1285,7 @@ protected:
 			{
 				firstObject = debris;
 			}
-			debris->setProducer(sourceObj);
+			debris->setProducer(producerOfCreation(sourceObj));
 			if (m_preserveLayer && sourceObj != nullptr && container == nullptr)
 			{
 				PathfindLayerEnum layer = sourceObj->getLayer();

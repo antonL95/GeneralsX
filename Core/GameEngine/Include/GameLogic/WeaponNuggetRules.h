@@ -27,6 +27,12 @@ Place creationPlace(bool meleeCreation, const Place& attacker, const Place& impa
 	return meleeCreation ? attacker : impact;
 }
 
+template<class Unit>
+const Unit* creationProducer(bool projectileKind, const Unit* source, const Unit* livingLauncher)
+{
+	return projectileKind && livingLauncher ? livingLauncher : source;
+}
+
 struct FilterFacts
 {
 	bool ruleAll;

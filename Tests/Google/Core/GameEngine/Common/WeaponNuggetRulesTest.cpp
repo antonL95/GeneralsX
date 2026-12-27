@@ -527,6 +527,21 @@ TEST(WeaponNuggetRulesTest, FlyingObjectsCreditTheirLauncherWithoutTheProjectile
 	EXPECT_FALSE(WeaponNuggetRules::creditsLauncher(false, false));
 }
 
+TEST(WeaponNuggetRulesTest, ObjectOfAProjectileBelongsToItsLauncher)
+{
+	const int source = 1;
+	const int launcher = 2;
+	EXPECT_EQ(WeaponNuggetRules::creationProducer(true, &source, &launcher), &launcher);
+	EXPECT_EQ(WeaponNuggetRules::creationProducer(false, &source, &launcher), &source);
+}
+
+TEST(WeaponNuggetRulesTest, ObjectOfAProjectileWithoutALivingLauncherBelongsToTheProjectile)
+{
+	const int source = 1;
+	EXPECT_EQ(WeaponNuggetRules::creationProducer<int>(true, &source, nullptr), &source);
+	EXPECT_EQ(WeaponNuggetRules::creationProducer<int>(false, nullptr, nullptr), nullptr);
+}
+
 TEST(WeaponNuggetRulesTest, DamageScalarNoneRequiresAllIncludedKinds)
 {
 	const auto matches = [](bool ruleNone, bool ruleAny, unsigned targetKinds, unsigned includeKinds, bool hasIncludeNames,
