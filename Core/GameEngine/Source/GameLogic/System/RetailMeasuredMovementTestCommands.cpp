@@ -17,6 +17,7 @@
 #include "Common/ThingTemplate.h"
 #include "GameLogic/GameLogic.h"
 #include "GameLogic/AI.h"
+#include "GameLogic/MeasuredTraceRules.h"
 #include "GameLogic/Module/BodyModule.h"
 #include "GameLogic/Object.h"
 #include "GameLogic/TerrainLogic.h"
@@ -113,6 +114,7 @@ struct TraceUnit
 	Int slot = 0;
 	Coord3D anchor = {0.0f, 0.0f, 0.0f};
 	ObjectID objectId = INVALID_ID;
+	bool followsAfterDeath = false;
 	std::vector<TraceSample> samples;
 	std::vector<ObjectID> members;
 	std::map<UnsignedInt, TraceSpread> spreads;
@@ -543,7 +545,7 @@ void sampleTrace(UnsignedInt frame)
 	for (TraceUnit& unit : s_trace.units)
 	{
 		const Object* object = TheGameLogic->findObjectByID(unit.objectId);
-		if (!object || object->isDestroyed())
+		if (!object || !MeasuredTraceRules::isTracked(object->isDestroyed() != FALSE, object->isEffectivelyDead() != FALSE, unit.followsAfterDeath))
 			continue;
 		const Coord3D* position = object->getPosition();
 		unit.samples.push_back({frame, position->x, position->y, object->getOrientation()});
@@ -574,22 +576,31 @@ void traceUnitCommand(const RetailTestCommands::Context& ctx)
 		return;
 	float x = 0.0f;
 	float y = 0.0f;
-	if (std::sscanf(ctx.argument, "%f,%f", &x, &y) != 2)
+	char mark[16] = "";
+	const int read = std::sscanf(ctx.argument, "%f,%f,%15s", &x, &y, mark);
+	if (read < 2)
 		return;
 	TraceUnit unit;
+	unit.followsAfterDeath = std::strcmp(mark, "after-death") == 0;
+	if (read == 3 && !unit.followsAfterDeath)
+	{
+		std::fprintf(stderr, "measured-trace-unit: unknown mark '%s'\n", mark);
+		return;
+	}
 	unit.templateName = ctx.targetName;
 	unit.slot = ctx.ordinal;
 	unit.anchor.set(x, y, 0.0f);
-	Real bestDist = TRACE_GROUP_RADIUS * 2.0f;
+	const Real reach = TRACE_GROUP_RADIUS * 2.0f;
+	MeasuredTraceRules::Candidate best{reach, true};
 	for (Object* obj = TheGameLogic->getFirstObject(); obj; obj = obj->getNextObject())
 	{
-		if (obj->isDestroyed() || obj->getControllingPlayer() != ctx.player ||
-			obj->getTemplate()->getName().compareNoCase(ctx.targetName) != 0)
+		if (!MeasuredTraceRules::isTracked(obj->isDestroyed() != FALSE, obj->isEffectivelyDead() != FALSE, unit.followsAfterDeath) ||
+			obj->getControllingPlayer() != ctx.player || obj->getTemplate()->getName().compareNoCase(ctx.targetName) != 0)
 			continue;
-		const Real d = dist2D(*obj->getPosition(), unit.anchor);
-		if (d < bestDist)
+		const MeasuredTraceRules::Candidate candidate{dist2D(*obj->getPosition(), unit.anchor), obj->isEffectivelyDead() != FALSE};
+		if (candidate.distance < reach && MeasuredTraceRules::isBetterMatch(candidate, best))
 		{
-			bestDist = d;
+			best = candidate;
 			unit.objectId = obj->getID();
 		}
 	}
