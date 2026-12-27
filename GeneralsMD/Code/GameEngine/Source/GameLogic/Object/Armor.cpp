@@ -35,6 +35,7 @@
 #include "Common/INIAudit.h"
 #include "Common/ThingFactory.h"
 #include "GameLogic/Armor.h"
+#include "GameLogic/ArmorRules.h"
 #include "GameLogic/Damage.h"
 
 ///////////////////////////////////////////////////////////////////////////////////////////////////
@@ -96,7 +97,7 @@ Real ArmorTemplate::adjustDamage(DamageType t, Real damage, Bool flanked) const
 	ArmorTemplate* self = (ArmorTemplate*) instance;
 
 	const char* damageName = ini->getNextToken();
-	Real pct = INI::scanPercentToReal(ini->getNextToken());
+	Real pct = ArmorRules::coefficientFromPercent(INI::scanReal(ini->getNextToken()));
 
 	if (stricmp(damageName, "Default") == 0)
 	{

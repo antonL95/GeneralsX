@@ -27,6 +27,7 @@ set(COREI_GOOGLETEST_SRC
     GameEngine/Common/RouteStraighteningTest.cpp
     GameEngine/Common/StartCurveTest.cpp
     GameEngine/Common/KnockbackRulesTest.cpp
+    GameEngine/Common/ArmorRulesTest.cpp
     GameEngine/Common/ExperienceLevelRulesTest.cpp
     GameEngine/Common/WeaponCadenceRulesTest.cpp
     GameEngine/Common/AttackRetaliationRulesTest.cpp

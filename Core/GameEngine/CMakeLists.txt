@@ -101,6 +101,7 @@ set(GAMEENGINE_SRC
     Include/GameLogic/RetailEconomyRules.h
     Include/GameLogic/RetailStrategicChoice.h
     Include/GameLogic/CastleTemplateStore.h
+    Include/GameLogic/ArmorRules.h
     Include/GameLogic/ExperienceLevelRules.h
     Include/GameLogic/ExperienceLevelStore.h
     Include/GameLogic/WeaponCadenceRules.h
