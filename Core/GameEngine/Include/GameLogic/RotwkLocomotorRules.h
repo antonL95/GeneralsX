@@ -219,9 +219,17 @@ inline bool strikesAtContact(bool canSwoop, bool melee)
 	return melee && !canSwoop;
 }
 
-inline bool leavesContact(bool clipEmpty, bool victimGone, unsigned lastShotFrame, unsigned frame)
+struct ContactClip
 {
-	return (clipEmpty && lastShotFrame + 1 == frame) ||
+	bool finished = false;
+
+	void shotFired(bool lastOfClip) { finished = lastOfClip; }
+	void clear() { finished = false; }
+};
+
+inline bool leavesContact(const ContactClip& clip, bool victimGone, unsigned lastShotFrame, unsigned frame)
+{
+	return (clip.finished && lastShotFrame < frame) ||
 		(victimGone && lastShotFrame < frame && frame <= lastShotFrame + 2);
 }
 

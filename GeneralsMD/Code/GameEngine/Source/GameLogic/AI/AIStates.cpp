@@ -6381,7 +6381,8 @@ StateReturnType AIAttackFireWeaponState::update()
 
 	m_att->notifyFired();
 
-	if (GiantBirdAIUpdate::keepsFiringAtContact(*obj))
+	const Bool keepsFiring = GiantBirdAIUpdate::recordShotAtContact(*obj);
+	if (keepsFiring)
 		return STATE_CONTINUE;
 	return STATE_SUCCESS;
 }

@@ -279,13 +279,26 @@ TEST(RotwkLocomotorRulesTest, ABirdWithAMeleeWeaponAttacksInPasses)
 
 TEST(RotwkLocomotorRulesTest, ABirdLeavesTheContactOnceItsClipIsEmptyOrItsVictimIsGone)
 {
-	EXPECT_FALSE(RotwkLocomotorRules::leavesContact(false, false, 22, 23));
-	EXPECT_FALSE(RotwkLocomotorRules::leavesContact(true, false, 23, 23));
-	EXPECT_TRUE(RotwkLocomotorRules::leavesContact(true, false, 23, 24));
-	EXPECT_FALSE(RotwkLocomotorRules::leavesContact(true, false, 23, 44));
-	EXPECT_TRUE(RotwkLocomotorRules::leavesContact(false, true, 22, 23));
-	EXPECT_TRUE(RotwkLocomotorRules::leavesContact(false, true, 22, 24));
-	EXPECT_FALSE(RotwkLocomotorRules::leavesContact(false, true, 22, 44));
+	RotwkLocomotorRules::ContactClip clip;
+	clip.shotFired(false);
+	EXPECT_FALSE(RotwkLocomotorRules::leavesContact(clip, false, 22, 23));
+	clip.shotFired(true);
+	EXPECT_FALSE(RotwkLocomotorRules::leavesContact(clip, false, 23, 23));
+	EXPECT_TRUE(RotwkLocomotorRules::leavesContact(clip, false, 23, 24));
+	EXPECT_TRUE(RotwkLocomotorRules::leavesContact(clip, false, 23, 26));
+	const RotwkLocomotorRules::ContactClip fresh;
+	EXPECT_TRUE(RotwkLocomotorRules::leavesContact(fresh, true, 22, 23));
+	EXPECT_TRUE(RotwkLocomotorRules::leavesContact(fresh, true, 22, 24));
+	EXPECT_FALSE(RotwkLocomotorRules::leavesContact(fresh, true, 22, 44));
+}
+
+TEST(RotwkLocomotorRulesTest, AClipFinishedInAnEarlierPassDoesNotEndTheNextContact)
+{
+	RotwkLocomotorRules::ContactClip clip;
+	clip.shotFired(true);
+	EXPECT_TRUE(RotwkLocomotorRules::leavesContact(clip, false, 23, 24));
+	clip.clear();
+	EXPECT_FALSE(RotwkLocomotorRules::leavesContact(clip, false, 23, 44));
 }
 
 TEST(RotwkLocomotorRulesTest, SwoopClimbAppliesSlopeBeforeTheSpeedCap)

@@ -3,6 +3,7 @@
 #include <array>
 
 #include "GameLogic/Module/AIUpdate.h"
+#include "GameLogic/RotwkLocomotorRules.h"
 
 class FXList;
 
@@ -33,7 +34,7 @@ public:
 	void aiDoCommand(const AICommandParms* parms) override;
 	static Bool attacksInPasses(const WeaponTemplate& weapon);
 	static Bool canStrike(const Object& bird, const Coord3D& target);
-	static Bool keepsFiringAtContact(const Object& bird);
+	static Bool recordShotAtContact(Object& bird);
 	static Bool endsApproachInRange(const Object& bird);
 	static Bool isWithinSwoopRange(const Object* bird, const Object* victim);
 	static void trackGrabbedPassenger(Object& bird, const Object& passenger);
@@ -58,6 +59,7 @@ private:
 	Bool m_swooping = FALSE;
 	Bool m_strikeFired = FALSE;
 	Bool m_strikeLift = FALSE;
+	RotwkLocomotorRules::ContactClip m_contactClip;
 	Bool m_travelTerminalFlight = FALSE;
 	ObjectID m_grabbedPassenger = INVALID_ID;
 	Bool m_killPassengerOnLanding = FALSE;
