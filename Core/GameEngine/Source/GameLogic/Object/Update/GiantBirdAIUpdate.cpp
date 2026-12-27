@@ -26,6 +26,7 @@
 #include "GameLogic/Object.h"
 #include "GameLogic/RotwkLocomotorRules.h"
 #include "GameLogic/PartitionManager.h"
+#include "GameLogic/PathfindReachRules.h"
 #include "GameLogic/Pathfinder/Path.h"
 #include "GameLogic/Pathfinder/PathNode.h"
 #include "GameLogic/TerrainLogic.h"
@@ -115,6 +116,7 @@ void GiantBirdAIUpdate::aiDoCommand(const AICommandParms* parms)
 		m_contactClip.clear();
 		setSwooping(FALSE);
 		m_followThroughUntil = 0;
+		m_birthClimb = BirthClimb::Done;
 		clearFlightPath();
 	}
 	AIUpdateInterface::aiDoCommand(parms);
@@ -915,6 +917,59 @@ Bool GiantBirdAIUpdate::updateTravelFlight(Locomotor& locomotor)
 	return TRUE;
 }
 
+Bool GiantBirdAIUpdate::endsBirthClimb() const
+{
+	return isMoving() || isAttacking() || getCurrentVictim() || m_followingThrough || m_swooping ||
+		getObject()->getContainedBy() || isDoingGroundMovement();
+}
+
+Coord3D GiantBirdAIUpdate::findBirthClimbGoal(const Locomotor& locomotor) const
+{
+	const Object& bird = *getObject();
+	const auto shape = PathfindReachRules::flightDestinationFootprint(bird.getGeometryInfo().getBoundingCircleRadius(),
+		bird.getTemplate()->getRotWKObjectData().pathfindDiameter, PATHFIND_CELL_SIZE_F);
+	const PathfindReachRules::GoalShape cells{shape.radius, shape.centered};
+	const auto snapped = [&](Real value)
+	{
+		const Int cell = REAL_TO_INT_FLOOR(value / PATHFIND_CELL_SIZE_F + (shape.centered ? 0.0f : 0.5f));
+		return cells.coordinate(cell, PATHFIND_CELL_SIZE_F);
+	};
+	const Coord3D& birth = *bird.getPosition();
+	Coord3D goal = {snapped(birth.x), snapped(birth.y), 0.0f};
+	goal.z = TheTerrainLogic->getGroundHeight(goal.x, goal.y) + locomotor.getPreferredHeight();
+	return goal;
+}
+
+Bool GiantBirdAIUpdate::updateBirthClimb(Locomotor& locomotor)
+{
+	if (m_birthClimb == BirthClimb::Done)
+		return FALSE;
+	Object& bird = *getObject();
+	Coord3D position = *bird.getPosition();
+	const Real height = position.z - TheTerrainLogic->getGroundHeight(position.x, position.y);
+	const Real preferredHeight = locomotor.getPreferredHeight();
+	if (m_birthClimb == BirthClimb::Waiting)
+	{
+		if (!RotwkLocomotorRules::climbsAfterBirth(bird.getTemplate()->getRotWKObjectData().primaryGeometry.offset.z, height, preferredHeight))
+		{
+			m_birthClimb = BirthClimb::Done;
+			return FALSE;
+		}
+		m_birthClimb = BirthClimb::Climbing;
+		m_birthClimbGoal = findBirthClimbGoal(locomotor);
+	}
+	if (m_flightSampleCount == 0 || RotwkLocomotorRules::belowClimbHeight(height, preferredHeight))
+	{
+		position.z += RotwkLocomotorRules::BIRTH_CLIMB_LIFT;
+		bird.setPosition(&position);
+		buildFlightPath(m_birthClimbGoal, nullptr, FlightPathShape::Lift);
+	}
+	advanceFlightPath(locomotor, getCurLocomotorSpeed());
+	if (m_flightDistance >= m_flightSamples[m_flightSampleCount - 1].distance)
+		m_birthClimb = BirthClimb::Done;
+	return TRUE;
+}
+
 UpdateSleepTime GiantBirdAIUpdate::update()
 {
 	const UpdateSleepTime sleep = AIUpdateInterface::update();
@@ -927,6 +982,9 @@ UpdateSleepTime GiantBirdAIUpdate::doLocomotor()
 	Object* bird = getObject();
 	if (bird->isEffectivelyDead() && GiantBirdSlowDeathBehavior::controlsMotion(*bird))
 		return UPDATE_SLEEP_FOREVER;
+
+	if (m_birthClimb != BirthClimb::Done && endsBirthClimb())
+		m_birthClimb = BirthClimb::Done;
 
 	Locomotor* locomotor = getCurLocomotor();
 	PhysicsBehavior* physics = bird->getPhysics();
@@ -984,6 +1042,8 @@ UpdateSleepTime GiantBirdAIUpdate::doLocomotor()
 			advanceFlightPath(*normal, getCurLocomotorSpeed());
 			return UPDATE_SLEEP_NONE;
 		}
+		if (updateBirthClimb(*normal))
+			return UPDATE_SLEEP_NONE;
 		if (updateTravelFlight(*normal))
 			return UPDATE_SLEEP_NONE;
 	}
@@ -1012,6 +1072,8 @@ void GiantBirdAIUpdate::xferFlightState(Xfer* xfer)
 	xfer->xferBool(&m_contactClip.finished);
 	xfer->xferReal(&m_flightRawSpeed);
 	xfer->xferBool(&m_swoopFromClimb);
+	xfer->xferUser(&m_birthClimb, sizeof(m_birthClimb));
+	xfer->xferCoord3D(&m_birthClimbGoal);
 }
 
 void GiantBirdAIUpdate::xferRetailBlocks(Xfer* xfer, Bool present)

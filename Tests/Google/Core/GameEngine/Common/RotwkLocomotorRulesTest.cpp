@@ -301,6 +301,16 @@ TEST(RotwkLocomotorRulesTest, AClipFinishedInAnEarlierPassDoesNotEndTheNextConta
 	EXPECT_FALSE(RotwkLocomotorRules::leavesContact(clip, false, 23, 44));
 }
 
+TEST(RotwkLocomotorRulesTest, OnlyABirdBornLowWithoutABodyOffsetClimbs)
+{
+	using RotwkLocomotorRules::climbsAfterBirth;
+	EXPECT_TRUE(climbsAfterBirth(0.0f, 0.0f, 121.0f));
+	EXPECT_TRUE(climbsAfterBirth(0.0f, 60.4f, 121.0f));
+	EXPECT_FALSE(climbsAfterBirth(0.0f, 60.5f, 121.0f));
+	EXPECT_FALSE(climbsAfterBirth(0.0f, 119.0f, 121.0f));
+	EXPECT_FALSE(climbsAfterBirth(-10.0f, 0.0f, 121.0f));
+}
+
 TEST(RotwkLocomotorRulesTest, SwoopClimbAppliesSlopeBeforeTheSpeedCap)
 {
 	using RotwkLocomotorRules::swoopAcceleratedStep;

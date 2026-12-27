@@ -77,6 +77,7 @@ private:
 		Real distance;
 	};
 
+	enum class BirthClimb : UnsignedByte { Waiting, Climbing, Done };
 	enum class FlightPathShape { Normal, Lift, LowExit, PositionStrike };
 
 	void clearFlightPath();
@@ -95,6 +96,9 @@ private:
 	Bool updateFollowThrough(Locomotor& locomotor, Real& carriedStep);
 	Bool updateSwoop(Real carriedStep);
 	Bool updateTravelFlight(Locomotor& locomotor);
+	Bool endsBirthClimb() const;
+	Coord3D findBirthClimbGoal(const Locomotor& locomotor) const;
+	Bool updateBirthClimb(Locomotor& locomotor);
 
 	std::array<Coord3D, MAX_FLIGHT_POINTS> m_flightPoints{};
 	std::array<FlightSample, 1 + (MAX_FLIGHT_POINTS - 3) * SAMPLES_PER_SEGMENT> m_flightSamples{};
@@ -110,4 +114,6 @@ private:
 	UnsignedInt m_nextSpeedFrame = 0;
 	UnsignedInt m_followThroughUntil = 0;
 	UnsignedInt m_flightAdvanceFrame = ~0u;
+	BirthClimb m_birthClimb = BirthClimb::Waiting;
+	Coord3D m_birthClimbGoal = {};
 };

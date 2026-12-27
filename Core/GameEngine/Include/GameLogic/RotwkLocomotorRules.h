@@ -182,6 +182,18 @@ inline float nextFlightSpeed(float speed, float desiredSpeed,
 	return nextSpeed;
 }
 
+inline constexpr float BIRTH_CLIMB_LIFT = 5.0f;
+
+inline bool belowClimbHeight(float height, float preferredHeight)
+{
+	return height < preferredHeight * 0.5f;
+}
+
+inline bool climbsAfterBirth(float bodyOffset, float height, float preferredHeight)
+{
+	return bodyOffset == 0.0f && belowClimbHeight(height, preferredHeight);
+}
+
 inline constexpr unsigned SWOOP_APPROACH_TICKS = 3;
 inline constexpr float FLIGHT_PATH_MAX_SPEED_SCALE = 0.9f;
 
