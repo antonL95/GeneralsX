@@ -49,6 +49,7 @@
 //-----------------------------------------------------------------------------
 //           Includes
 //-----------------------------------------------------------------------------
+#include "GameLogic/NearestSearch.h"
 #include "GameLogic/TargetScanSlot.h"
 #include "GameLogic/VersionGrid.h"
 #include "Common/GameCommon.h"	// ensure we get DUMP_PERF_STATS, or not
@@ -1312,13 +1313,14 @@ protected:
 		Real *closestDistArg,
 		Coord3D *closestVecArg,
 		const PartitionScanCandidates *prefetched = nullptr,
-		Real walkBeyond = 0.0f
+		Real walkBeyond = 0.0f,
+		NearestSearchReach reach = NearestSearchReach::FirstRingFound
 	);
 
 	Int gcoRadiusFor(Real maxDist);
 
 	template <typename Visit>
-	void walkGcoCells(Int cellCenterX, Int cellCenterY, const Int &maxRadiusLimit, Visit &&visit);
+	UnsignedInt walkGcoCells(Int cellCenterX, Int cellCenterY, const Int &maxRadiusLimit, Visit &&visit);
 
 	void verifyScanCandidates(const Object *obj, Real maxDist, const PartitionScanCandidates &prefetched);
 
@@ -1463,7 +1465,8 @@ public:
 		DistanceCalculationType dc,
 		PartitionFilter **filters = nullptr,
 		Real *closestDist = nullptr,
-		Coord3D *closestDistVec = nullptr, const PartitionScanCandidates *prefetched = nullptr, Real walkBeyond = 0.0f
+		Coord3D *closestDistVec = nullptr, const PartitionScanCandidates *prefetched = nullptr, Real walkBeyond = 0.0f,
+		NearestSearchReach reach = NearestSearchReach::FirstRingFound
 	);
 	Object *getClosestObject(
 		const Coord3D *pos,

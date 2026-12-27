@@ -35,6 +35,8 @@ const char* counterName(Counter counter)
 		"range_queries",
 		"range_results",
 		"closest_queries",
+		"closest_cells",
+		"closest_tests",
 		"sleepy_updates",
 		"heap_swaps",
 		"path_requests",

@@ -16,6 +16,8 @@ enum class Counter : std::uint8_t
 	RangeQueries,
 	RangeResults,
 	ClosestQueries,
+	ClosestCells,
+	ClosestTests,
 	SleepyUpdates,
 	HeapRebalances,
 	PathRequests,

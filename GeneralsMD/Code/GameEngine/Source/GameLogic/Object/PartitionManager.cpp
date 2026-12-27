@@ -4095,8 +4095,9 @@ Int PartitionManager::gcoRadiusFor(Real maxDist)
 }
 
 template <typename Visit>
-void PartitionManager::walkGcoCells(Int cellCenterX, Int cellCenterY, const Int &maxRadiusLimit, Visit &&visit)
+UnsignedInt PartitionManager::walkGcoCells(Int cellCenterX, Int cellCenterY, const Int &maxRadiusLimit, Visit &&visit)
 {
+	UnsignedInt walkedCells = 0;
 	for (Int curRadius = 0; curRadius <= maxRadiusLimit; ++curRadius)
 	{
 		for (const ICoord2D &offset : m_radiusVec[curRadius])
@@ -4105,10 +4106,12 @@ void PartitionManager::walkGcoCells(Int cellCenterX, Int cellCenterY, const Int 
 			if (thisCell == nullptr)
 				continue;
 
+			++walkedCells;
 			for (CellAndObjectIntersection *thisCoi = thisCell->getFirstCoiInCell(); thisCoi; thisCoi = thisCoi->getNextCoi())
 				visit(thisCoi->getModule(), curRadius);
 		}
 	}
+	return walkedCells;
 }
 
 TargetScanKey PartitionManager::scanKey(const Object &obj, Real maxDist)
@@ -4188,7 +4191,8 @@ Object *PartitionManager::getClosestObjects(
 	Real *closestDistArg,
 	Coord3D *closestVecArg,
 	const PartitionScanCandidates *prefetched,
-	Real walkBeyond
+	Real walkBeyond,
+	NearestSearchReach reach
 )
 {
 	//USE_PERF_TIMER(getClosestObjects)
@@ -4253,10 +4257,13 @@ Object *PartitionManager::getClosestObjects(
 	Int maxRadiusLimit = maxRadius;
 #endif
 
-	Bool foundAny = false;
+	NearestSearch search(maxRadiusLimit, reach);
 
 	auto consider = [&](Object *thisObj, Int curRadius)
 	{
+		if (!iterArg)
+			RetailLogicBenchmark::count(RetailLogicBenchmark::Counter::ClosestTests);
+
 		Real thisDistSqr;
 		Coord3D distVec;
 		if (!(*distProc)(objPos, objToUse, thisObj->getPosition(), thisObj, thisDistSqr, distVec, closestDistSqr))
@@ -4274,12 +4281,7 @@ Object *PartitionManager::getClosestObjects(
 			closestObj = thisObj;
 			closestDistSqr = thisDistSqr;
 			closestVec = distVec;
-
-			if (!foundAny)
-			{
-				maxRadiusLimit = curRadius;
-			}
-			foundAny = true;
+			search.found(curRadius);
 		}
 	};
 
@@ -4288,7 +4290,7 @@ Object *PartitionManager::getClosestObjects(
 		if (LogicPhase::verify())
 			verifyScanCandidates(obj, maxDist + walkBeyond, *prefetched);
 
-		for (Int i = 0; i < prefetched->count && prefetched->first[i].ring <= maxRadiusLimit; ++i)
+		for (Int i = 0; i < prefetched->count && prefetched->first[i].ring <= search.lastRing(); ++i)
 			consider(prefetched->first[i].object, prefetched->first[i].ring);
 	}
 	else
@@ -4296,7 +4298,7 @@ Object *PartitionManager::getClosestObjects(
 		static Int theIterFlag = 1;
 		++theIterFlag;
 
-		walkGcoCells(cellCenterX, cellCenterY, maxRadiusLimit, [&](PartitionData *thisMod, Int curRadius)
+		const UnsignedInt walkedCells = walkGcoCells(cellCenterX, cellCenterY, search.lastRing(), [&](PartitionData *thisMod, Int curRadius)
 		{
 			Object *thisObj = thisMod->getObject();
 
@@ -4309,6 +4311,8 @@ Object *PartitionManager::getClosestObjects(
 
 			consider(thisObj, curRadius);
 		});
+		if (!iterArg)
+			RetailLogicBenchmark::count(RetailLogicBenchmark::Counter::ClosestCells, walkedCells);
 	}
 
 #else // not FASTER_GCO
@@ -4420,11 +4424,12 @@ Object *PartitionManager::getClosestObject(
 	Real *closestDist,
 	Coord3D *closestDistVec,
 	const PartitionScanCandidates *prefetched,
-	Real walkBeyond
+	Real walkBeyond,
+	NearestSearchReach reach
 )
 {
 	RetailLogicBenchmark::count(RetailLogicBenchmark::Counter::ClosestQueries);
-	return getClosestObjects(obj, nullptr, maxDist, dc, filters, nullptr, closestDist, closestDistVec, prefetched, walkBeyond);
+	return getClosestObjects(obj, nullptr, maxDist, dc, filters, nullptr, closestDist, closestDistVec, prefetched, walkBeyond, reach);
 }
 
 //-----------------------------------------------------------------------------

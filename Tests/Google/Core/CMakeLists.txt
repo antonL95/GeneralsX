@@ -40,6 +40,7 @@ set(COREI_GOOGLETEST_SRC
     GameEngine/Common/VisualRateTest.cpp
     GameEngine/Common/JobPoolTest.cpp
     GameEngine/Common/LogicPhaseTest.cpp
+    GameEngine/Common/NearestSearchTest.cpp
     GameEngine/Common/VersionGridTest.cpp
     GameEngine/Common/TargetScanSlotTest.cpp
     GameEngine/Common/PartitionGatherPlanTest.cpp

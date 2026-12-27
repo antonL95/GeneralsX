@@ -65,6 +65,7 @@ set(GAMEENGINE_SRC
     Include/Common/INI.h
     Include/Common/SpecialPowerINI.h
     Include/GameLogic/LogicPhase.h
+    Include/GameLogic/NearestSearch.h
     Include/GameLogic/PartitionGatherPlan.h
     Include/GameLogic/TargetScanPrefetch.h
     Include/GameLogic/CamouflageScanPrefetch.h
