@@ -81,11 +81,12 @@ private:
 	enum class FlightPathShape { Normal, Lift, LowExit, PositionStrike };
 
 	void clearFlightPath();
-	void buildFlightPath(const Coord3D& goal, const Coord3D* next, FlightPathShape shape);
+	void buildFlightPath(const Coord3D& goal, const Coord3D* next, FlightPathShape shape, Bool climbing = FALSE);
 	void sampleFlightPath();
 	Coord3D flightPosition(Real distance) const;
 	Real flightClearance(const Coord3D& point, Coord3D* offset = nullptr) const;
-	void advanceFlightPath(Locomotor& locomotor, Real desiredSpeed, const LocomotorTemplate* speedSource = nullptr, Bool swoopApproach = FALSE, Real carriedStep = 0.0f);
+	void advanceFlightPath(Locomotor& locomotor, Real desiredSpeed, const LocomotorTemplate* speedSource = nullptr, Bool swoopApproach = FALSE, Real carriedStep = 0.0f, Bool climbing = FALSE);
+	Real flightReach(Bool climbing) const;
 	UnsignedInt swoopTicksToContact() const;
 	Bool isAtContact() const;
 	void leaveContact();

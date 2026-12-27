@@ -197,6 +197,14 @@ inline bool climbsAfterBirth(float bodyOffset, float height, float preferredHeig
 inline constexpr unsigned SWOOP_APPROACH_TICKS = 3;
 inline constexpr float FLIGHT_PATH_MAX_SPEED_SCALE = 0.9f;
 
+inline constexpr float CLIMB_FLOOR = 5.0f;
+
+inline float nextClimbStep(float step, float desiredSpeed, float acceleration, float braking, float cap, float slope)
+{
+	const float reached = step + std::clamp(desiredSpeed - step, -braking, acceleration);
+	return std::clamp(FLIGHT_PATH_MAX_SPEED_SCALE * reached * (1.0f - 0.4f * slope), 0.0f, cap);
+}
+
 inline float swoopAcceleratedStep(float chain, float previousStep, float cap, float slope = 0.0f, bool sharp = false)
 {
 	if (cap <= 0.0f)

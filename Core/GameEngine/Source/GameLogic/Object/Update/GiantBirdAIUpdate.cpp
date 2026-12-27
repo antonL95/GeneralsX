@@ -463,7 +463,14 @@ Real GiantBirdAIUpdate::flightClearance(const Coord3D& point, Coord3D* offset) c
 	return clearance;
 }
 
-void GiantBirdAIUpdate::buildFlightPath(const Coord3D& goal, const Coord3D* next, FlightPathShape shape)
+Real GiantBirdAIUpdate::flightReach(Bool climbing) const
+{
+	const GeometryInfo& body = getObject()->getGeometryInfo();
+	return climbing ? WWMath::SqrtfOrigin(sqr(body.getMajorRadius()) + 0.25f * sqr(body.getMaxHeightAbovePosition()))
+		: body.getBoundingCircleRadius();
+}
+
+void GiantBirdAIUpdate::buildFlightPath(const Coord3D& goal, const Coord3D* next, FlightPathShape shape, Bool climbing)
 {
 	const Object& bird = *getObject();
 	const Coord3D origin = *bird.getPosition();
@@ -524,7 +531,7 @@ void GiantBirdAIUpdate::buildFlightPath(const Coord3D& goal, const Coord3D* next
 		m_flightSpeed = bird.getPhysics()->getVelocityMagnitude();
 	sampleFlightPath();
 
-	const Real radius = bird.getGeometryInfo().getBoundingCircleRadius();
+	const Real radius = flightReach(climbing);
 	const Real step = WWMath::Floor(radius * 0.5f);
 	if (step <= 0.0f)
 		return;
@@ -565,18 +572,18 @@ void GiantBirdAIUpdate::buildFlightPath(const Coord3D& goal, const Coord3D* next
 		m_flightPoints[finalGuide] = last + scaled(flightDirection(m_flightPoints[finalGuide] - last),
 			flightLength(m_flightPoints[finalGuide - 2] - last));
 		sampleFlightPath();
-		distance = midpoint + radius;
+		distance = climbing ? std::max(distance, midpoint + radius) : midpoint + radius;
 	}
 }
 
-void GiantBirdAIUpdate::advanceFlightPath(Locomotor& locomotor, Real desiredSpeed, const LocomotorTemplate* speedSource, Bool swoopApproach, Real carriedStep)
+void GiantBirdAIUpdate::advanceFlightPath(Locomotor& locomotor, Real desiredSpeed, const LocomotorTemplate* speedSource, Bool swoopApproach, Real carriedStep, Bool climbing)
 {
 	Object& bird = *getObject();
 	PhysicsBehavior& physics = *bird.getPhysics();
 	const BodyDamageType damage = bird.getBodyModule()->getDamageState();
 	const Real maxSpeed = flightPathSpeedCap(bird, locomotor, speedSource, damage);
 	const Real end = m_flightSamples[m_flightSampleCount - 1].distance;
-	const Real radius = bird.getGeometryInfo().getBoundingCircleRadius();
+	const Real radius = flightReach(climbing);
 	const Real lookAhead = radius * 0.5f * std::max(1.0f, locomotor.getLookAheadMult());
 	const UnsignedInt now = TheGameLogic->getFrame();
 	const Bool advanceBeforeSpeed = !swoopApproach && !m_followingThrough && carriedStep <= 0.0f;
@@ -622,6 +629,11 @@ void GiantBirdAIUpdate::advanceFlightPath(Locomotor& locomotor, Real desiredSpee
 		{
 			m_flightSpeed = RotwkLocomotorRules::swoopAcceleratedStep(maxSpeed, m_flightSpeed, maxSpeed, pathSlope, sharpTurn);
 		}
+		else if (climbing)
+		{
+			m_flightSpeed = RotwkLocomotorRules::nextClimbStep(m_flightSpeed, desiredSpeed,
+				locomotor.getMaxAcceleration(damage), locomotor.getBraking(), maxSpeed, slope);
+		}
 		else
 		{
 			m_flightSpeed = RotwkLocomotorRules::nextFlightSpeed(m_flightSpeed,
@@ -640,8 +652,10 @@ void GiantBirdAIUpdate::advanceFlightPath(Locomotor& locomotor, Real desiredSpee
 	if (locomotor.getNonDirtyTransform())
 		bird.setTransformMatrixNoDirty(&transform);
 	Coord3D position = sampled;
-	position.z = std::max(position.z, TheTerrainLogic->getGroundHeight(position.x, position.y) + radius * 0.25f);
-	if (turn != 0.0f)
+	const Real floor = climbing ? std::max(RotwkLocomotorRules::CLIMB_FLOOR, radius * 0.25f) : radius * 0.25f;
+	position.z = std::max(position.z, TheTerrainLogic->getGroundHeight(position.x, position.y) + floor);
+	const Bool holdsHeading = climbing && m_flightDistance >= end;
+	if (turn != 0.0f && !holdsHeading)
 	{
 		const Real yaw = facing + std::clamp(turn, -turnRate, turnRate);
 		const Real c = WWMath::CosTrig(yaw);
@@ -962,9 +976,9 @@ Bool GiantBirdAIUpdate::updateBirthClimb(Locomotor& locomotor)
 	{
 		position.z += RotwkLocomotorRules::BIRTH_CLIMB_LIFT;
 		bird.setPosition(&position);
-		buildFlightPath(m_birthClimbGoal, nullptr, FlightPathShape::Lift);
+		buildFlightPath(m_birthClimbGoal, nullptr, FlightPathShape::Lift, TRUE);
 	}
-	advanceFlightPath(locomotor, getCurLocomotorSpeed());
+	advanceFlightPath(locomotor, getCurLocomotorSpeed(), nullptr, FALSE, 0.0f, TRUE);
 	if (m_flightDistance >= m_flightSamples[m_flightSampleCount - 1].distance)
 		m_birthClimb = BirthClimb::Done;
 	return TRUE;

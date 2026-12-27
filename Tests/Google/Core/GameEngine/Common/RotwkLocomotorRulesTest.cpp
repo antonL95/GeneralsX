@@ -311,6 +311,16 @@ TEST(RotwkLocomotorRulesTest, OnlyABirdBornLowWithoutABodyOffsetClimbs)
 	EXPECT_FALSE(climbsAfterBirth(-10.0f, 0.0f, 121.0f));
 }
 
+TEST(RotwkLocomotorRulesTest, AClimbingBirdCoversNineTenthsOfTheSpeedItReaches)
+{
+	using RotwkLocomotorRules::nextClimbStep;
+	EXPECT_FLOAT_EQ(nextClimbStep(0.0f, 24.0f, 12.0f, 4.8f, 21.6f, 0.0f), 10.8f);
+	EXPECT_FLOAT_EQ(nextClimbStep(10.8f, 24.0f, 12.0f, 4.8f, 21.6f, 0.0f), 20.52f);
+	EXPECT_FLOAT_EQ(nextClimbStep(20.52f, 24.0f, 12.0f, 4.8f, 21.6f, 0.0f), 21.6f);
+	EXPECT_FLOAT_EQ(nextClimbStep(10.8f, 24.0f, 12.0f, 4.8f, 21.6f, 1.0f), 12.312f);
+	EXPECT_FLOAT_EQ(nextClimbStep(10.8f, 24.0f, 12.0f, 4.8f, 21.6f, 2.5f), 0.0f);
+}
+
 TEST(RotwkLocomotorRulesTest, SwoopClimbAppliesSlopeBeforeTheSpeedCap)
 {
 	using RotwkLocomotorRules::swoopAcceleratedStep;
