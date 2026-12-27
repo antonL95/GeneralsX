@@ -3525,7 +3525,8 @@ struct Pathfinder::RouteGround
 };
 
 Path *Pathfinder::findSearchedRoute( Object *obj, const LocomotorSet& locomotorSet, const Coord3D *from, const ICoord2D& start,
-	PathfindCell *goalCell, PathfindLayerEnum goalLayer, Bool centerInCell, Int radius, const Coord3D* contactTravel )
+	PathfindCell *goalCell, PathfindLayerEnum goalLayer, Bool centerInCell, Int radius, const Coord3D* contactTravel,
+	const FiringCell* firing )
 {
 	AIUpdateInterface* ai = obj ? obj->getAI() : nullptr;
 	if (!ai)
@@ -3576,12 +3577,18 @@ Path *Pathfinder::findSearchedRoute( Object *obj, const LocomotorSet& locomotorS
 				ordered = rested;
 		}
 	}
-	const auto& blocks = m_routeSearch->blocks.find(view, first, ordered, end);
-	const auto& cells = m_routeSearch->cells.find(view, mover, first, end, blocks);
+	if (firing)
+		ordered = {firing->entry.x, firing->entry.y};
+	if (!RouteGrid::inBounds(view, ordered))
+		return nullptr;
+	const auto& blocks = m_routeSearch->blocks.find(view, first, ordered, firing ? ordered : end);
+	const auto& cells = m_routeSearch->cells.findFirst(view, mover, first, end, blocks, [&](RouteGrid::Cell cell) {
+		return firing ? cell != first && firing->accepts(cell.x, cell.y) : cell == end;
+	});
 	const Bool gaveUp = m_routeSearch->cells.gaveUp();
 	if (cells.empty() || gaveUp)
 		m_cumulativeCellsAllocated += m_routeSearch->cells.looked();
-	if (!RouteMapView::answersWithSearchedWay(!cells.empty(), gaveUp != FALSE, m_forWalker != FALSE))
+	if (!RouteMapView::answersWithSearchedWay(!cells.empty(), gaveUp != FALSE, m_forWalker != FALSE && !firing))
 		return nullptr;
 	std::vector<RouteGrid::Cell>& kept = m_routeSearch->kept;
 	RouteStraightening::keptCells(view, mover, cells, kept);
@@ -8053,6 +8060,40 @@ Path *Pathfinder::patchPath( const Object *obj, const LocomotorSet& locomotorSet
 
 
 /** Find a short, valid path to a location that obj can attack victim from.  */
+Path* Pathfinder::findSiegeFiringCell(const Object* obj, const LocomotorSet& locomotorSet, const Coord3D* from,
+	const Object* victim, const Coord3D* victimPos, const Weapon* weapon)
+{
+	Coord3D entry;
+	if (!weapon->findSiegeRouteEntry(obj, victim, entry))
+		return nullptr;
+	Int radius;
+	Bool centerInCell;
+	getRadiusAndCenter(obj, radius, centerInCell);
+	Coord3D shifted = *obj->getPosition();
+	shifted.x += 0.5f * PATHFIND_CELL_SIZE_F;
+	shifted.y += 0.5f * PATHFIND_CELL_SIZE_F;
+	ICoord2D start;
+	ICoord2D victimCell;
+	FiringCell firing;
+	worldToCell(&shifted, &start);
+	worldToCell(victim->getPosition(), &victimCell);
+	worldToCell(&entry, &firing.entry);
+	PathfindCell* goalCell = getCell(LAYER_GROUND, victimCell.x, victimCell.y);
+	if (!goalCell || !getCell(LAYER_GROUND, start.x, start.y))
+		return nullptr;
+	const Bool rests = restsInCellCenter(obj, centerInCell);
+	const Bool checkView = !victim->isSignificantlyAboveTerrain();
+	firing.accepts = [&](Int x, Int y) {
+		Coord3D position;
+		adjustCoordToCell(x, y, rests, position, LAYER_GROUND);
+		return weapon->isGoalPosWithinAttackRange(obj, &position, victim, victimPos) &&
+			checkDestination(obj, x, y, LAYER_GROUND, radius, centerInCell) &&
+			!(checkView && isAttackViewBlockedByObstacle(obj, position, victim, *victimPos));
+	};
+	return findSearchedRoute(const_cast<Object*>(obj), locomotorSet, from, start, goalCell, LAYER_GROUND, centerInCell,
+		radius, nullptr, &firing);
+}
+
 Path *Pathfinder::findAttackPath( const Object *obj, const LocomotorSet& locomotorSet, const Coord3D *from,
 		const Object *victim, const Coord3D* victimPos, const Weapon *weapon )
 {
@@ -8062,6 +8103,9 @@ Path *Pathfinder::findAttackPath( const Object *obj, const LocomotorSet& locomot
 	RetailLogicBenchmark::Scope benchmarkScope(RetailLogicBenchmark::Subsystem::Pathfinding);
 	if (!m_isMapReady)
 		return nullptr; // Should always be ok.
+
+	if (Path* siege = findSiegeFiringCell(obj, locomotorSet, from, victim, victimPos, weapon))
+		return siege;
 
 	Bool isCrusher = obj ? obj->getCrusherLevel() > 0 : false;
 	Int radius;

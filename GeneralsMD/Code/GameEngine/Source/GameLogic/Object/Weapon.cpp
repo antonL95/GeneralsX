@@ -3307,6 +3307,18 @@ Bool Weapon::isTooClose( const Object *source, const Coord3D *pos ) const
 	return false;
 }
 
+Bool Weapon::findSiegeRouteEntry(const Object* source, const Object* target, Coord3D& entry) const
+{
+	if (!siegeBoxOf(source, target, m_template->getMinimumAttackRange()) || !isTooClose(source, target))
+		return FALSE;
+	const Coord3D& from = *source->getPosition();
+	const Coord3D& to = *target->getPosition();
+	const auto point = BuildingReachRules::siegeRouteEntry({from.x, from.y}, {to.x, to.y}, minimumRangeRadius(target),
+		{&WWMath::SqrtfOrigin});
+	entry = {point.x, point.y, to.z};
+	return TRUE;
+}
+
 //-------------------------------------------------------------------------------------------------
 Bool Weapon::isGoalPosWithinAttackRange(const Object *source, const Coord3D* goalPos, const Object *target, const Coord3D* targetPos)	const
 {

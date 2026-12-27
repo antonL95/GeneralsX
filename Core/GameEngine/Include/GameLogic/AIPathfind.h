@@ -28,6 +28,7 @@
 
 #pragma once
 
+#include <functional>
 #include <memory>
 #include <set>
 
@@ -332,8 +333,16 @@ protected:
 	struct RouteSearch;
 
 	void markPassableBlocks(Object *obj, const LocomotorSet& locomotorSet, const Coord3D *from, const Coord3D *to, Bool isHuman);
+	struct FiringCell
+	{
+		ICoord2D entry;
+		std::function<Bool(Int, Int)> accepts;
+	};
+
+	Path* findSiegeFiringCell(const Object* obj, const LocomotorSet& locomotorSet, const Coord3D* from,
+		const Object* victim, const Coord3D* victimPos, const Weapon* weapon);
 	Path *findSearchedRoute( Object *obj, const LocomotorSet& locomotorSet, const Coord3D *from, const ICoord2D& start,
-		PathfindCell *goalCell, PathfindLayerEnum goalLayer, Bool centerInCell, Int radius, const Coord3D* contactTravel );
+		PathfindCell *goalCell, PathfindLayerEnum goalLayer, Bool centerInCell, Int radius, const Coord3D* contactTravel, const FiringCell* firing = nullptr);
 	std::unique_ptr<RouteSearch> m_routeSearch;
 	Bool m_forWalker = FALSE;
 	Bool m_wayCutShort = FALSE;

@@ -112,6 +112,24 @@ inline bool siegeGoalNearEnough(float gap, float height, float range)
 	return reach >= 0.0f && near * near + height * height <= reach * reach;
 }
 
+struct Point2D
+{
+	float x;
+	float y;
+};
+
+inline Point2D siegeRouteEntry(Point2D source, Point2D target, float targetRadius, const MathOps& math)
+{
+	constexpr float clearance = 10.0f;
+	const float dx = source.x - target.x;
+	const float dy = source.y - target.y;
+	const float apart = math.sqrt(dx * dx + dy * dy);
+	if (apart <= 0.0f)
+		return target;
+	const float reach = (targetRadius + clearance) / apart;
+	return {target.x + dx * reach, target.y + dy * reach};
+}
+
 inline float circleGapSquared2D(float dx, float dy, float sourceRadius, float targetRadius, const MathOps& math)
 {
 	const float gap = math.sqrt(dx * dx + dy * dy) - sourceRadius - targetRadius;

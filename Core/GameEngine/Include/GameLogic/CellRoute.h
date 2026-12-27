@@ -104,6 +104,13 @@ public:
 	const std::vector<RouteGrid::Cell>& find(const Map& map, const Mover& mover, RouteGrid::Cell start, RouteGrid::Cell end,
 		const std::vector<RouteGrid::Cell>& blocks)
 	{
+		return findFirst(map, mover, start, end, blocks, [&](RouteGrid::Cell cell) { return cell == end; });
+	}
+
+	template<class Map, class Accept>
+	const std::vector<RouteGrid::Cell>& findFirst(const Map& map, const Mover& mover, RouteGrid::Cell start,
+		RouteGrid::Cell end, const std::vector<RouteGrid::Cell>& blocks, Accept accept)
+	{
 		prepare(map.width(), map.height(), end);
 		number(blocks);
 		if (!RouteGrid::inBounds(map, start))
@@ -113,7 +120,7 @@ public:
 		for (int popped = 0; popped < kPopLimit && !m_open.empty(); ++popped)
 		{
 			const RouteGrid::Cell here = cellAt(m_open.pop().cell);
-			if (here == end)
+			if (accept(here))
 			{
 				collectPath(here);
 				break;

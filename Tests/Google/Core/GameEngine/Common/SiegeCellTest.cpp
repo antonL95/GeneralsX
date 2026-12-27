@@ -1,0 +1,83 @@
+#include "GameLogic/BlockRoute.h"
+#include "GameLogic/BuildingReachRules.h"
+#include "GameLogic/CellRoute.h"
+#include "RouteFixtures.h"
+
+#include <cmath>
+#include <gtest/gtest.h>
+
+using namespace BuildingReachRules;
+
+namespace
+{
+struct RecordedGoal
+{
+	float offset;
+	Point2D facing;
+	Point2D source;
+	Point2D target;
+	Point2D goal;
+};
+
+float root(float value)
+{
+	return std::sqrt(value);
+}
+
+RouteGrid::Cell cellAt(Point2D point, float shift)
+{
+	return {static_cast<int>(std::floor((point.x + shift) / 10)), static_cast<int>(std::floor((point.y + shift) / 10))};
+}
+
+Point2D firstGoal(const RecordedGoal& lane)
+{
+	const RouteFixtures::Lane open{};
+	const RouteFixtures::Map map(open);
+	const MathOps math{root};
+	const SiegeBox box{40.0f, 15.0f, lane.offset};
+	const RouteGrid::Cell start = cellAt(lane.source, 5);
+	const RouteGrid::Cell entry = cellAt(siegeRouteEntry(lane.source, lane.target, 8.0f, math), 0);
+	BlockRoute::Search blocks;
+	CellRoute::Search cells;
+	const auto accepts = [&](RouteGrid::Cell cell) {
+		const float gap = siegeBoxGap(lane.target.x - (cell.x * 10 + 5), lane.target.y - (cell.y * 10 + 5),
+			lane.facing.x, lane.facing.y, box, 8.0f, math);
+		return cell != start && siegeGoalFarEnough(gap, 100.0f) && siegeGoalNearEnough(gap, 0.0f, 500.0f);
+	};
+	const auto& way = cells.findFirst(map, {{2, true}, false}, start, cellAt(lane.target, 0),
+		blocks.find(map, start, entry, entry), accepts);
+	return way.empty() ? Point2D{} : Point2D{way.back().x * 10.0f + 5, way.back().y * 10.0f + 5};
+}
+}
+
+TEST(SiegeCell, FirstCellTakenThatFitsIsTheRecordedGoal)
+{
+	const RecordedGoal lanes[] = {
+		{-22.5f, {1, 0}, {2035, 420}, {1960, 420}, {1965, 295}},
+		{-22.5f, {0, 1}, {2675, 420}, {2600, 420}, {2715, 325}},
+		{-22.5f, {0, 1}, {3170, 255}, {3170, 330}, {3175, 175}},
+		{-22.5f, {0, -1}, {3650, 575}, {3650, 650}, {3525, 635}},
+		{0.0f, {1, 0}, {2355, 900}, {2280, 900}, {2395, 805}},
+		{0.0f, {0, 1}, {2995, 900}, {2920, 900}, {3035, 815}},
+		{0.0f, {0, 1}, {1730, 1215}, {1730, 1290}, {1735, 1135}},
+		{0.0f, {0, -1}, {3330, 1215}, {3330, 1290}, {3335, 1135}},
+		{-10.0f, {1, 0}, {2675, 1380}, {2600, 1380}, {2705, 1265}},
+		{-10.0f, {0, 1}, {435, 1540}, {360, 1540}, {475, 1455}},
+		{-10.0f, {0, 1}, {1890, 255}, {1890, 330}, {1895, 175}},
+		{-10.0f, {0, -1}, {2530, 255}, {2530, 330}, {2405, 315}},
+		{22.5f, {1, 0}, {3315, 420}, {3240, 420}, {3355, 325}},
+		{22.5f, {0, 1}, {2035, 900}, {1960, 900}, {2085, 905}},
+		{22.5f, {0, 1}, {3650, 735}, {3650, 810}, {3525, 795}},
+		{22.5f, {0, -1}, {2530, 895}, {2530, 970}, {2535, 815}},
+		{-22.5f, {1, 0}, {3155, 1220}, {3080, 1220}, {3085, 1095}},
+		{-22.5f, {0, 1}, {1715, 1380}, {1640, 1380}, {1755, 1285}},
+		{-22.5f, {0, 1}, {2210, 1375}, {2210, 1450}, {2215, 1295}},
+		{-22.5f, {0, -1}, {3650, 1375}, {3650, 1450}, {3525, 1435}},
+	};
+	for (const RecordedGoal& lane : lanes)
+	{
+		const Point2D found = firstGoal(lane);
+		EXPECT_EQ(found.x, lane.goal.x) << lane.source.x << ',' << lane.source.y << " offset " << lane.offset;
+		EXPECT_EQ(found.y, lane.goal.y) << lane.source.x << ',' << lane.source.y << " offset " << lane.offset;
+	}
+}
