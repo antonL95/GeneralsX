@@ -899,6 +899,18 @@ TEST(RotwkLocomotorRulesTest, HugeWalkerLimitsAccelerationBrakingAndFinalStep)
 	EXPECT_FLOAT_EQ(arrived.y, 0);
 }
 
+TEST(RotwkLocomotorRulesTest, HugeWalkerCarriesItsStepOnlyThroughARoundedCorner)
+{
+	using namespace RotwkLocomotorRules;
+	const float step = walkerStepLength(7.0f, 7.1f, 40.0f, 40.0f);
+	EXPECT_FLOAT_EQ(step, 7.1f);
+	EXPECT_TRUE(carriesStepThroughCorner(true, step, 5.2f));
+	EXPECT_TRUE(carriesStepThroughCorner(true, step, 2.6f));
+	EXPECT_FALSE(carriesStepThroughCorner(true, step, 20.0f));
+	EXPECT_FALSE(carriesStepThroughCorner(true, step, 0.0f));
+	EXPECT_FALSE(carriesStepThroughCorner(false, step, 5.2f));
+}
+
 TEST(RotwkLocomotorRulesTest, RangedApproachBrakesOnlyOnTheFinalSegmentToItsLiveVictim)
 {
 	using namespace RotwkLocomotorRules;

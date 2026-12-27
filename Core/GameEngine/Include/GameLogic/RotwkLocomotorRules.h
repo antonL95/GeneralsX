@@ -324,12 +324,22 @@ struct WalkerStep
 	float y;
 };
 
+inline float walkerStepLength(float speed, float goalSpeed, float acceleration, float braking)
+{
+	return speed + std::clamp(goalSpeed - speed, -braking, acceleration);
+}
+
+inline bool carriesStepThroughCorner(bool roundedCorner, float stepLength, float distance)
+{
+	return roundedCorner && distance > 0.0f && stepLength > distance;
+}
+
 inline WalkerStep hugeWalkerStep(float dx, float dy, float distance, float speed, float goalSpeed,
 	float acceleration, float braking)
 {
 	if (distance <= 0.0f)
 		return {};
-	const float next = speed + std::clamp(goalSpeed - speed, -braking, acceleration);
+	const float next = walkerStepLength(speed, goalSpeed, acceleration, braking);
 	const float scale = goalStepSpeed(next, distance) / distance;
 	return {dx * scale, dy * scale};
 }

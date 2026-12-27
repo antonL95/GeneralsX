@@ -2763,6 +2763,20 @@ static const PathNode* nextOptimizedNodeAfter(Path* path, const Coord3D& target)
 	return nullptr;
 }
 
+static Bool isOnRoundedCorner(Path* path, const Coord3D& target)
+{
+	const PathNode* next = nextOptimizedNodeAfter(path, target);
+	if (!next)
+		return FALSE;
+	const PathNode* node = path->getFirstNode();
+	while (node && node->getNextOptimized() != next)
+		node = node->getNextOptimized();
+	constexpr Real matchTolerance = 0.01f;
+	const Bool atNode = node && fabs(node->getPosition()->x - target.x) <= matchTolerance &&
+		fabs(node->getPosition()->y - target.y) <= matchTolerance;
+	return node && (node->isGeneratedArc() || (!atNode && next->isGeneratedArc()));
+}
+
 static Bool advanceRetailStepAlongPath(Object* obj, const Locomotor& loco, const Coord3D& position,
 	const Coord3D& firstTarget, Real firstDistance, Real stepLength, Coord3D& outEnd, Real& outHeading)
 {
@@ -3157,8 +3171,16 @@ void Locomotor::moveTowardsPositionLegs(Object* obj, PhysicsBehavior *physics, c
 	{
 		const Real dx = goalPos.x - obj->getPosition()->x;
 		const Real dy = goalPos.y - obj->getPosition()->y;
-		const auto step = RotwkLocomotorRules::hugeWalkerStep(dx, dy, WWMath::SqrtfOrigin(sqr(dx) + sqr(dy)),
-			actualSpeed, goalSpeed, maxAcceleration, getBraking());
+		const Real distance = WWMath::SqrtfOrigin(sqr(dx) + sqr(dy));
+		auto step = RotwkLocomotorRules::hugeWalkerStep(dx, dy, distance, actualSpeed, goalSpeed, maxAcceleration, getBraking());
+		const Real stepLength = RotwkLocomotorRules::walkerStepLength(actualSpeed, goalSpeed, maxAcceleration, getBraking());
+		const Coord3D& position = *obj->getPosition();
+		AIUpdateInterface* ai = obj->getAI();
+		Coord3D stepEnd;
+		Real stepHeading = desiredAngle;
+		if (RotwkLocomotorRules::carriesStepThroughCorner(ai && isOnRoundedCorner(ai->getPath(), goalPos), stepLength, distance) &&
+			advanceRetailStepAlongPath(obj, *this, position, goalPos, distance, stepLength, stepEnd, stepHeading))
+			step = {stepEnd.x - position.x, stepEnd.y - position.y};
 		physics->scrubVelocity2D(0.0f);
 		Coord3D force{step.x * physics->getMass(), step.y * physics->getMass(), 0.0f};
 		physics->applyMotiveForce(&force);
