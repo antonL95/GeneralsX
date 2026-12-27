@@ -99,6 +99,34 @@ TEST(SiegeCell, RetreatFromASolidTowerLeavesThePlaceOfTheEngine)
 	EXPECT_TRUE(siegeGoalLeavesPlace(lane.source, found)) << found.x << ',' << found.y;
 }
 
+TEST(SiegeCell, AnEngineWithoutAnyFiringCellIsCorneredAndAsksNoSecondTime)
+{
+	const RecordedGoal lane{0.0f, {-1, 0}, {1605, 1605}, {1605, 1480}, {}, 40.0f, 97.5f,
+		{{157, 100, 157, 163}, {163, 100, 163, 163}, {157, 163, 163, 163},{157, 100, 163, 100}, {158, 146, 162, 149}}};
+	const Point2D found = firstGoal(lane);
+	ASSERT_EQ(found.x, 0.0f);
+	EXPECT_FALSE(isSiegeRetreat({}, lane.source));
+	const CorneredSiege<int> cornered{7, lane.source};
+	EXPECT_TRUE(cornered.holds(7, lane.source));
+	EXPECT_FALSE((StandingSiege{.againstOwnTarget = true, .cornered = cornered.holds(7, lane.source)}.isMeasuredByTurnedBox()));
+}
+
+TEST(SiegeCell, AWayCutBackToTheEngineIsNoRetreat)
+{
+	const Point2D standing{1604.0f, 1603.0f};
+	EXPECT_FALSE(isSiegeRetreat({true, true, {1605.0f, 1605.0f}}, standing));
+	EXPECT_FALSE(isSiegeRetreat({true, false, {1605.0f, 1625.0f}}, standing));
+	EXPECT_TRUE(isSiegeRetreat({true, true, {1605.0f, 1625.0f}}, standing));
+}
+
+TEST(SiegeCell, AnEngineIsCorneredOnlyAtItsPlaceAndByItsBuilding)
+{
+	const CorneredSiege<int> cornered{7, {1605.0f, 1605.0f}};
+	EXPECT_FALSE(cornered.holds(8, {1605.0f, 1605.0f}));
+	EXPECT_FALSE(cornered.holds(7, {1605.0f, 1610.0f}));
+	EXPECT_FALSE(CorneredSiege<int>{}.holds(0, {0.0f, 0.0f}));
+}
+
 TEST(SiegeCell, RetreatInAClosedLaneNeverEndsWhereTheEngineStands)
 {
 	const RecordedGoal lane{-22.5f, {1, 0}, {1605, 1605}, {1605, 1480}, {1605, 1355}, 40.0f, 97.5f,

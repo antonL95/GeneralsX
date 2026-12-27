@@ -167,10 +167,11 @@ struct StandingSiege
 	bool againstOwnTarget = false;
 	bool againstWall = false;
 	bool reloadsAfterShot = false;
+	bool cornered = false;
 
 	bool isMeasuredByTurnedBox() const
 	{
-		return againstOwnTarget && !againstWall && !reloadsAfterShot;
+		return againstOwnTarget && !againstWall && !reloadsAfterShot && !cornered;
 	}
 };
 
@@ -187,6 +188,30 @@ inline bool siegeGoalLeavesPlace(Point2D source, Point2D goal)
 	const float dy = goal.y - source.y;
 	return dx * dx + dy * dy >= shortestTravel * shortestTravel;
 }
+
+struct SiegeWayEnd
+{
+	bool found = false;
+	bool firesFromThere = false;
+	Point2D place = {0.0f, 0.0f};
+};
+
+inline bool isSiegeRetreat(const SiegeWayEnd& end, Point2D source)
+{
+	return end.found && end.firesFromThere && siegeGoalLeavesPlace(source, end.place);
+}
+
+template<class Id>
+struct CorneredSiege
+{
+	Id victim{};
+	Point2D place = {0.0f, 0.0f};
+
+	bool holds(Id against, Point2D standing) const
+	{
+		return victim != Id{} && victim == against && !siegeGoalLeavesPlace(place, standing);
+	}
+};
 
 inline Point2D siegeRouteEntry(Point2D source, Point2D target, float targetRadius, const MathOps& math)
 {

@@ -464,6 +464,7 @@ TEST(BuildingReachRules, OnlyALoadedSiegeEngineLeavesItsTargetByTheTurnedBox)
 	EXPECT_TRUE((StandingSiege{.againstOwnTarget = true}.isMeasuredByTurnedBox()));
 	EXPECT_FALSE((StandingSiege{.againstOwnTarget = true, .reloadsAfterShot = true}.isMeasuredByTurnedBox()));
 	EXPECT_FALSE((StandingSiege{.againstOwnTarget = true, .againstWall = true}.isMeasuredByTurnedBox()));
+	EXPECT_FALSE((StandingSiege{.againstOwnTarget = true, .cornered = true}.isMeasuredByTurnedBox()));
 	EXPECT_FALSE((StandingSiege{}.isMeasuredByTurnedBox()));
 }
 

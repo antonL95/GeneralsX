@@ -2348,9 +2348,18 @@ Bool AIUpdateInterface::computeAttackPath( PathfindServicesInterface *pathServic
 
 		TheAI->pathfinder()->setIgnoreObstacleID( getIgnoredObstacleID() );
 
+		const auto siegeRetreat = weapon->findSiegeRetreat(source, victim);
 		// compute a ground-based path
 		m_path = pathServices->findAttackPath( getObject(), m_locomotorSet, getObject()->getPosition(),
 			victim, &localVictimPos, weapon);
+		if (siegeRetreat && siegeRetreat->fromBuilding && !endsSiegeRetreat(*weapon, *victim, localVictimPos))
+		{
+			const Coord3D& standing = *source->getPosition();
+			m_corneredSiege = {victim->getID(), {standing.x, standing.y}};
+			destroyPath();
+			TheAI->pathfinder()->setIgnoreObstacleID( INVALID_ID );
+			return computeAttackPath(pathServices, victim, victimPos);
+		}
 		if (m_path) {
 			Coord3D goal = *m_path->getLastNode()->getPosition();
 			if (!weapon->isGoalPosWithinAttackRange(getObject(), &goal, victim, &localVictimPos)) {
@@ -2389,6 +2398,24 @@ Bool AIUpdateInterface::computeAttackPath( PathfindServicesInterface *pathServic
 }
 
 //-------------------------------------------------------------------------------------------------
+Bool AIUpdateInterface::isCorneredBy(const Object& victim) const
+{
+	const Coord3D& standing = *getObject()->getPosition();
+	return m_corneredSiege.holds(victim.getID(), {standing.x, standing.y});
+}
+
+Bool AIUpdateInterface::endsSiegeRetreat(const Weapon& weapon, const Object& victim, const Coord3D& victimPos) const
+{
+	BuildingReachRules::SiegeWayEnd end;
+	if (m_path)
+	{
+		const Coord3D& last = *m_path->getLastNode()->getPosition();
+		end = {true, weapon.isGoalPosWithinAttackRange(getObject(), &last, &victim, &victimPos) != FALSE, {last.x, last.y}};
+	}
+	const Coord3D& standing = *getObject()->getPosition();
+	return BuildingReachRules::isSiegeRetreat(end, {standing.x, standing.y});
+}
+
 Bool AIUpdateInterface::planMemberRoute(const Coord3D& slot)
 {
 	if (m_memberRoute && m_memberRoute->getLastNode())
@@ -6562,6 +6589,13 @@ void AIUpdateInterface::xferRetailBlocks(Xfer* xfer, Bool present)
 			x->xferObjectID(&m_contactWalkVictim);
 		}, [this] {
 			m_contactWalkVictim = INVALID_ID;
+		} },
+		{ "cornered-siege", [this](Xfer* x) {
+			x->xferObjectID(&m_corneredSiege.victim);
+			x->xferReal(&m_corneredSiege.place.x);
+			x->xferReal(&m_corneredSiege.place.y);
+		}, [this] {
+			m_corneredSiege = {};
 		} },
 		{ "guard-team", [this](Xfer* x) {
 			x->xferUnsignedInt(&m_teamToGuard);

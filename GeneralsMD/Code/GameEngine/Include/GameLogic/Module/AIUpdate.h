@@ -32,6 +32,7 @@
 #include "GameLogic/Module/UpdateModule.h"
 #include "GameLogic/AI.h"
 #include "GameLogic/AIStateMachine.h"
+#include "GameLogic/BuildingReachRules.h"
 #include "GameLogic/GameLogic.h"
 #include "GameLogic/IdlePost.h"
 #include "GameLogic/LocomotorSet.h"
@@ -478,6 +479,7 @@ public:
 private:
 	Bool computePath( PathfindServicesInterface *pathfinder, Coord3D *destination, const Coord3D* contactTravel = nullptr );	///< computes path to destination, returns false if no path
 	Bool computeAttackPath(PathfindServicesInterface *pathfinder,  const Object *victim, const Coord3D* victimPos );	///< computes path to attack the current target, returns false if no path
+	Bool endsSiegeRetreat(const Weapon& weapon, const Object& victim, const Coord3D& victimPos) const;
 
 public:
 	void doPathfind( PathfindServicesInterface *pathfinder );
@@ -496,6 +498,7 @@ public:
 	void setApproachStart(const Coord3D& start) { m_approachStart = start; }
 	ObjectID getContactWalkVictim() const { return m_contactWalkVictim; }
 	void setContactWalkVictim(ObjectID victim) { m_contactWalkVictim = victim; }
+	Bool isCorneredBy(const Object& victim) const;
 	Bool isEnterStandingBack() const { return m_enterStandBack; }
 	void setEnterStandingBack(Bool standingBack) { m_enterStandBack = standingBack; }
 	void cancelPath(); ///< Called if we no longer need the path.
@@ -848,6 +851,7 @@ private:
 	// Pathfinding ---------------------------------------------------------------------------------------------
 	Path*				m_path;											///< current path to follow (for moving)
 	Path*				m_memberRoute = nullptr;
+	BuildingReachRules::CorneredSiege<ObjectID> m_corneredSiege;
 	ObjectID		m_requestedVictimID;
 	Coord3D			m_requestedDestination;
 	Coord3D			m_requestedDestination2;
