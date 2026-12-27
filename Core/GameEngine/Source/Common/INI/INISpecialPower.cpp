@@ -91,11 +91,8 @@ Bool matchesObjectWithKindPolicy(const SpecialPowerObjectFilter& filter, const O
 	const auto includedByName = [&]() {
 		if (filter.m_includeObjects.empty())
 			return false;
-		const auto& listedBy = TheThingFactory->getBuildVariationListers(name);
-		return std::any_of(filter.m_includeObjects.begin(), filter.m_includeObjects.end(), [&](const AsciiString& token)
-		{
-			return WeaponNuggetRules::includesTarget(damageScalar, name, equivalents, listedBy, token, sameName);
-		});
+		return WeaponNuggetRules::includedByNames(damageScalar, name, equivalents,
+			TheThingFactory->getBuildVariationListers(name), filter.m_includeObjects, filter.m_excludeObjects, sameName);
 	};
 	const Bool requireAllKinds = damageScalar && WeaponNuggetRules::damageScalarRequiresAllIncludedKinds(
 		(filter.m_rules & SpecialPowerObjectFilter::RULE_NONE) != 0,
