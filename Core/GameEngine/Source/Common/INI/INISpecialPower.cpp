@@ -35,6 +35,7 @@
 #include "Common/Player.h"
 #include "Common/SpecialPower.h"
 #include "Common/SpecialPowerINI.h"
+#include "Common/ThingFactory.h"
 #include "Common/ThingTemplate.h"
 #include "GameLogic/Object.h"
 #include "GameLogic/WeaponNuggetRules.h"
@@ -83,16 +84,18 @@ Bool matchesObjectWithKindPolicy(const SpecialPowerObjectFilter& filter, const O
 	};
 	const AsciiString& name = target->getTemplate()->getName();
 	const auto& equivalents = target->getTemplate()->getRotWKObjectData().equivalentTo;
-	const auto includesTarget = [&](const AsciiString& token)
-	{
-		return WeaponNuggetRules::includesName(name, equivalents, token, sameName);
-	};
 	const auto excludesTarget = [&](const AsciiString& token)
 	{
 		return WeaponNuggetRules::excludesName(damageScalar, name, equivalents, token, sameName);
 	};
 	const auto includedByName = [&]() {
-		return std::any_of(filter.m_includeObjects.begin(), filter.m_includeObjects.end(), includesTarget);
+		if (filter.m_includeObjects.empty())
+			return false;
+		const auto& listedBy = TheThingFactory->getBuildVariationListers(name);
+		return std::any_of(filter.m_includeObjects.begin(), filter.m_includeObjects.end(), [&](const AsciiString& token)
+		{
+			return WeaponNuggetRules::includesTarget(damageScalar, name, equivalents, listedBy, token, sameName);
+		});
 	};
 	const Bool requireAllKinds = damageScalar && WeaponNuggetRules::damageScalarRequiresAllIncludedKinds(
 		(filter.m_rules & SpecialPowerObjectFilter::RULE_NONE) != 0,

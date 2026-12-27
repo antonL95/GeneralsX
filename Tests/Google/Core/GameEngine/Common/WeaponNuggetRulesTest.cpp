@@ -154,6 +154,20 @@ TEST(WeaponNuggetRulesTest, OnlyDamageLinesExcludeALinkedUnit)
 	EXPECT_FALSE(excludes(true, 1, {}, 2));
 }
 
+TEST(WeaponNuggetRulesTest, ABuildVariationIsIncludedByTheUnitThatListsIt)
+{
+	const auto includes = [](bool damageScalar, int target, std::vector<int> links, std::vector<int> listedBy, int token) {
+		return WeaponNuggetRules::includesTarget(damageScalar, target, links, listedBy, token,
+			[](int a, int b) { return a == b; });
+	};
+	EXPECT_TRUE(includes(false, 2, {}, {1}, 1));
+	EXPECT_FALSE(includes(false, 1, {}, {}, 2));
+	EXPECT_FALSE(includes(true, 2, {}, {1}, 1));
+	EXPECT_TRUE(includes(false, 2, {1}, {}, 1));
+	EXPECT_TRUE(includes(true, 2, {1}, {}, 1));
+	EXPECT_FALSE(includes(false, 2, {}, {1}, 3));
+}
+
 namespace
 {
 struct TestScalar

@@ -83,6 +83,7 @@ void ThingFactory::freeDatabase()
 	}
 
 	m_templateHashMap.clear();
+	m_buildVariationListers.clear();
 
 }
 
@@ -590,11 +591,27 @@ void reportMissingNameInTemplate( AsciiString templateName )
 
 #endif
 
+void ThingFactory::linkBuildVariations()
+{
+	m_buildVariationListers.clear();
+	for (const ThingTemplate* lister = m_firstTemplate; lister; lister = lister->friend_getNextTemplate())
+		for (const AsciiString& variation : lister->getBuildVariations())
+			m_buildVariationListers[variation].push_back(lister->getName());
+}
+
+const std::vector<AsciiString>& ThingFactory::getBuildVariationListers(const AsciiString& name) const
+{
+	static const std::vector<AsciiString> none;
+	const auto found = m_buildVariationListers.find(name);
+	return found == m_buildVariationListers.end() ? none : found->second;
+}
+
 //-------------------------------------------------------------------------------------------------
 /** Post process phase after loading the database files */
 //-------------------------------------------------------------------------------------------------
 void ThingFactory::postProcessLoad()
 {
+	linkBuildVariations();
 #ifdef CHECK_THING_NAMES
 	//resetReportFile();
 #endif

@@ -45,6 +45,7 @@ class INI;
 
 typedef std::hash_map<AsciiString, ThingTemplate*, rts::hash<AsciiString>, rts::equal_to<AsciiString>/**/> ThingTemplateHashMap;
 typedef ThingTemplateHashMap::iterator ThingTemplateHashMapIt;
+typedef std::hash_map<AsciiString, std::vector<AsciiString>, rts::hash<AsciiString>, rts::equal_to<AsciiString>/**/> BuildVariationListers;
 //-------------------------------------------------------------------------------------------------
 /** Implementation of the thing manager interface singleton */
 //-------------------------------------------------------------------------------------------------
@@ -67,6 +68,7 @@ public:
 
 	// Get the first template in the database. Does not resolve the final override.
 	const ThingTemplate *firstTemplate() { return m_firstTemplate; }
+	const std::vector<AsciiString>& getBuildVariationListers(const AsciiString& name) const;
 	Real getMaxCamouflageDetectionMultiplier() const { return m_maxCamouflageDetectionMultiplier; }
 
 	/**
@@ -102,6 +104,8 @@ private:
 	/// free all template database data
 	void freeDatabase();
 
+	void linkBuildVariations();
+
 	void addTemplate( ThingTemplate *thing );		///< add the template to the DB
 
 	/**
@@ -131,6 +135,7 @@ private:
 	Real m_maxCamouflageDetectionMultiplier = 1.0f;
 
 	ThingTemplateHashMap	m_templateHashMap;		///< all thing templates, for fast lookup.
+	BuildVariationListers m_buildVariationListers;
 
 };
 

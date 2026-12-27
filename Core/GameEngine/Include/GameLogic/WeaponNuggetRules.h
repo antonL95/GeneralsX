@@ -203,6 +203,20 @@ inline bool includesName(const Name& target, const std::vector<Name>& equivalent
 }
 
 template<typename Name, typename Equal>
+inline bool includesTarget(bool damageScalar, const Name& target, const std::vector<Name>& equivalents,
+	const std::vector<Name>& listedBy, const Name& token, Equal equal)
+{
+	if (includesName(target, equivalents, token, equal))
+		return true;
+	if (damageScalar)
+		return false;
+	for (const Name& lister : listedBy)
+		if (equal(lister, token))
+			return true;
+	return false;
+}
+
+template<typename Name, typename Equal>
 inline bool excludesName(bool damageScalar, const Name& target, const std::vector<Name>& equivalents, const Name& token,
 	Equal equal)
 {
