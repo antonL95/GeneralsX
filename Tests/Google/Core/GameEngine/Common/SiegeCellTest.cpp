@@ -51,7 +51,7 @@ Point2D firstGoal(const RecordedGoal& lane)
 			!CellRoute::solidUnderBody(map, body, cell);
 	};
 	const auto& way = cells.findFirst(map, {body, false}, start, cellAt(lane.target, 0),
-		blocks.find(map, start, entry, entry), accepts);
+		blocks.find(map, start, entry, entry, BlockRoute::kFiringCellPopLimit), accepts);
 	return way.empty() ? Point2D{} : Point2D{way.back().x * 10.0f + 5, way.back().y * 10.0f + 5};
 }
 }

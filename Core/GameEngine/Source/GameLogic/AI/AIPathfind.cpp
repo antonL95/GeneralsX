@@ -3581,7 +3581,8 @@ Path *Pathfinder::findSearchedRoute( Object *obj, const LocomotorSet& locomotorS
 		ordered = {firing->entry.x, firing->entry.y};
 	if (!RouteGrid::inBounds(view, ordered))
 		return nullptr;
-	const auto& blocks = m_routeSearch->blocks.find(view, first, ordered, firing ? ordered : end);
+	const auto& blocks = m_routeSearch->blocks.find(view, first, ordered, firing ? ordered : end,
+		firing ? BlockRoute::kFiringCellPopLimit : BlockRoute::kNoPopLimit);
 	const auto& cells = m_routeSearch->cells.findFirst(view, mover, first, end, blocks, [&](RouteGrid::Cell cell) {
 		return firing ? cell != first && firing->accepts(cell.x, cell.y) : cell == end;
 	});

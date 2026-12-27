@@ -3,11 +3,14 @@
 #include "GameLogic/RouteGrid.h"
 
 #include <bitset>
+#include <limits>
 #include <vector>
 
 namespace BlockRoute
 {
 inline constexpr int kPinchedEntry = 20;
+inline constexpr int kNoPopLimit = std::numeric_limits<int>::max();
+inline constexpr int kFiringCellPopLimit = 256;
 
 struct Listed
 {
@@ -20,12 +23,12 @@ class Search
 public:
 	template<class Map>
 	const std::vector<RouteGrid::Cell>& find(const Map& map, RouteGrid::Cell start, RouteGrid::Cell ordered,
-		RouteGrid::Cell end)
+		RouteGrid::Cell end, int popLimit = kNoPopLimit)
 	{
 		m_chain.clear();
 		m_listed.clear();
-		if (RouteGrid::inBounds(map, start) && (RouteGrid::solid(map, ordered) || !reach(map, start, ordered)))
-			reach(map, start, end);
+		if (RouteGrid::inBounds(map, start) && (RouteGrid::solid(map, ordered) || !reach(map, start, ordered, popLimit)))
+			reach(map, start, end, popLimit);
 		collectBlocks(start, end);
 		return m_blocks;
 	}
@@ -142,13 +145,13 @@ private:
 	}
 
 	template<class Map>
-	bool reach(const Map& map, RouteGrid::Cell start, RouteGrid::Cell goal)
+	bool reach(const Map& map, RouteGrid::Cell start, RouteGrid::Cell goal, int popLimit)
 	{
 		prepare(map);
 		const RouteGrid::Cell goalBlock = RouteGrid::blockOf(goal);
 		m_nodes[indexOf(start)] = {m_search, 0, kNoCell};
 		push(RouteGrid::distance(start, goal), start);
-		while (!m_open.empty())
+		for (int popped = 0; popped < popLimit && !m_open.empty(); ++popped)
 		{
 			std::pop_heap(m_open.begin(), m_open.end());
 			const int at = m_open.back().cell;
