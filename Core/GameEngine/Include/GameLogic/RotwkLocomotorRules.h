@@ -422,6 +422,11 @@ struct WalkerStep
 	float y;
 };
 
+inline float crewBraking(float braking, float crewScale)
+{
+	return crewScale > 0.0f ? braking * crewScale : braking;
+}
+
 inline float walkerStepLength(float speed, float goalSpeed, float acceleration, float braking)
 {
 	return speed + std::clamp(goalSpeed - speed, -braking, acceleration);

@@ -1165,6 +1165,12 @@ Real Locomotor::getMaxSpeedForCondition(BodyDamageType condition, const Object* 
 	return getMaxSpeedForConditionFrom(*getTemplate(), condition, obj);
 }
 
+Real Locomotor::crewScale(const LocomotorTemplate& source, const Object* obj)
+{
+	const auto* siege = source.m_rotwk.crewPowered && obj ? SiegeEngineContain::find(obj) : nullptr;
+	return siege ? siege->crewSpeedScale() : 1.0f;
+}
+
 Real Locomotor::getMaxSpeedForConditionFrom(const LocomotorTemplate& source, BodyDamageType condition, const Object* obj) const
 {
 	Real speed;
@@ -1181,9 +1187,7 @@ Real Locomotor::getMaxSpeedForConditionFrom(const LocomotorTemplate& source, Bod
 	if (obj && obj->getAttributeModifierHelper())
 		speed *= AttributeModifiers::speedFactor(obj);
 
-	if (source.m_rotwk.crewPowered && obj)
-		if (const auto* siege = SiegeEngineContain::find(obj))
-			speed *= siege->crewSpeedScale();
+	speed *= crewScale(source, obj);
 
 	const Real riverModifier = source.m_rotwk.riverModifier;
 	if (obj && riverModifier != 1.0f)
@@ -1246,7 +1250,7 @@ Real Locomotor::getMaxTurnRate(BodyDamageType condition) const
 }
 
 //-------------------------------------------------------------------------------------------------
-Real Locomotor::getMaxAcceleration(BodyDamageType condition) const
+Real Locomotor::getMaxAcceleration(BodyDamageType condition, const Object* obj) const
 {
 	Real accel;
 
@@ -1255,6 +1259,7 @@ Real Locomotor::getMaxAcceleration(BodyDamageType condition) const
 	else
 		accel = m_template->m_accelerationDamaged;
 
+	accel *= crewScale(*getTemplate(), obj);
 	if (accel > m_maxAccel)
 		accel = m_maxAccel;
 
@@ -1262,9 +1267,9 @@ Real Locomotor::getMaxAcceleration(BodyDamageType condition) const
 }
 
 //-------------------------------------------------------------------------------------------------
-Real Locomotor::getBraking() const
+Real Locomotor::getBraking(const Object* obj) const
 {
-	Real braking = m_template->m_braking;
+	Real braking = RotwkLocomotorRules::crewBraking(m_template->m_braking, crewScale(*getTemplate(), obj));
 
 	if (braking > m_maxBraking)
 		braking = m_maxBraking;
@@ -1447,8 +1452,8 @@ static constexpr Real MIN_GAIT_SPEED = 0.001f;
 
 void Locomotor::advanceRetailScalarSpeed(Object* object, Real goalSpeed)
 {
-	const Real acceleration = getMaxAcceleration(object->getBodyModule()->getDamageState());
-	const Real braking = getBraking();
+	const Real acceleration = getMaxAcceleration(object->getBodyModule()->getDamageState(), object);
+	const Real braking = getBraking(object);
 	goalSpeed = std::max(0.0f, goalSpeed);
 	const Real lowerSpeed = m_retailScalarSpeed - braking;
 	if (goalSpeed < lowerSpeed)
@@ -1478,7 +1483,7 @@ void Locomotor::updateRetailGait(Object* object, Real distance, Bool braking, Re
 	const Bool walking = !m_retailWasRunning && data.walkDistance > 0.0f && distance < data.walkDistance && !braking;
 	const Real minimumAccelerationFraction = 0.4f;
 	const Bool accelerating = !walking && !braking && scalarBefore < threshold &&
-		m_retailScalarSpeed - scalarBefore > minimumAccelerationFraction * getMaxAcceleration(damage);
+		m_retailScalarSpeed - scalarBefore > minimumAccelerationFraction * getMaxAcceleration(damage, object);
 	if (!walking && !braking && scalarBefore >= threshold)
 		m_retailWasRunning = TRUE;
 
@@ -1561,7 +1566,7 @@ void Locomotor::locoUpdate_moveTowardsPosition(Object* obj, const Coord3D& goalP
 	if( desiredSpeed > maxSpeed )
 		desiredSpeed = maxSpeed;
 
-	Real distToStopAtMaxSpeed = (maxSpeed/getBraking()) * (maxSpeed)/2.0f;
+	Real distToStopAtMaxSpeed = (maxSpeed/getBraking(obj)) * (maxSpeed)/2.0f;
 	if (onPathDistToGoal>PATHFIND_CELL_SIZE_F && onPathDistToGoal > distToStopAtMaxSpeed)
 	{
 		setFlag(IS_BRAKING, false);
@@ -3104,8 +3109,8 @@ void Locomotor::moveRetailBackwardsCapableWheels(Object* obj, PhysicsBehavior* p
 
 	const Coord3D& velocity = *physics->getVelocity();
 	const Real curSpeed = WWMath::SqrtfOrigin(sqr(velocity.x) + sqr(velocity.y));
-	const Real accel = getMaxAcceleration(bdt);
-	const Real braking = getBraking();
+	const Real accel = getMaxAcceleration(bdt, obj);
+	const Real braking = getBraking(obj);
 	Real targetSpeed = desiredSpeed;
 
 	if (!moveBackwards)
@@ -4450,7 +4455,7 @@ Bool Locomotor::locoUpdate_maintainCurrentPosition(Object* obj)
 			ai->hasLocomotorGoalPosition(), ai->isWaitingForPath());
 	}
 	else if (m_template->m_appearance != LOCO_THRUST && !maintainingFlight)
-		m_retailScalarSpeed = std::max(0.0f, m_retailScalarSpeed - getBraking());
+		m_retailScalarSpeed = std::max(0.0f, m_retailScalarSpeed - getBraking(obj));
 
 #ifdef DEBUG_OBJECT_ID_EXISTS
 //	DEBUG_ASSERTLOG(obj->getID() != TheObjectIDToDebug, ("locoUpdate_maintainCurrentPosition %f %f %f, speed %f (%f)",m_maintainPos.x,m_maintainPos.y,m_maintainPos.z,physics->getSpeed(),physics->getForwardSpeed2D()));

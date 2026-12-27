@@ -1270,6 +1270,21 @@ TEST(RotwkLocomotorRulesTest, ChecksumTellsACoastFromACarriedStep)
 	EXPECT_NE(brakingMemory(true, true), brakingMemory(false, true));
 }
 
+TEST(RotwkLocomotorRulesTest, TheCrewOfGrondScalesItsBraking)
+{
+	using namespace RotwkLocomotorRules;
+	constexpr float BASE = 0.4f;
+	EXPECT_FLOAT_EQ(1.2f, crewBraking(BASE, 3.0f));
+	EXPECT_FLOAT_EQ(0.4f, crewBraking(BASE, 1.0f));
+	EXPECT_FLOAT_EQ(4.8f, walkerStepLength(6.0f, 0.0f, 1.2f, crewBraking(BASE, 3.0f)));
+	EXPECT_FLOAT_EQ(1.6f, walkerStepLength(2.0f, 0.0f, 0.4f, crewBraking(BASE, 1.0f)));
+}
+
+TEST(RotwkLocomotorRulesTest, GrondWithoutCrewKeepsABrakeItCanDivideBy)
+{
+	EXPECT_FLOAT_EQ(0.4f, RotwkLocomotorRules::crewBraking(0.4f, 0.0f));
+}
+
 TEST(RotwkLocomotorRulesTest, FrameAfterACornerBrakesFromTheFullSpeed)
 {
 	using namespace RotwkLocomotorRules;

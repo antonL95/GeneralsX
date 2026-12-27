@@ -371,6 +371,7 @@ public:
 
 	Real getMaxSpeedForCondition(BodyDamageType condition, const Object* obj = nullptr) const;
 	Real getMaxSpeedForConditionFrom(const LocomotorTemplate& source, BodyDamageType condition, const Object* obj) const;
+	static Real crewScale(const LocomotorTemplate& source, const Object* obj);
 	Real getBackingUpSpeed() const;
 	Bool participatesInGroupFormation() const { return m_template->m_rotwk.formationPriority != RotwkLocomotorRules::NO_FORMATION_PRIORITY; }
 	Int getFormationPriority() const { return m_template->m_rotwk.formationPriority; }
@@ -395,9 +396,9 @@ public:
 	void stopScalingWall(Object* obj);
 	Bool usesTerrainSmoothing() const { return m_template->m_rotwk.useTerrainSmoothing; }
 	Real getMaxTurnRate(BodyDamageType condition) const;  ///< get max turning rate given condition
-	Real getMaxAcceleration(BodyDamageType condition) const;  ///< get acceleration given condition
+	Real getMaxAcceleration(BodyDamageType condition, const Object* obj = nullptr) const;  ///< get acceleration given condition
 	Real getMaxLift(BodyDamageType condition) const;  ///< get acceleration given condition
-	Real getBraking() const;  ///< get braking given condition
+	Real getBraking(const Object* obj = nullptr) const;  ///< get braking given condition
 
 	Real getPreferredAttackHeight() const { return m_template->m_preferredAttackHeight; }
 	Real getLookAheadMult() const { return m_template->m_lookAheadMult; }
