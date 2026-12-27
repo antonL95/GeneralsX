@@ -66,17 +66,29 @@ TEST(RotwkLocomotorRulesTest, ForwardOnlyFourWheelsCenterTurn)
 	EXPECT_FALSE(usesForwardOnlyFourWheelsCenterTurn(true, false, false, true));
 }
 
-TEST(RotwkLocomotorRulesTest, OnlyFreeSiegeEnginesAndHeroMonstersAimTheirWheelsFromThePivot)
+TEST(RotwkLocomotorRulesTest, OnlySiegeEnginesAndDragonsOnFootAimTheirWheelsFromThePivot)
 {
-	using RotwkLocomotorRules::aimsWheelsFromPivot;
-	const bool siege = true;
-	EXPECT_TRUE(aimsWheelsFromPivot(false, siege, false, false));
-	EXPECT_TRUE(aimsWheelsFromPivot(false, false, true, true));
-	EXPECT_FALSE(aimsWheelsFromPivot(true, siege, false, false));
-	EXPECT_FALSE(aimsWheelsFromPivot(true, false, true, true));
-	EXPECT_FALSE(aimsWheelsFromPivot(false, false, true, false));
-	EXPECT_FALSE(aimsWheelsFromPivot(false, false, false, true));
-	EXPECT_FALSE(aimsWheelsFromPivot(false, false, false, false));
+	using namespace RotwkLocomotorRules;
+	const WheelDriver ballista{.siegeEngine = true, .pivotOffset = -0.264f, .minTurnSpeedFraction = 0.1f};
+	const WheelDriver dragon{.hero = true, .monster = true, .pivotOffset = 1.0f, .minTurnSpeedFraction = 1.0f};
+	const WheelDriver warg{.hero = true, .monster = true, .pivotOffset = 1.0f, .minTurnSpeedFraction = 0.1f};
+	const WheelDriver spider{.hero = true, .monster = true, .minTurnSpeedFraction = 0.1f};
+	const WheelDriver drake{.hero = true, .monster = true, .minTurnSpeedFraction = 1.0f};
+	EXPECT_TRUE(aimsWheelsFromPivot(ballista));
+	EXPECT_TRUE(aimsWheelsFromPivot(dragon));
+	EXPECT_FALSE(aimsWheelsFromPivot(warg));
+	EXPECT_FALSE(aimsWheelsFromPivot(spider));
+	EXPECT_FALSE(aimsWheelsFromPivot(drake));
+	const auto with = [](WheelDriver driver, bool WheelDriver::* fact, bool value) { driver.*fact = value; return aimsWheelsFromPivot(driver); };
+	for (const WheelDriver& driver : {ballista, dragon})
+	{
+		EXPECT_FALSE(with(driver, &WheelDriver::contained, true));
+		EXPECT_FALSE(with(driver, &WheelDriver::cavalry, true));
+	}
+	EXPECT_FALSE(with(ballista, &WheelDriver::siegeEngine, false));
+	EXPECT_FALSE(with(ballista, &WheelDriver::monster, true));
+	EXPECT_FALSE(with(dragon, &WheelDriver::hero, false));
+	EXPECT_FALSE(with(dragon, &WheelDriver::monster, false));
 }
 
 TEST(RotwkLocomotorRulesTest, RearOpeningRequiresGradualAccelerationAndBraking)

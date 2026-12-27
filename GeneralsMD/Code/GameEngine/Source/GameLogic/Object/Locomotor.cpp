@@ -1767,8 +1767,15 @@ void Locomotor::locoUpdate_moveTowardsPosition(Object* obj, const Coord3D& goalP
 				}
 				if (!m_template->m_canMoveBackward)
 				{
-					const Bool aimWheelsFromPivot = RotwkLocomotorRules::aimsWheelsFromPivot(!retailIndependent,
-						obj->isKindOf(KINDOF_SIEGEENGINE), retailHero, obj->isKindOf(KINDOF_MONSTER));
+					RotwkLocomotorRules::WheelDriver driver;
+					driver.contained = !retailIndependent;
+					driver.cavalry = obj->isKindOf(KINDOF_CAVALRY);
+					driver.siegeEngine = obj->isKindOf(KINDOF_SIEGEENGINE);
+					driver.hero = retailHero;
+					driver.monster = obj->isKindOf(KINDOF_MONSTER);
+					driver.pivotOffset = getTurnPivotOffset();
+					driver.minTurnSpeedFraction = m_template->getRotwkAuthored().minTurnSpeedFraction;
+					const Bool aimWheelsFromPivot = RotwkLocomotorRules::aimsWheelsFromPivot(driver);
 					moveRetailGroundTowardsPosition(obj, physics, goalPos, onPathDistToGoal, desiredSpeed, TRUE, retailIndependent,
 						aimWheelsFromPivot);
 					usedRetailGroundSteering = TRUE;

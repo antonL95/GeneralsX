@@ -381,9 +381,23 @@ inline bool usesForwardOnlyFourWheelsCenterTurn(bool isFourWheels, bool canMoveB
 	return isFourWheels && !canMoveBackward && !mountedHero && !independentCavalry;
 }
 
-inline bool aimsWheelsFromPivot(bool contained, bool siegeEngine, bool hero, bool monster)
+struct WheelDriver
 {
-	return !contained && (siegeEngine || (hero && monster));
+	bool contained = false;
+	bool cavalry = false;
+	bool siegeEngine = false;
+	bool hero = false;
+	bool monster = false;
+	float pivotOffset = 0.0f;
+	float minTurnSpeedFraction = -1.0f;
+};
+
+inline bool aimsWheelsFromPivot(const WheelDriver& driver)
+{
+	const bool turnsAtFullSpeed = driver.minTurnSpeedFraction >= 1.0f;
+	const bool dragonOnFoot = driver.hero && driver.monster && driver.pivotOffset > 0.0f && turnsAtFullSpeed;
+	const bool engine = driver.siegeEngine && !driver.monster;
+	return !driver.contained && !driver.cavalry && (engine || dragonOnFoot);
 }
 
 inline bool startsRearApproach(float speed, float angle)
