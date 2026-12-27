@@ -98,6 +98,22 @@ inline ContactWalk contactWalk(const ContactWalker& walker, bool structure)
 	return ContactWalk::IfTargetFits;
 }
 
+struct RangedRider
+{
+	bool cavalry;
+	bool primaryWeapon;
+	bool rangedWeapon;
+	bool turretWeapon;
+	bool victimInRange;
+	bool victimStands;
+};
+
+inline bool shootsInsteadOfRiding(const RangedRider& rider)
+{
+	return rider.cavalry && rider.primaryWeapon && rider.rangedWeapon && rider.turretWeapon &&
+		rider.victimInRange && rider.victimStands;
+}
+
 struct HugeWalk
 {
 	bool hugeWalker;

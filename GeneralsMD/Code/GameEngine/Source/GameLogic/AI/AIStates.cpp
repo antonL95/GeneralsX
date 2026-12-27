@@ -1376,6 +1376,20 @@ static Bool inWeaponRangeObject(State *thisState, void* userData)
 	return !outOfWeaponRangeObject(thisState, userData);
 }
 
+static Bool shootsInsteadOfRiding(const Object* source, const Weapon* weapon, const Object* victim)
+{
+	const AIUpdateInterface* ai = source->getAI();
+	if (!ai || !weapon || !source->isKindOf(KINDOF_CAVALRY))
+		return FALSE;
+	const AIUpdateInterface* victimAI = victim->getAI();
+	const PhysicsBehavior* victimPhysics = victim->getPhysics();
+	const Coord3D* velocity = victimPhysics ? victimPhysics->getVelocity() : nullptr;
+	return MeleeApproachRules::shootsInsteadOfRiding({true, weapon->getWeaponSlot() == PRIMARY_WEAPON,
+		!weapon->getTemplate()->isMeleeWeapon(),
+		ai->getWhichTurretForCurWeapon() != TURRET_INVALID, weapon->isWithinAttackRange(source, victim) != FALSE,
+		!(victimAI && victimAI->isMoving()) && !(velocity && sqr(velocity->x) + sqr(velocity->y) >= sqr(0.01f))});
+}
+
 Bool wantToSquishTarget( State *thisState, void* userData )
 {
 	Object *obj = thisState->getMachineOwner();
@@ -1393,7 +1407,8 @@ Bool wantToSquishTarget( State *thisState, void* userData )
 				if (obj && obj->getControllingPlayer() &&
 					obj->getControllingPlayer()->getPlayerType()==PLAYER_COMPUTER) {
 					if (obj->canCrushOrSquish(victim)) {
-						if (!obj->isKindOf(KINDOF_DONT_AUTO_CRUSH_INFANTRY)) {
+						if (!obj->isKindOf(KINDOF_DONT_AUTO_CRUSH_INFANTRY) &&
+							!shootsInsteadOfRiding(obj, obj->getCurrentWeapon(), victim)) {
 							return true;
 						}
 					}
@@ -2704,8 +2719,8 @@ static Bool canPursue(Object *source, Weapon *weapon, Object *victim)
 	if (TheAI->getAiData()->m_aiCrushesInfantry) {
 		if ( source->getControllingPlayer() &&
 			(source->getControllingPlayer()->getPlayerType() == PLAYER_COMPUTER) &&
-			source->canCrushOrSquish(victim) ) {
-			return true;	// Always pursue if we can squish.
+			source->canCrushOrSquish(victim) && !shootsInsteadOfRiding(source, weapon, victim) ) {
+			return true;
 		}
 	}
 

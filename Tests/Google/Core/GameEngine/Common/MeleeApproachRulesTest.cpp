@@ -4,6 +4,21 @@
 
 #include "GameLogic/MeleeApproachRules.h"
 
+TEST(MeleeApproachRulesTest, BowRiderInRangeOfAStandingVictimShootsInsteadOfRidingItDown)
+{
+	using MeleeApproachRules::RangedRider;
+	const RangedRider bow{true, true, true, true, true, true};
+	EXPECT_TRUE(MeleeApproachRules::shootsInsteadOfRiding(bow));
+	for (bool RangedRider::* needed : {&RangedRider::cavalry, &RangedRider::primaryWeapon,
+		&RangedRider::rangedWeapon, &RangedRider::turretWeapon,
+		&RangedRider::victimInRange, &RangedRider::victimStands})
+	{
+		RangedRider other = bow;
+		other.*needed = false;
+		EXPECT_FALSE(MeleeApproachRules::shootsInsteadOfRiding(other));
+	}
+}
+
 TEST(MeleeApproachRulesTest, StagedMonsterMustStartAtRestWithOneStepRates)
 {
 	using MeleeApproachRules::canOpenMonsterStage;
