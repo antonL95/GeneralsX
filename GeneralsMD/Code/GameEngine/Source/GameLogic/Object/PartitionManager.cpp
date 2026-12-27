@@ -1605,6 +1605,7 @@ PartitionData::PartitionData()
 	m_lastCell = nullptr;
 	m_cellsPosition.zero();
 	m_farMoverStamp = 0;
+	m_reachFromCells = 0.0f;
 	for (int i = 0; i < MAX_PLAYER_COUNT; ++i)
 	{
 		m_shroudQueueState[i] = ShroudQueue::State::None;
@@ -2187,6 +2188,38 @@ Bool PartitionManager::geomCollidesWithGeom(const Coord3D* pos1,
 	}
 }
 
+static Real farthestWallFromCenter(const Object &object)
+{
+	const ThingTemplate &definition = *object.getTemplate();
+	const auto &data = definition.getRotWKObjectData();
+	const auto wall = [](const GeometryInfo &shape, const Coord3D &offset)
+	{
+		return WWMath::SqrtfOrigin(sqr(offset.x) + sqr(offset.y)) + shape.getBoundingCircleRadius();
+	};
+	Real farthest = std::max(object.getGeometryInfo().getBoundingCircleRadius(),
+		wall(object.getGeometryInfo(), data.primaryGeometry.offset));
+	farthest = std::max(farthest, wall(definition.getTemplateGeometryInfo(), data.primaryGeometry.offset));
+	for (const auto &geometry : data.additionalGeometries)
+		farthest = std::max(farthest, wall(geometry.shape, geometry.details.offset));
+	return farthest;
+}
+
+Real PartitionData::centerToFilledCell(const PartitionCell *centerCell) const
+{
+	const Real cellSize = ThePartitionManager->getCellSize();
+	Real nearest = HUGE_DIST;
+	for (Int i = 0; i < m_coiInUseCount; ++i)
+	{
+		PartitionCell *cell = m_coiArray[i].getCell();
+		if (cell == centerCell)
+			return 0.0f;
+		Real x, y;
+		cell->getCellCenterPos(x, y);
+		nearest = std::min(nearest, WWMath::SqrtfOrigin(sqr(x - m_cellsPosition.x) + sqr(y - m_cellsPosition.y)) + cellSize);
+	}
+	return nearest;
+}
+
 //-----------------------------------------------------------------------------
 void PartitionData::updateCellsTouched()
 {
@@ -2278,6 +2311,11 @@ void PartitionData::updateCellsTouched()
 	m_cellsPosition = pos;
 	if (obj)
 	{
+		if (m_coiInUseCount)
+		{
+			m_reachFromCells = farthestWallFromCenter(*obj) + centerToFilledCell(currentCell);
+			ThePartitionManager->bodyReach().noteFilled(m_reachFromCells);
+		}
 		if (m_coiInUseCount && currentCell)
 			ThePartitionManager->removeUncelled(*obj);
 		else
@@ -2411,13 +2449,15 @@ void PartitionData::makeDirty(Bool needToUpdateCells)
 		m_dirtyStatus = NEED_CELL_UPDATE_AND_COLLISION_CHECK;
 	}
 
-	if (needToUpdateCells && m_object && m_coiInUseCount && m_farMoverStamp != ThePartitionManager->farMoverStamp())
+	if (needToUpdateCells && m_object && m_coiInUseCount)
 	{
 		const Coord3D *pos = m_object->getPosition();
 		const Real dx = pos->x - m_cellsPosition.x;
 		const Real dy = pos->y - m_cellsPosition.y;
 		const Real reach = ThePartitionManager->getCellSize();
-		if (dx * dx + dy * dy > reach * reach)
+		const Real movedSquared = dx * dx + dy * dy;
+		ThePartitionManager->bodyReach().noteMoved(m_reachFromCells + WWMath::SqrtfOrigin(movedSquared));
+		if (movedSquared > reach * reach && m_farMoverStamp != ThePartitionManager->farMoverStamp())
 		{
 			m_farMoverStamp = ThePartitionManager->farMoverStamp();
 			ThePartitionManager->noteMovedSinceCells(*m_object);
@@ -3267,6 +3307,7 @@ void PartitionManager::shutdown()
 	forgetShroudQueues();
 	m_farMovers.clear();
 	++m_farMoverStamp;
+	m_bodyReach.reset();
 	m_triggerReveals.clear();
 	m_logicFogEnabled = TRUE;
 
@@ -3378,6 +3419,7 @@ void PartitionManager::update()
 		}
 		m_farMovers.clear();
 		++m_farMoverStamp;
+		m_bodyReach.forgetMoves();
 
 		if (plannedGather)
 		{
@@ -4257,7 +4299,8 @@ Object *PartitionManager::getClosestObjects(
 	Int maxRadiusLimit = maxRadius;
 #endif
 
-	NearestSearch search(maxRadiusLimit, reach);
+	const Real ownRadius = objToUse ? objToUse->getGeometryInfo().getBoundingCircleRadius() : 0.0f;
+	NearestSearch search(maxRadiusLimit, reach, ownRadius + m_bodyReach.get(), m_cellSize);
 
 	auto consider = [&](Object *thisObj, Int curRadius)
 	{
@@ -4281,7 +4324,7 @@ Object *PartitionManager::getClosestObjects(
 			closestObj = thisObj;
 			closestDistSqr = thisDistSqr;
 			closestVec = distVec;
-			search.found(curRadius);
+			search.found(curRadius, [&] { return WWMath::SqrtfOrigin(closestDistSqr); });
 		}
 	};
 
@@ -4429,7 +4472,21 @@ Object *PartitionManager::getClosestObject(
 )
 {
 	RetailLogicBenchmark::count(RetailLogicBenchmark::Counter::ClosestQueries);
-	return getClosestObjects(obj, nullptr, maxDist, dc, filters, nullptr, closestDist, closestDistVec, prefetched, walkBeyond, reach);
+	Object *closest = getClosestObjects(obj, nullptr, maxDist, dc, filters, nullptr, closestDist, closestDistVec, prefetched, walkBeyond, reach);
+	if (reach == NearestSearchReach::Nearest && LogicPhase::verify())
+	{
+		const Object *ofAll = getClosestObjects(obj, nullptr, maxDist, dc, filters, nullptr, nullptr, nullptr, prefetched, walkBeyond,
+			NearestSearchReach::WholeRange);
+		if (ofAll != closest)
+		{
+			fprintf(stderr, "LOGIC VERIFY MISMATCH nearest frame=%u object=%u closest=%u ofAll=%u\n", TheGameLogic->getFrame(),
+				static_cast<unsigned>(obj->getID()), closest ? static_cast<unsigned>(closest->getID()) : 0u,
+				ofAll ? static_cast<unsigned>(ofAll->getID()) : 0u);
+			fflush(stderr);
+			RELEASE_CRASH("LOGIC VERIFY MISMATCH nearest");
+		}
+	}
+	return closest;
 }
 
 //-----------------------------------------------------------------------------

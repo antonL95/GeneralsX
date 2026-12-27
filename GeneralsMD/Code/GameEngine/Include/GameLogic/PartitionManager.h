@@ -428,6 +428,7 @@ private:
 	const PartitionCell					*m_lastCell;							///< The last cell I thought my center was in.
 	Coord3D											m_cellsPosition;
 	UnsignedInt									m_farMoverStamp;
+	Real												m_reachFromCells;
 	ShroudQueue::State					m_shroudQueueState[MAX_PLAYER_COUNT];
 
 	/**
@@ -464,6 +465,8 @@ private:
 		needs to be as efficient as possible.
 	*/
 	void updateCellsTouched();
+
+	Real centerToFilledCell(const PartitionCell *centerCell) const;
 
 	/**
 		If you imagine the array of Partition Cells as pixels, then this method
@@ -1331,6 +1334,7 @@ protected:
 	std::vector<Object*> m_uncelled;
 	std::vector<ObjectID> m_farMovers;
 	UnsignedInt m_farMoverStamp = 1;
+	FarthestBodyReach m_bodyReach;
 
 	void trackShroud(Int playerIndex);
 	ShroudQueue::State* findShroudQueueState(ObjectID id, Int playerIndex);
@@ -1413,6 +1417,7 @@ public:
 	void addUncelled(Object &object);
 	void removeUncelled(Object &object);
 	void noteMovedSinceCells(const Object &object);
+	FarthestBodyReach &bodyReach() { return m_bodyReach; }
 
 	void registerObject( Object *object );				///< add thing to system
 	void unRegisterObject( Object *object );			///< remove thing from system

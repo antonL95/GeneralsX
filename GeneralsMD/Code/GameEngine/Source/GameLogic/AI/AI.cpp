@@ -745,7 +745,7 @@ static Object* findNearestTarget(const Object* attacker, Real range, PartitionFi
 	const PartitionScanCandidates* prefetched, Real walkBeyond)
 {
 	Object* nearest = ThePartitionManager->getClosestObject(attacker, range, FROM_BOUNDINGSPHERE_2D, filters, nullptr, nullptr,
-		prefetched, walkBeyond, NearestSearchReach::WholeRange);
+		prefetched, walkBeyond, NearestSearchReach::Nearest);
 	if (!nearest || !nearest->isKindOf(KINDOF_STRUCTURE))
 		return nearest;
 	TwinTargetFilter isTwin(*attacker, *nearest);
@@ -765,7 +765,7 @@ static Object* findNearestTarget(const Object* attacker, Real range, PartitionFi
 		OtherTargetFilter isOther(isTwin);
 		twinFilters.front() = &isOther;
 		const Object* other = ThePartitionManager->getClosestObject(attacker, range, FROM_BOUNDINGSPHERE_2D,
-			twinFilters.data(), nullptr, nullptr, prefetched, walkBeyond, NearestSearchReach::WholeRange);
+			twinFilters.data(), nullptr, nullptr, prefetched, walkBeyond, NearestSearchReach::Nearest);
 		return other && RetailSkirmishAttackRules::comesBeforeTwin(wallDistance(*attacker, *other),
 			wallDistance(*attacker, twin), 0.0f, 0.0f);
 	});
