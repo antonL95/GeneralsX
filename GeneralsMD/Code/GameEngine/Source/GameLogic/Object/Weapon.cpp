@@ -3022,6 +3022,69 @@ static Bool ridesToTrample(const Object* source, const Object* target)
 	return physics && physics->hasCrushSpeed() && source->canCrushOrSquish(const_cast<Object*>(target));
 }
 
+static Bool singlesOnGround(const Object& source, const Object& target)
+{
+	return !source.isKindOf(KINDOF_HORDE) && !HordeContain::isHordeMember(&source) &&
+		!HordeContain::getAnchor(const_cast<Object*>(&source)) &&
+		!source.getContainedBy() && !source.isAirborneTarget() && source.getLayer() == LAYER_GROUND &&
+		!target.getContainedBy() && !target.isAirborneTarget() && target.getLayer() == LAYER_GROUND;
+}
+
+static Bool isMobileSingleCell(const Object& target)
+{
+	return !target.isKindOf(KINDOF_HORDE) && target.isMobile() &&
+		TheAI->pathfinder()->getCellFootprint(&target).isSingleCell();
+}
+
+Bool Weapon::isWideContactWalker(const Object& source, const Object& target) const
+{
+	const AIUpdateInterface* ai = source.getAI();
+	const Locomotor* loco = ai ? ai->getCurLocomotor() : nullptr;
+	if (!loco || !m_template->isMeleeWeapon() || m_template->hasHeightRangeBonus() ||
+		source.getCurrentWeapon() != this || !singlesOnGround(source, target))
+		return FALSE;
+	MeleeApproachRules::WideWalker walker{};
+	walker.monster = source.isKindOf(KINDOF_MONSTER);
+	walker.siegeEngine = source.isKindOf(KINDOF_SIEGEENGINE);
+	walker.gait = gaitOf(*loco);
+	walker.uncappedRadius = CellReach::uncappedFootprintRadius(source.getGeometryInfo().getBoundingCircleRadius(),
+		PATHFIND_CELL_SIZE_F, &WWMath::Floor);
+	walker.singleCellVictim = !target.isKindOf(KINDOF_STRUCTURE) && isMobileSingleCell(target);
+	walker.ridesVictimDown = ridesVictimDown(&source, &target);
+	return MeleeApproachRules::walksWideToContact(walker);
+}
+
+Bool Weapon::isOnWideContactWalk(const Object* source, const Object* target) const
+{
+	const AIUpdateInterface* ai = source && target ? source->getAI() : nullptr;
+	return ai && ai->getContactWalkVictim() == target->getID() && isWideContactWalker(*source, *target);
+}
+
+ObjectID Weapon::chooseContactWalkVictim(const Object& source, const Object& target) const
+{
+	const Bool wide = isWideContactWalker(source, target);
+	const ObjectID victim = MeleeApproachRules::contactWalkVictim(wide != FALSE,
+		wide && isWithinAttackRange(&source, &target), target.getID(), INVALID_ID);
+	if (source.isKindOf(KINDOF_MONSTER) && RetailTestCommands::tracesCombat())
+	{
+		const AIUpdateInterface* ai = source.getAI();
+		const Locomotor* loco = ai ? ai->getCurLocomotor() : nullptr;
+		fprintf(stderr, "TEST monster-attack frame=%u source=%u(%s) victim=%u order=%d appearance=%d backs=%d wide=%d walks=%d speed=%.3f at=%.2f,%.2f victim-at=%.2f,%.2f\n",
+			TheGameLogic->getFrame(), static_cast<unsigned>(source.getID()), source.getTemplate()->getName().str(),
+			static_cast<unsigned>(target.getID()), ai ? static_cast<int>(ai->getLastCommandSource()) : -1,
+			loco ? static_cast<int>(loco->getAppearance()) : -1, loco && loco->canMoveBackwards(), wide != FALSE,
+			victim != INVALID_ID, speedOf(&source), source.getPosition()->x, source.getPosition()->y,
+			target.getPosition()->x, target.getPosition()->y);
+	}
+	return victim;
+}
+
+Bool Weapon::finishesWideContactWalk(const Object& source, const Object& target) const
+{
+	return isOnWideContactWalk(&source, &target) && MeleeApproachRules::finishesWideWalk(
+		source.canCrushOrSquish(const_cast<Object*>(&target)) != FALSE, speedOf(&target) == 0.0f, speedOf(&source) > 0.0f);
+}
+
 Bool Weapon::isSingleMeleeCellApproach(const Object* source, const Object* target) const
 {
 	if (!source || !target || !m_template->isMeleeWeapon() || m_template->hasHeightRangeBonus() ||
@@ -3030,11 +3093,10 @@ Bool Weapon::isSingleMeleeCellApproach(const Object* source, const Object* targe
 	const Bool structure = target->isKindOf(KINDOF_STRUCTURE);
 	const Bool onFoot = (source->isKindOf(KINDOF_INFANTRY) || source->isKindOf(KINDOF_HERO)) &&
 		!source->isKindOf(KINDOF_CAVALRY);
-	if (source->isKindOf(KINDOF_HORDE) || HordeContain::isHordeMember(source) ||
-		HordeContain::getAnchor(const_cast<Object*>(source)) ||
-		source->getContainedBy() || source->isAirborneTarget() || source->getLayer() != LAYER_GROUND ||
-		target->getContainedBy() || target->isAirborneTarget() || target->getLayer() != LAYER_GROUND)
+	if (!singlesOnGround(*source, *target))
 		return FALSE;
+	if (isOnWideContactWalk(source, target))
+		return TRUE;
 	const AIUpdateInterface* ai = source->getAI();
 	const Locomotor* loco = ai ? ai->getCurLocomotor() : nullptr;
 	if (!loco || loco->isChargeApproach() || loco->requestsMonsterContact() ||
@@ -3055,8 +3117,7 @@ Bool Weapon::isSingleMeleeCellApproach(const Object* source, const Object* targe
 	const MeleeApproachRules::ContactWalk walk = MeleeApproachRules::contactWalk(walker, structure);
 	if (walk != MeleeApproachRules::ContactWalk::IfTargetFits)
 		return walk == MeleeApproachRules::ContactWalk::Always;
-	return structure ||
-		(!target->isKindOf(KINDOF_HORDE) && target->isMobile() && pathfinder->getCellFootprint(target).isSingleCell());
+	return structure || isMobileSingleCell(*target);
 }
 
 Bool Weapon::isMemberMeleeCellApproach(const Object* source, const Object* target) const
@@ -3120,7 +3181,7 @@ Bool Weapon::standsOnContactCell(const Object& source, const Object& victim)
 
 Bool Weapon::walksToContactCell(const Object* source, const Object* target) const
 {
-	return brakesIntoContact(source, target) ||
+	return brakesIntoContact(source, target) || isOnWideContactWalk(source, target) ||
 		(source && target && MeleeApproachRules::endsAtContactCell(hugeWalkOf(*source, *target)));
 }
 
@@ -3143,7 +3204,8 @@ Bool Weapon::riderStepEndsInContact(const Object* source, const Object* target, 
 
 Bool Weapon::findContactGoal(const Object* source, const Object* target, Coord3D& goal) const
 {
-	CellReach::Footprint probe = TheAI->pathfinder()->getCellFootprint(source);
+	CellReach::Footprint probe = TheAI->pathfinder()->getCellFootprint(source,
+		isOnWideContactWalk(source, target) ? MeleeApproachRules::kWideWalkerRadius : CellReach::kUnitFootprintCap);
 	const Coord3D& from = *source->getPosition();
 	const Coord3D& to = *target->getPosition();
 	const CellReach::ContactGoal contact = CellReach::firstContactCell(from.x, from.y, to.x, to.y,
@@ -3216,6 +3278,15 @@ Bool Weapon::isWithinAttackRange(const Object *source, const Object *target, Boo
 	{
 		// too close. can't attack.
 		return false;
+	}
+
+	if (isOnWideContactWalk(source, target))
+	{
+		Pathfinder* pathfinder = TheAI->pathfinder();
+		return CellReach::wideContact(pathfinder->getCellFootprint(source, MeleeApproachRules::kWideWalkerRadius),
+			pathfinder->getCellFootprint(target), speedOf(source), CellReach::meleeCellReach(
+				BuildingReachRules::kInfantryMeleeApproachRange, PATHFIND_CELL_SIZE_F, &WWMath::Ceil),
+			distSqr <= attackRangeSqr);
 	}
 
 	if (isSingleMeleeCellApproach(source, target))

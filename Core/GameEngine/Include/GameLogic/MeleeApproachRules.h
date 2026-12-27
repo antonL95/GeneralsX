@@ -98,6 +98,35 @@ inline ContactWalk contactWalk(const ContactWalker& walker, bool structure)
 	return ContactWalk::IfTargetFits;
 }
 
+inline constexpr int kWideWalkerRadius = 3;
+
+struct WideWalker
+{
+	bool monster;
+	bool siegeEngine;
+	Gait gait;
+	int uncappedRadius;
+	bool singleCellVictim;
+	bool ridesVictimDown;
+};
+
+inline bool walksWideToContact(const WideWalker& walker)
+{
+	return walker.monster && !walker.siegeEngine && walker.gait == Gait::ForwardWheels &&
+		walker.uncappedRadius == kWideWalkerRadius && walker.singleCellVictim && !walker.ridesVictimDown;
+}
+
+inline bool finishesWideWalk(bool canCrush, bool victimStands, bool walking)
+{
+	return canCrush && victimStands && walking;
+}
+
+template<class Id>
+inline Id contactWalkVictim(bool wideWalker, bool inWeaponRange, Id victim, Id none)
+{
+	return wideWalker && !inWeaponRange ? victim : none;
+}
+
 struct RangedRider
 {
 	bool cavalry;

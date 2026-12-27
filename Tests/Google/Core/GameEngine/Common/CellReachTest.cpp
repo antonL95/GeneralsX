@@ -213,6 +213,32 @@ TEST(CellReachTest, StationaryMixedMeleeRequiresTouchingFootprints)
 	EXPECT_FALSE((CellReach::memberStationaryMeleeContact(Footprint{93, 190, 1, false}, Footprint{99, 190, CellReach::kMemberVictimCap, true})));
 }
 
+TEST(CellReachTest, FireDrakeTouchesASoldierFourCellsAway)
+{
+	const float drake = std::sqrt(30.0f * 30.0f + 8.0f * 8.0f);
+	const int radius = CellReach::uncappedFootprintRadius(drake, 10.0f, &testFloor);
+	EXPECT_EQ(3, radius);
+	EXPECT_EQ(15, CellReach::uncappedFootprintRadius(150.0f, 10.0f, &testFloor));
+	const auto goalBefore = [radius](float from, float soldier) {
+		const Footprint victim{static_cast<int>(soldier / 10.0f + 0.5f), 250, 1, false};
+		return CellReach::firstContactCell(from, 2500.0f, soldier, 2500.0f, 10.0f, &testFloor,
+			[](float value) { return std::sqrt(value); },
+			[&](int x, int y) { return Footprint{x, y, radius, false}.within(victim, 0); }).x;
+	};
+	EXPECT_FLOAT_EQ(940.5f, goalBefore(1100.0f, 900.0f));
+	EXPECT_FLOAT_EQ(1960.5f, goalBefore(1800.0f, 2000.0f));
+	EXPECT_FLOAT_EQ(720.5f, goalBefore(600.0f, 760.0f));
+}
+
+TEST(CellReachTest, WideWalkerStrikesOnTheFirstFrameInsideItsContactCell)
+{
+	const Footprint boromir{90, 250, 1, false};
+	EXPECT_FALSE((CellReach::wideContact(Footprint{95, 250, 3, false}, boromir, 13.0f, 2, true)));
+	EXPECT_TRUE((CellReach::wideContact(Footprint{94, 250, 3, false}, boromir, 13.0f, 2, true)));
+	EXPECT_TRUE((CellReach::wideContact(Footprint{95, 250, 3, false}, boromir, 0.0f, 2, true)));
+	EXPECT_FALSE((CellReach::wideContact(Footprint{95, 250, 3, false}, boromir, 0.0f, 2, false)));
+}
+
 TEST(CellReachTest, LargeVictimsStillAllowGeometricWeaponReach)
 {
 	const auto exceeds = [](float boundingRadius) {

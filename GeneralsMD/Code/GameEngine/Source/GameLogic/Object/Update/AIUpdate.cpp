@@ -6500,6 +6500,11 @@ void AIUpdateInterface::xferRetailBlocks(Xfer* xfer, Bool present)
 		}, [this] {
 			m_approachStart.zero();
 		} },
+		{ "contact-walk", [this](Xfer* x) {
+			x->xferObjectID(&m_contactWalkVictim);
+		}, [this] {
+			m_contactWalkVictim = INVALID_ID;
+		} },
 		{ "guard-team", [this](Xfer* x) {
 			x->xferUnsignedInt(&m_teamToGuard);
 		}, [this] {

@@ -3332,6 +3332,8 @@ StateReturnType AIAttackApproachTargetState::onEnter()
 //----------------------------------------------------------------------------------------------------------
 static Bool stillWalksToContact(const Object& source, const Object& victim)
 {
+	if (const Weapon* weapon = source.getCurrentWeapon(); weapon && weapon->finishesWideContactWalk(source, victim))
+		return TRUE;
 	MeleeApproachRules::HugeWalk walk = Weapon::hugeWalkOf(source, victim);
 	if (!MeleeApproachRules::endsAtContactCell(walk))
 		return FALSE;
@@ -6724,6 +6726,10 @@ StateReturnType AIAttackState::onEnter()
 	m_lockedWeaponOnEnter = source->isCurWeaponLocked() ? curWeapon : nullptr;
 	m_loadedEntryWeaponLock = ENTRY_LOCK_NONE;
 
+	ai->setContactWalkVictim(INVALID_ID);
+	if (const Object* victim = m_isAttackingObject && curWeapon ? m_attackMachine->getGoalObject() : nullptr)
+		ai->setContactWalkVictim(curWeapon->chooseContactWalkVictim(*source, *victim));
+
 	StateReturnType retType = m_attackMachine->initDefaultState();
 	if( retType == STATE_CONTINUE )
 	{
@@ -6990,6 +6996,7 @@ void AIAttackState::onExit( StateExitType status )
 	{
 		//ai->notifyVictimIsDead();	no, do NOT do this here.
 		ai->setCurrentVictim(nullptr);
+		ai->setContactWalkVictim(INVALID_ID);
 		for (int i = 0; i < MAX_TURRETS; ++i)
 			ai->setTurretTargetObject((WhichTurretType)i, nullptr, FALSE);
 		ai->friend_setGoalObject(nullptr);

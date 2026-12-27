@@ -19,6 +19,50 @@ TEST(MeleeApproachRulesTest, BowRiderInRangeOfAStandingVictimShootsInsteadOfRidi
 	}
 }
 
+namespace
+{
+constexpr MeleeApproachRules::WideWalker kFireDrake{true, false, MeleeApproachRules::Gait::ForwardWheels, 3, true, false};
+}
+
+TEST(MeleeApproachRulesTest, FireDrakeWalksToItsContactCell)
+{
+	EXPECT_TRUE(MeleeApproachRules::walksWideToContact(kFireDrake));
+}
+
+TEST(MeleeApproachRulesTest, OtherMonstersKeepTheirApproach)
+{
+	using MeleeApproachRules::Gait;
+	using MeleeApproachRules::WideWalker;
+	const WideWalker attackTroll{true, false, Gait::Other, 1, true, false};
+	const WideWalker karadd{true, true, Gait::Other, 1, true, false};
+	const WideWalker smaugOnFoot{true, false, Gait::ForwardWheels, 15, true, false};
+	const WideWalker balrog{true, false, Gait::Other, 3, true, false};
+	const WideWalker battleWagon{false, false, Gait::ForwardWheels, 3, true, false};
+	for (const WideWalker& other : {attackTroll, karadd, smaugOnFoot, balrog, battleWagon})
+		EXPECT_FALSE(MeleeApproachRules::walksWideToContact(other));
+	WideWalker crushing = kFireDrake;
+	crushing.ridesVictimDown = true;
+	EXPECT_FALSE(MeleeApproachRules::walksWideToContact(crushing));
+	WideWalker againstTroll = kFireDrake;
+	againstTroll.singleCellVictim = false;
+	EXPECT_FALSE(MeleeApproachRules::walksWideToContact(againstTroll));
+}
+
+TEST(MeleeApproachRulesTest, FireDrakeFinishesTheWalkOnlyToAStandingVictimItCanCrush)
+{
+	EXPECT_TRUE(MeleeApproachRules::finishesWideWalk(true, true, true));
+	EXPECT_FALSE(MeleeApproachRules::finishesWideWalk(false, true, true));
+	EXPECT_FALSE(MeleeApproachRules::finishesWideWalk(true, false, true));
+	EXPECT_FALSE(MeleeApproachRules::finishesWideWalk(true, true, false));
+}
+
+TEST(MeleeApproachRulesTest, FireDrakeAlreadyInRangeStrikesFromWhereItStands)
+{
+	EXPECT_EQ(7u, MeleeApproachRules::contactWalkVictim(true, false, 7u, 0u));
+	EXPECT_EQ(0u, MeleeApproachRules::contactWalkVictim(true, true, 7u, 0u));
+	EXPECT_EQ(0u, MeleeApproachRules::contactWalkVictim(false, false, 7u, 0u));
+}
+
 TEST(MeleeApproachRulesTest, StagedMonsterMustStartAtRestWithOneStepRates)
 {
 	using MeleeApproachRules::canOpenMonsterStage;

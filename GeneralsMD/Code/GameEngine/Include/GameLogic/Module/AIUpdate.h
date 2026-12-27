@@ -495,6 +495,8 @@ public:
 	void setApproachWaitUntil(UnsignedInt frame) { m_approachWaitUntil = frame; }
 	const Coord3D& getApproachStart() const { return m_approachStart; }
 	void setApproachStart(const Coord3D& start) { m_approachStart = start; }
+	ObjectID getContactWalkVictim() const { return m_contactWalkVictim; }
+	void setContactWalkVictim(ObjectID victim) { m_contactWalkVictim = victim; }
 	Bool isEnterStandingBack() const { return m_enterStandBack; }
 	void setEnterStandingBack(Bool standingBack) { m_enterStandBack = standingBack; }
 	void cancelPath(); ///< Called if we no longer need the path.
@@ -943,6 +945,7 @@ private:
 	Bool m_hasHeldAttack = FALSE;
 	UnsignedInt m_approachWaitUntil = 0;
 	Coord3D m_approachStart = {0.0f, 0.0f, 0.0f};
+	ObjectID m_contactWalkVictim = INVALID_ID;
 	Bool m_enterStandBack = FALSE;
 	Bool m_fadedInPortal = FALSE;
 	UnsignedInt m_rampageUntil = 0;

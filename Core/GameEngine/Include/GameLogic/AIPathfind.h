@@ -149,7 +149,7 @@ public:
 	Bool clientSafeQuickDoesPathExist(const LocomotorSet& locomotorSet, const Coord3D* from, const Coord3D* to, const Object* obj = nullptr);
 	Bool canReachZoneThroughPortals(const LocomotorSet& locomotorSet, const Object* obj, const Coord3D* from, const Coord3D* to);
 	Bool isNearTargetReachable(const Object* obj, const LocomotorSet& locomotorSet, const Coord3D& target, Real radius);
-	CellReach::Footprint getCellFootprint(const Object* obj);
+	CellReach::Footprint getCellFootprint(const Object* obj, Int maxRadius = CellReach::kUnitFootprintCap);
 	CellReach::Footprint getMemberVictimFootprint(const Object* obj);
 	Bool isWithinCellReach(const Object* source, const Object* target, Real range);
 	Bool isWithinStructureCellReach(const Object* source, const Object* target, Real rawAttackRange, Bool standingSingle);
