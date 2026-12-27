@@ -58,6 +58,7 @@
 #include "GameLogic/AIPathfind.h"
 #include "GameLogic/Module/PhysicsUpdate.h"
 #include "GameLogic/Module/BodyModule.h"
+#include "GameLogic/Module/GeometryUpgrade.h"
 #include "GameLogic/Module/AIUpdate.h"
 #include "GameLogic/Module/HordeContain.h"
 #include "GameLogic/Module/HordeAIUpdate.h"
@@ -1766,7 +1767,10 @@ void Locomotor::locoUpdate_moveTowardsPosition(Object* obj, const Coord3D& goalP
 				}
 				if (!m_template->m_canMoveBackward)
 				{
-					moveRetailGroundTowardsPosition(obj, physics, goalPos, onPathDistToGoal, desiredSpeed, TRUE, retailIndependent);
+					const Bool aimWheelsFromPivot = RotwkLocomotorRules::aimsWheelsFromPivot(!retailIndependent,
+						obj->isKindOf(KINDOF_SIEGEENGINE), retailHero, obj->isKindOf(KINDOF_MONSTER));
+					moveRetailGroundTowardsPosition(obj, physics, goalPos, onPathDistToGoal, desiredSpeed, TRUE, retailIndependent,
+						aimWheelsFromPivot);
 					usedRetailGroundSteering = TRUE;
 					break;
 				}
@@ -2887,8 +2891,18 @@ Bool Locomotor::holdFirstStepHeading(Object* obj, PhysicsBehavior* physics, cons
 	return hold;
 }
 
+static Real circleAroundAllShapes(const Object& object)
+{
+	std::vector<GeometryUpgrade::LocalShape> shapes;
+	GeometryUpgrade::collectLocalShapes(object, shapes);
+	Real radius = 0.0f;
+	for (const auto& [shape, offset] : shapes)
+		radius = std::max(radius, WWMath::SqrtfOrigin(sqr(offset.x) + sqr(offset.y)) + shape->getBoundingCircleRadius());
+	return radius;
+}
+
 void Locomotor::moveRetailGroundTowardsPosition(Object* obj, PhysicsBehavior* physics, const Coord3D& goalPos,
-	Real onPathDistToGoal, Real desiredSpeed, Bool travelTowardGoal, Bool useMountedTravelFloor)
+	Real onPathDistToGoal, Real desiredSpeed, Bool travelTowardGoal, Bool useMountedTravelFloor, Bool aimWheelsFromPivot)
 {
 	const Coord3D& position = *obj->getPosition();
 	if (getIsDownhillOnly() && position.z < goalPos.z)
@@ -2920,7 +2934,18 @@ void Locomotor::moveRetailGroundTowardsPosition(Object* obj, PhysicsBehavior* ph
 		turnRate = std::min(turnRate, speed / radius);
 	if (distance > 0.0f)
 	{
-		if (mounted || !holdFirstStepHeading(obj, physics, goalPos))
+		if (aimWheelsFromPivot)
+		{
+			Coord3D wayEnd;
+			Real lastSegmentHeading = goalHeading;
+			const Bool throughCorner = speed > distance &&
+				advanceRetailStepAlongPath(obj, *this, position, goalPos, distance, speed, wayEnd, lastSegmentHeading);
+			const Real wayHeading = throughCorner ?
+				WWMath::Atan2Origin(wayEnd.y - position.y, wayEnd.x - position.x) : goalHeading;
+			const Coord3D turnTarget{position.x + Cos(wayHeading) * 1000.0f, position.y + Sin(wayHeading) * 1000.0f, position.z};
+			physics->setTurning(rotateObjAroundLocoPivot(obj, turnTarget, turnRate, nullptr, FALSE, circleAroundAllShapes(*obj)));
+		}
+		else if (mounted || !holdFirstStepHeading(obj, physics, goalPos))
 		{
 			physics->setTurning(rotateAroundCenter(obj, goalPos, turnRate, nullptr));
 			if (getAppearance() == LOCO_HUGE_TWO_LEGS)
@@ -3000,10 +3025,13 @@ void Locomotor::moveRetailGroundTowardsPosition(Object* obj, PhysicsBehavior* ph
 	if (distance > 0.0f && stepLength > distance &&
 		advanceRetailStepAlongPath(obj, *this, position, goalPos, distance, stepLength, stepEnd, stepHeading))
 	{
-		const Real amount = stdAngleDiff(stepHeading, facing);
-		updateRetailTurnConditions(obj, amount);
-		obj->setOrientation(normalizeAngle(facing + RotwkLocomotorRules::centerTurnDelta(amount, turnRate)));
-		physics->setTurning(amount > turnRate ? TURN_POSITIVE : amount < -turnRate ? TURN_NEGATIVE : TURN_NONE);
+		if (!aimWheelsFromPivot)
+		{
+			const Real amount = stdAngleDiff(stepHeading, facing);
+			updateRetailTurnConditions(obj, amount);
+			obj->setOrientation(normalizeAngle(facing + RotwkLocomotorRules::centerTurnDelta(amount, turnRate)));
+			physics->setTurning(amount > turnRate ? TURN_POSITIVE : amount < -turnRate ? TURN_NEGATIVE : TURN_NONE);
+		}
 		Coord3D direction{stepEnd.x - position.x, stepEnd.y - position.y, 0.0f};
 		direction.scale(physics->getMass());
 		physics->applyMotiveForce(&direction);
@@ -3679,7 +3707,7 @@ Real Locomotor::calcLiftToUseAtPt(Object* obj, PhysicsBehavior *physics, Real cu
 
 //-------------------------------------------------------------------------------------------------
 PhysicsTurningType Locomotor::rotateObjAroundLocoPivot(Object* obj, const Coord3D& goalPos,
-	Real maxTurnRate, Real* relAngle, Bool translateAroundPivot)
+	Real maxTurnRate, Real* relAngle, Bool translateAroundPivot, std::optional<Real> bodyRadius)
 {
 	Real angle = obj->getOrientation();
 	Real offset = getTurnPivotOffset();
@@ -3690,7 +3718,7 @@ PhysicsTurningType Locomotor::rotateObjAroundLocoPivot(Object* obj, const Coord3
 	//Rotating about pivot moves the object, and can make us miss our goal, so it is disabled.  jba.
 	if (offset != 0.0f)
 	{
-		Real radius = obj->getGeometryInfo().getBoundingCircleRadius();
+		Real radius = bodyRadius.value_or(obj->getGeometryInfo().getBoundingCircleRadius());
 		Real turnPointOffset = offset * radius;
 
 		Coord3D turnPos = *obj->getPosition();

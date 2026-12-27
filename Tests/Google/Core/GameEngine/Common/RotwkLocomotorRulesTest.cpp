@@ -66,6 +66,19 @@ TEST(RotwkLocomotorRulesTest, ForwardOnlyFourWheelsCenterTurn)
 	EXPECT_FALSE(usesForwardOnlyFourWheelsCenterTurn(true, false, false, true));
 }
 
+TEST(RotwkLocomotorRulesTest, OnlyFreeSiegeEnginesAndHeroMonstersAimTheirWheelsFromThePivot)
+{
+	using RotwkLocomotorRules::aimsWheelsFromPivot;
+	const bool siege = true;
+	EXPECT_TRUE(aimsWheelsFromPivot(false, siege, false, false));
+	EXPECT_TRUE(aimsWheelsFromPivot(false, false, true, true));
+	EXPECT_FALSE(aimsWheelsFromPivot(true, siege, false, false));
+	EXPECT_FALSE(aimsWheelsFromPivot(true, false, true, true));
+	EXPECT_FALSE(aimsWheelsFromPivot(false, false, true, false));
+	EXPECT_FALSE(aimsWheelsFromPivot(false, false, false, true));
+	EXPECT_FALSE(aimsWheelsFromPivot(false, false, false, false));
+}
+
 TEST(RotwkLocomotorRulesTest, RearOpeningRequiresGradualAccelerationAndBraking)
 {
 	using namespace RotwkLocomotorRules;

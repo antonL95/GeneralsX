@@ -381,6 +381,11 @@ inline bool usesForwardOnlyFourWheelsCenterTurn(bool isFourWheels, bool canMoveB
 	return isFourWheels && !canMoveBackward && !mountedHero && !independentCavalry;
 }
 
+inline bool aimsWheelsFromPivot(bool contained, bool siegeEngine, bool hero, bool monster)
+{
+	return !contained && (siegeEngine || (hero && monster));
+}
+
 inline bool startsRearApproach(float speed, float angle)
 {
 	return speed == 0.0f && angle > FULL_TURN / 4.0f;
