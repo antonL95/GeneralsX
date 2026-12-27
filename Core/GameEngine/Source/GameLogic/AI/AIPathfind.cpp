@@ -3525,7 +3525,7 @@ struct Pathfinder::RouteGround
 };
 
 Path *Pathfinder::findSearchedRoute( Object *obj, const LocomotorSet& locomotorSet, const Coord3D *from, const ICoord2D& start,
-	PathfindCell *goalCell, PathfindLayerEnum goalLayer, Bool centerInCell, Int radius, const Coord3D* contactTravel,
+	const ICoord2D& goalIndex, PathfindLayerEnum goalLayer, Bool centerInCell, Int radius, const Coord3D* contactTravel,
 	const FiringCell* firing )
 {
 	AIUpdateInterface* ai = obj ? obj->getAI() : nullptr;
@@ -3556,8 +3556,8 @@ Path *Pathfinder::findSearchedRoute( Object *obj, const LocomotorSet& locomotorS
 	const RouteMapView::View view(ground, m_routeSearch->cache);
 	const CellRoute::Mover mover = {*RouteMapView::searchedBody(traveller.body, traveller.horde), traveller.horde};
 	const RouteGrid::Cell first = {start.x, start.y};
-	const RouteGrid::Cell goal = {goalCell->getXIndex(), goalCell->getYIndex()};
-	if (view.solid(goal))
+	const RouteGrid::Cell goal = {goalIndex.x, goalIndex.y};
+	if (firing ? !RouteMapView::takesFiringSearch(view, goal, {firing->entry.x, firing->entry.y}) : view.solid(goal))
 		return nullptr;
 
 	RouteGrid::Cell end = goal;
@@ -3579,7 +3579,7 @@ Path *Pathfinder::findSearchedRoute( Object *obj, const LocomotorSet& locomotorS
 	}
 	if (firing)
 		ordered = {firing->entry.x, firing->entry.y};
-	if (!RouteGrid::inBounds(view, ordered))
+	else if (!RouteGrid::inBounds(view, ordered))
 		return nullptr;
 	const auto& blocks = m_routeSearch->blocks.find(view, first, ordered, firing ? ordered : end,
 		firing ? BlockRoute::kFiringCellPopLimit : BlockRoute::kNoPopLimit);
@@ -3773,7 +3773,8 @@ Path *Pathfinder::internalFindPath( Object *obj, const LocomotorSet& locomotorSe
 		m_isTunneling = true;
 	}
 
-	if (Path* searched = findSearchedRoute(obj, locomotorSet, from, startCellNdx, goalCell, destinationLayer, centerInCell, radius,
+	if (Path* searched = findSearchedRoute(obj, locomotorSet, from, startCellNdx, {goalCell->getXIndex(), goalCell->getYIndex()},
+			destinationLayer, centerInCell, radius,
 			contactTravel))
 	{
 		m_isTunneling = false;
@@ -8079,8 +8080,7 @@ Path* Pathfinder::findSiegeFiringCell(const Object* obj, const LocomotorSet& loc
 	worldToCell(&shifted, &start);
 	worldToCell(victim->getPosition(), &victimCell);
 	worldToCell(&entry, &firing.entry);
-	PathfindCell* goalCell = getCell(LAYER_GROUND, victimCell.x, victimCell.y);
-	if (!goalCell || !getCell(LAYER_GROUND, start.x, start.y))
+	if (!getCell(LAYER_GROUND, victimCell.x, victimCell.y) || !getCell(LAYER_GROUND, start.x, start.y))
 		return nullptr;
 	const Bool rests = restsInCellCenter(obj, centerInCell);
 	const Bool checkView = !victim->isSignificantlyAboveTerrain();
@@ -8092,8 +8092,8 @@ Path* Pathfinder::findSiegeFiringCell(const Object* obj, const LocomotorSet& loc
 			checkDestination(obj, x, y, LAYER_GROUND, radius, centerInCell) &&
 			!(checkView && isAttackViewBlockedByObstacle(obj, position, victim, *victimPos));
 	};
-	return findSearchedRoute(const_cast<Object*>(obj), locomotorSet, from, start, goalCell, LAYER_GROUND, centerInCell,
-		radius, nullptr, &firing);
+	return findSearchedRoute(const_cast<Object*>(obj), locomotorSet, from, start, victimCell, LAYER_GROUND,
+		centerInCell, radius, nullptr, &firing);
 }
 
 Path *Pathfinder::findAttackPath( const Object *obj, const LocomotorSet& locomotorSet, const Coord3D *from,

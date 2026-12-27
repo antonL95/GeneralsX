@@ -188,4 +188,10 @@ private:
 	Cache& m_cache;
 	mutable std::optional<PathfindReachRules::Footprint> m_body;
 };
+
+template<class Map>
+bool takesFiringSearch(const Map& map, RouteGrid::Cell victim, RouteGrid::Cell entry)
+{
+	return !map.solid(victim) && RouteGrid::inBounds(map, entry);
+}
 }

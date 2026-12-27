@@ -291,3 +291,13 @@ TEST(RouteMapView, ScansTheBodyOnceForEachCentreOfASearch)
 	EXPECT_EQ(solidScans.total(), static_cast<int>(solidScans.cells.size()));
 	EXPECT_EQ(enemyScans.total(), static_cast<int>(enemyScans.cells.size()));
 }
+
+TEST(RouteMapView, LooksForNoFiringCellThroughTheCellOfABuilding)
+{
+	const Ground ground{{}, {{8, 8}}};
+	RouteMapView::Cache cache;
+	const RouteMapView::View view(ground, cache);
+	EXPECT_FALSE(RouteMapView::takesFiringSearch(view, {8, 8}, {4, 4}));
+	EXPECT_TRUE(RouteMapView::takesFiringSearch(view, {9, 8}, {4, 4}));
+	EXPECT_FALSE(RouteMapView::takesFiringSearch(view, {9, 8}, {-1, 4}));
+}
