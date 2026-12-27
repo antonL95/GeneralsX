@@ -92,7 +92,7 @@ Bool matchesObjectWithKindPolicy(const SpecialPowerObjectFilter& filter, const O
 		if (filter.m_includeObjects.empty())
 			return false;
 		return WeaponNuggetRules::includedByNames(damageScalar, name, equivalents,
-			TheThingFactory->getBuildVariationListers(name), filter.m_includeObjects, filter.m_excludeObjects, sameName,
+			TheThingFactory->getBuildVariationListers(name), filter.m_includeObjects, sameName,
 			[&] { return target->isAnyKindOf(filter.m_excludeKinds); });
 	};
 	const Bool requireAllKinds = damageScalar && WeaponNuggetRules::damageScalarRequiresAllIncludedKinds(

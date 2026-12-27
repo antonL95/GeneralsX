@@ -168,21 +168,22 @@ TEST(WeaponNuggetRulesTest, ABuildVariationIsIncludedByTheUnitThatListsIt)
 	EXPECT_FALSE(includes(false, 2, {}, {1}, 3));
 }
 
-TEST(WeaponNuggetRulesTest, AnExcludedNameStaysOutWhenOnlyALinkIncludesIt)
+TEST(WeaponNuggetRulesTest, ALinkToAnIncludedNameWinsOverAnExcludedName)
 {
 	const auto matches = [](bool damageScalar, int target, std::vector<int> links, std::vector<int> listedBy,
 		std::vector<int> included, std::vector<int> excluded) {
 		const auto equal = [](int a, int b) { return a == b; };
 		return WeaponNuggetRules::filterMatchesLazily({false, false, true, false, true},
 			[] { return true; },
-			[&] { return WeaponNuggetRules::includedByNames(damageScalar, target, links, listedBy, included, excluded, equal, [] { return false; }); },
+			[&] { return WeaponNuggetRules::includedByNames(damageScalar, target, links, listedBy, included, equal, [] { return false; }); },
 			[] { return false; },
 			[&] { return std::find(excluded.begin(), excluded.end(), target) != excluded.end(); });
 	};
 	constexpr int archer = 1, archerPatrol = 2, rohirrim = 3, summonedRohirrim = 4, bystander = 5;
-	EXPECT_FALSE(matches(false, archerPatrol, {archer}, {}, {archer}, {archerPatrol}));
-	EXPECT_FALSE(matches(false, summonedRohirrim, {rohirrim}, {}, {rohirrim}, {summonedRohirrim}));
-	EXPECT_FALSE(matches(false, archerPatrol, {}, {archer}, {archer}, {archerPatrol}));
+	EXPECT_TRUE(matches(false, archerPatrol, {archer}, {}, {archer}, {archerPatrol}));
+	EXPECT_TRUE(matches(false, summonedRohirrim, {rohirrim}, {}, {rohirrim}, {summonedRohirrim}));
+	EXPECT_TRUE(matches(false, archerPatrol, {}, {archer}, {archer}, {archerPatrol}));
+	EXPECT_FALSE(matches(false, archerPatrol, {archer}, {}, {rohirrim}, {archerPatrol}));
 	EXPECT_TRUE(matches(false, archerPatrol, {archer}, {}, {archer}, {summonedRohirrim}));
 	EXPECT_TRUE(matches(false, archerPatrol, {}, {archer}, {archer}, {}));
 	EXPECT_TRUE(matches(false, archer, {}, {}, {archer}, {archer}));
@@ -198,7 +199,7 @@ TEST(WeaponNuggetRulesTest, AnExcludedKindStaysOutWhenOnlyALinkIncludesIt)
 		const auto equal = [](int a, int b) { return a == b; };
 		return WeaponNuggetRules::filterMatchesLazily({false, false, true, includedKind, true},
 			[] { return true; },
-			[&] { return WeaponNuggetRules::includedByNames(damageScalar, target, links, listedBy, included, {}, equal,
+			[&] { return WeaponNuggetRules::includedByNames(damageScalar, target, links, listedBy, included, equal,
 				[&] { return excludedKind; }); },
 			[&] { return includedKind; },
 			[&] { return excludedKind; });
