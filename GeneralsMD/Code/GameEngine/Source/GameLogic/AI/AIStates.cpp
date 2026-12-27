@@ -6017,10 +6017,12 @@ static Bool needsContactArcTurn(Object* source, Object* victim, Weapon* weapon)
 	return WeaponNuggetRules::missesEveryForwardArc(facing.X, facing.Y, delta.x, delta.y, weapon->getTemplate()->getNuggets());
 }
 
-static Bool holdsAimUntilNextShot(const Object* source, const Weapon* weapon, UnsignedInt frame)
+static Bool holdsAimUntilNextShot(const Object* source, const Object* victim, const Weapon* weapon, UnsignedInt frame)
 {
 	if (!weapon)
 		return FALSE;
+	if (victim && weapon->holdsRankBowAim(*source, *victim, frame))
+		return TRUE;
 	if (WeaponCadenceRules::waitForIdleReloadAim(weapon->getLastShotFrame(), weapon->getAutoReloadWhenIdleFrames(),
 		frame, weapon->getPossibleNextShotFrame()))
 		return TRUE;
@@ -6132,7 +6134,7 @@ StateReturnType AIAttackAimAtTargetState::update()
 			if (missesArcs || (m_aimReadyFrame != 0 && frame < m_aimReadyFrame) ||
 				(m_aimReadyFrame == 0 && needsRangedMemberAim(source, weapon) &&
 					BuildingReachRules::waitingForInitialClipAim(frame, weapon->getPossibleNextShotFrame())) ||
-				holdsAimUntilNextShot(source, weapon, frame))
+				holdsAimUntilNextShot(source, victim, weapon, frame))
 			{
 				return STATE_CONTINUE;
 			}

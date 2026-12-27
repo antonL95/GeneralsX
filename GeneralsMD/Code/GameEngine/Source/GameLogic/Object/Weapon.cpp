@@ -4075,6 +4075,31 @@ WeaponCadenceRules::RankRepeat Weapon::rankRepeat(const Object& source, const Ob
 	return repeat;
 }
 
+Bool Weapon::holdsRankBowAim(const Object& source, const Object& victim, UnsignedInt frame) const
+{
+	if (m_lastFireFrame == 0 || !rankBow(source).reloadsEveryClip())
+		return FALSE;
+	WeaponBonus bonus;
+	computeBonus(&source, 0, bonus);
+	if (!rankRepeat(source, victim, bonus).repeatsByLook())
+		return FALSE;
+	const UnsignedInt reload = m_whenWeCanFireAgain - m_whenLastReloadStarted;
+	UnsignedInt shortest = reload;
+	Bool anotherLoaded = FALSE;
+	for (Int slot = 0; slot < WEAPONSLOT_COUNT; ++slot)
+	{
+		const Weapon* other = source.getWeaponInWeaponSlot(static_cast<WeaponSlotType>(slot));
+		if (!other || other == this)
+			continue;
+		if (WeaponCadenceRules::isAlwaysLoaded(other->getClipSize(), other->m_template->getLongestClipReloadFrames()))
+			anotherLoaded = TRUE;
+		else
+			shortest = std::min(shortest, other->m_whenWeCanFireAgain - other->m_whenLastReloadStarted);
+	}
+	return WeaponCadenceRules::holdsRankBow(frame, m_lastFireFrame,
+		WeaponCadenceRules::rankBowLook(reload, shortest, anotherLoaded));
+}
+
 //-------------------------------------------------------------------------------------------------
 Int Weapon::getPreAttackDelay(const Object* source, const Object* victim, Int randomDelay) const
 {
@@ -4106,8 +4131,11 @@ Int Weapon::getPreAttackDelay(const Object* source, const Object* victim, Int ra
 	computeBonus(source, 0, bonus);
 	if (source && victim && source->getCurrentWeapon() == this)
 	{
-		if (rankRepeat(*source, *victim, bonus).applies())
+		const WeaponCadenceRules::RankRepeat repeat = rankRepeat(*source, *victim, bonus);
+		if (repeat.applies())
 			return WeaponCadenceRules::rankRepeatWait(TheGameLogic->getFrame(), getPossibleNextShotFrame(), m_lastFireFrame);
+		if (repeat.repeatsByLook())
+			return WeaponCadenceRules::STATE_CHANGE_FRAMES;
 	}
 	return m_template->getPreAttackDelay(bonus) + randomDelay;
 }

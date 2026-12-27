@@ -123,10 +123,19 @@ struct RankRepeat
 		return isRankBow() && idleReload > 0;
 	}
 
+	bool repeatsShot() const
+	{
+		return hasPrevious && sameTarget && !moving && dx == 0.0f && dy == 0.0f && rate == 1.0f;
+	}
+
 	bool applies() const
 	{
-		return isRankBow() && idleReload == 0 && hasPrevious && sameTarget && !moving &&
-			dx == 0.0f && dy == 0.0f && rate == 1.0f;
+		return isRankBow() && idleReload == 0 && repeatsShot();
+	}
+
+	bool repeatsByLook() const
+	{
+		return reloadsEveryClip() && repeatsShot();
 	}
 };
 
@@ -138,6 +147,19 @@ inline constexpr bool isAlwaysLoaded(int clipSize, unsigned longestReload)
 inline constexpr bool startsReloadWithRankShot(bool firedWeapon, int clipSize, unsigned longestReload)
 {
 	return !firedWeapon && !isAlwaysLoaded(clipSize, longestReload);
+}
+
+inline constexpr unsigned rankBowLook(unsigned bowReload, unsigned shortestReload, bool anotherLoaded)
+{
+	const auto step = [](unsigned reload) { return reload <= 5 ? 0 : reload <= 8 ? 1 : 2; };
+	constexpr unsigned besideLoaded[] = {3, 7, 9};
+	constexpr unsigned byShortest[][3] = {{5, 5, 5}, {7, 8, 8}, {9, 10, 9}};
+	return anotherLoaded ? besideLoaded[step(bowReload)] : byShortest[step(bowReload)][step(shortestReload)];
+}
+
+inline constexpr bool holdsRankBow(unsigned frame, unsigned shot, unsigned look)
+{
+	return frame <= shot + look;
 }
 
 inline constexpr unsigned rankRepeatWait(unsigned frame, unsigned ready, unsigned previousShot)

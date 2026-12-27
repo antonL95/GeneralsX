@@ -218,6 +218,69 @@ TEST(WeaponCadenceRulesTest, AShotOfARankBowWithIdleReloadStartsEveryOtherClip)
 	EXPECT_FALSE(WeaponCadenceRules::startsReloadWithRankShot(false, 1, 0));
 }
 
+TEST(WeaponCadenceRulesTest, ARankBowBesideALoadedWeaponIsLookedAtEverySecondFrame)
+{
+	const std::array<std::array<unsigned, 2>, 7> looks{{{4, 3}, {5, 3}, {6, 7}, {7, 7}, {8, 7}, {9, 9}, {10, 9}}};
+	for (const auto& [reload, look] : looks)
+	{
+		EXPECT_EQ(WeaponCadenceRules::rankBowLook(reload, reload, true), look) << reload;
+		EXPECT_EQ(WeaponCadenceRules::rankBowLook(RotwkDuration::clipReloadFrames(reload), 3, true), look) << reload;
+	}
+}
+
+TEST(WeaponCadenceRulesTest, ARankBowWithoutALoadedWeaponWaitsOnTheShortestClip)
+{
+	const std::array<std::array<unsigned, 3>, 14> looks{{{5, 5, 5}, {5, 6, 5}, {6, 5, 7}, {6, 6, 8}, {8, 5, 7}, {8, 8, 8},
+		{8, 10, 8}, {9, 5, 9}, {9, 6, 10}, {9, 8, 10}, {9, 9, 9}, {10, 5, 9}, {10, 8, 10}, {10, 10, 9}}};
+	for (const auto& [reload, other, look] : looks)
+	{
+		const unsigned shortest = std::min(reload, other);
+		EXPECT_EQ(WeaponCadenceRules::rankBowLook(reload, shortest, false), look) << reload << ' ' << other;
+		EXPECT_EQ(WeaponCadenceRules::rankBowLook(RotwkDuration::clipReloadFrames(reload),
+			RotwkDuration::clipReloadFrames(shortest), false), look) << reload << ' ' << other;
+	}
+}
+
+TEST(WeaponCadenceRulesTest, ARankBowFiresThreeFramesAfterItsLook)
+{
+	const unsigned shot = 40;
+	unsigned frame = shot + 1;
+	while (WeaponCadenceRules::holdsRankBow(frame, shot, 7))
+		++frame;
+	EXPECT_EQ(frame + WeaponCadenceRules::STATE_CHANGE_FRAMES, shot + 10);
+}
+
+TEST(WeaponCadenceRulesTest, OnlyARankBowWithIdleReloadRepeatsByItsLook)
+{
+	WeaponCadenceRules::RankRepeat repeat{};
+	repeat.rangedMember = true;
+	repeat.perPosition = true;
+	repeat.autoReload = true;
+	repeat.clipSize = 1;
+	repeat.variableReload = true;
+	repeat.idleReload = 1;
+	repeat.sameTarget = true;
+	repeat.hasPrevious = true;
+	EXPECT_TRUE(repeat.repeatsByLook());
+	EXPECT_FALSE(repeat.applies());
+	auto changed = repeat;
+	changed.idleReload = 0;
+	EXPECT_FALSE(changed.repeatsByLook());
+	EXPECT_TRUE(changed.applies());
+	changed = repeat;
+	changed.sameTarget = false;
+	EXPECT_FALSE(changed.repeatsByLook());
+	changed = repeat;
+	changed.moving = true;
+	EXPECT_FALSE(changed.repeatsByLook());
+	changed = repeat;
+	changed.dx = 0.5f;
+	EXPECT_FALSE(changed.repeatsByLook());
+	changed = repeat;
+	changed.rate = 1.5f;
+	EXPECT_FALSE(changed.repeatsByLook());
+}
+
 TEST(WeaponCadenceRulesTest, RankRepeatResumesFromSavedClipAndPreAttackDeadlines)
 {
 	const unsigned ready = 29;
