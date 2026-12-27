@@ -34,6 +34,33 @@ inline bool hordeStands(bool waitingForPath, bool moving)
 	return !waitingForPath && !moving;
 }
 
+struct Bystander
+{
+	bool sameOwner;
+	bool inHorde;
+	bool idle;
+	bool waitingForPath;
+	bool moving;
+};
+
+inline bool holdsAsIdleSingle(const Bystander& unit)
+{
+	return unit.sameOwner && !unit.inHorde && unit.idle && hordeStands(unit.waitingForPath, unit.moving);
+}
+
+template<class Unit, class StandsHere, class Holds>
+bool idleUnitOnCell(Unit position, Unit goal, StandsHere standsHere, Holds holds)
+{
+	return holds(position) || (goal != position && holds(goal) && standsHere(goal));
+}
+
+inline bool standsOn(const PathfindReachRules::Footprint& body, RouteGrid::Cell center, RouteGrid::Cell at)
+{
+	const int above = body.radius + (body.centered ? 1 : 0);
+	return at.x >= center.x - body.radius && at.x < center.x + above &&
+		at.y >= center.y - body.radius && at.y < center.y + above;
+}
+
 inline bool enemyHolds(bool atRest, bool inHorde, bool targeted)
 {
 	return !targeted && (atRest || inHorde);
@@ -104,6 +131,11 @@ public:
 		return remembered(cell, Question::OwnHorde, [&] { return m_source.ownHorde(cell); });
 	}
 
+	bool ownIdleSingle(RouteGrid::Cell cell) const
+	{
+		return remembered(cell, Question::OwnIdleSingle, [&] { return m_source.ownIdleSingle(cell); });
+	}
+
 	bool enemy(RouteGrid::Cell cell) const
 	{
 		return remembered(cell, Question::Enemy, [&] { return m_source.enemy(cell); });
@@ -127,7 +159,7 @@ public:
 	}
 
 private:
-	enum class Question { Pinched, Solid, OwnHorde, Enemy, SolidUnderBody, EnemyUnderBody, Count };
+	enum class Question { Pinched, Solid, OwnHorde, OwnIdleSingle, Enemy, SolidUnderBody, EnemyUnderBody, Count };
 
 	static constexpr int kFlagBits = 2 * static_cast<int>(Question::Count);
 	static constexpr std::uint32_t kFlagMask = (1u << kFlagBits) - 1;

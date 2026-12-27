@@ -3488,9 +3488,13 @@ struct Pathfinder::RouteGround
 	Object* occupant(RouteGrid::Cell at) const
 	{
 		const PathfindCell* cell = finder.getCell(LAYER_GROUND, at.x, at.y);
-		if (passesUnits || !cell)
+		return cell ? otherUnit(cell->getPosUnit()) : nullptr;
+	}
+
+	Object* otherUnit(ObjectID id) const
+	{
+		if (passesUnits)
 			return nullptr;
-		const ObjectID id = cell->getPosUnit();
 		if (id == mover->getID() || id == mover->getAI()->getIgnoredObstacleID())
 			return nullptr;
 		Object* unit = TheGameLogic->findObjectByID(id);
@@ -3514,6 +3518,33 @@ struct Pathfinder::RouteGround
 			return false;
 		const AIUpdateInterface* ai = horde->getAI();
 		return !ai || RouteMapView::hordeStands(ai->isWaitingForPath() != FALSE, ai->isMoving() != FALSE);
+	}
+
+	bool ownIdleSingle(RouteGrid::Cell at) const
+	{
+		const PathfindCell* cell = finder.getCell(LAYER_GROUND, at.x, at.y);
+		if (!cell)
+			return false;
+		const auto holds = [&](const Object* unit) {
+			if (!unit)
+				return false;
+			const Player* owner = unit->getControllingPlayer();
+			const AIUpdateInterface* ai = unit->getAI();
+			return RouteMapView::holdsAsIdleSingle({owner && owner == mover->getControllingPlayer(), hordeOf(unit) != nullptr,
+				!ai || ai->isIdle(), ai && ai->isWaitingForPath(), ai && ai->isMoving()});
+		};
+		const auto standsHere = [&](const Object* unit) {
+			const AIUpdateInterface* ai = unit->getAI();
+			if (!ai || unit->getLayer() != LAYER_GROUND)
+				return false;
+			Int radius;
+			Bool centerInCell;
+			finder.getRadiusAndCenter(unit, radius, centerInCell);
+			const ICoord2D& center = *ai->getCurPathfindCell();
+			return RouteMapView::standsOn({radius, centerInCell != FALSE}, {center.x, center.y}, at);
+		};
+		return RouteMapView::idleUnitOnCell<const Object*>(otherUnit(cell->getPosUnit()), otherUnit(cell->getGoalUnit()),
+			standsHere, holds);
 	}
 
 	bool enemy(RouteGrid::Cell at) const

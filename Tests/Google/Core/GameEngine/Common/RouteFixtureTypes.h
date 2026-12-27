@@ -28,6 +28,7 @@ struct Lane
 	std::vector<RouteGrid::Cell> blocks;
 	std::vector<RouteGrid::Cell> corners;
 	std::vector<RouteGrid::Cell> kept;
+	std::vector<Box> idle = {};
 };
 
 struct Step
@@ -47,7 +48,7 @@ public:
 
 	explicit Map(const Lane& lane)
 		: m_solid(covered(lane.solid)), m_pinched(covered(lane.pinched)), m_own(covered(lane.own)),
-		  m_enemy(covered(lane.enemy))
+		  m_enemy(covered(lane.enemy)), m_idle(covered(lane.idle))
 	{
 	}
 
@@ -57,6 +58,7 @@ public:
 	bool pinched(RouteGrid::Cell cell) const { return m_pinched[index(cell)]; }
 	bool ownHorde(RouteGrid::Cell cell) const { return m_own[index(cell)]; }
 	bool enemy(RouteGrid::Cell cell) const { return m_enemy[index(cell)]; }
+	bool ownIdleSingle(RouteGrid::Cell cell) const { return m_idle[index(cell)]; }
 
 private:
 	static int index(RouteGrid::Cell cell) { return cell.y * Size + cell.x; }
@@ -75,6 +77,7 @@ private:
 	std::vector<bool> m_pinched;
 	std::vector<bool> m_own;
 	std::vector<bool> m_enemy;
+	std::vector<bool> m_idle;
 };
 
 inline std::vector<RouteGrid::Cell> expand(const std::vector<RouteGrid::Cell>& corners)

@@ -22,6 +22,7 @@ struct Ground
 	bool obstacle(RouteGrid::Cell cell) const { return buildings.count({cell.x, cell.y}); }
 	bool ownHorde(RouteGrid::Cell) const { return false; }
 	bool enemy(RouteGrid::Cell) const { return false; }
+	bool ownIdleSingle(RouteGrid::Cell) const { return false; }
 };
 
 struct Asked
@@ -50,6 +51,7 @@ struct CountingLane
 	bool obstacle(RouteGrid::Cell) const { return false; }
 	bool ownHorde(RouteGrid::Cell cell) const { return count(ownAsked, cell), map.ownHorde(cell); }
 	bool enemy(RouteGrid::Cell cell) const { return count(enemyAsked, cell), map.enemy(cell); }
+	bool ownIdleSingle(RouteGrid::Cell cell) const { return map.ownIdleSingle(cell); }
 
 	static void count(Asked& asked, RouteGrid::Cell cell) { ++asked.cells[{cell.x, cell.y}]; }
 };
@@ -66,6 +68,7 @@ struct CountingBodies
 	bool pinched(RouteGrid::Cell cell) const { return view.pinched(cell); }
 	bool ownHorde(RouteGrid::Cell cell) const { return view.ownHorde(cell); }
 	bool enemy(RouteGrid::Cell cell) const { return view.enemy(cell); }
+	bool ownIdleSingle(RouteGrid::Cell cell) const { return view.ownIdleSingle(cell); }
 
 	template<class Scan>
 	bool rememberSolidUnderBody(const PathfindReachRules::Footprint& body, RouteGrid::Cell center, Scan scan) const
@@ -300,4 +303,50 @@ TEST(RouteMapView, LooksForNoFiringCellThroughTheCellOfABuilding)
 	EXPECT_FALSE(RouteMapView::takesFiringSearch(view, {8, 8}, {4, 4}));
 	EXPECT_TRUE(RouteMapView::takesFiringSearch(view, {9, 8}, {4, 4}));
 	EXPECT_FALSE(RouteMapView::takesFiringSearch(view, {9, 8}, {-1, 4}));
+}
+
+TEST(RouteMapView, OnlyAFreeSingleUnitOfTheSameOwnerWithoutAnOrderHoldsItsCells)
+{
+	const RouteMapView::Bystander idle = {true, false, true, false, false};
+	EXPECT_TRUE(RouteMapView::holdsAsIdleSingle(idle));
+	EXPECT_FALSE(RouteMapView::holdsAsIdleSingle({false, false, true, false, false}));
+	EXPECT_FALSE(RouteMapView::holdsAsIdleSingle({true, true, true, false, false}));
+	EXPECT_FALSE(RouteMapView::holdsAsIdleSingle({true, false, false, false, false}));
+	EXPECT_FALSE(RouteMapView::holdsAsIdleSingle({true, false, true, true, false}));
+	EXPECT_FALSE(RouteMapView::holdsAsIdleSingle({true, false, true, false, true}));
+}
+
+namespace
+{
+constexpr unsigned int NOBODY = 0, HERO = 22, SOLDIER = 28;
+
+bool heldBySoldier(unsigned int position, unsigned int goal, bool soldierStandsHere)
+{
+	return RouteMapView::idleUnitOnCell(position, goal, [&](unsigned int) { return soldierStandsHere; },
+		[](unsigned int unit) { return unit == SOLDIER; });
+}
+}
+
+TEST(RouteMapView, SoldierPlacedOnTheHeroIsKnownOnlyByItsGoal)
+{
+	EXPECT_TRUE(heldBySoldier(SOLDIER, SOLDIER, true));
+	EXPECT_TRUE(heldBySoldier(HERO, SOLDIER, true));
+	EXPECT_FALSE(heldBySoldier(HERO, NOBODY, false));
+}
+
+TEST(RouteMapView, IdleSoldierHoldsWhereItStandsAndNotAnEmptyReservedCell)
+{
+	EXPECT_FALSE(heldBySoldier(NOBODY, SOLDIER, false));
+	EXPECT_FALSE(heldBySoldier(HERO, SOLDIER, false));
+	EXPECT_TRUE(heldBySoldier(SOLDIER, NOBODY, true));
+}
+
+TEST(RouteMapView, SmallBodyStandsOnTheFourCellsAroundItsCorner)
+{
+	const PathfindReachRules::Footprint small{1, false}, centered{1, true};
+	EXPECT_TRUE(RouteMapView::standsOn(small, {10, 10}, {9, 9}));
+	EXPECT_TRUE(RouteMapView::standsOn(small, {10, 10}, {10, 10}));
+	EXPECT_FALSE(RouteMapView::standsOn(small, {10, 10}, {11, 10}));
+	EXPECT_FALSE(RouteMapView::standsOn(small, {10, 10}, {10, 8}));
+	EXPECT_TRUE(RouteMapView::standsOn(centered, {10, 10}, {11, 11}));
 }
