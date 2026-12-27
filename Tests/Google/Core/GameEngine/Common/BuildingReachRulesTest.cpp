@@ -383,6 +383,35 @@ TEST(BuildingReachRules, SiegeGoalMayLieAQuarterCellInsideTheMinimumRange)
 	EXPECT_FALSE(siegeGoalFarEnough(97.4f, 97.5f));
 }
 
+TEST(BuildingReachRules, ATurningSiegeBoxCanComeTooClose)
+{
+	using namespace BuildingReachRules;
+	const MathOps math{testSqrt};
+	const SiegeBox ballista{40.0f, 15.0f, -22.5f};
+	const SiegeBox mangonel{29.0f, 15.0f, 0.0f};
+	const auto gap = [&](const SiegeBox& box, float x, float y, float degrees) {
+		const float facing = degrees * 3.14159265f / 180.0f;
+		return siegeBoxGap(x, y, std::cos(facing), std::sin(facing), box, 8.0f, math);
+	};
+	EXPECT_NEAR(gap(ballista, 115, 95, -166), 59.7f, 0.3f);
+	EXPECT_NEAR(gap(ballista, 155, 115, -153), 98.7f, 0.1f);
+	EXPECT_NEAR(gap(mangonel, -135, -5, 4.8f), 97.9f, 0.1f);
+	EXPECT_NEAR(gap(mangonel, -135, -5, 12.0f), 96.1f, 0.1f);
+	EXPECT_TRUE(siegeGoalFarEnough(gap(mangonel, -135, -5, 4.8f), 97.5f));
+	EXPECT_FALSE(siegeGoalFarEnough(gap(mangonel, -135, -5, 12.0f), 97.5f));
+	for (float degrees = 90.0f; degrees <= 194.0f; degrees += 7.2f)
+		EXPECT_TRUE(siegeGoalFarEnough(gap(mangonel, -135, -35, degrees), 97.5f)) << degrees;
+}
+
+TEST(BuildingReachRules, OnlyALoadedSiegeEngineLeavesItsTargetByTheTurnedBox)
+{
+	using BuildingReachRules::StandingSiege;
+	EXPECT_TRUE((StandingSiege{true, false, false}.isMeasuredByTurnedBox()));
+	EXPECT_FALSE((StandingSiege{true, false, true}.isMeasuredByTurnedBox()));
+	EXPECT_FALSE((StandingSiege{true, true, false}.isMeasuredByTurnedBox()));
+	EXPECT_FALSE((StandingSiege{false, false, false}.isMeasuredByTurnedBox()));
+}
+
 TEST(BuildingReachRules, SiegeGoalReachesFromTheTurnedBoxToTheMaximumRange)
 {
 	using namespace BuildingReachRules;

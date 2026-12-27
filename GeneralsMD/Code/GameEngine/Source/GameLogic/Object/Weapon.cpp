@@ -2711,6 +2711,21 @@ static Real siegeGapAt(const Object* source, const BuildingReachRules::SiegeBox&
 		box, minimumRangeRadius(target), {&WWMath::SqrtfOrigin});
 }
 
+Real Weapon::standingMinimumDistanceSqr(const Object& source, const Object& target, Real fallback) const
+{
+	const Real minimum = m_template->getMinimumAttackRange();
+	if (const auto box = siegeBoxOf(&source, &target, minimum))
+	{
+		BuildingReachRules::StandingSiege stand;
+		stand.againstOwnTarget = source.getAI() && source.getAI()->getGoalObject() == &target;
+		stand.againstStructure = target.isKindOf(KINDOF_STRUCTURE);
+		stand.reloadsAfterShot = m_lastFireFrame != 0 && TheGameLogic->getFrame() < getPossibleNextShotFrame();
+		if (stand.isMeasuredByTurnedBox())
+			return sqr(std::max(siegeGapAt(&source, *box, source.getPosition(), &target), 0.0f));
+	}
+	return minimumRangeDistanceSqr(&source, source.getPosition(), &target, minimum, fallback);
+}
+
 //-------------------------------------------------------------------------------------------------
 Bool Weapon::computeApproachTarget(const Object *source, const Object *target, const Coord3D *pos, Real angleOffset, Coord3D& approachTargetPos) const
 {
@@ -3184,7 +3199,7 @@ Bool Weapon::isWithinAttackRange(const Object *source, const Object *target, Boo
 
 	Real minAttackRangeSqr = sqr(m_template->getMinimumAttackRange());
 	const Real minDistanceSqr = target->isKindOf(KINDOF_BRIDGE) ? distSqr :
-		minimumRangeDistanceSqr(source, source->getPosition(), target, m_template->getMinimumAttackRange(), distSqr);
+		standingMinimumDistanceSqr(*source, *target, distSqr);
 #ifdef RATIONALIZE_ATTACK_RANGE
 	if (minDistanceSqr < minAttackRangeSqr)
 #else
@@ -3285,7 +3300,7 @@ Bool Weapon::isTooClose(const Object *source, const Object *target) const
 		return false;
 
 	Real distSqr = ThePartitionManager->getDistanceSquared( source, target, ATTACK_RANGE_CALC_TYPE );
-	if (minimumRangeDistanceSqr(source, source->getPosition(), target, minAttackRange, distSqr) < sqr(minAttackRange))
+	if (standingMinimumDistanceSqr(*source, *target, distSqr) < sqr(minAttackRange))
 	{
 		return true;
 	}

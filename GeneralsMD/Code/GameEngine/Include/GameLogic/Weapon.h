@@ -942,6 +942,7 @@ public:
 	Bool holdsFirstClipAim(const Object& source, UnsignedInt frame) const;
 	Bool holdsRankBowAim(const Object& source, const Object& victim, UnsignedInt frame) const;
 	WeaponCadenceRules::RankRepeat rankBow(const Object& source) const;
+	Real standingMinimumDistanceSqr(const Object& source, const Object& target, Real fallback) const;
 	WeaponCadenceRules::RankRepeat rankRepeat(const Object& source, const Object& victim, const WeaponBonus& bonus) const;
 
 	Bool isDamageWeapon() const;

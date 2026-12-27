@@ -109,6 +109,18 @@ inline bool siegeGoalNearEnough(float gap, float height, float undersizedRange)
 	return near * near + height * height <= undersizedRange * undersizedRange;
 }
 
+struct StandingSiege
+{
+	bool againstOwnTarget = false;
+	bool againstStructure = false;
+	bool reloadsAfterShot = false;
+
+	bool isMeasuredByTurnedBox() const
+	{
+		return againstOwnTarget && !againstStructure && !reloadsAfterShot;
+	}
+};
+
 struct Point2D
 {
 	float x;
