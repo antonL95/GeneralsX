@@ -81,15 +81,21 @@ inline float restInside(float position, const GoalShape& shape, float cellSize, 
 		return static_cast<float>(cell) > value ? cell - 1 : cell;
 	};
 	const float share = shape.centered ? 0.5f : 0.05f;
-	const int first = -below(share - low / cellSize);
-	const int last = below(high / cellSize - share);
+	int first = -below(share - low / cellSize);
+	int last = below(high / cellSize - share);
+	while (shape.coordinate(first, cellSize) <= low)
+		++first;
+	while (shape.coordinate(last, cellSize) >= high)
+		--last;
 	const int cell = below(position / cellSize + (shape.centered ? 0.0f : 0.5f));
 	return shape.coordinate(std::clamp(cell, first, std::max(first, last)), cellSize);
 }
 
 inline float stepInside(float next, float current, float low, float high)
 {
-	return std::clamp(next, std::min(low, current), std::max(high, current));
+	const float lowest = std::nextafter(low, high);
+	const float highest = std::nextafter(high, low);
+	return std::clamp(next, std::min(lowest, current), std::max(highest, current));
 }
 
 inline bool keepExactDestination(bool human, bool single, bool plainGround, bool plainFlight)

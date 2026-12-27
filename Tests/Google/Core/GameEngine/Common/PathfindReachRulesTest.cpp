@@ -312,11 +312,33 @@ TEST(PathfindReachRulesTest, AClimbRestsOnTheNearestCellInsideTheMap)
 	EXPECT_FLOAT_EQ(rest(-60.0f, corner), 0.5f);
 }
 
-TEST(PathfindReachRulesTest, AClimbNeverStepsFurtherOffTheMap)
+TEST(PathfindReachRulesTest, AClimbNeverRestsOnTheEdgeItself)
 {
-	EXPECT_EQ(stepInside(-3.0f, 2.0f, 0.0f, 4000.0f), 0.0f);
-	EXPECT_EQ(stepInside(4006.0f, 3998.0f, 0.0f, 4000.0f), 4000.0f);
-	EXPECT_EQ(stepInside(120.0f, 100.0f, 0.0f, 4000.0f), 120.0f);
-	EXPECT_EQ(stepInside(-40.0f, -50.0f, 0.0f, 4000.0f), -40.0f);
-	EXPECT_EQ(stepInside(-60.0f, -50.0f, 0.0f, 4000.0f), -50.0f);
+	const GoalShape corner{3, false};
+	const GoalShape middle{2, true};
+	EXPECT_FLOAT_EQ(restInside(3994.0f, middle, 10.0f, 0.0f, 3995.0f), 3985.0f);
+	EXPECT_FLOAT_EQ(restInside(3999.0f, corner, 10.0f, 0.0f, 3990.5f), 3980.5f);
+	EXPECT_FLOAT_EQ(restInside(2.0f, middle, 10.0f, 5.0f, 4000.0f), 15.0f);
+	EXPECT_FLOAT_EQ(restInside(0.0f, corner, 10.0f, 0.5f, 4000.0f), 10.5f);
+}
+
+TEST(PathfindReachRulesTest, AClimbNeverStepsOntoTheEdgeOrFurtherOffTheMap)
+{
+	const auto step = [](float next, float current) { return stepInside(next, current, 0.0f, 4000.0f); };
+	const auto inside = [](float at) { return 0.0f < at && at < 4000.0f; };
+	for (const float next : {-3.0f, 0.0f})
+	{
+		EXPECT_TRUE(inside(step(next, 2.0f))) << next;
+		EXPECT_NEAR(step(next, 2.0f), 0.0f, 0.001f);
+	}
+	for (const float next : {4000.0f, 4006.0f})
+	{
+		EXPECT_TRUE(inside(step(next, 3998.0f))) << next;
+		EXPECT_NEAR(step(next, 3998.0f), 4000.0f, 0.001f);
+	}
+	EXPECT_EQ(step(120.0f, 100.0f), 120.0f);
+	EXPECT_EQ(step(-40.0f, -50.0f), -40.0f);
+	EXPECT_EQ(step(-60.0f, -50.0f), -50.0f);
+	EXPECT_EQ(step(-3.0f, 0.0f), 0.0f);
+	EXPECT_EQ(step(3.0f, 0.0f), 3.0f);
 }
