@@ -98,6 +98,20 @@ inline float siegeBoxGap(float dx, float dy, float cosAngle, float sinAngle, con
 	return std::max({corner, along - length, across - box.minor}) - targetRadius;
 }
 
+inline constexpr float kSiegeGoalSlack = 2.5f;
+
+inline bool siegeGoalFarEnough(float gap, float minimum)
+{
+	return gap >= minimum - kSiegeGoalSlack;
+}
+
+inline bool siegeGoalNearEnough(float gap, float height, float range)
+{
+	const float reach = range - kSiegeGoalSlack;
+	const float near = std::max(gap, 0.0f);
+	return reach >= 0.0f && near * near + height * height <= reach * reach;
+}
+
 inline float circleGapSquared2D(float dx, float dy, float sourceRadius, float targetRadius, const MathOps& math)
 {
 	const float gap = math.sqrt(dx * dx + dy * dy) - sourceRadius - targetRadius;

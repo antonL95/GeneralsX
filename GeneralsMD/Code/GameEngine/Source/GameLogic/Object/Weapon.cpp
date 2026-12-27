@@ -2692,6 +2692,25 @@ static Real minimumRangeDistanceSqr(const Object* source, const Coord3D* from, c
 		minimumRangeRadius(target), {&WWMath::SqrtfOrigin});
 }
 
+static std::optional<BuildingReachRules::SiegeBox> siegeBoxOf(const Object* source, const Object* target, Real minimum)
+{
+	if (minimum <= 0.0f || !source || !target || !source->isKindOf(KINDOF_SIEGEENGINE) || source->isKindOf(KINDOF_IMMOBILE))
+		return std::nullopt;
+	const GeometryInfo& geometry = source->getGeometryInfo();
+	const auto& data = source->getTemplate()->getRotWKObjectData();
+	if (geometry.getGeomType() != GEOMETRY_BOX || !data.additionalGeometries.empty())
+		return std::nullopt;
+	return BuildingReachRules::SiegeBox{geometry.getMajorRadius(), geometry.getMinorRadius(), data.primaryGeometry.offset.x};
+}
+
+static Real siegeGapAt(const Object* source, const BuildingReachRules::SiegeBox& box, const Coord3D* from, const Object* target)
+{
+	const Coord3D& to = *target->getPosition();
+	const Real facing = source->getOrientation();
+	return BuildingReachRules::siegeBoxGap(to.x - from->x, to.y - from->y, WWMath::CosTrig(facing), WWMath::SinTrig(facing),
+		box, minimumRangeRadius(target), {&WWMath::SqrtfOrigin});
+}
+
 //-------------------------------------------------------------------------------------------------
 Bool Weapon::computeApproachTarget(const Object *source, const Object *target, const Coord3D *pos, Real angleOffset, Coord3D& approachTargetPos) const
 {
@@ -3295,6 +3314,14 @@ Bool Weapon::isGoalPosWithinAttackRange(const Object *source, const Coord3D* goa
 		meleeCannotReachWallLayer(m_template, source, target, TheTerrainLogic->getLayerForDestination(goalPos)))
 		return FALSE;
 
+	const auto siegeBox = siegeBoxOf(source, target, m_template->getMinimumAttackRange());
+	const Real siegeGap = siegeBox ? siegeGapAt(source, *siegeBox, goalPos, target) : 0.0f;
+	if (siegeBox && !BuildingReachRules::siegeGoalFarEnough(siegeGap, m_template->getMinimumAttackRange()))
+		return FALSE;
+	if (siegeBox && !target->isKindOf(KINDOF_STRUCTURE))
+		return BuildingReachRules::siegeGoalNearEnough(siegeGap, goalPos->z - target->getPosition()->z,
+			getAttackRange(source, target->getPosition(), goalPos));
+
 	Real distSqr;
 	// Note - undersize by 1/4 of a pathfind cell, so that the goal is not teetering on the edge
 	// of firing range.  jba.
@@ -3333,9 +3360,9 @@ Bool Weapon::isGoalPosWithinAttackRange(const Object *source, const Coord3D* goa
 	Real minAttackRangeSqr = sqr(m_template->getMinimumAttackRange()+(PATHFIND_CELL_SIZE_F*0.25f));
 	const Real minDistanceSqr = minimumRangeDistanceSqr(source, goalPos, target, m_template->getMinimumAttackRange(), distSqr);
 #ifdef RATIONALIZE_ATTACK_RANGE
-	if (minDistanceSqr < minAttackRangeSqr)
+	if (!siegeBox && minDistanceSqr < minAttackRangeSqr)
 #else
-	if (minDistanceSqr < minAttackRangeSqr-0.5f)
+	if (!siegeBox && minDistanceSqr < minAttackRangeSqr-0.5f)
 #endif
 	{
 		return false;
