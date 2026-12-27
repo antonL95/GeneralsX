@@ -54,6 +54,7 @@ struct SlotEvaluation
 	float movement = 0.0f;
 	float randomScore = 0.0f;
 	bool ready = false;
+	bool loadedButMoving = false;
 	bool disqualified = false;
 	bool canGrab = false;
 };
@@ -129,110 +130,88 @@ inline SlotEvaluation evaluateSlotCandidate(const SlotCandidateInput& in)
 	return out;
 }
 
-inline int selectBestSlot(const std::vector<SlotEvaluation>& candidates, Criteria criteria)
+enum class Readiness
 {
-	bool found = false;
-	bool foundBackup = false;
-	int bestSlot = -1;
-	int bestBackupSlot = -1;
+	Ready,
+	LoadedButMoving,
+	Reloading
+};
 
+inline Readiness readinessOf(const SlotEvaluation& candidate)
+{
+	if (candidate.ready)
+		return Readiness::Ready;
+	return candidate.loadedButMoving ? Readiness::LoadedButMoving : Readiness::Reloading;
+}
+
+inline int selectBestSlotWithReadiness(const std::vector<SlotEvaluation>& candidates, Criteria criteria,
+	Readiness readiness)
+{
+	int bestSlot = -1;
 	float bestDamage = 0.0f;
-	float bestDamageBackup = 0.0f;
 	float longestRange = 0.0f;
-	float longestRangeBackup = 0.0f;
 	float leastMovement = std::numeric_limits<float>::max();
-	float leastMovementBackup = std::numeric_limits<float>::max();
 	float bestRandom = 0.0f;
-	float bestRandomBackup = 0.0f;
 
 	for (const SlotEvaluation& c : candidates)
 	{
-		if (c.disqualified)
+		if (c.disqualified || readinessOf(c) != readiness)
 			continue;
 
 		switch (criteria)
 		{
 			case Criteria::PreferGrabOverDamage:
-				if (c.canGrab)
-					return c.slot;
-				[[fallthrough]];
 			case Criteria::PreferMostDamage:
-				if (c.ready)
+				if (c.damage >= bestDamage)
 				{
-					if (c.damage >= bestDamage)
-					{
-						bestDamage = c.damage;
-						bestSlot = c.slot;
-						found = true;
-					}
-				}
-				else if (c.damage >= bestDamageBackup)
-				{
-					bestDamageBackup = c.damage;
-					bestBackupSlot = c.slot;
-					foundBackup = true;
+					bestDamage = c.damage;
+					bestSlot = c.slot;
 				}
 				break;
 			case Criteria::PreferLongestRange:
-				if (c.ready)
+				if (c.attackRange > longestRange)
 				{
-					if (c.attackRange > longestRange)
-					{
-						longestRange = c.attackRange;
-						bestSlot = c.slot;
-						found = true;
-					}
-				}
-				else if (c.attackRange > longestRangeBackup)
-				{
-					longestRangeBackup = c.attackRange;
-					bestBackupSlot = c.slot;
-					foundBackup = true;
+					longestRange = c.attackRange;
+					bestSlot = c.slot;
 				}
 				break;
 			case Criteria::PreferLeastMovement:
-				if (c.ready)
+				if (c.movement <= leastMovement)
 				{
-					if (c.movement <= leastMovement)
-					{
-						leastMovement = c.movement;
-						bestSlot = c.slot;
-						found = true;
-					}
-				}
-				else if (c.movement <= leastMovementBackup)
-				{
-					leastMovementBackup = c.movement;
-					bestBackupSlot = c.slot;
-					foundBackup = true;
+					leastMovement = c.movement;
+					bestSlot = c.slot;
 				}
 				break;
 			case Criteria::SelectAtRandom:
-				if (c.ready)
+				if (c.randomScore > bestRandom)
 				{
-					if (c.randomScore > bestRandom)
-					{
-						bestRandom = c.randomScore;
-						bestSlot = c.slot;
-						found = true;
-					}
-				}
-				else if (c.randomScore > bestRandomBackup)
-				{
-					bestRandomBackup = c.randomScore;
-					bestBackupSlot = c.slot;
-					foundBackup = true;
+					bestRandom = c.randomScore;
+					bestSlot = c.slot;
 				}
 				break;
 			case Criteria::UseWeaponSetDefault:
 				break;
 		}
 	}
+	return bestSlot;
+}
 
-	if (found)
-		return bestSlot;
-	if (foundBackup)
-		return bestBackupSlot;
+inline int selectBestSlot(const std::vector<SlotEvaluation>& candidates, Criteria criteria)
+{
+	if (criteria == Criteria::PreferGrabOverDamage)
+	{
+		for (const SlotEvaluation& c : candidates)
+		{
+			if (!c.disqualified && c.canGrab)
+				return c.slot;
+		}
+	}
+	for (const Readiness readiness : {Readiness::Ready, Readiness::LoadedButMoving, Readiness::Reloading})
+	{
+		const int slot = selectBestSlotWithReadiness(candidates, criteria, readiness);
+		if (slot >= 0)
+			return slot;
+	}
 	return -1;
 }
 

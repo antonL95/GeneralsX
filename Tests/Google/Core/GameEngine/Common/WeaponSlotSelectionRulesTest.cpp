@@ -308,4 +308,28 @@ TEST(WeaponSlotSelectionRulesTest, ApproachStopFrameDefersOnlyInConditionContact
 	EXPECT_FALSE(shouldDeferContactAimForCondition(false, true));
 	EXPECT_FALSE(shouldDeferContactAimForCondition(true, false));
 }
+
+TEST(WeaponSlotSelectionRulesTest, LoadedWeaponBeatsAReloadingOneWhileTheUnitMoves)
+{
+	auto makeSlot = [](int slot, bool ready, bool waitsForStop) {
+		SlotEvaluation out;
+		out.slot = slot;
+		out.damage = 1.0f;
+		out.attackRange = slot == 0 ? 75.0f : 40.0f;
+		out.movement = slot == 0 ? 0.0f : 35.0f;
+		out.randomScore = slot == 0 ? 0.9f : 0.1f;
+		out.ready = ready;
+		out.loadedButMoving = waitsForStop;
+		return out;
+	};
+
+	for (const Criteria criteria : {Criteria::PreferMostDamage, Criteria::PreferLongestRange,
+			Criteria::PreferLeastMovement, Criteria::SelectAtRandom, Criteria::PreferGrabOverDamage})
+	{
+		EXPECT_EQ(selectBestSlot({makeSlot(1, false, true), makeSlot(0, false, false)}, criteria), 1);
+		EXPECT_EQ(selectBestSlot({makeSlot(1, true, false), makeSlot(0, false, true)}, criteria), 1);
+		EXPECT_EQ(selectBestSlot({makeSlot(1, false, false), makeSlot(0, false, false)}, criteria), 0);
+		EXPECT_EQ(selectBestSlot({makeSlot(1, false, true), makeSlot(0, false, true)}, criteria), 0);
+	}
+}
 }
