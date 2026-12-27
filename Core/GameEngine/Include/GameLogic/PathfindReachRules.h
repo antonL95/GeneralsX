@@ -46,16 +46,6 @@ struct RestAlignment
 	{
 		return (index + (centered ? 0.5f : 0.05f)) * cellSize;
 	}
-
-	template <typename Position> Position startOf(Position position, float cellSize) const
-	{
-		if (!centered)
-		{
-			position.x += 0.5f * cellSize;
-			position.y += 0.5f * cellSize;
-		}
-		return position;
-	}
 };
 
 inline RestAlignment restAlignment(const Footprint& shape, float pathDiameter, float cellSize, float boxHalfWidth)
