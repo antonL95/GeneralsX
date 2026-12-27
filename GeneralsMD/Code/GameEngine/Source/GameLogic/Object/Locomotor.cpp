@@ -3991,6 +3991,19 @@ void Locomotor::moveTowardsPositionHorde(Object* obj, PhysicsBehavior *physics, 
 	AIUpdateInterface* ai = obj->getAI();
 	HordeAIUpdate* cavalryAI = cavalryHorde && ai && ai->getModuleNameKey() == NAMEKEY("HordeAIUpdate")
 		? static_cast<HordeAIUpdate*>(ai) : nullptr;
+	RotwkLocomotorRules::CavalryBend bend;
+	const LocomotorSetType locomotorSet = ai ? ai->getCurLocomotorSetType() : LOCOMOTORSET_WANDER;
+	bend.cavalryAnchor = cavalryAI && m_template->m_turnWhileMoving && horde->riderRanks().onlyRiders();
+	bend.normalSet = locomotorSet == LOCOMOTORSET_NORMAL || locomotorSet == LOCOMOTORSET_NORMAL_UPGRADED;
+	bend.plainDestination = cavalryAI && cavalryAI->isMovingToPlainDestination();
+	bend.charging = isChargeApproach() || (cavalryAI && cavalryAI->isCharging());
+	bend.reforming = cavalryAI && cavalryAI->isCavalryReforming();
+	bend.combined = obj->isKindOf(KINDOF_COMBO_HORDE);
+	bend.turn = relAngle;
+	bend.turnRate = getMaxTurnRate(bdt);
+	bend.maxTurnWithoutReform = m_template->m_maxTurnWithoutReform;
+	bend.speed = m_retailScalarSpeed;
+	bend.commandedSpeed = desiredSpeed;
 	if (m_retailScalarSpeed <= 0.25f * maxSpeed && cavalryHorde)
 	{
 		const Bool pacingReform = cavalryAI && cavalryAI->isCavalryReforming();
@@ -4040,6 +4053,7 @@ void Locomotor::moveTowardsPositionHorde(Object* obj, PhysicsBehavior *physics, 
 		else if (m_template->m_turnWhileMoving)
 		{
 			heldHeading = fabs(relAngle) <= m_template->m_maxTurnWithoutReform && holdFirstStepHeading(obj, physics, goalPos);
+			bend.holdsHeading = heldHeading;
 			if (!heldHeading)
 				physics->setTurning(rotateTowardsPosition(obj, goalPos));
 		}
@@ -4055,7 +4069,7 @@ void Locomotor::moveTowardsPositionHorde(Object* obj, PhysicsBehavior *physics, 
 		ai->getPathExtraDistance() == 0.0f &&
 		last && last->getLayer() == LAYER_GROUND &&
 		last->getPosition()->x == goalPos.x && last->getPosition()->y == goalPos.y;
-	steerVelocity(obj, physics, dirToApplyForce, onPathDistToGoal, desiredSpeed, FALSE, FALSE, finalPathSegment);
+	steerVelocity(obj, physics, dirToApplyForce, onPathDistToGoal, desiredSpeed, FALSE, FALSE, finalPathSegment, bend);
 }
 
 void Locomotor::locoUpdate_turnInPlace(Object* obj, Real goalAngle)
@@ -4195,7 +4209,7 @@ void Locomotor::locoUpdate_moveTowardsFormationSlot(Object* obj, const Coord3D& 
 }
 
 void Locomotor::steerVelocity(Object* obj, PhysicsBehavior *physics, const Coord3D& dirToApplyForce, Real onPathDistToGoal,
-	Real goalSpeed, Bool backing, Bool formationSlot, Bool finalPathSegment)
+	Real goalSpeed, Bool backing, Bool formationSlot, Bool finalPathSegment, const RotwkLocomotorRules::CavalryBend& bend)
 {
 	const BodyDamageType bdt = obj->getBodyModule()->getDamageState();
 	const Coord3D* velocity = physics->getVelocity();
@@ -4260,6 +4274,12 @@ void Locomotor::steerVelocity(Object* obj, PhysicsBehavior *physics, const Coord
 		if (goalSpeed > arrivalSpeed)
 			goalSpeed = std::max(arrivalSpeed, minSpeed);
 		goalSpeed = clampStepToGoal(goalSpeed, onPathDistToGoal);
+	}
+
+	if (RotwkLocomotorRules::keepsSpeedThroughBend(bend, goalSpeed))
+	{
+		Coord3D turned{dirToApplyForce.x * actualSpeed - velocity->x, dirToApplyForce.y * actualSpeed - velocity->y, 0.0f};
+		physics->addVelocityTo(&turned);
 	}
 
 	Coord3D velocityDelta;

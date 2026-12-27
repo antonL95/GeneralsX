@@ -1078,3 +1078,69 @@ TEST(RotwkLocomotorRulesTest, FlightPathAdvancesPreviousSpeedBeforeAccelerating)
 	EXPECT_FLOAT_EQ(advanceFlightDistance(0.0f, 300.0f, 24.0f, 21.6f), 21.6f);
 	EXPECT_FLOAT_EQ(advanceFlightDistance(295.0f, 300.0f, speed, 21.6f), 300.0f);
 }
+
+namespace
+{
+RotwkLocomotorRules::CavalryBend cruisingBend()
+{
+	RotwkLocomotorRules::CavalryBend bend;
+	bend.cavalryAnchor = true;
+	bend.normalSet = true;
+	bend.plainDestination = true;
+	bend.turn = 1.0472f;
+	bend.turnRate = 1.2566f;
+	bend.maxTurnWithoutReform = 1.7453f;
+	bend.speed = 20.0f;
+	bend.commandedSpeed = 20.0f;
+	return bend;
+}
+}
+
+TEST(RotwkLocomotorRulesTest, CruisingCavalryKeepsItsSpeedThroughABendFinishedInOneFrame)
+{
+	using namespace RotwkLocomotorRules;
+	EXPECT_TRUE(keepsSpeedThroughBend(cruisingBend(), 20.0f));
+	CavalryBend left = cruisingBend();
+	left.turn = -left.turn;
+	EXPECT_TRUE(keepsSpeedThroughBend(left, 20.0f));
+}
+
+TEST(RotwkLocomotorRulesTest, CavalryBendLeavesBrakingAndAcceleratingAlone)
+{
+	using namespace RotwkLocomotorRules;
+	EXPECT_FALSE(keepsSpeedThroughBend(cruisingBend(), 17.5f));
+	CavalryBend rising = cruisingBend();
+	rising.speed = 10.0f;
+	EXPECT_FALSE(keepsSpeedThroughBend(rising, 20.0f));
+}
+
+TEST(RotwkLocomotorRulesTest, CavalryBendNeedsATurnThatEndsThisFrame)
+{
+	using namespace RotwkLocomotorRules;
+	CavalryBend limited = cruisingBend();
+	limited.turn = 1.3f;
+	EXPECT_FALSE(keepsSpeedThroughBend(limited, 20.0f));
+	CavalryBend straight = cruisingBend();
+	straight.turn = 0.0f;
+	EXPECT_FALSE(keepsSpeedThroughBend(straight, 20.0f));
+	CavalryBend narrow = cruisingBend();
+	narrow.maxTurnWithoutReform = 0.7854f;
+	EXPECT_FALSE(keepsSpeedThroughBend(narrow, 20.0f));
+}
+
+TEST(RotwkLocomotorRulesTest, CavalryBendIsForPlainMarchesOfPureHordesOnly)
+{
+	using namespace RotwkLocomotorRules;
+	for (bool CavalryBend::* needed : {&CavalryBend::cavalryAnchor, &CavalryBend::normalSet, &CavalryBend::plainDestination})
+	{
+		CavalryBend bend = cruisingBend();
+		bend.*needed = false;
+		EXPECT_FALSE(keepsSpeedThroughBend(bend, 20.0f));
+	}
+	for (bool CavalryBend::* excluded : {&CavalryBend::charging, &CavalryBend::reforming, &CavalryBend::combined, &CavalryBend::holdsHeading})
+	{
+		CavalryBend bend = cruisingBend();
+		bend.*excluded = true;
+		EXPECT_FALSE(keepsSpeedThroughBend(bend, 20.0f));
+	}
+}

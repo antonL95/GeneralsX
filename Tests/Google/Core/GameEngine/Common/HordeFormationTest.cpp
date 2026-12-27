@@ -1359,6 +1359,18 @@ TEST(HordeFormation, CavalryStartRequiresAWheeledRankMember)
 	EXPECT_FALSE(ranks.usesCavalryStart(false));
 }
 
+TEST(HordeFormation, OneFootSoldierInTheRanksEndsAPureRidingHorde)
+{
+	HordeLayout::RiderRanks ranks;
+	EXPECT_FALSE(ranks.onlyRiders());
+	ranks.include(true, true);
+	ranks.include(false, false);
+	EXPECT_TRUE(ranks.onlyRiders());
+	ranks.include(true, false);
+	EXPECT_FALSE(ranks.onlyRiders());
+	EXPECT_TRUE(ranks.usesCavalryStart(true));
+}
+
 TEST(HordeFormation, DirectRidersRequireUniformRanksAndAnUnreformedPlainMove)
 {
 	HordeLayout::RiderRanks ranks;

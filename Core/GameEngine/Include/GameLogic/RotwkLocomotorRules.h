@@ -123,6 +123,32 @@ inline bool usesHordeAnchorDiscreteBraking(const HordeAnchorDiscreteBrakingState
 		!state.charging && !state.chargeApproach && state.braking > 0.0f;
 }
 
+struct CavalryBend
+{
+	bool cavalryAnchor = false;
+	bool normalSet = false;
+	bool plainDestination = false;
+	bool charging = false;
+	bool reforming = false;
+	bool combined = false;
+	bool holdsHeading = false;
+	float turn = 0.0f;
+	float turnRate = 0.0f;
+	float maxTurnWithoutReform = 0.0f;
+	float speed = 0.0f;
+	float commandedSpeed = 0.0f;
+};
+
+inline bool keepsSpeedThroughBend(const CavalryBend& bend, float goalSpeed)
+{
+	const float turn = std::abs(bend.turn);
+	const bool plainMarch = bend.cavalryAnchor && bend.normalSet && bend.plainDestination && !bend.charging &&
+		!bend.reforming && !bend.combined && !bend.holdsHeading;
+	const bool endsThisFrame = turn > 0.0f && turn <= bend.turnRate && bend.maxTurnWithoutReform > bend.turnRate;
+	const bool cruising = bend.commandedSpeed > 0.0f && std::abs(bend.speed - bend.commandedSpeed) < 0.01f;
+	return plainMarch && endsThisFrame && cruising && goalSpeed >= bend.commandedSpeed;
+}
+
 struct RetailFootSteeringState
 {
 	bool contained = false;

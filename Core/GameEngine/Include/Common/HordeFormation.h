@@ -223,6 +223,7 @@ public:
 			other |= rankMember && !wheels;
 		}
 
+		bool onlyRiders() const { return wheeled && !other; }
 		bool usesCavalryStart(bool cavalry) const { return cavalry && wheeled; }
 		bool usesCrushApproach(bool enabled, bool unitAnchor) const { return enabled && (wheeled || unitAnchor); }
 
