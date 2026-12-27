@@ -63,6 +63,7 @@ set(COREI_GOOGLETEST_SRC
     GameEngine/Common/CommandPointRulesTest.cpp
     GameEngine/Common/RetailSkirmishRulesTest.cpp
     GameEngine/Common/CastleTemplateTest.cpp
+    GameEngine/Common/LargeGroupBonusRulesTest.cpp
     GameEngine/Common/WeaponNuggetRulesTest.cpp
     GameEngine/Common/WeaponSlotSelectionRulesTest.cpp
     GameEngine/Common/RetailFileLayersTest.cpp

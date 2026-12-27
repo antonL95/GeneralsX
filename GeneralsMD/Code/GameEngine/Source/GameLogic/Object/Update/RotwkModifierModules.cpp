@@ -1382,6 +1382,38 @@ void LargeGroupBonusUpdateModuleData::buildFieldParse(MultiIniFieldParse& p)
 
 LargeGroupBonusUpdate::~LargeGroupBonusUpdate() = default;
 
+Int LargeGroupBonusUpdate::countMembers(const Object* group) const
+{
+	const auto* horde = HordeContain::get(group);
+	if (!horde)
+		return 0;
+	const auto& filter = getLargeGroupBonusUpdateModuleData()->m_memberFilter;
+	const auto& members = *horde->getContainedItemsList();
+	return static_cast<Int>(std::count_if(members.begin(), members.end(), [&](const Object* member)
+	{
+		return !member->isEffectivelyDead() && !member->isDestroyed() && filter.matchesObject(getObject(), member);
+	}));
+}
+
+LargeGroupBonusRules::Neighbour LargeGroupBonusUpdate::describeNeighbour(const Object* target, Int members) const
+{
+	const auto* data = getLargeGroupBonusUpdateModuleData();
+	LargeGroupBonusRules::Neighbour neighbour;
+	for (BehaviorModule** module = target->getBehaviorModules(); *module; ++module)
+	{
+		if ((*module)->getModuleNameKey() != getModuleNameKey())
+			continue;
+		const auto* bonus = static_cast<const LargeGroupBonusUpdate*>(*module);
+		const Bool same = bonus->getLargeGroupBonusUpdateModuleData()->m_modifier == data->m_modifier;
+		neighbour.carriesSameBonus = neighbour.carriesSameBonus || same;
+		neighbour.reachedSameBonus = neighbour.reachedSameBonus || (same && bonus->m_meetsThreshold);
+		neighbour.reachedAnyBonus = neighbour.reachedAnyBonus || bonus->m_meetsThreshold;
+	}
+	neighbour.hasCountedMembers = members > 0 || (neighbour.reachedAnyBonus && !HordeContain::get(target) &&
+		data->m_memberFilter.matchesObject(getObject(), target));
+	return neighbour;
+}
+
 UpdateSleepTime LargeGroupBonusUpdate::update()
 {
 	Object* self = getObject();
@@ -1390,51 +1422,26 @@ UpdateSleepTime LargeGroupBonusUpdate::update()
 		data->m_count <= 0 || AttributeModifiers::findList(data->m_modifier) < 0)
 		return UPDATE_SLEEP_FOREVER;
 
-	Int count = 1;
+	Int count = 1 + countMembers(self);
 	Bool rubOff = FALSE;
 	const Real scanRadius = std::max(data->m_radius, data->m_rubOffRadius);
-	if (scanRadius > 0.0f)
+	if (scanRadius > 0.0f && count < data->m_count)
 	{
-		SimpleObjectIterator* iter = ThePartitionManager->iterateObjectsInRange(self->getPosition(), scanRadius, FROM_CENTER_2D);
+		const Real walkBeyond = self->getGeometryInfo().getBoundingCircleRadius() + TheGlobalData->m_partitionCellSize;
+		SimpleObjectIterator* iter = ThePartitionManager->iterateObjectsInRange(self, scanRadius, FROM_BOUNDINGSPHERE_2D,
+			nullptr, ITER_FASTEST, nullptr, walkBeyond);
 		MemoryPoolObjectHolder holder(iter);
-		for (Object* target = iter->first(); target; target = iter->next())
+		for (Object* target = iter->first(); target && count < data->m_count; target = iter->next())
 		{
 			if (target->isEffectivelyDead() || target->isDestroyed() ||
-				(data->m_alliesOnly && target != self && self->getRelationship(target) != ALLIES))
+				(data->m_alliesOnly && self->getRelationship(target) != ALLIES))
 				continue;
 
-			const Real dx = self->getPosition()->x - target->getPosition()->x;
-			const Real dy = self->getPosition()->y - target->getPosition()->y;
-			const Real distanceSquared = dx * dx + dy * dy;
-			if (const auto* horde = HordeContain::get(target))
-			{
-				if (count < data->m_count && distanceSquared <= data->m_radius * data->m_radius)
-				{
-					for (const Object* member : *horde->getContainedItemsList())
-						if (!member->isEffectivelyDead() && !member->isDestroyed() &&
-							data->m_memberFilter.matchesObject(self, member))
-							++count;
-				}
-			}
-
-			if (target != self && data->m_rubOffRadius > 0.0f &&
-				distanceSquared <= data->m_rubOffRadius * data->m_rubOffRadius)
-			{
-				for (BehaviorModule** module = target->getBehaviorModules(); *module; ++module)
-				{
-					if ((*module)->getModuleNameKey() != getModuleNameKey())
-						continue;
-					const auto* bonus = static_cast<const LargeGroupBonusUpdate*>(*module);
-					if (bonus->m_meetsThreshold &&
-						bonus->getLargeGroupBonusUpdateModuleData()->m_modifier == data->m_modifier)
-					{
-						rubOff = TRUE;
-						break;
-					}
-				}
-			}
-			if (count >= data->m_count)
-				break;
+			const Real distance = WWMath::SqrtfOrigin(ThePartitionManager->getDistanceSquared(self, target, FROM_CENTER_2D));
+			const Int members = countMembers(target);
+			if (LargeGroupBonusRules::countsHorde(distance, target->getGeometryInfo().getBoundingCircleRadius(), data->m_radius))
+				count += members;
+			rubOff = rubOff || LargeGroupBonusRules::rubsOff(distance, data->m_rubOffRadius, describeNeighbour(target, members));
 		}
 	}
 

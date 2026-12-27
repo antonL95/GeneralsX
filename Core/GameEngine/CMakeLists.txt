@@ -108,6 +108,7 @@ set(GAMEENGINE_SRC
     Include/GameLogic/FeatureFence.h
     Include/GameLogic/RetailWallMesh.h
     Include/GameLogic/RetailSpawnFootprint.h
+    Include/GameLogic/LargeGroupBonusRules.h
     Include/GameLogic/WeaponNuggetRules.h
     Include/GameLogic/WeaponSlotSelectionRules.h
     Include/GameLogic/RetailTestCommands.h

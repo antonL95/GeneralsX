@@ -5,6 +5,7 @@
 
 #include "Common/ModelState.h"
 #include "Common/SpecialPowerINI.h"
+#include "GameLogic/LargeGroupBonusRules.h"
 #include "GameLogic/Module/UpdateModule.h"
 #include "GameLogic/Module/UpgradeModule.h"
 
@@ -237,6 +238,9 @@ public:
 	UpdateSleepTime update() override;
 
 private:
+	Int countMembers(const Object* group) const;
+	LargeGroupBonusRules::Neighbour describeNeighbour(const Object* target, Int members) const;
+
 	Bool m_meetsThreshold = FALSE;
 };
 
