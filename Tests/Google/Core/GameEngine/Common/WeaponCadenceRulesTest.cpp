@@ -114,9 +114,9 @@ TEST(WeaponCadenceRulesTest, RepeatedRankShotsAlignReloadsFromEitherPhase)
 		unsigned odd[3];
 	};
 	const Roll rolls[] = {
-		{800, 1200, {6, 6, 8}, {7, 7, 9}},
-		{1300, 1700, {8, 8, 12}, {9, 9, 13}},
-		{1500, 2000, {8, 12, 12}, {9, 13, 13}}
+		{800, 1200, {7, 7, 9}, {6, 6, 8}},
+		{1300, 1700, {9, 9, 13}, {8, 8, 12}},
+		{1500, 2000, {9, 13, 13}, {8, 12, 12}}
 	};
 	for (const auto& roll : rolls)
 	{
@@ -135,6 +135,18 @@ TEST(WeaponCadenceRulesTest, RepeatedRankShotsAlignReloadsFromEitherPhase)
 			}
 		}
 	}
+}
+
+TEST(WeaponCadenceRulesTest, ARankKeepsTheTwoFrameStepsBetweenItsFirstShots)
+{
+	const auto next = [](unsigned shot, unsigned reload) {
+		return shot + reload - 1 + WeaponCadenceRules::rankRepeatWait(shot + reload - 1, shot + reload, shot);
+	};
+	const unsigned reload = RotwkDuration::clipReloadFrames(RotwkDuration::retailFrames(1500));
+	EXPECT_EQ(next(23, reload), 31u);
+	EXPECT_EQ(next(24, reload), 33u);
+	EXPECT_EQ(next(27, reload), 35u);
+	EXPECT_EQ(next(28, reload), 37u);
 }
 
 TEST(WeaponCadenceRulesTest, RankRepeatRequiresAnUnchangedDirectShot)
@@ -319,14 +331,14 @@ TEST(WeaponCadenceRulesTest, RankRepeatResumesFromSavedClipAndPreAttackDeadlines
 {
 	const unsigned ready = 29;
 	const unsigned enter = 28;
-	const unsigned end = enter + WeaponCadenceRules::rankRepeatWait(enter, ready, 20);
+	const unsigned end = enter + WeaponCadenceRules::rankRepeatWait(enter, ready, 21);
 	std::stringstream saved;
 	saved << ready << ' ' << end;
 	unsigned loadedReady = 0;
 	unsigned loadedEnd = 0;
 	ASSERT_TRUE(saved >> loadedReady >> loadedEnd);
 	EXPECT_EQ(loadedReady, 29u);
-	EXPECT_EQ(loadedEnd, 32u);
+	EXPECT_EQ(loadedEnd, 31u);
 	EXPECT_LT(30u, loadedEnd);
 	EXPECT_EQ(loadedEnd, end);
 }

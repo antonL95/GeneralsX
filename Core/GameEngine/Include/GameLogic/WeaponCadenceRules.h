@@ -256,8 +256,9 @@ inline constexpr unsigned changedRankBowWait(unsigned reload, unsigned sinceShot
 
 inline constexpr unsigned rankRepeatWait(unsigned frame, unsigned ready, unsigned previousShot)
 {
-	const unsigned start = std::max(frame, ready + (previousShot & 1u));
-	return start - frame + (start & 1u) + STATE_CHANGE_FRAMES;
+	const auto untilOddFrame = [](unsigned value) { return (value & 1u) ^ 1u; };
+	const unsigned start = std::max(frame, ready + untilOddFrame(previousShot));
+	return start - frame + untilOddFrame(start) + STATE_CHANGE_FRAMES;
 }
 
 inline constexpr bool usesFixedPerPositionReloadCadence(
