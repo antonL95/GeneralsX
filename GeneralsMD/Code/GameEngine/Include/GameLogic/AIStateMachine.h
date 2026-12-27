@@ -1076,7 +1076,7 @@ protected:
 private:
 
 	Bool chooseWeapon();
-	void attackNextVictim(Object* victim);
+	void attackNextVictim(Object* victim, const Object* previous);
 	Int getEntryWeaponLockSlot() const;
 
 	static constexpr Int ENTRY_LOCK_UNSAVED = -2;

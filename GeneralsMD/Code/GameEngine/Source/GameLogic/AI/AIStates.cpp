@@ -6632,17 +6632,17 @@ Bool AIAttackState::chooseWeapon()
 void AIAttackState::notifyNewVictimChosen(Object* victim)
 {
 	// do NOT update m_originalVictimPos here. It's a new victim, not the original!
+	const Object* previous = getMachine()->getGoalObject();
 	getMachine()->setGoalObject(victim);
 	if (m_attackMachine)
-		attackNextVictim(victim);
+		attackNextVictim(victim, previous);
 }
 
-void AIAttackState::attackNextVictim(Object* victim)
+void AIAttackState::attackNextVictim(Object* victim, const Object* previous)
 {
 	const Object* source = getMachineOwner();
 	AIUpdateInterface* ai = getMachineOwner()->getAI();
 	const Weapon* weapon = source->getCurrentWeapon();
-	const Object* previous = m_attackMachine->getGoalObject();
 	ai->setContactWalkVictim(MeleeApproachRules::nextContactWalkVictim(ai->getContactWalkVictim(),
 		previous ? previous->getID() : INVALID_ID, victim ? victim->getID() : INVALID_ID, INVALID_ID,
 		[&](ObjectID) { return weapon ? weapon->chooseContactWalkVictim(*source, *victim) : INVALID_ID; }));
@@ -6837,7 +6837,7 @@ StateReturnType AIAttackState::update()
 			{
 				victim = next;
 				getMachine()->setGoalObject(victim);
-				attackNextVictim(victim);
+				attackNextVictim(victim, m_attackMachine->getGoalObject());
 				m_victimTeamID = teamIDOf(victim);
 				m_originalVictimPos = *victim->getPosition();
 			}
@@ -6903,7 +6903,7 @@ StateReturnType AIAttackState::update()
 		if (victim != m_attackMachine->getGoalObject())
 		{
 			// Our parent machine has changed the goal.  We need to reset to the new goal.  jba.
-			attackNextVictim(victim);
+			attackNextVictim(victim, m_attackMachine->getGoalObject());
 		}
 	}
 

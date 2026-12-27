@@ -80,6 +80,8 @@ TEST(MeleeApproachRulesTest, FireDrakeWalksToTheContactCellOfItsNextVictimToo)
 	EXPECT_EQ(0u, nextContactWalkVictim(7u, 7u, 8u, 0u, inRange));
 	EXPECT_EQ(7u, nextContactWalkVictim(7u, 7u, 7u, 0u, inRange));
 	EXPECT_EQ(0u, nextContactWalkVictim(7u, 7u, 0u, 0u, outOfRange));
+	EXPECT_EQ(8u, nextContactWalkVictim(7u, 8u, 8u, 0u, outOfRange));
+	EXPECT_EQ(0u, nextContactWalkVictim(7u, 8u, 8u, 0u, inRange));
 }
 
 TEST(MeleeApproachRulesTest, StagedMonsterMustStartAtRestWithOneStepRates)

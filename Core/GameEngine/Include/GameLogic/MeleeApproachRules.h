@@ -132,7 +132,8 @@ inline Id nextContactWalkVictim(Id walkVictim, Id previousVictim, Id victim, Id 
 {
 	if (victim == none)
 		return none;
-	return victim == previousVictim ? walkVictim : choose(victim);
+	const bool walksToAnother = walkVictim != none && walkVictim != victim;
+	return victim == previousVictim && !walksToAnother ? walkVictim : choose(victim);
 }
 
 inline constexpr bool isStandingShotSlot(int weaponSlot)
