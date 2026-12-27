@@ -3229,10 +3229,12 @@ const Weapon* AIUpdateInterface::firstWeaponOfIdleFarThrower() const
 		return (obj->getWeaponInWeaponSlotCommandSourceMask(slot) & (1u << CMD_FROM_AI)) != 0;
 	};
 	AttackRetaliationRules::FarThrower unit{};
-	unit.freeIdleScan = !hasOrderInForce() && !obj->isCurWeaponLocked();
 	unit.mobileUnit = obj->isMobile() && !obj->isStructure();
 	unit.siegeEngine = obj->isKindOf(KINDOF_SIEGEENGINE);
 	unit.monster = obj->isKindOf(KINDOF_MONSTER);
+	if (!AttackRetaliationRules::isMobileSiegeMonster(unit))
+		return nullptr;
+	unit.freeIdleScan = !hasOrderInForce() && !obj->isCurWeaponLocked();
 	unit.firstWeaponMinimum = first->getTemplate()->getMinimumAttackRange();
 	unit.firstWeaponForComputer = forComputer(PRIMARY_WEAPON);
 	for (Int number = PRIMARY_WEAPON + 1; number < WEAPONSLOT_COUNT; ++number)

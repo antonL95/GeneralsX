@@ -12,6 +12,23 @@ WeaponNuggetRules::FilterFacts facts()
 }
 }
 
+TEST(WeaponNuggetRulesTest, AFilteredDamageFieldCountsWithoutAskingAboutAMissingVictim)
+{
+	using WeaponNuggetRules::nuggetAffects;
+	const bool filtered = true;
+	const int* const nobody = nullptr;
+	const int victim = 1;
+	int asked = 0;
+	const auto rejects = [&](const int* target) { asked += *target; return false; };
+	const auto accepts = [&](const int* target) { asked += *target; return true; };
+	EXPECT_TRUE(nuggetAffects(filtered, nobody, rejects));
+	EXPECT_TRUE(nuggetAffects(!filtered, &victim, rejects));
+	EXPECT_EQ(0, asked);
+	EXPECT_FALSE(nuggetAffects(filtered, &victim, rejects));
+	EXPECT_TRUE(nuggetAffects(filtered, &victim, accepts));
+	EXPECT_EQ(2, asked);
+}
+
 TEST(WeaponNuggetRulesTest, OnlyImmediateMeleeCanPlaceAnAuraAtItsSender)
 {
 	using WeaponNuggetRules::directMeleeCreation;

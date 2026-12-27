@@ -20,6 +20,19 @@ TEST(AttackRetaliationRulesTest, AnIdleRockThrowerPicksOnlyPastTheMinimumRangeOf
 	EXPECT_FALSE(picksPastMinimumRange(fists));
 }
 
+TEST(AttackRetaliationRulesTest, OnlyAMobileSiegeMonsterHasItsOtherWeaponsLookedAt)
+{
+	using namespace AttackRetaliationRules;
+	const FarThrower giant{false, true, true, true, 0.0f, false, false};
+	EXPECT_TRUE(isMobileSiegeMonster(giant));
+	for (bool FarThrower::* needed : {&FarThrower::mobileUnit, &FarThrower::siegeEngine, &FarThrower::monster})
+	{
+		FarThrower other = giant;
+		other.*needed = false;
+		EXPECT_FALSE(isMobileSiegeMonster(other));
+	}
+}
+
 TEST(AttackRetaliationRulesTest, ACloseThrowDoesDamageAndIsOpenToTheComputer)
 {
 	using namespace AttackRetaliationRules;

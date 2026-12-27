@@ -626,7 +626,9 @@ Bool WeaponNugget::isEnabledFor(const Object* attacker) const
 
 Bool WeaponNugget::affects(const Object* attacker, const Object* victim) const
 {
-	return !m_hasSpecialObjectFilter || m_specialObjectFilter.matchesObject(attacker, victim);
+	return WeaponNuggetRules::nuggetAffects(m_hasSpecialObjectFilter != FALSE, victim, [&](const Object* target) {
+		return m_specialObjectFilter.matchesObject(attacker, target) != FALSE;
+	});
 }
 
 Real WeaponNugget::scalarFor(const Object* attacker, const Object* victim) const

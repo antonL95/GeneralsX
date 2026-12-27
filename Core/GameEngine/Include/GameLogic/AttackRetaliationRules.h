@@ -87,9 +87,14 @@ struct FarThrower
 	bool hasCloseThrow;
 };
 
+inline constexpr bool isMobileSiegeMonster(const FarThrower& unit)
+{
+	return unit.mobileUnit && unit.siegeEngine && unit.monster;
+}
+
 inline constexpr bool picksPastMinimumRange(const FarThrower& unit)
 {
-	return unit.freeIdleScan && unit.mobileUnit && unit.siegeEngine && unit.monster &&
+	return unit.freeIdleScan && isMobileSiegeMonster(unit) &&
 		unit.firstWeaponMinimum > 0.0f && unit.firstWeaponForComputer && unit.hasCloseThrow;
 }
 

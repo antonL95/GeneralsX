@@ -11,6 +11,12 @@ inline bool creditsLauncher(bool projectileKind, bool flying)
 	return projectileKind || flying;
 }
 
+template<class Victim, class Matches>
+bool nuggetAffects(bool filtered, const Victim* victim, Matches&& matches)
+{
+	return !filtered || !victim || matches(victim);
+}
+
 inline bool strikesUnitAtOnce(float delayFrames, bool aimedAtUnit)
 {
 	return aimedAtUnit && delayFrames < 1.0f;
