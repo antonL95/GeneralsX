@@ -625,3 +625,33 @@ TEST(WeaponCadenceRules, SelectionKeepsOnlyTheCurrentHoldingWeapon)
 	EXPECT_FALSE(keepWeaponForReload(&fists, 1));
 	EXPECT_FALSE(keepWeaponForReload<Weapon>(nullptr, 1));
 }
+
+TEST(WeaponCadenceRules, RankBowWaitsForANewReloadAfterChangingToASetWithALoadedWeapon)
+{
+	using namespace WeaponCadenceRules;
+	for (const unsigned sinceShot : {1u, 5u})
+	{
+		EXPECT_EQ(changedRankBowWait(6, sinceShot, true), 7u);
+		EXPECT_EQ(changedRankBowWait(9, sinceShot, true), 9u);
+	}
+	for (const unsigned sinceShot : {2u, 3u, 4u, 6u, 7u, 8u, 9u, 10u})
+	{
+		EXPECT_EQ(changedRankBowWait(6, sinceShot, true), 6u);
+		EXPECT_EQ(changedRankBowWait(9, sinceShot, true), 10u);
+	}
+}
+
+TEST(WeaponCadenceRules, RankBowWaitsForANewReloadAfterChangingToASetWithoutALoadedWeapon)
+{
+	using namespace WeaponCadenceRules;
+	for (const unsigned sinceShot : {1u, 3u, 5u, 7u, 9u})
+	{
+		EXPECT_EQ(changedRankBowWait(6, sinceShot, false), 8u);
+		EXPECT_EQ(changedRankBowWait(9, sinceShot, false), 10u);
+	}
+	for (const unsigned sinceShot : {2u, 4u, 6u, 8u})
+	{
+		EXPECT_EQ(changedRankBowWait(6, sinceShot, false), 6u);
+		EXPECT_EQ(changedRankBowWait(9, sinceShot, false), 10u);
+	}
+}

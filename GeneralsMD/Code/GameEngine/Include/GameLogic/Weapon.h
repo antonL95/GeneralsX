@@ -839,6 +839,7 @@ public:
 		units, who presumably come into existence with fully loaded weapons.
 	*/
 	void activate(const Object* source);
+	void rememberShotOf(const Weapon& replaced, const Object& source);
 	void loadAmmoNow(const Object *source);
 	void reloadAmmo(const Object *source, Bool restart = FALSE);
 
@@ -1034,6 +1035,7 @@ private:
 	UnsignedInt								m_whenFollowThroughFinished = 0;
 	UnsignedInt								m_whenLastReloadStarted;		///< the frame the current reload/between-shots began. (only valid if status is RELOADING_CLIP or BETWEEN_FIRING_SHOTS)
 	ObjectID m_lastShotTarget = INVALID_ID;
+	UnsignedInt m_setChangeFrame = 0;
 	UnsignedInt								m_lastFireFrame;						///< frame a shot was last fired on
 	Bool										m_hasLastFirePosition = FALSE;
 	Coord3D										m_lastFireSourcePos{};

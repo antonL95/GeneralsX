@@ -498,14 +498,15 @@ void WeaponSet::updateWeaponSet(const Object* obj)
 		m_hasDamageWeapon = false;
 		for (Int i = WEAPONSLOT_COUNT - 1; i >= PRIMARY_WEAPON ; --i)
 		{
-			if (m_weapons[i])
-				m_weapons[i]->retire();
+			Weapon* replaced = m_weapons[i];
 			m_weapons[i] = nullptr;
 
 			if (set->getNth((WeaponSlotType)i))
 			{
 				m_weapons[i] = TheWeaponStore->allocateNewWeapon(set->getNth((WeaponSlotType)i), (WeaponSlotType)i);
 				m_weapons[i]->activate(obj);
+				if (replaced)
+					m_weapons[i]->rememberShotOf(*replaced, *obj);
 				m_filledWeaponSlotMask |= (1 << i);
 				m_totalAntiMask |= m_weapons[i]->getAntiMask();
 				m_totalDamageTypeMask.set(m_weapons[i]->getDamageType());
@@ -519,6 +520,8 @@ void WeaponSet::updateWeaponSet(const Object* obj)
 				// "normal" weapons. (srj)
 				// m_curWeapon = (WeaponSlotType)i;
 			}
+			if (replaced)
+				replaced->retire();
 		}
 		++m_generation;
 		m_curWeaponTemplateSet = set;

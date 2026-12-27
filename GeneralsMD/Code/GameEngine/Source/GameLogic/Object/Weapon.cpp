@@ -2358,6 +2358,7 @@ Weapon& Weapon::operator=(const Weapon& that)
 		this->m_lastFireFrame = 0;
 		m_lastFireOrigin = WeaponCadenceRules::FireOrigin::Triggered;
 		this->m_lastShotTarget = INVALID_ID;
+		this->m_setChangeFrame = 0;
 		this->m_hasLastFirePosition = FALSE;
 		this->m_lastFireSourcePos.zero();
 		this->m_lastFireTargetPos.zero();
@@ -2464,6 +2465,22 @@ void Weapon::activate(const Object* source)
 	WeaponBonus bonus;
 	computeBonus(source, 0, bonus);
 	reloadWithBonus(source, bonus, m_template->instantLoadClipOnActivate(), FALSE);
+}
+
+void Weapon::rememberShotOf(const Weapon& replaced, const Object& source)
+{
+	if (replaced.m_template != m_template || replaced.m_lastFireFrame == 0 || m_status != RELOADING_CLIP ||
+		!rankBow(source).reloadsEveryClip())
+		return;
+	m_lastFireFrame = replaced.m_lastFireFrame;
+	m_lastFireOrigin = replaced.m_lastFireOrigin;
+	m_lastShotTarget = replaced.m_lastShotTarget;
+	m_hasLastFirePosition = replaced.m_hasLastFirePosition;
+	m_lastFireSourcePos = replaced.m_lastFireSourcePos;
+	m_lastFireTargetPos = replaced.m_lastFireTargetPos;
+	m_setChangeFrame = m_whenLastReloadStarted;
+	m_whenWeCanFireAgain = m_whenLastReloadStarted +
+		RotwkDuration::clipReloadFrames(m_whenWeCanFireAgain - m_whenLastReloadStarted);
 }
 
 void Weapon::loadAmmoNow(const Object *sourceObj)
@@ -3708,6 +3725,7 @@ Bool Weapon::finishShot(const Object* sourceObj, const WeaponBonus& bonus, Unsig
 {
 	Bool reloaded = false;
 	m_lastFireFrame = now;
+	m_setChangeFrame = 0;
 	--m_ammoInClip;
 	--m_maxShotCount;
 	--m_numShotsForCurBarrel;
@@ -4101,7 +4119,8 @@ std::optional<WeaponCadenceRules::RankBowTurn> Weapon::rankBowTurn(const Object&
 		shortest = std::min(shortest, other->m_whenWeCanFireAgain - other->m_whenLastReloadStarted);
 	}
 	const UnsignedInt look = WeaponCadenceRules::rankBowLook(reload, shortest, anotherLoaded);
-	return WeaponCadenceRules::RankBowTurn{look,
+	return WeaponCadenceRules::RankBowTurn{m_setChangeFrame == 0 ? look : m_setChangeFrame - m_lastFireFrame +
+			WeaponCadenceRules::changedRankBowWait(reload, m_setChangeFrame - m_lastFireFrame, anotherLoaded),
 		anotherLoaded ? 0 : WeaponCadenceRules::longRankWindUpPercent(look, onlyClip)};
 }
 
@@ -4747,6 +4766,8 @@ void Weapon::xferRetailBlocks(Xfer* xfer, Bool present)
 	RetailSaveBlocks::transferSection<Xfer>(xfer, loading, present, {
 		{"last-shot-target", [this](Xfer* x) { x->xferObjectID(&m_lastShotTarget); },
 			[this] { m_lastShotTarget = INVALID_ID; }},
+		{"set-change", [this](Xfer* x) { x->xferUnsignedInt(&m_setChangeFrame); },
+			[this] { m_setChangeFrame = 0; }},
 		{"follow-through", [this](Xfer* x) { x->xferUnsignedInt(&m_whenFollowThroughFinished); },
 			[this] { m_whenFollowThroughFinished = 0; }},
 		{"last-fire-position", [this](Xfer* x) {

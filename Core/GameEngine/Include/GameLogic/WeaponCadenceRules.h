@@ -191,6 +191,17 @@ inline constexpr bool holdsNewbornRankBow(unsigned frame, unsigned birth, unsign
 	return frame <= birth + ready + (ready & 1u);
 }
 
+inline constexpr unsigned changedRankBowWait(unsigned reload, unsigned sinceShot, bool anotherLoaded)
+{
+	const unsigned even = reload + (reload & 1u);
+	const bool betweenLooks = anotherLoaded ? sinceShot == 1 || sinceShot == 5 : (sinceShot & 1u) != 0;
+	if (!betweenLooks)
+		return even;
+	if (anotherLoaded)
+		return reload | 1u;
+	return reload <= 8 ? even + STATE_CHANGE_FRAMES : even;
+}
+
 inline constexpr unsigned rankRepeatWait(unsigned frame, unsigned ready, unsigned previousShot)
 {
 	const unsigned start = std::max(frame, ready + (previousShot & 1u));
