@@ -577,25 +577,35 @@ Bool isFighting(const Object& unit)
 	return ai.isAttacking() || (horde && (horde->isEngaging() || horde->getAttackTarget()));
 }
 
-Object* selectHelpSpellTarget(const Object& source, const CommandButton& button, const SpecialPowerTemplate& power)
+Object* selectHelpSpellTarget(const Object& source, const Player& player, const CommandButton& button, const SpecialPowerTemplate& power)
 {
 	std::vector<Object*> objects;
 	std::vector<HelpSpellRules::Unit> units;
 	for (Object* unit = TheGameLogic->getFirstObject(); unit; unit = unit->getNextObject())
 	{
-		if (!powerScanSees(*unit, FALSE) || !unit->getAI() || unit->isKindOf(KINDOF_STRUCTURE) || unit->isKindOf(KINDOF_DOZER) ||
-			source.getRelationship(unit) != ALLIES)
+		if (unit->getControllingPlayer() != &player || !powerScanSees(*unit, FALSE) || !unit->getAI() ||
+			unit->isKindOf(KINDOF_STRUCTURE) || unit->isKindOf(KINDOF_DOZER))
 			continue;
 		const Coord3D& position = *unit->getPosition();
 		objects.push_back(unit);
-		units.push_back({static_cast<unsigned int>(unit->getID()), position.x, position.y, isFighting(*unit) != FALSE, lastEnemyHitFrame(*unit)});
+		units.push_back({static_cast<unsigned int>(unit->getID()), player.getPlayerIndex(), position.x, position.y, isFighting(*unit) != FALSE, lastEnemyHitFrame(*unit)});
 	}
-	const int chosen = HelpSpellRules::chooseTarget(units, TheGameLogic->getFrame());
+	const int chosen = HelpSpellRules::chooseTarget(units, player.getPlayerIndex(), TheGameLogic->getFrame());
 	if (chosen < 0)
 		return nullptr;
 	const Coord3D* location = objects[chosen]->getPosition();
 	return button.isValidToUseOn(&source, nullptr, location, CMD_FROM_AI) &&
 		power.isValidRetailTarget(&source, nullptr, location, CMD_FROM_AI) ? objects[chosen] : nullptr;
+}
+
+Bool castsMeasuredHelpSpell(const Object& source, const AISpecialPowerUpdateModuleData& data)
+{
+	if (!source.isKindOf(KINDOF_SPELL_BOOK) || !TheRetailCommandCatalog || data.m_specialPowerAIType < 0 ||
+		std::string_view(specialPowerAITypes[data.m_specialPowerAIType]) != "AI_SPELLBOOK_ASSIST_BATTLE_BUFF")
+		return FALSE;
+	const CommandButton* button = TheRetailCommandCatalog->findCommandButton(data.m_commandButtonName);
+	const SpecialPowerTemplate* power = button ? button->getSpecialPowerTemplate() : nullptr;
+	return power && power->getName() == HelpSpellRules::MEASURED_POWER;
 }
 
 void tracePowerTarget(const Object& source, const SpecialPowerTemplate& power, const Object& target, ObjectShroudStatus shroud)
@@ -1226,6 +1236,18 @@ AISpecialPowerUpdate::~AISpecialPowerUpdate() = default;
 
 UpdateSleepTime AISpecialPowerUpdate::update()
 {
+	if (!castsMeasuredHelpSpell(*getObject(), *getAISpecialPowerUpdateModuleData()))
+		return updatePolicy();
+	const UnsignedInt frame = TheGameLogic->getFrame();
+	const UpdateSleepTime nextLook = UPDATE_SLEEP(HelpSpellRules::framesToNextLook(frame));
+	if (!HelpSpellRules::isLookFrame(frame))
+		return nextLook;
+	const UpdateSleepTime next = updatePolicy();
+	return next == UPDATE_SLEEP(HelpSpellRules::RETRY_FRAMES) ? next : nextLook;
+}
+
+UpdateSleepTime AISpecialPowerUpdate::updatePolicy()
+{
 	PROFILER_SECTION_NAME("AISpecialPowerUpdate::update");
 	Object* source = getObject();
 	const UpdateSleepTime checkAgain = UPDATE_SLEEP(LOGICFRAMES_PER_SECOND * 2);
@@ -1607,11 +1629,9 @@ UpdateSleepTime AISpecialPowerUpdate::update()
 	if (book && policy == "AI_SPELLBOOK_ASSIST_BATTLE_BUFF" && positionTarget && !objectTarget &&
 		power->getName() == HelpSpellRules::MEASURED_POWER)
 	{
-		if (TheGameLogic->getFrame() < HelpSpellRules::FIRST_LOOK_FRAME)
-			return UPDATE_SLEEP(HelpSpellRules::FIRST_LOOK_FRAME - TheGameLogic->getFrame());
-		Object* target = selectHelpSpellTarget(*source, *button, *power);
+		Object* target = selectHelpSpellTarget(*source, *player, *button, *power);
 		if (!target)
-			return UPDATE_SLEEP(HelpSpellRules::LOOK_FRAMES);
+			return checkAgain;
 		if (!AISkirmishPlayer::rollRetailSpecialPowerActivation(*player))
 			return UPDATE_SLEEP(HelpSpellRules::RETRY_FRAMES);
 		tracePowerTarget(*source, *power, *target, target->getShroudedStatus(player->getPlayerIndex()));

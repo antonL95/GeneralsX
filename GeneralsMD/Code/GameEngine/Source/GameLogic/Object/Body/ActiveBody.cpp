@@ -35,6 +35,7 @@
 #include "Common/Player.h"
 #include "Common/GameState.h"
 #include "Common/GlobalData.h"
+#include "Common/HelpSpellRules.h"
 #include "Common/PlayerList.h"
 #include "Common/ModuleFactory.h"
 #include "Common/Team.h"
@@ -752,7 +753,11 @@ void ActiveBody::attemptDamage( DamageInfo *damageInfo )
 
 		if (m_maxHealth > 0.0f && damageInfo->out.m_actualDamageClipped > 0.0f)
 		{
-			const Bool byEnemy = damager && obj->getRelationship(damager) == ENEMIES;
+			const PlayerMaskType savedMask = damageInfo->in.m_sourcePlayerMask;
+			const Player* savedPlayer = !damager && savedMask ? ThePlayerList->getPlayerFromMask(savedMask) : nullptr;
+			const Bool byEnemy = HelpSpellRules::isEnemyHit(damager != nullptr,
+				damager && obj->getRelationship(damager) == ENEMIES,
+				savedPlayer && obj->getTeam() && obj->getTeam()->getRelationship(savedPlayer->getDefaultTeam()) == ENEMIES);
 			if (byEnemy)
 				m_lastEnemyHitFrame = TheGameLogic->getFrame();
 			if (Object* horde = HordeContain::getAnchor(obj))

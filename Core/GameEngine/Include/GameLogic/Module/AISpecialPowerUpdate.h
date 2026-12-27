@@ -22,4 +22,7 @@ class AISpecialPowerUpdate final : public UpdateModule
 public:
 	AISpecialPowerUpdate(Thing* thing, const ModuleData* data);
 	UpdateSleepTime update() override;
+
+private:
+	UpdateSleepTime updatePolicy();
 };
