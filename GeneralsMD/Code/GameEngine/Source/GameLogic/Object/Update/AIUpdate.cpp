@@ -5762,12 +5762,13 @@ Object* AIUpdateInterface::getNextMoodTarget( Bool calledByAI, Bool calledDuring
 
 	const auto& threats = obj->getTemplate()->getRotWKObjectData().threatBreakdowns;
 	const Bool isArcherAIKind = !threats.empty() && threats.back().aiKindOf == RetailAIKindOf::ARCHER;
-	if (AttackRetaliationRules::allowsIdleBuildingAcquire(
+	if (AttackRetaliationRules::allowsBuildingAcquire({
+		calledDuringIdle && !hasOrderInForce(),
 		(d->m_autoAcquireEnemiesWhenIdle & AAS_Idle_Attack_Buildings) != 0,
 		stances != nullptr,
 		obj->isKindOf(KINDOF_HORDE) != FALSE,
 		obj->isKindOf(KINDOF_ARCHER) != FALSE,
-		isArcherAIKind != FALSE))
+		isArcherAIKind != FALSE}))
 	{
 		flags |= AI::ATTACK_BUILDINGS;
 	}

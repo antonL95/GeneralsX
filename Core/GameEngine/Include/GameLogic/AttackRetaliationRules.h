@@ -19,14 +19,25 @@ inline constexpr bool allowsIdleAutoAcquire(bool hasIdleFlag, bool hasStances)
 	return hasIdleFlag || hasStances;
 }
 
-inline constexpr bool allowsIdleBuildingAcquire(bool hasAttackBuildingsFlag, bool hasStances,
-	bool isHorde, bool isArcherKind, bool isArcherAIKind)
+struct BuildingAcquire
 {
-	if (hasAttackBuildingsFlag)
+	bool freeIdleScan;
+	bool hasAttackBuildingsFlag;
+	bool hasStances;
+	bool isHorde;
+	bool isArcherKind;
+	bool isArcherAIKind;
+};
+
+inline constexpr bool allowsBuildingAcquire(const BuildingAcquire& unit)
+{
+	if (unit.freeIdleScan)
+		return !unit.isArcherAIKind && (unit.hasAttackBuildingsFlag || unit.hasStances);
+	if (unit.hasAttackBuildingsFlag)
 		return true;
-	if (!hasStances)
+	if (!unit.hasStances)
 		return false;
-	return !(isHorde && (isArcherKind || isArcherAIKind));
+	return !(unit.isHorde && (unit.isArcherKind || unit.isArcherAIKind));
 }
 
 inline constexpr bool rejectsIdleSiegeBuildingInsideMinRange(bool calledDuringIdle, bool isMobile,

@@ -19,22 +19,46 @@ TEST(AttackRetaliationRulesTest, ApproachAndChaseRequireAbilityToAttackExceptFor
 	EXPECT_TRUE(AttackRetaliationRules::canAdvanceTowardTarget(true, true));
 }
 
-TEST(AttackRetaliationRulesTest, StancesUnitsAndNonArcherHordesAutoAcquireBuildingsWhenIdle)
+TEST(AttackRetaliationRulesTest, StancesUnitsAutoAcquireWhenIdle)
 {
 	EXPECT_TRUE(AttackRetaliationRules::allowsIdleAutoAcquire(true, false));
 	EXPECT_TRUE(AttackRetaliationRules::allowsIdleAutoAcquire(false, true));
 	EXPECT_TRUE(AttackRetaliationRules::allowsIdleAutoAcquire(true, true));
 	EXPECT_FALSE(AttackRetaliationRules::allowsIdleAutoAcquire(false, false));
+}
 
-	EXPECT_TRUE(AttackRetaliationRules::allowsIdleBuildingAcquire(false, true, false, false, false));
-	EXPECT_TRUE(AttackRetaliationRules::allowsIdleBuildingAcquire(false, true, false, true, false));
-	EXPECT_FALSE(AttackRetaliationRules::allowsIdleBuildingAcquire(false, false, false, false, false));
-	EXPECT_TRUE(AttackRetaliationRules::allowsIdleBuildingAcquire(true, false, false, false, false));
+TEST(AttackRetaliationRulesTest, AFreeUnitTakesABuildingUnlessItsAIKindIsArcher)
+{
+	const auto takes = [](bool flag, bool stances, bool horde, bool archerKind, bool archerAIKind) {
+		return AttackRetaliationRules::allowsBuildingAcquire({true, flag, stances, horde, archerKind, archerAIKind});
+	};
+	for (const bool horde : {false, true})
+	{
+		for (const bool archerKind : {false, true})
+		{
+			EXPECT_TRUE(takes(false, true, horde, archerKind, false));
+			EXPECT_TRUE(takes(true, false, horde, archerKind, false));
+			EXPECT_TRUE(takes(true, true, horde, archerKind, false));
+			EXPECT_FALSE(takes(false, false, horde, archerKind, false));
+			EXPECT_FALSE(takes(false, true, horde, archerKind, true));
+			EXPECT_FALSE(takes(true, false, horde, archerKind, true));
+			EXPECT_FALSE(takes(true, true, horde, archerKind, true));
+		}
+	}
+}
 
-	EXPECT_TRUE(AttackRetaliationRules::allowsIdleBuildingAcquire(false, true, true, false, false));
-	EXPECT_FALSE(AttackRetaliationRules::allowsIdleBuildingAcquire(false, true, true, true, false));
-	EXPECT_FALSE(AttackRetaliationRules::allowsIdleBuildingAcquire(false, true, true, false, true));
-	EXPECT_TRUE(AttackRetaliationRules::allowsIdleBuildingAcquire(true, true, true, false, true));
+TEST(AttackRetaliationRulesTest, AnArcherHordeUnderAnOrderStillTakesBuildingsItsDataNames)
+{
+	const auto takes = [](bool flag, bool stances, bool horde, bool archerKind, bool archerAIKind) {
+		return AttackRetaliationRules::allowsBuildingAcquire({false, flag, stances, horde, archerKind, archerAIKind});
+	};
+	EXPECT_TRUE(takes(true, true, true, true, true));
+	EXPECT_TRUE(takes(true, false, false, false, true));
+	EXPECT_TRUE(takes(false, true, true, false, false));
+	EXPECT_TRUE(takes(false, true, false, true, true));
+	EXPECT_FALSE(takes(false, true, true, true, false));
+	EXPECT_FALSE(takes(false, true, true, false, true));
+	EXPECT_FALSE(takes(false, false, false, false, false));
 }
 
 TEST(AttackRetaliationRulesTest, IdleMobileSiegeWithholdsBuildingInsideMinimumRange)
