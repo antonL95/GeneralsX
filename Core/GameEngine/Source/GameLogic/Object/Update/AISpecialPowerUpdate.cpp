@@ -588,7 +588,7 @@ Object* selectHelpSpellTarget(const Object& source, const CommandButton& button,
 			continue;
 		const Coord3D& position = *unit->getPosition();
 		objects.push_back(unit);
-		units.push_back({unit->getID(), position.x, position.y, isFighting(*unit) != FALSE, lastEnemyHitFrame(*unit)});
+		units.push_back({static_cast<unsigned int>(unit->getID()), position.x, position.y, isFighting(*unit) != FALSE, lastEnemyHitFrame(*unit)});
 	}
 	const int chosen = HelpSpellRules::chooseTarget(units, TheGameLogic->getFrame());
 	if (chosen < 0)
