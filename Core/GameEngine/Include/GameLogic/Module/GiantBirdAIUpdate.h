@@ -48,6 +48,7 @@ public:
 
 protected:
 	UpdateSleepTime doLocomotor() override;
+	void privateIdle(CommandSourceType cmdSource) override;
 
 private:
 	void setSwooping(Bool swooping);

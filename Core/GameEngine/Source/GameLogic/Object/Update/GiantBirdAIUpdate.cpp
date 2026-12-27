@@ -122,6 +122,15 @@ void GiantBirdAIUpdate::aiDoCommand(const AICommandParms* parms)
 	AIUpdateInterface::aiDoCommand(parms);
 }
 
+void GiantBirdAIUpdate::privateIdle(CommandSourceType cmdSource)
+{
+	AIUpdateInterface::privateIdle(cmdSource);
+	if (m_birthClimb != BirthClimb::Climbing)
+		return;
+	m_birthClimb = BirthClimb::Done;
+	clearFlightPath();
+}
+
 void GiantBirdAIUpdate::setSwooping(Bool swooping)
 {
 	if (m_swooping == swooping)
