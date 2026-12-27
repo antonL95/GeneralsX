@@ -2985,9 +2985,22 @@ static Bool hasDirectMonsterReach(const Object* source, const Object* target, co
 			*source->getPosition(), *target->getPosition(), FALSE, TRUE);
 }
 
+static MeleeApproachRules::Gait gaitOf(const Locomotor& loco)
+{
+	if (loco.getAppearance() == LOCO_LEGS_TWO)
+		return MeleeApproachRules::Gait::TwoLegs;
+	if (loco.getAppearance() == LOCO_WHEELS_FOUR && !loco.canMoveBackwards())
+		return MeleeApproachRules::Gait::ForwardWheels;
+	return MeleeApproachRules::Gait::Other;
+}
+
 static Bool isMountedHero(const Object* object)
 {
-	return object->isKindOf(KINDOF_HERO) && object->isKindOf(KINDOF_CAVALRY);
+	const AIUpdateInterface* ai = object->getAI();
+	const Locomotor* loco = ai ? ai->getCurLocomotor() : nullptr;
+	return MeleeApproachRules::isMountedHero({object->isKindOf(KINDOF_HERO) != FALSE,
+		object->isKindOf(KINDOF_CAVALRY) != FALSE, object->isKindOf(KINDOF_INFANTRY) != FALSE,
+		object->isKindOf(KINDOF_MONSTER) != FALSE, loco ? gaitOf(*loco) : MeleeApproachRules::Gait::Other});
 }
 
 static Real speedOf(const Object* object)
@@ -3028,15 +3041,6 @@ static Bool footprintsTouch(const CellReach::Footprint& attacker, const Object* 
 	if (target->isKindOf(KINDOF_STRUCTURE))
 		return pathfinder->isCellFootprintAtStructure(attacker, target, 0, cells);
 	return attacker.within(pathfinder->getCellFootprint(target), 0);
-}
-
-static MeleeApproachRules::Gait gaitOf(const Locomotor& loco)
-{
-	if (loco.getAppearance() == LOCO_LEGS_TWO)
-		return MeleeApproachRules::Gait::TwoLegs;
-	if (loco.getAppearance() == LOCO_WHEELS_FOUR && !loco.canMoveBackwards())
-		return MeleeApproachRules::Gait::ForwardWheels;
-	return MeleeApproachRules::Gait::Other;
 }
 
 static CellReach::StructureCells structureContactCells(const Object& source)
@@ -3123,8 +3127,9 @@ Bool Weapon::isSingleMeleeCellApproach(const Object* source, const Object* targe
 		source->getCurrentWeapon() != this)
 		return FALSE;
 	const Bool structure = target->isKindOf(KINDOF_STRUCTURE);
+	const Bool mountedHero = isMountedHero(source);
 	const Bool onFoot = (source->isKindOf(KINDOF_INFANTRY) || source->isKindOf(KINDOF_HERO)) &&
-		!source->isKindOf(KINDOF_CAVALRY);
+		!source->isKindOf(KINDOF_CAVALRY) && !mountedHero;
 	if (!singlesOnGround(*source, *target))
 		return FALSE;
 	if (isOnWideContactWalk(source, target))
@@ -3137,7 +3142,7 @@ Bool Weapon::isSingleMeleeCellApproach(const Object* source, const Object* targe
 	Pathfinder* pathfinder = TheAI->pathfinder();
 	MeleeApproachRules::ContactWalker walker;
 	walker.onFoot = onFoot;
-	walker.mountedHero = isMountedHero(source);
+	walker.mountedHero = mountedHero;
 	walker.monster = source->isKindOf(KINDOF_MONSTER);
 	walker.infantry = source->isKindOf(KINDOF_INFANTRY);
 	walker.siegeEngine = source->isKindOf(KINDOF_SIEGEENGINE);

@@ -386,6 +386,31 @@ TEST(MeleeApproachRulesTest, SingleCellWalkersKeepTheirContactCell)
 	EXPECT_EQ(ContactWalk::Always, MeleeApproachRules::contactWalk(mounted, true));
 }
 
+TEST(MeleeApproachRulesTest, AHeroOnForwardWheelsIsMountedWithoutTheCavalryKind)
+{
+	using MeleeApproachRules::isMountedHero;
+	EXPECT_TRUE(isMountedHero({true, true, false, false, Gait::ForwardWheels}));
+	EXPECT_TRUE(isMountedHero({true, true, false, false, Gait::Other}));
+	EXPECT_TRUE(isMountedHero({true, false, false, false, Gait::ForwardWheels}));
+	EXPECT_FALSE(isMountedHero({true, false, false, false, Gait::TwoLegs}));
+	EXPECT_FALSE(isMountedHero({true, false, false, false, Gait::Other}));
+	EXPECT_FALSE(isMountedHero({true, false, true, false, Gait::ForwardWheels}));
+	EXPECT_FALSE(isMountedHero({true, false, false, true, Gait::ForwardWheels}));
+	EXPECT_FALSE(isMountedHero({false, false, false, false, Gait::ForwardWheels}));
+	EXPECT_FALSE(isMountedHero({false, true, false, false, Gait::ForwardWheels}));
+}
+
+TEST(MeleeApproachRulesTest, AMountedHeroBrakesOnlyBeforeAVictimItCannotCrush)
+{
+	ContactWalker rider;
+	rider.mountedHero = true;
+	rider.gait = Gait::ForwardWheels;
+	EXPECT_EQ(ContactWalk::IfTargetFits, MeleeApproachRules::contactWalk(rider, false));
+	EXPECT_EQ(ContactWalk::Always, MeleeApproachRules::contactWalk(rider, true));
+	rider.crushes = true;
+	EXPECT_EQ(ContactWalk::No, MeleeApproachRules::contactWalk(rider, false));
+}
+
 TEST(MeleeApproachRulesTest, LargerUnitsWalkToContactOnlyWhenTheyCannotCrush)
 {
 	for (Gait gait : {Gait::TwoLegs, Gait::ForwardWheels})

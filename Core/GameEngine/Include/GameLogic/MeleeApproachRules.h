@@ -62,6 +62,20 @@ inline bool advanceCrushApproachHold(bool active, Id currentVictim, Id invalidId
 
 enum class Gait { TwoLegs, ForwardWheels, Other };
 
+struct HeroMount
+{
+	bool hero;
+	bool cavalry;
+	bool infantry;
+	bool monster;
+	Gait gait;
+};
+
+inline bool isMountedHero(const HeroMount& mount)
+{
+	return mount.hero && (mount.cavalry || (!mount.infantry && !mount.monster && mount.gait == Gait::ForwardWheels));
+}
+
 struct ContactWalker
 {
 	bool onFoot = false;
