@@ -4674,6 +4674,8 @@ void Object::crc( Xfer *xfer )
 			const UnsignedInt* lastDamage = body->getLastDamageTimestamp();
 			UnsignedInt damageFrame = lastDamage ? *lastDamage : FOREVER;
 			xfer->xferUnsignedInt(&damageFrame);
+			UnsignedInt enemyHitFrame = body->getLastEnemyHitFrame();
+			xfer->xferUnsignedInt(&enemyHitFrame);
 			const UnsignedInt* lastHealing = body->getLastHealingTimestamp();
 			UnsignedInt healingFrame = lastHealing ? *lastHealing : FOREVER;
 			xfer->xferUnsignedInt(&healingFrame);
@@ -4686,6 +4688,8 @@ void Object::crc( Xfer *xfer )
 		{
 			UnsignedInt memberDamageFrame = horde->getLastMemberDamageFrame();
 			xfer->xferUnsignedInt(&memberDamageFrame);
+			UnsignedInt memberEnemyHitFrame = horde->getLastEnemyHitFrame();
+			xfer->xferUnsignedInt(&memberEnemyHitFrame);
 			horde->xferRetailFormationCombat(xfer);
 			if (auto* ai = dynamic_cast<HordeAIUpdate*>(getAIUpdateInterface()))
 				ai->crcReformState(xfer);
