@@ -704,15 +704,17 @@ std::optional<Real> WeaponTemplate::shotDistanceSqrToBuilding(const Object* sour
 	BuildingReachRules::BuildingShot shot;
 	shot.structure = true;
 	shot.wall = target->getLayer() == LAYER_WALL || target->isKindOf(KINDOF_WALL_UPGRADE) || target->isKindOf(KINDOF_WALL_HUB) ||
-		target->isKindOf(KINDOF_WALL_SEGMENT) || target->isKindOf(KINDOF_WALL_GATE) || target->isKindOf(KINDOF_WALK_ON_TOP_OF_WALL);
+		target->isKindOf(KINDOF_WALL_SEGMENT) || target->isKindOf(KINDOF_WALL_GATE) || target->isKindOf(KINDOF_WALK_ON_TOP_OF_WALL) ||
+		target->isKindOf(KINDOF_DEFENSIVE_WALL);
 	shot.contactWeapon = isContactWeapon();
 	shot.hordeAnchor = source->isKindOf(KINDOF_HORDE);
-	shot.turnedSingleBox = BuildingReachRules::isTurnedSingleBox(parts, count);
+	const Coord3D& to = *target->getPosition();
+	shot.unmeasuredSingleShape = (count == 0u && target->getGeometryInfo().getGeomType() == GEOMETRY_SPHERE) ||
+		BuildingReachRules::isUnmeasuredSingleShape(to.x, to.y, parts, count);
 	shot.minimumRange = m_minimumAttackRange;
 	if (!BuildingReachRules::measuresWholeBuilding(shot))
 		return std::nullopt;
 	static constexpr BuildingReachRules::MathOps math{&WWMath::SqrtfOrigin};
-	const Coord3D& to = *target->getPosition();
 	const Real sourceRadius = source->getGeometryInfo().getBoundingCircleRadius();
 	if (count == 0u)
 		return BuildingReachRules::circleGapSquared2D(from.x - to.x, from.y - to.y, sourceRadius,

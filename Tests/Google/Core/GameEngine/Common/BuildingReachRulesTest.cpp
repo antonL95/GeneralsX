@@ -302,7 +302,24 @@ TEST(BuildingReachRulesTest, OnlyFreeLongRangeWeaponsMeasureTheWholeBuilding)
 	EXPECT_FALSE(without([](auto& s) { s.minimumRange = 100.0f; }));
 	EXPECT_FALSE(without([](auto& s) { s.wall = true; }));
 	EXPECT_FALSE(without([](auto& s) { s.hordeAnchor = true; }));
-	EXPECT_FALSE(without([](auto& s) { s.turnedSingleBox = true; }));
+	EXPECT_FALSE(without([](auto& s) { s.unmeasuredSingleShape = true; }));
+}
+
+TEST(BuildingReachRulesTest, OnlyStraightSingleBoxesAndCylindersWereMeasured)
+{
+	using namespace BuildingReachRules;
+	const auto unmeasured = [](ShapeKind kind, float shift, float cosAngle, float sinAngle) {
+		const PartSpec part{kind, 100.0f, 100.0f + shift, 0, 48, 35, 0, cosAngle, sinAngle};
+		return isUnmeasuredSingleShape(100.0f, 100.0f, &part, 1);
+	};
+	EXPECT_FALSE(unmeasured(ShapeKind::Box, -6.8f, 1, 0));
+	EXPECT_FALSE(unmeasured(ShapeKind::Cylinder, -6.8f, 0, 1));
+	EXPECT_FALSE(unmeasured(ShapeKind::Box, 0.0f, -1, 0));
+	EXPECT_TRUE(unmeasured(ShapeKind::Box, 6.8f, -1, 0));
+	EXPECT_TRUE(unmeasured(ShapeKind::Box, 0.0f, 0, 1));
+	EXPECT_TRUE(unmeasured(ShapeKind::Sphere, 0.0f, 1, 0));
+	const PartSpec two[] = {{ShapeKind::Sphere, 100, 100, 0, 8, 8, 0, 0, 1}, {ShapeKind::Box, 100, 100, 0, 8, 8, 0, 0, 1}};
+	EXPECT_FALSE(isUnmeasuredSingleShape(100.0f, 100.0f, two, 2));
 }
 
 TEST(BuildingReachRulesTest, SiegeBetweenOutlineAndCircleIsTooClose)

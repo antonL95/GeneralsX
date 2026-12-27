@@ -104,20 +104,27 @@ struct BuildingShot
 	bool wall = false;
 	bool contactWeapon = false;
 	bool hordeAnchor = false;
-	bool turnedSingleBox = false;
+	bool unmeasuredSingleShape = false;
 	float minimumRange = 0.0f;
 };
 
 inline bool measuresWholeBuilding(const BuildingShot& shot)
 {
-	return shot.structure && !shot.wall && !shot.contactWeapon && !shot.hordeAnchor && !shot.turnedSingleBox &&
+	return shot.structure && !shot.wall && !shot.contactWeapon && !shot.hordeAnchor && !shot.unmeasuredSingleShape &&
 		shot.minimumRange <= 0.0f;
 }
 
-inline bool isTurnedSingleBox(const PartSpec* parts, unsigned count)
+inline bool isUnmeasuredSingleShape(float buildingX, float buildingY, const PartSpec* parts, unsigned count)
 {
+	if (count != 1u)
+		return false;
+	const PartSpec& part = parts[0];
+	if (part.kind != ShapeKind::Box)
+		return part.kind == ShapeKind::Sphere;
 	constexpr float straight = 0.001f;
-	return count == 1u && parts[0].kind == ShapeKind::Box && absFloat(parts[0].sinAngle) > straight;
+	const bool turned = absFloat(part.sinAngle) > straight;
+	const bool offset = part.centerX != buildingX || part.centerY != buildingY;
+	return turned || (part.cosAngle < 0.0f && offset);
 }
 
 inline float shotGapToBuilding(float x, float y, float sourceRadius, float buildingX, float buildingY,
