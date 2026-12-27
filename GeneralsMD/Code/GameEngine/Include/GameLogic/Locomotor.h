@@ -555,7 +555,10 @@ protected:
 	void moveTowardsPositionWheels(Object* obj, PhysicsBehavior *physics, const Coord3D& goalPos, Real onPathDistToGoal, Real desiredSpeed);
 	void moveTowardsPositionTreads(Object* obj, PhysicsBehavior *physics, const Coord3D& goalPos, Real onPathDistToGoal, Real desiredSpeed);
 	void moveTowardsPositionOther(Object* obj, PhysicsBehavior *physics, const Coord3D& goalPos, Real onPathDistToGoal, Real desiredSpeed);
-	void moveTowardsPositionHorde(Object* obj, PhysicsBehavior *physics, const Coord3D& goalPos, Real onPathDistToGoal, Real desiredSpeed);
+	void moveTowardsPositionHorde(Object* obj, PhysicsBehavior *physics, const Coord3D& goalPos, Real onPathDistToGoal, Real desiredSpeed,
+		Bool leavesCorner);
+	Bool carryCavalryThroughCorner(Object* obj, PhysicsBehavior *physics, const Coord3D& goalPos, Real distToGoal,
+		Real onPathDistToGoal, RotwkLocomotorRules::CavalryBend bend);
 	Real getRetailTurnRadius(Real speed, Real maxSpeed) const;
 	void steerVelocity(Object* obj, PhysicsBehavior *physics, const Coord3D& dirToApplyForce, Real onPathDistToGoal,
 		Real goalSpeed, Bool backing = FALSE, Bool formationSlot = FALSE, Bool finalPathSegment = FALSE,
@@ -637,7 +640,8 @@ private:
 		MONSTER_REQUEST,
 		MONSTER_CONTACT,
 		MONSTER_ARRIVED,
-		MONSTER_SWING
+		MONSTER_SWING,
+		CARRIED_THROUGH_CORNER
 	};
 
 	Bool getFlag(LocoFlag f) const { return (m_flags & (1 << f)) != 0; }

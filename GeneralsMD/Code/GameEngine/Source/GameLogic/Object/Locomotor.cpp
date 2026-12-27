@@ -34,6 +34,7 @@
 #include <climits>	// For INT_MAX on Linux
 #include <cstdlib>
 #include <limits>
+#include <optional>
 #include <algorithm>
 #define DEFINE_SURFACECATEGORY_NAMES
 #define DEFINE_LOCO_Z_NAMES
@@ -1040,9 +1041,9 @@ void Locomotor::crc( Xfer *xfer )
 		(1u << MONSTER_CONTACT) | (1u << MONSTER_ARRIVED) | (1u << MONSTER_SWING));
 	if (stage)
 		xfer->xferUnsignedInt(&stage);
-	Bool coasting = getFlag(FINAL_BRAKING_COAST);
-	if (coasting)
-		xfer->xferBool(&coasting);
+	UnsignedInt brakingMemory = RotwkLocomotorRules::brakingMemory(getFlag(FINAL_BRAKING_COAST), getFlag(CARRIED_THROUGH_CORNER));
+	if (brakingMemory)
+		xfer->xferUnsignedInt(&brakingMemory);
 	xfer->xferBool(&m_retailWasRunning);
 	xferRetailBlocks(xfer, TRUE);
 }
@@ -1572,6 +1573,9 @@ void Locomotor::locoUpdate_moveTowardsPosition(Object* obj, const Coord3D& goalP
 		return;
 	}
 
+	const Bool leavesCorner = getFlag(CARRIED_THROUGH_CORNER);
+	setFlag(CARRIED_THROUGH_CORNER, FALSE);
+
 	// Skip moveTowardsPosition if physics say you're stunned
 	if(physics->getIsStunned())
 	{
@@ -1790,7 +1794,7 @@ void Locomotor::locoUpdate_moveTowardsPosition(Object* obj, const Coord3D& goalP
 					moveTowardsPositionThrust(obj, physics, goalPos, onPathDistToGoal, desiredSpeed);
 					break;
 			case LOCO_HORDE:
-					moveTowardsPositionHorde(obj, physics, goalPos, onPathDistToGoal, desiredSpeed);
+					moveTowardsPositionHorde(obj, physics, goalPos, onPathDistToGoal, desiredSpeed, leavesCorner);
 					break;
 			case LOCO_SHIP:
 					if (usesRetailWheelTurn)
@@ -2822,6 +2826,33 @@ static Bool advanceRetailStepAlongPath(Object* obj, const Locomotor& loco, const
 	outEnd = cur;
 	outHeading = heading;
 	return TRUE;
+}
+
+static std::optional<RotwkLocomotorRules::PathPoint> hordeStepThroughCorner(Object* obj, const Locomotor& loco,
+	const Coord3D& corner, Real stepLength)
+{
+	using RotwkLocomotorRules::PathPoint;
+	AIUpdateInterface* ai = obj->getAI();
+	const PathNode* node = nextOptimizedNodeAfter(ai ? ai->getPath() : nullptr, corner);
+	const PathfindLayerEnum layer = obj->getLayer();
+	const Coord3D& position = *obj->getPosition();
+	const auto nextPoint = [&]() -> std::optional<PathPoint> {
+		if (!node || node->getLayer() != layer)
+			return std::nullopt;
+		const Coord3D& place = *node->getPosition();
+		node = node->getNextOptimized();
+		return PathPoint{place.x, place.y};
+	};
+	const auto distance = [](PathPoint from, PathPoint to) {
+		return WWMath::SqrtfOrigin(sqr(to.x - from.x) + sqr(to.y - from.y));
+	};
+	const auto passable = [&](PathPoint from, PathPoint to) {
+		const Coord3D start{from.x, from.y, position.z};
+		const Coord3D end{to.x, to.y, position.z};
+		return TheAI->pathfinder()->isLinePassable(obj, loco.getLegalSurfaces(), layer, start, end, FALSE, TRUE) != FALSE;
+	};
+	return RotwkLocomotorRules::stepThroughCorner({position.x, position.y}, {corner.x, corner.y}, stepLength,
+		nextPoint, distance, passable);
 }
 
 static Bool continuesCrushApproachForVictim(const Object* obj, const Object* victim)
@@ -3968,7 +3999,42 @@ void Locomotor::moveTowardsPositionOther(Object* obj, PhysicsBehavior *physics, 
 }
 
 
-void Locomotor::moveTowardsPositionHorde(Object* obj, PhysicsBehavior *physics, const Coord3D& goalPos, Real onPathDistToGoal, Real desiredSpeed)
+Bool Locomotor::carryCavalryThroughCorner(Object* obj, PhysicsBehavior *physics, const Coord3D& goalPos, Real distToGoal,
+	Real onPathDistToGoal, RotwkLocomotorRules::CavalryBend bend)
+{
+	if (!bend.cavalryAnchor || !bend.plainDestination || bend.commandedSpeed <= distToGoal)
+		return FALSE;
+	const std::optional<RotwkLocomotorRules::PathPoint> end =
+		hordeStepThroughCorner(obj, *this, goalPos, bend.commandedSpeed);
+	if (!end)
+		return FALSE;
+	const Coord3D& position = *obj->getPosition();
+	const Coord3D stepEnd{end->x, end->y, position.z};
+	Coord3D step{end->x - position.x, end->y - position.y, 0.0f};
+	const Real chord = WWMath::SqrtfOrigin(sqr(step.x) + sqr(step.y));
+	const Coord3D& velocity = *physics->getVelocity();
+	bend.turn = stdAngleDiff(WWMath::Atan2Origin(step.y, step.x), obj->getOrientation());
+	bend.holdsHeading = RotwkLocomotorRules::holdFirstStepHeading(WWMath::SqrtfOrigin(sqr(velocity.x) + sqr(velocity.y)),
+		position.x, position.y, goalPos.x - position.x, goalPos.y - position.y);
+	const Real goalSpeed = getFlag(NO_SLOW_DOWN_AS_APPROACHING_DEST) ? bend.commandedSpeed
+		: std::min(bend.commandedSpeed, LogicRate::hordeAnchorBrakeSpeed(onPathDistToGoal, getBraking()));
+	if (!RotwkLocomotorRules::carriesThroughBend(bend, goalSpeed, chord))
+		return FALSE;
+
+	const Real scalarBefore = m_retailScalarSpeed;
+	physics->setTurning(rotateTowardsPosition(obj, stepEnd));
+	m_retailScalarSpeed = bend.commandedSpeed;
+	clearFinalBrakingCoast();
+	setFlag(CARRIED_THROUGH_CORNER, TRUE);
+	physics->scrubVelocity2D(0.0f);
+	step.scale(physics->getMass());
+	physics->applyMotiveForce(&step);
+	updateRetailGait(obj, onPathDistToGoal, FALSE, scalarBefore);
+	return TRUE;
+}
+
+void Locomotor::moveTowardsPositionHorde(Object* obj, PhysicsBehavior *physics, const Coord3D& goalPos, Real onPathDistToGoal, Real desiredSpeed,
+	Bool leavesCorner)
 {
 	const Real SLIDE_IN_PLACE_DISTANCE = 0.1f;
 
@@ -4004,6 +4070,9 @@ void Locomotor::moveTowardsPositionHorde(Object* obj, PhysicsBehavior *physics, 
 	bend.maxTurnWithoutReform = m_template->m_maxTurnWithoutReform;
 	bend.speed = m_retailScalarSpeed;
 	bend.commandedSpeed = desiredSpeed;
+	bend.leavesCorner = leavesCorner;
+	if (carryCavalryThroughCorner(obj, physics, goalPos, distToGoal, onPathDistToGoal, bend))
+		return;
 	if (m_retailScalarSpeed <= 0.25f * maxSpeed && cavalryHorde)
 	{
 		const Bool pacingReform = cavalryAI && cavalryAI->isCavalryReforming();
@@ -4214,7 +4283,8 @@ void Locomotor::steerVelocity(Object* obj, PhysicsBehavior *physics, const Coord
 	const BodyDamageType bdt = obj->getBodyModule()->getDamageState();
 	const Coord3D* velocity = physics->getVelocity();
 	const Real speedSquared = velocity->x * velocity->x + velocity->y * velocity->y;
-	const Real actualSpeed = backing ? WWMath::SqrtfOrigin(speedSquared) : sqrtf(speedSquared);
+	const Real actualSpeed = RotwkLocomotorRules::steeringSpeedAfterBend(bend,
+		backing ? WWMath::SqrtfOrigin(speedSquared) : sqrtf(speedSquared));
 
 	Bool hordeAnchorPlainBrake = FALSE;
 	Bool hordeAnchorDiscreteBrake = FALSE;
@@ -4319,6 +4389,7 @@ Bool Locomotor::locoUpdate_maintainCurrentPosition(Object* obj)
 	if (getAppearance() != LOCO_HUGE_TWO_LEGS)
 		m_rearApproachTarget = INVALID_ID;
 	m_crushApproachTarget = INVALID_ID;
+	setFlag(CARRIED_THROUGH_CORNER, FALSE);
 	const Real scalarBefore = m_retailScalarSpeed;
 	if (!getFlag(MAINTAIN_POS_IS_VALID))
 	{

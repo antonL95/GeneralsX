@@ -1,5 +1,7 @@
 #include <algorithm>
 #include <cmath>
+#include <functional>
+#include <optional>
 #include <vector>
 #include <gtest/gtest.h>
 
@@ -1143,4 +1145,116 @@ TEST(RotwkLocomotorRulesTest, CavalryBendIsForPlainMarchesOfPureHordesOnly)
 		bend.*excluded = true;
 		EXPECT_FALSE(keepsSpeedThroughBend(bend, 20.0f));
 	}
+}
+
+namespace
+{
+constexpr float TWELVE_DEGREES = 0.2094395f;
+
+std::optional<RotwkLocomotorRules::PathPoint> cornerStep(RotwkLocomotorRules::PathPoint corner,
+	std::vector<RotwkLocomotorRules::PathPoint> rest,
+	const std::function<bool(RotwkLocomotorRules::PathPoint, RotwkLocomotorRules::PathPoint)>& passable)
+{
+	size_t used = 0;
+	return RotwkLocomotorRules::stepThroughCorner({0.0f, 0.0f}, corner, 20.0f,
+		[&]() -> std::optional<RotwkLocomotorRules::PathPoint> {
+			if (used == rest.size())
+				return std::nullopt;
+			return rest[used++];
+		}, [](auto from, auto to) { return std::hypot(to.x - from.x, to.y - from.y); }, passable);
+}
+
+bool alwaysPassable(RotwkLocomotorRules::PathPoint, RotwkLocomotorRules::PathPoint)
+{
+	return true;
+}
+}
+
+TEST(RotwkLocomotorRulesTest, StepThroughCornerSpendsItsRestOnTheNextPiece)
+{
+	const float x = std::cos(TWELVE_DEGREES), y = -std::sin(TWELVE_DEGREES);
+	const auto end = cornerStep({12.4f, 0.0f}, {{12.4f + 100.0f * x, 100.0f * y}}, alwaysPassable);
+	ASSERT_TRUE(end);
+	EXPECT_NEAR(end->x, 12.4f + 7.6f * x, 0.01f);
+	EXPECT_NEAR(end->y, 7.6f * y, 0.01f);
+	EXPECT_NEAR(std::atan2(end->y, end->x) * 57.29578f, -4.56f, 0.01f);
+}
+
+TEST(RotwkLocomotorRulesTest, StepThroughCornerPassesSeveralNodes)
+{
+	const auto end = cornerStep({10.0f, 0.0f}, {{10.0f, 4.0f}, {10.0f, 4.0f}, {100.0f, 4.0f}}, alwaysPassable);
+	ASSERT_TRUE(end);
+	EXPECT_NEAR(end->x, 16.0f, 0.001f);
+	EXPECT_NEAR(end->y, 4.0f, 0.001f);
+}
+
+TEST(RotwkLocomotorRulesTest, StepThroughCornerAsksForEveryPieceNotForTheChord)
+{
+	const auto clearOfTheWall = [](RotwkLocomotorRules::PathPoint from, RotwkLocomotorRules::PathPoint to) {
+		const float side = (12.4f - from.x) * (to.y - from.y) - (0.1f - from.y) * (to.x - from.x);
+		return !(from.x < 12.0f && to.x > 12.8f && side > 0.0f);
+	};
+	EXPECT_FALSE(clearOfTheWall({0.0f, 0.0f}, {17.774f, 5.374f}));
+	const auto end = cornerStep({12.4f, 0.0f}, {{112.4f, 100.0f}}, clearOfTheWall);
+	ASSERT_TRUE(end);
+	EXPECT_NEAR(end->x, 17.774f, 0.001f);
+	EXPECT_NEAR(end->y, 5.374f, 0.001f);
+}
+
+TEST(RotwkLocomotorRulesTest, StepThroughCornerIsRefusedByABlockedPieceAndByThePathEnd)
+{
+	int pieces = 0;
+	const auto secondBlocked = [&](RotwkLocomotorRules::PathPoint, RotwkLocomotorRules::PathPoint) { return ++pieces < 2; };
+	EXPECT_FALSE(cornerStep({12.4f, 0.0f}, {{100.0f, 50.0f}}, secondBlocked));
+	EXPECT_FALSE(cornerStep({12.4f, 0.0f}, {{12.4f, 5.0f}}, alwaysPassable));
+	EXPECT_FALSE(cornerStep({20.0f, 0.0f}, {{100.0f, 50.0f}}, alwaysPassable));
+}
+
+TEST(RotwkLocomotorRulesTest, StepThroughCornerIsTakenThoughItsChordRunsStraightAhead)
+{
+	using namespace RotwkLocomotorRules;
+	const auto end = cornerStep({8.0f, 6.0f}, {{16.0f, 0.0f}, {200.0f, 0.0f}}, alwaysPassable);
+	ASSERT_TRUE(end);
+	EXPECT_FLOAT_EQ(end->x, 16.0f);
+	EXPECT_FLOAT_EQ(end->y, 0.0f);
+	CavalryBend ahead = cruisingBend();
+	ahead.turn = 0.0f;
+	EXPECT_TRUE(carriesThroughBend(ahead, 20.0f, 16.0f));
+	EXPECT_FALSE(carriesThroughBend(ahead, 20.0f, 20.0f));
+	EXPECT_FALSE(carriesThroughBend(ahead, 17.5f, 16.0f));
+	EXPECT_TRUE(carriesThroughBend(cruisingBend(), 20.0f, 18.0f));
+}
+
+TEST(RotwkLocomotorRulesTest, StepThroughCornerNeverPassesTheHeldFirstStep)
+{
+	using namespace RotwkLocomotorRules;
+	CavalryBend held = cruisingBend();
+	held.holdsHeading = holdFirstStepHeading(0.0f, 1000.0f, 1000.0f, 8.0f, 6.0f);
+	EXPECT_TRUE(held.holdsHeading);
+	EXPECT_FALSE(carriesThroughBend(held, 20.0f, 16.0f));
+}
+
+TEST(RotwkLocomotorRulesTest, ChecksumTellsACoastFromACarriedStep)
+{
+	using RotwkLocomotorRules::brakingMemory;
+	EXPECT_EQ(brakingMemory(false, false), 0u);
+	EXPECT_NE(brakingMemory(true, false), 0u);
+	EXPECT_NE(brakingMemory(false, true), 0u);
+	EXPECT_NE(brakingMemory(true, false), brakingMemory(false, true));
+	EXPECT_NE(brakingMemory(true, true), brakingMemory(true, false));
+	EXPECT_NE(brakingMemory(true, true), brakingMemory(false, true));
+}
+
+TEST(RotwkLocomotorRulesTest, FrameAfterACornerBrakesFromTheFullSpeed)
+{
+	using namespace RotwkLocomotorRules;
+	CavalryBend after = cruisingBend();
+	after.leavesCorner = true;
+	constexpr float CHORD = 17.32f;
+	EXPECT_FLOAT_EQ(steeringSpeedAfterBend(after, CHORD), 20.0f);
+	EXPECT_FLOAT_EQ(steeringSpeedAfterBend(cruisingBend(), CHORD), CHORD);
+	after.plainDestination = false;
+	EXPECT_FLOAT_EQ(steeringSpeedAfterBend(after, CHORD), CHORD);
+	EXPECT_TRUE(shouldBrakeFootMove(55.0f, 20.0f, 7.5f, 3.0f));
+	EXPECT_FALSE(shouldBrakeFootMove(55.0f, CHORD, 7.5f, 3.0f));
 }

@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cmath>
 #include <limits>
+#include <optional>
 
 namespace RotwkLocomotorRules
 {
@@ -132,6 +133,7 @@ struct CavalryBend
 	bool reforming = false;
 	bool combined = false;
 	bool holdsHeading = false;
+	bool leavesCorner = false;
 	float turn = 0.0f;
 	float turnRate = 0.0f;
 	float maxTurnWithoutReform = 0.0f;
@@ -139,14 +141,36 @@ struct CavalryBend
 	float commandedSpeed = 0.0f;
 };
 
-inline bool keepsSpeedThroughBend(const CavalryBend& bend, float goalSpeed)
+inline bool cruisesAndFacesAheadThisFrame(const CavalryBend& bend, float goalSpeed)
 {
-	const float turn = std::abs(bend.turn);
 	const bool plainMarch = bend.cavalryAnchor && bend.normalSet && bend.plainDestination && !bend.charging &&
 		!bend.reforming && !bend.combined && !bend.holdsHeading;
-	const bool endsThisFrame = turn > 0.0f && turn <= bend.turnRate && bend.maxTurnWithoutReform > bend.turnRate;
+	const bool endsThisFrame = std::abs(bend.turn) <= bend.turnRate && bend.maxTurnWithoutReform > bend.turnRate;
 	const bool cruising = bend.commandedSpeed > 0.0f && std::abs(bend.speed - bend.commandedSpeed) < 0.01f;
 	return plainMarch && endsThisFrame && cruising && goalSpeed >= bend.commandedSpeed;
+}
+
+inline bool keepsSpeedThroughBend(const CavalryBend& bend, float goalSpeed)
+{
+	return bend.turn != 0.0f && cruisesAndFacesAheadThisFrame(bend, goalSpeed);
+}
+
+inline bool carriesThroughBend(const CavalryBend& bend, float goalSpeed, float chord)
+{
+	const bool pathBends = bend.turn != 0.0f || chord < bend.commandedSpeed - 0.001f;
+	return pathBends && cruisesAndFacesAheadThisFrame(bend, goalSpeed);
+}
+
+inline unsigned int brakingMemory(bool coasting, bool carriedThroughCorner)
+{
+	return (coasting ? 1u : 0u) | (carriedThroughCorner ? 2u : 0u);
+}
+
+inline float steeringSpeedAfterBend(const CavalryBend& bend, float velocity)
+{
+	const bool plainMarch = bend.cavalryAnchor && bend.normalSet && bend.plainDestination && !bend.charging &&
+		!bend.reforming && !bend.combined;
+	return bend.leavesCorner && plainMarch ? bend.speed : velocity;
 }
 
 struct RetailFootSteeringState
@@ -314,6 +338,35 @@ inline PolylineStep advancePolylineSegment(float startX, float startY, float end
 		return {startX + (endX - startX) * fraction, startY + (endY - startY) * fraction, 0.0f, true};
 	}
 	return {endX, endY, remaining - segmentLength, false};
+}
+
+struct PathPoint
+{
+	float x;
+	float y;
+};
+
+template<class NextPoint, class Distance, class Passable>
+std::optional<PathPoint> stepThroughCorner(PathPoint start, PathPoint corner, float stepLength,
+	NextPoint nextPoint, Distance distance, Passable passable)
+{
+	float remaining = stepLength - distance(start, corner);
+	if (remaining <= 0.0f || !passable(start, corner))
+		return std::nullopt;
+	PathPoint place = corner;
+	while (remaining > 0.0f)
+	{
+		const std::optional<PathPoint> next = nextPoint();
+		if (!next)
+			return std::nullopt;
+		const PolylineStep step = advancePolylineSegment(place.x, place.y, next->x, next->y, distance(place, *next), remaining);
+		const PathPoint end{step.x, step.y};
+		if (!passable(place, end))
+			return std::nullopt;
+		place = end;
+		remaining = step.remaining;
+	}
+	return place;
 }
 
 inline bool facesFromCenter(bool scriptedPosition, bool independentHeroMonster, bool normalGroundWheels,
