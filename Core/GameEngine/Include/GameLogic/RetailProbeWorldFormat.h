@@ -2,6 +2,7 @@
 
 #include <cstdio>
 #include <string>
+#include <vector>
 
 namespace RetailProbeWorld
 {
@@ -54,6 +55,7 @@ struct ObjectRow
 	const char* attackStep = nullptr;
 	unsigned int orderFrame = 0;
 	unsigned int windUpFrame = 0;
+	std::vector<const char*> attributeModifiers;
 };
 
 inline unsigned int tracedHandOver(unsigned int previous, unsigned int hordeOrder, unsigned int frame)
@@ -64,6 +66,14 @@ inline unsigned int tracedHandOver(unsigned int previous, unsigned int hordeOrde
 inline std::string frameText(unsigned int frame)
 {
 	return frame != 0 ? std::to_string(frame) : "-";
+}
+
+inline std::string joinedNames(const std::vector<const char*>& names)
+{
+	std::string joined;
+	for (const char* name : names)
+		joined += (joined.empty() ? "" : ";") + std::string(name);
+	return joined.empty() ? "-" : joined;
 }
 
 inline std::string formatObjectRow(const ObjectRow& row)
@@ -143,7 +153,7 @@ inline std::string formatObjectRow(const ObjectRow& row)
 		sizeof(line),
 		"%s%u\t%u\t%s\towner=%d\tpos=%.4f,%.4f,%.4f\theading=%.4f\thealth=%.4f\tmaxhealth=%.4f\taistate=%d"
 		"\tgoalobj=%u\tloctype=%s\tlocgoal=%s\tmove_speed=%s\tweapon_slot=%s\tweapon=%s\tcontained_by=%s\thorde=%s"
-		"\tstealth=%s\tmember_state=%s\tgoal=%s\treqdest=%s\tattack_step=%s\torder_frame=%s\twindup_frame=%s\n",
+		"\tstealth=%s\tmember_state=%s\tgoal=%s\treqdest=%s\tattack_step=%s\torder_frame=%s\twindup_frame=%s",
 		row.prefix ? row.prefix : "",
 		row.frame,
 		row.id,
@@ -174,7 +184,7 @@ inline std::string formatObjectRow(const ObjectRow& row)
 	if (n <= 0)
 		return {};
 	const std::size_t len = static_cast<std::size_t>(n) < sizeof(line) ? static_cast<std::size_t>(n) : sizeof(line) - 1;
-	return std::string(line, len);
+	return std::string(line, len) + "\tattribute_modifiers=" + joinedNames(row.attributeModifiers) + "\n";
 }
 
 inline std::string formatGlobalResourcesRow(const char* prefix, unsigned int frame, int owner, unsigned int resources)

@@ -5,10 +5,12 @@
 #include "Common/PlayerList.h"
 #include "Common/ThingTemplate.h"
 #include "GameLogic/AIStateMachine.h"
+#include "GameLogic/AttributeModifierStore.h"
 #include "GameLogic/GameLogic.h"
 #include "GameLogic/Object.h"
 #include "GameLogic/Weapon.h"
 #include "GameLogic/Module/AIUpdate.h"
+#include "GameLogic/Module/AttributeModifierHelper.h"
 #include "GameLogic/Module/BodyModule.h"
 #include "GameLogic/Module/HordeAIUpdate.h"
 #include "GameLogic/Module/HordeContain.h"
@@ -201,6 +203,13 @@ RetailProbeWorld::ObjectRow buildRow(Object* obj, UnsignedInt frame, const char*
 		row.detected = detected != FALSE;
 		row.canStealth = canStealth != FALSE;
 		row.camouflaged = camouflaged != FALSE;
+	}
+
+	if (const AttributeModifierHelper* modifiers = obj->getAttributeModifierHelper())
+	{
+		for (const AttributeModifierRules::Active& active : modifiers->getStack().active())
+			if (const ModifierListTemplate* list = TheAttributeModifierStore->get(active.list))
+				row.attributeModifiers.push_back(list->m_name.str());
 	}
 
 	return row;

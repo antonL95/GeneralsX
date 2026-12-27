@@ -51,12 +51,13 @@ TEST(RetailProbeWorldFormat, WritesAllFieldsInOriginalOrder)
 	row.attackStep = "fire";
 	row.orderFrame = 26;
 	row.windUpFrame = 28;
+	row.attributeModifiers = {"MordorOrcWarriorLargeGroupBonus", "GothmogIronHand"};
 
 	EXPECT_EQ(
 		RetailProbeWorld::formatObjectRow(row),
 		"42\t17\tGondorFighter\towner=3\tpos=100.5000,200.2500,10.0000\theading=1.5000\thealth=350.0000\tmaxhealth=350.0000\taistate=16"
 		"\tgoalobj=29\tloctype=1\tlocgoal=300.0000,400.0000,10.0000\tmove_speed=6.2500\tweapon_slot=0\tweapon=GondorSword\tcontained_by=15\thorde=15"
-		"\tstealth=1,0,1,1\tmember_state=16,engaged\tgoal=1420.0000,3650.0000,12.5000\treqdest=1425.0000,3655.0000,0.0000\tattack_step=fire\torder_frame=26\twindup_frame=28\n");
+		"\tstealth=1,0,1,1\tmember_state=16,engaged\tgoal=1420.0000,3650.0000,12.5000\treqdest=1425.0000,3655.0000,0.0000\tattack_step=fire\torder_frame=26\twindup_frame=28\tattribute_modifiers=MordorOrcWarriorLargeGroupBonus;GothmogIronHand\n");
 }
 
 TEST(RetailProbeWorldFormat, WritesDashForAbsentOptionalFields)
@@ -75,7 +76,7 @@ TEST(RetailProbeWorldFormat, WritesDashForAbsentOptionalFields)
 	EXPECT_EQ(
 		RetailProbeWorld::formatObjectRow(row),
 		"PROBE\t5\t9\tGondorFarm\towner=1\tpos=0.0000,0.0000,0.0000\theading=0.0000\thealth=1500.0000\tmaxhealth=1500.0000\taistate=-1"
-		"\tgoalobj=0\tloctype=-\tlocgoal=-\tmove_speed=-\tweapon_slot=-\tweapon=-\tcontained_by=-\thorde=-\tstealth=-\tmember_state=-\tgoal=-\treqdest=-\tattack_step=-\torder_frame=-\twindup_frame=-\n");
+		"\tgoalobj=0\tloctype=-\tlocgoal=-\tmove_speed=-\tweapon_slot=-\tweapon=-\tcontained_by=-\thorde=-\tstealth=-\tmember_state=-\tgoal=-\treqdest=-\tattack_step=-\torder_frame=-\twindup_frame=-\tattribute_modifiers=-\n");
 }
 
 TEST(RetailProbeWorldFormat, WritesGlobalResourcesRow)
