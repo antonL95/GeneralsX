@@ -9,7 +9,7 @@ inline constexpr unsigned FIRST_LOOK_FRAME = 26;
 inline constexpr unsigned LOOK_FRAMES = 5;
 inline constexpr unsigned RETRY_FRAMES = 50;
 inline constexpr unsigned RECENT_HIT_FRAMES = 10;
-inline constexpr float NEIGHBOUR_REACH = 300.0f;
+inline constexpr float NEIGHBOUR_REACH = 400.0f;
 
 struct Unit
 {

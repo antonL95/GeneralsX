@@ -30,6 +30,8 @@ TEST(HelpSpellRules, UnhurtFirstUnitBlocksTheOthers)
 
 TEST(HelpSpellRules, HitOnANeighbourOpensTheGate)
 {
-	EXPECT_EQ(0, chooseTarget({{73, 0.0f, 0.0f, true, 0}, {136, 0.0f, 300.0f, true, 63}}, 63));
-	EXPECT_EQ(-1, chooseTarget({{73, 0.0f, 0.0f, true, 0}, {136, 0.0f, 301.0f, true, 63}}, 63));
+	EXPECT_EQ(0, chooseTarget({{73, 0.0f, 0.0f, true, 0}, {136, 0.0f, 316.0f, true, 63}}, 63));
+	EXPECT_EQ(0, chooseTarget({{73, 0.0f, 0.0f, true, 0}, {136, 0.0f, 338.0f, true, 161}}, 161));
+	EXPECT_EQ(0, chooseTarget({{73, 0.0f, 0.0f, true, 0}, {136, 0.0f, 400.0f, true, 63}}, 63));
+	EXPECT_EQ(-1, chooseTarget({{73, 0.0f, 0.0f, true, 0}, {136, 0.0f, 401.0f, true, 63}}, 63));
 }
