@@ -1674,7 +1674,7 @@ struct Pathfinder::DestinationClaims
 			Int r;
 			Bool centered;
 			finder.getRadiusAndCenter(unit, r, centered);
-			PathfindReachRules::reserveClaim(point, {r, centered != FALSE}, PATHFIND_CELL_SIZE_F,
+			PathfindReachRules::reserveClaim(point, {r, centered != FALSE}, {restsInCellCenter(unit, centered) != FALSE}, PATHFIND_CELL_SIZE_F,
 				[this](int x, int y) { mark(x, y); });
 		};
 		for (const auto& entry : owners)
@@ -7283,7 +7283,8 @@ void Pathfinder::updateGoal( Object *obj, const Coord3D *newGoalPos, PathfindLay
 		newCell.x = REAL_TO_INT_FLOOR(0.5f+newGoalPos->x/PATHFIND_CELL_SIZE_F);
 		newCell.y = REAL_TO_INT_FLOOR(0.5f+newGoalPos->y/PATHFIND_CELL_SIZE_F);
 	}
-	const PathfindReachRules::GoalShape shape{radius, bool(centerInCell), false, int(layer), bool(doGround)};
+	const auto shape = PathfindReachRules::GoalShape::onGround({radius, centerInCell != FALSE},
+		{restsInCellCenter(obj, centerInCell) != FALSE}, layer, doGround);
 	if (originalLayer == layer && newCell.x == goalCell.x && newCell.y == goalCell.y &&
 		GoalReservationRules::keepGroundGoal(ai->getPathfindGoalShape(), shape)) {
 		return;

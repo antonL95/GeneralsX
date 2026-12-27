@@ -86,7 +86,7 @@ void reserveMember(ClaimCells& cells, ClaimPoint destination, ClaimPoint anchor,
 	Footprint shape = {1, false})
 {
 	const auto point = memberClaim(destination, anchor, position);
-	reserveClaim(point, shape, 10.0f, [&](int x, int y) { cells.emplace(x, y); });
+	reserveClaim(point, shape, {shape.centered}, 10.0f, [&](int x, int y) { cells.emplace(x, y); });
 }
 
 TEST(PathfindReachRulesTest, EarlierGrantCarriesEachMemberInWorldAxes)
@@ -120,7 +120,7 @@ TEST(PathfindReachRulesTest, SameTickClaimsDoNotDependOnOwnerIteration)
 			reserveMember(cells, {1005, 1005}, {205, 405}, {204.99f, 405});
 		};
 		const auto second = [&]() {
-			reserveClaim({1025, 1005}, footprint(17.6f, 0, 10, 2), 10,
+			reserveClaim({1025, 1005}, footprint(17.6f, 0, 10, 2), {footprint(17.6f, 0, 10, 2).centered}, 10,
 				[&](int x, int y) { cells.emplace(x, y); });
 		};
 		if (reverse)
@@ -246,14 +246,14 @@ TEST(PathfindReachRulesTest, ArrivalKeepsAdjacentBirdClaimsDisjoint)
 
 TEST(PathfindReachRulesTest, ReleaseUsesSavedClaimAfterLocomotorChange)
 {
-	for (const GoalShape original : {GoalShape{3, false, true, 0, false}, GoalShape{4, true, true, 0, false}, GoalShape{2, true, false, 2, true}})
+	for (const GoalShape original : {GoalShape{3, false, true, 0, false}, GoalShape{4, true, true, 0, false}, GoalShape{2, true, false, 2, true}, GoalShape{2, true, false, 0, true, true}})
 	{
 		std::set<std::pair<int, int>> cells;
 		original.visit(100, 100, [&](int x, int y) { cells.emplace(x, y); });
 		GoalShape active{2, true, false, 0, true};
 		EXPECT_FALSE(active == original);
 		auto saved = original;
-		std::array<int, 5> values{};
+		std::array<int, 6> values{};
 		int n = 0;
 		saved.transfer([&](auto& field) { values.at(n++) = field; });
 		n = 0;
@@ -400,4 +400,47 @@ TEST(PathfindReachRulesTest, AnObstacleOnTheOuterRowCountsAsBeforeAtTheRestingPl
 		EXPECT_TRUE(claims(trebuchet, 1600.5f, column));
 	for (const int column : {157, 162})
 		EXPECT_FALSE(claims(trebuchet, 1600.5f, column));
+}
+
+TEST(PathfindReachRulesTest, GoalClaimAndOccupancyCoverTheSameCellsBeforeAndAfterArrival)
+{
+	struct Case
+	{
+		const char* name;
+		BoxAtRest unit;
+		int first;
+		int last;
+	};
+	const auto horde = movementFootprint(45.0f, 0.0f, 10.0f, true);
+	const Case cases[] = {
+		{"drake", boxAtRest(30, 8), 158, 162},
+		{"trebuchet", boxAtRest(16, 16), 158, 161},
+		{"ballista", boxAtRest(40, 15), 157, 161},
+		{"horde", {horde, restAlignment(horde, 0.0f, 10.0f, 0.0f)}, 157, 161},
+	};
+	for (const Case& unit : cases)
+	{
+		const auto& [shape, rest] = unit.unit;
+		const auto columns = [](const auto& visit) {
+			std::set<int> found;
+			visit([&](int x, int) { found.insert(x); });
+			return std::pair{*found.begin(), *found.rbegin()};
+		};
+		const auto goalAt = [&](const GoalShape& goal, float position) {
+			const int cell = rest.cell(position, 10.0f);
+			return columns([&](auto mark) { goal.visit(cell, cell, mark); });
+		};
+		const auto claimAt = [&](float position) {
+			return columns([&](auto mark) { reserveClaim({position, position}, shape, rest, 10.0f, mark); });
+		};
+		const std::pair expected{unit.first, unit.last};
+		const float ordered = 1597.0f;
+		const GoalShape goal = GoalShape::onGround(shape, rest, 1, true);
+		const float arrived = goal.coordinate(rest.cell(ordered, 10.0f), 10.0f);
+		EXPECT_EQ(goalAt(goal, ordered), expected) << unit.name;
+		EXPECT_EQ(claimAt(ordered), expected) << unit.name;
+		EXPECT_FLOAT_EQ(arrived, rest.coordinate(rest.cell(ordered, 10.0f), 10.0f)) << unit.name;
+		EXPECT_EQ(goalAt(goal, arrived), expected) << unit.name;
+		EXPECT_EQ(claimAt(arrived), expected) << unit.name;
+	}
 }

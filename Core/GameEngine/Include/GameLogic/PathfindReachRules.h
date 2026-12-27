@@ -67,12 +67,18 @@ struct GoalShape
 	bool aircraft = false;
 	int layer = 0;
 	bool ground = false;
+	bool cornerRest = false;
+
+	static GoalShape onGround(const Footprint& body, const RestAlignment& rest, int layer, bool ground)
+	{
+		return {body.radius, body.centered, false, layer, ground, body.centered && !rest.centered};
+	}
 
 	bool operator==(const GoalShape&) const = default;
 
 	float coordinate(int index, float cellSize) const
 	{
-		return (index + (centered ? 0.5f : 0.05f)) * cellSize;
+		return RestAlignment{centered && !cornerRest}.coordinate(index, cellSize);
 	}
 
 	template<class F>
@@ -92,6 +98,7 @@ struct GoalShape
 		field(aircraft);
 		field(layer);
 		field(ground);
+		field(cornerRest);
 	}
 };
 
@@ -147,11 +154,10 @@ inline bool blocksClaim(bool heavyMover, bool heavyOwner)
 }
 
 template<class Mark>
-void reserveClaim(ClaimPoint point, Footprint shape, float cellSize, Mark mark)
+void reserveClaim(ClaimPoint point, Footprint shape, RestAlignment rest, float cellSize, Mark mark)
 {
-	const float bias = shape.centered ? 0.0f : 0.5f;
-	const int x = static_cast<int>(std::floor(point.x / cellSize + bias));
-	const int y = static_cast<int>(std::floor(point.y / cellSize + bias));
+	const int x = rest.cell(point.x, cellSize);
+	const int y = rest.cell(point.y, cellSize);
 	const int end = shape.radius + (shape.centered ? 1 : 0);
 	for (int j = -shape.radius; j < end; ++j)
 		for (int i = -shape.radius; i < end; ++i)
