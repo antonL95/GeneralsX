@@ -175,7 +175,7 @@ TEST(WeaponNuggetRulesTest, AnExcludedNameStaysOutWhenOnlyALinkIncludesIt)
 		const auto equal = [](int a, int b) { return a == b; };
 		return WeaponNuggetRules::filterMatchesLazily({false, false, true, false, true},
 			[] { return true; },
-			[&] { return WeaponNuggetRules::includedByNames(damageScalar, target, links, listedBy, included, excluded, equal); },
+			[&] { return WeaponNuggetRules::includedByNames(damageScalar, target, links, listedBy, included, excluded, equal, [] { return false; }); },
 			[] { return false; },
 			[&] { return std::find(excluded.begin(), excluded.end(), target) != excluded.end(); });
 	};
@@ -189,6 +189,29 @@ TEST(WeaponNuggetRulesTest, AnExcludedNameStaysOutWhenOnlyALinkIncludesIt)
 	EXPECT_TRUE(matches(false, archerPatrol, {archer}, {}, {archer, archerPatrol}, {archerPatrol}));
 	EXPECT_TRUE(matches(true, archerPatrol, {archer}, {}, {archer}, {archerPatrol}));
 	EXPECT_FALSE(matches(false, bystander, {}, {}, {archer}, {}));
+}
+
+TEST(WeaponNuggetRulesTest, AnExcludedKindStaysOutWhenOnlyALinkIncludesIt)
+{
+	const auto matches = [](bool damageScalar, bool excludedKind, bool includedKind, int target, std::vector<int> links,
+		std::vector<int> listedBy, std::vector<int> included) {
+		const auto equal = [](int a, int b) { return a == b; };
+		return WeaponNuggetRules::filterMatchesLazily({false, false, true, includedKind, true},
+			[] { return true; },
+			[&] { return WeaponNuggetRules::includedByNames(damageScalar, target, links, listedBy, included, {}, equal,
+				[&] { return excludedKind; }); },
+			[&] { return includedKind; },
+			[&] { return excludedKind; });
+	};
+	constexpr int parent = 1, child = 2;
+	EXPECT_FALSE(matches(false, true, false, child, {parent}, {}, {parent}));
+	EXPECT_FALSE(matches(false, true, false, child, {}, {parent}, {parent}));
+	EXPECT_FALSE(matches(false, true, true, child, {parent}, {}, {parent}));
+	EXPECT_TRUE(matches(false, false, false, child, {parent}, {}, {parent}));
+	EXPECT_TRUE(matches(false, false, false, child, {}, {parent}, {parent}));
+	EXPECT_TRUE(matches(false, true, false, parent, {}, {}, {parent}));
+	EXPECT_TRUE(matches(false, true, false, child, {parent}, {}, {parent, child}));
+	EXPECT_TRUE(matches(true, true, false, child, {parent}, {}, {parent}));
 }
 
 namespace
