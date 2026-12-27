@@ -1384,7 +1384,7 @@ static Bool shootsInsteadOfRiding(const Object* source, const Weapon* weapon, co
 	const AIUpdateInterface* victimAI = victim->getAI();
 	const PhysicsBehavior* victimPhysics = victim->getPhysics();
 	const Coord3D* velocity = victimPhysics ? victimPhysics->getVelocity() : nullptr;
-	return MeleeApproachRules::shootsInsteadOfRiding({true, weapon->getWeaponSlot() == PRIMARY_WEAPON,
+	return MeleeApproachRules::shootsInsteadOfRiding({true, MeleeApproachRules::isStandingShotSlot(weapon->getWeaponSlot()),
 		!weapon->getTemplate()->isMeleeWeapon(),
 		ai->getWhichTurretForCurWeapon() != TURRET_INVALID, weapon->isWithinAttackRange(source, victim) != FALSE,
 		!(victimAI && victimAI->isMoving()) && !(velocity && sqr(velocity->x) + sqr(velocity->y) >= sqr(0.01f))});

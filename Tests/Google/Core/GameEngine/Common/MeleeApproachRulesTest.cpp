@@ -9,7 +9,7 @@ TEST(MeleeApproachRulesTest, BowRiderInRangeOfAStandingVictimShootsInsteadOfRidi
 	using MeleeApproachRules::RangedRider;
 	const RangedRider bow{true, true, true, true, true, true};
 	EXPECT_TRUE(MeleeApproachRules::shootsInsteadOfRiding(bow));
-	for (bool RangedRider::* needed : {&RangedRider::cavalry, &RangedRider::primaryWeapon,
+	for (bool RangedRider::* needed : {&RangedRider::cavalry, &RangedRider::standingShotSlot,
 		&RangedRider::rangedWeapon, &RangedRider::turretWeapon,
 		&RangedRider::victimInRange, &RangedRider::victimStands})
 	{
@@ -17,6 +17,13 @@ TEST(MeleeApproachRulesTest, BowRiderInRangeOfAStandingVictimShootsInsteadOfRidi
 		other.*needed = false;
 		EXPECT_FALSE(MeleeApproachRules::shootsInsteadOfRiding(other));
 	}
+}
+
+TEST(MeleeApproachRulesTest, BowRiderShootsStandingWithItsFirstAndItsSecondWeapon)
+{
+	EXPECT_TRUE(MeleeApproachRules::isStandingShotSlot(0));
+	EXPECT_TRUE(MeleeApproachRules::isStandingShotSlot(1));
+	EXPECT_FALSE(MeleeApproachRules::isStandingShotSlot(2));
 }
 
 namespace

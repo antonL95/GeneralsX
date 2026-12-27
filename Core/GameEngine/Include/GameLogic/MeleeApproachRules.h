@@ -127,10 +127,15 @@ inline Id contactWalkVictim(bool wideWalker, bool inWeaponRange, Id victim, Id n
 	return wideWalker && !inWeaponRange ? victim : none;
 }
 
+inline constexpr bool isStandingShotSlot(int weaponSlot)
+{
+	return weaponSlot == 0 || weaponSlot == 1;
+}
+
 struct RangedRider
 {
 	bool cavalry;
-	bool primaryWeapon;
+	bool standingShotSlot;
 	bool rangedWeapon;
 	bool turretWeapon;
 	bool victimInRange;
@@ -139,7 +144,7 @@ struct RangedRider
 
 inline bool shootsInsteadOfRiding(const RangedRider& rider)
 {
-	return rider.cavalry && rider.primaryWeapon && rider.rangedWeapon && rider.turretWeapon &&
+	return rider.cavalry && rider.standingShotSlot && rider.rangedWeapon && rider.turretWeapon &&
 		rider.victimInRange && rider.victimStands;
 }
 
