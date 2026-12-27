@@ -695,6 +695,31 @@ WeaponTemplate::TargetReach WeaponTemplate::getTargetReach(const Object* source,
 	return reach;
 }
 
+std::optional<Real> WeaponTemplate::shotDistanceSqrToBuilding(const Object* source, const Coord3D& from, const Object* target) const
+{
+	if (!source || !target || !target->isKindOf(KINDOF_STRUCTURE) || target->isKindOf(KINDOF_BRIDGE))
+		return std::nullopt;
+	BuildingReachRules::PartSpec parts[16];
+	const UnsignedInt count = GeometryUpgrade::collectStructureReachParts(*target, parts, 16u);
+	BuildingReachRules::BuildingShot shot;
+	shot.structure = true;
+	shot.wall = target->getLayer() == LAYER_WALL || target->isKindOf(KINDOF_WALL_UPGRADE) || target->isKindOf(KINDOF_WALL_HUB) ||
+		target->isKindOf(KINDOF_WALL_SEGMENT) || target->isKindOf(KINDOF_WALL_GATE) || target->isKindOf(KINDOF_WALK_ON_TOP_OF_WALL);
+	shot.contactWeapon = isContactWeapon();
+	shot.hordeAnchor = source->isKindOf(KINDOF_HORDE);
+	shot.turnedSingleBox = BuildingReachRules::isTurnedSingleBox(parts, count);
+	shot.minimumRange = m_minimumAttackRange;
+	if (!BuildingReachRules::measuresWholeBuilding(shot))
+		return std::nullopt;
+	static constexpr BuildingReachRules::MathOps math{&WWMath::SqrtfOrigin};
+	const Coord3D& to = *target->getPosition();
+	const Real sourceRadius = source->getGeometryInfo().getBoundingCircleRadius();
+	if (count == 0u)
+		return BuildingReachRules::circleGapSquared2D(from.x - to.x, from.y - to.y, sourceRadius,
+			target->getGeometryInfo().getBoundingCircleRadius(), math);
+	return sqr(std::max(BuildingReachRules::shotGapToBuilding(from.x, from.y, sourceRadius, to.x, to.y, parts, count, math), 0.0f));
+}
+
 //-------------------------------------------------------------------------------------------------
 Real WeaponTemplate::getMinimumAttackRange() const
 {
@@ -1158,6 +1183,8 @@ UnsignedInt WeaponTemplate::fireWeaponTemplate
 
 		const TargetReach reach = getTargetReach(sourceObj, victimObj);
 		distSqr = reach.distanceSquared;
+		if (!reach.targetsPosition)
+			distSqr = shotDistanceSqrToBuilding(sourceObj, *sourcePos, victimObj).value_or(distSqr);
 		if (reach.targetsPosition || victimObj->isKindOf(KINDOF_BRIDGE))
 		{
 			victimPosStorage = reach.position;
@@ -2874,7 +2901,8 @@ Bool Weapon::isSourceObjectWithGoalPositionWithinAttackRange( const Object *sour
 
 	Real distSqr;
 	if( target )
-		distSqr = ThePartitionManager->getGoalDistanceSquared( source, goalPos, target, ATTACK_RANGE_CALC_TYPE );
+		distSqr = m_template->shotDistanceSqrToBuilding(source, *goalPos, target).value_or(
+			ThePartitionManager->getGoalDistanceSquared( source, goalPos, target, ATTACK_RANGE_CALC_TYPE ));
 	else if( targetPos )
 		distSqr = ThePartitionManager->getGoalDistanceSquared( source, goalPos, targetPos, ATTACK_RANGE_CALC_TYPE );
 	else
@@ -3250,6 +3278,8 @@ Bool Weapon::isWithinAttackRange(const Object *source, const Object *target, Boo
 	{
 		const auto reach = WeaponTemplate::getTargetReach(source, target);
 		distSqr = reach.distanceSquared;
+		if (!reach.targetsPosition)
+			distSqr = m_template->shotDistanceSqrToBuilding(source, *source->getPosition(), target).value_or(distSqr);
 		attackRangeSqr = sqr(getAttackRange(source, &reach.position));
 	}
 	else
@@ -3258,6 +3288,7 @@ Bool Weapon::isWithinAttackRange(const Object *source, const Object *target, Boo
 		if (!target->isKindOf(KINDOF_BRIDGE))
 		{
 			distSqr = ThePartitionManager->getDistanceSquared(source, target, ATTACK_RANGE_CALC_TYPE);
+			distSqr = m_template->shotDistanceSqrToBuilding(source, *source->getPosition(), target).value_or(distSqr);
 		}
 		else
 		{
@@ -3429,6 +3460,13 @@ Bool Weapon::isGoalPosWithinAttackRange(const Object *source, const Coord3D* goa
 	if (siegeBox && !target->isKindOf(KINDOF_STRUCTURE))
 		return BuildingReachRules::siegeGoalNearEnough(siegeGap, goalPos->z - target->getPosition()->z,
 			getAttackRange(source, target->getPosition(), goalPos));
+
+	const Bool independentHero = source->isKindOf(KINDOF_HERO) && !source->getContainedBy();
+	if (!independentHero)
+	{
+		if (const auto distance = m_template->shotDistanceSqrToBuilding(source, *goalPos, target))
+			return *distance <= sqr(getAttackRange(source, target->getPosition(), goalPos));
+	}
 
 	Real distSqr;
 	// Note - undersize by 1/4 of a pathfind cell, so that the goal is not teetering on the edge

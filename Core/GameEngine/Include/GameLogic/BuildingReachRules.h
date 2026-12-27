@@ -98,6 +98,52 @@ inline float siegeBoxGap(float dx, float dy, float cosAngle, float sinAngle, con
 	return std::max({corner, along - length, across - box.minor}) - targetRadius;
 }
 
+struct BuildingShot
+{
+	bool structure = false;
+	bool wall = false;
+	bool contactWeapon = false;
+	bool hordeAnchor = false;
+	bool turnedSingleBox = false;
+	float minimumRange = 0.0f;
+};
+
+inline bool measuresWholeBuilding(const BuildingShot& shot)
+{
+	return shot.structure && !shot.wall && !shot.contactWeapon && !shot.hordeAnchor && !shot.turnedSingleBox &&
+		shot.minimumRange <= 0.0f;
+}
+
+inline bool isTurnedSingleBox(const PartSpec* parts, unsigned count)
+{
+	constexpr float straight = 0.001f;
+	return count == 1u && parts[0].kind == ShapeKind::Box && absFloat(parts[0].sinAngle) > straight;
+}
+
+inline float shotGapToBuilding(float x, float y, float sourceRadius, float buildingX, float buildingY,
+	const PartSpec* parts, unsigned count, const MathOps& math)
+{
+	if (count == 1u && parts[0].kind == ShapeKind::Box)
+	{
+		const PartSpec& box = parts[0];
+		const float shiftX = box.centerX - buildingX;
+		const float shiftY = box.centerY - buildingY;
+		const float dx = x - box.centerX;
+		const float dy = y - box.centerY;
+		const float along = absFloat(dx * box.cosAngle + dy * box.sinAngle);
+		const float across = absFloat(dy * box.cosAngle - dx * box.sinAngle);
+		const float length = box.majorRadius + absFloat(shiftX * box.cosAngle + shiftY * box.sinAngle);
+		const float width = box.minorRadius + absFloat(shiftY * box.cosAngle - shiftX * box.sinAngle);
+		const float apart = math.sqrt(along * along + across * across);
+		const float corner = apart > 0.0f ? apart - (length * along + width * across) / apart : -length;
+		return std::max({corner, along - length, across - width}) - sourceRadius;
+	}
+	const float dx = x - buildingX;
+	const float dy = y - buildingY;
+	return math.sqrt(dx * dx + dy * dy) - sourceRadius -
+		compoundBoundingCircleRadius2D(buildingX, buildingY, parts, count, math);
+}
+
 inline bool siegeGoalFarEnough(float gap, float undersizedMinimum)
 {
 	return gap >= undersizedMinimum;

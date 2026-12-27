@@ -267,6 +267,44 @@ TEST(BuildingReachRulesTest, MinimumRangeIncludesOffsetParts)
 	EXPECT_GE(268.0f - radius - 32.65f, 150);
 }
 
+TEST(BuildingReachRulesTest, AShooterMeasuresOneBoxByItsOutline)
+{
+	using namespace BuildingReachRules;
+	constexpr float troll = 17.6f;
+	constexpr float range = 250.0f;
+	const PartSpec nearFarm{ShapeKind::Box, 1300.0f, 2278.2f, 0, 48, 35, 0, 1, 0};
+	const PartSpec farFarm{ShapeKind::Box, 1300.0f, 3388.2f, 0, 48, 35, 0, 1, 0};
+	EXPECT_NEAR(shotGapToBuilding(1255, 2585, troll, 1300, 2285, &nearFarm, 1, kTestMath) - range, -2.6f, 0.05f);
+	EXPECT_NEAR(shotGapToBuilding(1205, 3095, troll, 1300, 3395, &farFarm, 1, kTestMath) - range, -14.0f, 0.05f);
+	EXPECT_NEAR(shotGapToBuilding(1195, 3085, troll, 1300, 3395, &farFarm, 1, kTestMath) - range, -1.9f, 0.05f);
+}
+
+TEST(BuildingReachRulesTest, AShooterMeasuresSeveralShapesByTheCircleAroundThem)
+{
+	using namespace BuildingReachRules;
+	const PartSpec barracks[] = {
+		{ShapeKind::Cylinder, 0, 0, 0, 8, 8, 0, 1, 0},
+		{ShapeKind::Box, 6.27f, -14.2f, 0, 38.7f, 58, 0, 1, 0},
+		{ShapeKind::Box, -23.3f, 37.6f, 0, 12.25f, 12.25f, 0, 1, 0}
+	};
+	EXPECT_NEAR(shotGapToBuilding(75, 0, 20, 0, 0, barracks, 3, kTestMath) - 20.0f, -50.3f, 0.1f);
+	EXPECT_NEAR(shotGapToBuilding(0, 200, 20, 0, 0, barracks, 3, kTestMath), 200.0f - 85.25f - 20.0f, 0.02f);
+}
+
+TEST(BuildingReachRulesTest, OnlyFreeLongRangeWeaponsMeasureTheWholeBuilding)
+{
+	using namespace BuildingReachRules;
+	const BuildingShot shot{.structure = true};
+	EXPECT_TRUE(measuresWholeBuilding(shot));
+	const auto without = [&](auto change) { BuildingShot other = shot; change(other); return measuresWholeBuilding(other); };
+	EXPECT_FALSE(without([](auto& s) { s.structure = false; }));
+	EXPECT_FALSE(without([](auto& s) { s.contactWeapon = true; }));
+	EXPECT_FALSE(without([](auto& s) { s.minimumRange = 100.0f; }));
+	EXPECT_FALSE(without([](auto& s) { s.wall = true; }));
+	EXPECT_FALSE(without([](auto& s) { s.hordeAnchor = true; }));
+	EXPECT_FALSE(without([](auto& s) { s.turnedSingleBox = true; }));
+}
+
 TEST(BuildingReachRulesTest, SiegeBetweenOutlineAndCircleIsTooClose)
 {
 	using namespace BuildingReachRules;

@@ -439,6 +439,7 @@ public:
 		Bool targetsPosition;
 	};
 	static TargetReach getTargetReach(const Object* source, const Object* target);
+	std::optional<Real> shotDistanceSqrToBuilding(const Object* source, const Coord3D& from, const Object* target) const;
 	Bool canSwoop() const { return m_canSwoop; }
 	Bool getPreferredTargetPosition(const Object* target, Coord3D& position) const;
 	Bool hasRequiredProjectile(const Object* source) const;
