@@ -31,7 +31,9 @@ public:
 	GiantBirdAIUpdate(Thing* thing, const ModuleData* data);
 	UpdateSleepTime update() override;
 	void aiDoCommand(const AICommandParms* parms) override;
+	static Bool attacksInPasses(const WeaponTemplate& weapon);
 	static Bool canStrike(const Object& bird, const Coord3D& target);
+	static Bool keepsFiringAtContact(const Object& bird);
 	static Bool endsApproachInRange(const Object& bird);
 	static Bool isWithinSwoopRange(const Object* bird, const Object* victim);
 	static void trackGrabbedPassenger(Object& bird, const Object& passenger);
@@ -80,6 +82,8 @@ private:
 	Real flightClearance(const Coord3D& point, Coord3D* offset = nullptr) const;
 	void advanceFlightPath(Locomotor& locomotor, Real desiredSpeed, const LocomotorTemplate* speedSource = nullptr, Bool swoopApproach = FALSE, Real carriedStep = 0.0f);
 	UnsignedInt swoopTicksToContact() const;
+	Bool isAtContact() const;
+	void leaveContact();
 	Real previousSwoopStep() const;
 	const LocomotorTemplate* findSwoopSpeedSource() const;
 	Coord3D findContact(const Object& victim) const;

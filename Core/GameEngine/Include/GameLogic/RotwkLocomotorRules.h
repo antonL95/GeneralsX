@@ -209,6 +209,22 @@ inline unsigned swoopTicksToContact(float remaining, float raw, float cap, float
 	return SWOOP_APPROACH_TICKS + 1;
 }
 
+inline bool attacksInPasses(bool canSwoop, bool melee)
+{
+	return canSwoop || melee;
+}
+
+inline bool strikesAtContact(bool canSwoop, bool melee)
+{
+	return melee && !canSwoop;
+}
+
+inline bool leavesContact(bool clipEmpty, bool victimGone, unsigned lastShotFrame, unsigned frame)
+{
+	return (clipEmpty && lastShotFrame + 1 == frame) ||
+		(victimGone && lastShotFrame < frame && frame <= lastShotFrame + 2);
+}
+
 inline float centerTurnDelta(float angleDiff, float maxTurnRate)
 {
 	if (angleDiff > maxTurnRate)

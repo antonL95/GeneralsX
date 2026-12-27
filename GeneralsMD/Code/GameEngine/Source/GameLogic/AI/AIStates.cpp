@@ -6037,7 +6037,7 @@ StateReturnType AIAttackAimAtTargetState::update()
 		if (!victim || victim->isEffectivelyDead())
 			return STATE_FAILURE;	// can't aim at dead things
 		const Weapon* weapon = source->getCurrentWeapon();
-		if (weapon && weapon->getTemplate()->canSwoop() && GiantBirdAIUpdate::isWithinSwoopRange(source, victim))
+		if (weapon && GiantBirdAIUpdate::attacksInPasses(*weapon->getTemplate()) && GiantBirdAIUpdate::isWithinSwoopRange(source, victim))
 			return STATE_SUCCESS;
 	}
 
@@ -6272,7 +6272,7 @@ StateReturnType AIAttackFireWeaponState::update()
 		return STATE_CONTINUE;
 
 	WeaponStatus status = weapon->getStatus();
-	if (status == BETWEEN_FIRING_SHOTS && weapon->getTemplate()->canSwoop() &&
+	if (status == BETWEEN_FIRING_SHOTS && GiantBirdAIUpdate::attacksInPasses(*weapon->getTemplate()) &&
 		GiantBirdAIUpdate::isWithinSwoopRange(obj, victim))
 		return STATE_CONTINUE;
 	if (status == PRE_ATTACK)
@@ -6381,6 +6381,8 @@ StateReturnType AIAttackFireWeaponState::update()
 
 	m_att->notifyFired();
 
+	if (GiantBirdAIUpdate::keepsFiringAtContact(*obj))
+		return STATE_CONTINUE;
 	return STATE_SUCCESS;
 }
 

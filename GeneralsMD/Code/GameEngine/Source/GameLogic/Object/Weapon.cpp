@@ -1182,7 +1182,7 @@ UnsignedInt WeaponTemplate::fireWeaponTemplate
 	{
 		Real attackRangeSqr = sqr(getAttackRange(bonus, sourcePos->z - victimPos->z, sourceObj));
 		if (distSqr > attackRangeSqr && !isWithinRunningDownRange(*this, sourceObj, victimObj) &&
-			!(canSwoop() && GiantBirdAIUpdate::isWithinSwoopRange(sourceObj, victimObj)))
+			!(GiantBirdAIUpdate::attacksInPasses(*this) && GiantBirdAIUpdate::isWithinSwoopRange(sourceObj, victimObj)))
 		{
 			//DEBUG_ASSERTCRASH(distSqr < 5*5 || distSqr < attackRangeSqr*1.2f, ("*** victim is out of range (%f vs %f) of this weapon -- why did we attempt to fire?",WWMath::SqrtfOrigin(distSqr),WWMath::SqrtfOrigin(attackRangeSqr)));
 
@@ -3115,7 +3115,7 @@ Bool Weapon::isWithinAttackRange(const Object *source, const Object *target, Boo
 	}
 
 	if (isWithinRunningDownRange(*m_template, source, target) ||
-		(m_template->canSwoop() && GiantBirdAIUpdate::isWithinSwoopRange(source, target)))
+		(GiantBirdAIUpdate::attacksInPasses(*m_template) && GiantBirdAIUpdate::isWithinSwoopRange(source, target)))
 		return TRUE;
 
 	Real distSqr;
@@ -3913,7 +3913,7 @@ Bool Weapon::canFireInCurrentMovement(const Object* source) const
 	const auto& conditions = source->getLogicModelConditions();
 	if (conditions.test(MODELCONDITION_CHARGING))
 		return m_template->canFireWhileCharging();
-	if (m_template->canSwoop() && conditions.test(MODELCONDITION_SWOOPING))
+	if (GiantBirdAIUpdate::attacksInPasses(*m_template) && conditions.test(MODELCONDITION_SWOOPING))
 		return TRUE;
 
 	const auto* physics = source->getPhysics();

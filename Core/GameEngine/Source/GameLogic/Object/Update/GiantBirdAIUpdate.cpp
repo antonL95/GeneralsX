@@ -60,6 +60,11 @@ Bool useLowSwoopExit(const Object& bird, const Weapon& weapon, const Object* tar
 	return target && weapon.getClipSize() > 1 && !target->isAirborneTarget() &&
 		!target->isKindOf(KINDOF_MACHINE) && !weapon.getTemplate()->canGrabTarget(&bird, target);
 }
+
+Bool strikesAtContact(const Weapon& weapon)
+{
+	return RotwkLocomotorRules::strikesAtContact(weapon.getTemplate()->canSwoop(), weapon.getTemplate()->isMeleeWeapon());
+}
 }
 
 void GiantBirdAIUpdateModuleData::buildFieldParse(MultiIniFieldParse& p)
@@ -116,12 +121,45 @@ void GiantBirdAIUpdate::setSwooping(Bool swooping)
 	}
 }
 
+Bool GiantBirdAIUpdate::attacksInPasses(const WeaponTemplate& weapon)
+{
+	return RotwkLocomotorRules::attacksInPasses(weapon.canSwoop(), weapon.isMeleeWeapon());
+}
+
+Bool GiantBirdAIUpdate::isAtContact() const
+{
+	return m_flightSampleCount != 0 && m_flightDistance >= m_flightSamples[m_flightSampleCount - 1].distance;
+}
+
+void GiantBirdAIUpdate::leaveContact()
+{
+	const Object& bird = *getObject();
+	const Weapon* weapon = bird.getCurrentWeapon();
+	if (!m_swooping || m_strikeFired || !isAtContact() || !weapon || !strikesAtContact(*weapon))
+		return;
+	const Object* victim = m_swoopVictim != INVALID_ID ? TheGameLogic->findObjectByID(m_swoopVictim) : nullptr;
+	const Bool victimGone = m_swoopVictim != INVALID_ID && (!victim || victim->isEffectivelyDead());
+	if (!RotwkLocomotorRules::leavesContact(weapon->getStatus() == RELOADING_CLIP, victimGone,
+		weapon->getLastShotFrame(), TheGameLogic->getFrame()))
+		return;
+	m_strikeLift = useLowSwoopExit(bird, *weapon, victim);
+	m_strikeFired = TRUE;
+}
+
+Bool GiantBirdAIUpdate::keepsFiringAtContact(const Object& bird)
+{
+	const auto* ai = static_cast<const GiantBirdAIUpdate*>(bird.findUpdateModule(NAMEKEY("GiantBirdAIUpdate")));
+	const Weapon* weapon = bird.getCurrentWeapon();
+	return ai && weapon && ai->m_swooping && strikesAtContact(*weapon) && ai->isAtContact() &&
+		weapon->getStatus() == BETWEEN_FIRING_SHOTS;
+}
+
 Bool GiantBirdAIUpdate::endsApproachInRange(const Object& bird)
 {
 	if (!bird.findUpdateModule(NAMEKEY("GiantBirdAIUpdate")))
 		return FALSE;
 	const Weapon* weapon = bird.getCurrentWeapon();
-	if (!weapon || !weapon->getTemplate()->canSwoop())
+	if (!weapon || !attacksInPasses(*weapon->getTemplate()))
 		return FALSE;
 	const AIUpdateInterface* ai = bird.getAI();
 	const Locomotor* locomotor = ai ? ai->getCurLocomotor() : nullptr;
@@ -168,12 +206,14 @@ Bool GiantBirdAIUpdate::canStrike(const Object& bird, const Coord3D& target)
 	if (!ai)
 		return TRUE;
 	const Weapon* weapon = bird.getCurrentWeapon();
-	if (weapon && !weapon->getTemplate()->canSwoop())
+	if (weapon && !attacksInPasses(*weapon->getTemplate()))
 		return TRUE;
 	const Locomotor* locomotor = ai->getCurLocomotor();
 	if (!locomotor || locomotor->getAppearance() != LOCO_GIANT_BIRD)
 		return TRUE;
 	if (!ai->m_swooping || ai->m_strikeFired || ai->m_followingThrough || ai->m_flightSampleCount == 0)
+		return FALSE;
+	if (weapon && strikesAtContact(*weapon) && !ai->isAtContact())
 		return FALSE;
 	const Real step = ai->m_flightSpeed;
 	const Object* victim = ai->getCurrentVictim();
@@ -762,7 +802,7 @@ Bool GiantBirdAIUpdate::updateSwoop(Real carriedStep)
 	const Object* victim = getCurrentVictim();
 	const Coord3D* strike = victim ? victim->getPosition() : getCurrentVictimPos();
 	const Bool finishing = m_swooping && m_strikeFired && m_flightSampleCount != 0;
-	if (!finishing && (!isAttacking() || !weapon || !weapon->getTemplate()->canSwoop() || !strike || (victim && victim->isEffectivelyDead())))
+	if (!finishing && (!isAttacking() || !weapon || !attacksInPasses(*weapon->getTemplate()) || !strike || (victim && victim->isEffectivelyDead())))
 	{
 		if (m_swooping)
 			clearFlightPath();
@@ -808,9 +848,12 @@ Bool GiantBirdAIUpdate::updateSwoop(Real carriedStep)
 		setSwooping(TRUE);
 	}
 	const Real pathEnd = m_flightSamples[m_flightSampleCount - 1].distance;
-	advanceFlightPath(*locomotor, getCurLocomotorSpeed(), findSwoopSpeedSource(), TRUE, carriedStep);
+	if (!m_strikeFired || !isAtContact())
+		advanceFlightPath(*locomotor, getCurLocomotorSpeed(), findSwoopSpeedSource(), TRUE, carriedStep);
 	if (m_flightDistance >= pathEnd)
 	{
+		if (!m_strikeFired && strikesAtContact(*weapon))
+			return TRUE;
 		const Bool lift = m_strikeFired ? m_strikeLift : useLowSwoopExit(bird, *weapon, victim);
 		setSwooping(FALSE);
 		startFollowThrough(lift);
@@ -893,6 +936,7 @@ UpdateSleepTime GiantBirdAIUpdate::doLocomotor()
 			tryGrabDebrisPortion(victim);
 		}
 	}
+	leaveContact();
 	Real carriedStep = 0.0f;
 	if (m_followingThrough && updateFollowThrough(*getCurLocomotor(), carriedStep))
 		return UPDATE_SLEEP_NONE;
@@ -909,7 +953,7 @@ UpdateSleepTime GiantBirdAIUpdate::doLocomotor()
 		normal->restorePreferredHeightFromTemplate();
 		const Weapon* weapon = bird->getCurrentWeapon();
 		const Object* victim = getCurrentVictim();
-		if (isAttacking() && weapon && !weapon->getTemplate()->canSwoop() &&
+		if (isAttacking() && weapon && !attacksInPasses(*weapon->getTemplate()) &&
 			victim && !victim->isEffectivelyDead() && !victim->isAirborneTarget() && !isDoingGroundMovement())
 		{
 			const Coord3D contact = findContact(*victim);

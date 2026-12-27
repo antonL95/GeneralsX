@@ -266,6 +266,28 @@ TEST(RotwkLocomotorRulesTest, SwoopContactIncludesAccelerationThroughTheLastThre
 	EXPECT_GT(swoopTicksToContact(42.0f, 0.0f, 27.0f, 0.0f), 3u);
 }
 
+TEST(RotwkLocomotorRulesTest, ABirdWithAMeleeWeaponAttacksInPasses)
+{
+	EXPECT_TRUE(RotwkLocomotorRules::attacksInPasses(true, true));
+	EXPECT_TRUE(RotwkLocomotorRules::attacksInPasses(true, false));
+	EXPECT_TRUE(RotwkLocomotorRules::attacksInPasses(false, true));
+	EXPECT_FALSE(RotwkLocomotorRules::attacksInPasses(false, false));
+	EXPECT_TRUE(RotwkLocomotorRules::strikesAtContact(false, true));
+	EXPECT_FALSE(RotwkLocomotorRules::strikesAtContact(true, true));
+	EXPECT_FALSE(RotwkLocomotorRules::strikesAtContact(false, false));
+}
+
+TEST(RotwkLocomotorRulesTest, ABirdLeavesTheContactOnceItsClipIsEmptyOrItsVictimIsGone)
+{
+	EXPECT_FALSE(RotwkLocomotorRules::leavesContact(false, false, 22, 23));
+	EXPECT_FALSE(RotwkLocomotorRules::leavesContact(true, false, 23, 23));
+	EXPECT_TRUE(RotwkLocomotorRules::leavesContact(true, false, 23, 24));
+	EXPECT_FALSE(RotwkLocomotorRules::leavesContact(true, false, 23, 44));
+	EXPECT_TRUE(RotwkLocomotorRules::leavesContact(false, true, 22, 23));
+	EXPECT_TRUE(RotwkLocomotorRules::leavesContact(false, true, 22, 24));
+	EXPECT_FALSE(RotwkLocomotorRules::leavesContact(false, true, 22, 44));
+}
+
 TEST(RotwkLocomotorRulesTest, SwoopClimbAppliesSlopeBeforeTheSpeedCap)
 {
 	using RotwkLocomotorRules::swoopAcceleratedStep;
