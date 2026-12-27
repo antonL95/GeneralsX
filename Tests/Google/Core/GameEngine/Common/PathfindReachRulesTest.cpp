@@ -342,3 +342,17 @@ TEST(PathfindReachRulesTest, AClimbNeverStepsOntoTheEdgeOrFurtherOffTheMap)
 	EXPECT_EQ(step(-3.0f, 0.0f), 0.0f);
 	EXPECT_EQ(step(3.0f, 0.0f), 3.0f);
 }
+
+TEST(PathfindReachRulesTest, ABoxRestsByItsSmallerHalfWidthAndKeepsItsClearance)
+{
+	const auto box = [](float major, float minor, float pathDiameter = 0.0f) {
+		return movementFootprint(std::hypot(major, minor), pathDiameter, 10.0f, false, std::min(major, minor));
+	};
+	EXPECT_FALSE(box(30, 8).centered);
+	EXPECT_TRUE(box(30, 8, 50).centered);
+	EXPECT_TRUE(box(40, 15).centered);
+	EXPECT_TRUE(box(16, 16).centered);
+	EXPECT_FALSE(box(20, 6).centered);
+	for (const auto shape : {box(30, 8), box(40, 15), box(16, 16), box(30, 8, 50)})
+		EXPECT_EQ(shape.radius, 2);
+}

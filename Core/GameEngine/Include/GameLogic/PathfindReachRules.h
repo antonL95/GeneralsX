@@ -25,9 +25,13 @@ inline Footprint footprint(float radius, float pathDiameter, float cellSize, int
 	return {cells / 2, (cells & 1) != 0};
 }
 
-inline Footprint movementFootprint(float radius, float pathDiameter, float cellSize, bool horde)
+inline Footprint movementFootprint(float radius, float pathDiameter, float cellSize, bool horde,
+	float centeringRadius = 0.0f)
 {
-	auto shape = footprint(radius, pathDiameter, cellSize, horde ? 4 : 2);
+	const int maxRadius = horde ? 4 : 2;
+	auto shape = footprint(radius, pathDiameter, cellSize, maxRadius);
+	if (centeringRadius > 0.0f)
+		shape.centered = footprint(centeringRadius, pathDiameter, cellSize, maxRadius).centered;
 	if (shape.radius > 2)
 		shape.radius = 2;
 	return shape;

@@ -7216,8 +7216,12 @@ void Pathfinder::getRadiusAndCenter(const Object *obj, Int &iRadius, Bool &cente
 		iRadius = 0;
 		return;
 	}
-	const auto footprint = PathfindReachRules::movementFootprint(obj->getGeometryInfo().getBoundingCircleRadius(),
-		obj->getTemplate()->getRotWKObjectData().pathfindDiameter, PATHFIND_CELL_SIZE_F, obj->isKindOf(KINDOF_HORDE));
+	const GeometryInfo& geometry = obj->getGeometryInfo();
+	const Bool horde = obj->isKindOf(KINDOF_HORDE);
+	const Real centeringRadius = !horde && geometry.getGeomType() == GEOMETRY_BOX
+		? std::min(geometry.getMajorRadius(), geometry.getMinorRadius()) : 0.0f;
+	const auto footprint = PathfindReachRules::movementFootprint(geometry.getBoundingCircleRadius(),
+		obj->getTemplate()->getRotWKObjectData().pathfindDiameter, PATHFIND_CELL_SIZE_F, horde, centeringRadius);
 	iRadius = footprint.radius;
 	center = footprint.centered;
 }
