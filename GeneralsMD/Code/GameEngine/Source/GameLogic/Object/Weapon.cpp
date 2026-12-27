@@ -3792,7 +3792,7 @@ void Weapon::preFireWeapon( const Object *source, const Object *victim )
 	{
 		randomDelay = GameLogicRandomValue(0, m_template->m_preAttackRandomAmount);
 	}
-	const Int delay = getPreAttackDelay(source, victim, randomDelay);
+	const Int delay = getPreAttackDelay(source, victim, randomDelay) + rollLongRankWindUp(source, victim);
 	const UnsignedInt preAttackWait = delay > 0
 		? static_cast<UnsignedInt>(delay)
 		: (m_template->usesFixedPerPositionReloadCadence(source) && m_lastFireFrame != 0
@@ -4075,29 +4075,48 @@ WeaponCadenceRules::RankRepeat Weapon::rankRepeat(const Object& source, const Ob
 	return repeat;
 }
 
-Bool Weapon::holdsRankBowAim(const Object& source, const Object& victim, UnsignedInt frame) const
+std::optional<WeaponCadenceRules::RankBowTurn> Weapon::rankBowTurn(const Object& source, const Object& victim) const
 {
 	if (m_lastFireFrame == 0 || !rankBow(source).reloadsEveryClip())
-		return FALSE;
+		return std::nullopt;
 	WeaponBonus bonus;
 	computeBonus(&source, 0, bonus);
 	if (!rankRepeat(source, victim, bonus).repeatsByLook())
-		return FALSE;
+		return std::nullopt;
 	const UnsignedInt reload = m_whenWeCanFireAgain - m_whenLastReloadStarted;
 	UnsignedInt shortest = reload;
 	Bool anotherLoaded = FALSE;
+	Bool onlyClip = TRUE;
 	for (Int slot = 0; slot < WEAPONSLOT_COUNT; ++slot)
 	{
 		const Weapon* other = source.getWeaponInWeaponSlot(static_cast<WeaponSlotType>(slot));
 		if (!other || other == this)
 			continue;
 		if (WeaponCadenceRules::isAlwaysLoaded(other->getClipSize(), other->m_template->getLongestClipReloadFrames()))
+		{
 			anotherLoaded = TRUE;
-		else
-			shortest = std::min(shortest, other->m_whenWeCanFireAgain - other->m_whenLastReloadStarted);
+			continue;
+		}
+		onlyClip = FALSE;
+		shortest = std::min(shortest, other->m_whenWeCanFireAgain - other->m_whenLastReloadStarted);
 	}
-	return WeaponCadenceRules::holdsRankBow(frame, m_lastFireFrame,
-		WeaponCadenceRules::rankBowLook(reload, shortest, anotherLoaded));
+	const UnsignedInt look = WeaponCadenceRules::rankBowLook(reload, shortest, anotherLoaded);
+	return WeaponCadenceRules::RankBowTurn{look,
+		anotherLoaded ? 0 : WeaponCadenceRules::longRankWindUpPercent(look, onlyClip)};
+}
+
+Bool Weapon::holdsRankBowAim(const Object& source, const Object& victim, UnsignedInt frame) const
+{
+	const auto turn = rankBowTurn(source, victim);
+	return turn && WeaponCadenceRules::holdsRankBow(frame, m_lastFireFrame, turn->look);
+}
+
+Int Weapon::rollLongRankWindUp(const Object* source, const Object* victim) const
+{
+	if (!source || !victim || source->getCurrentWeapon() != this)
+		return 0;
+	const auto turn = rankBowTurn(*source, *victim);
+	return turn && turn->longWindUpPercent > 0 && GameLogicRandomValue(1, 100) <= turn->longWindUpPercent ? 1 : 0;
 }
 
 Bool Weapon::holdsFirstClipAim(const Object& source, UnsignedInt frame) const

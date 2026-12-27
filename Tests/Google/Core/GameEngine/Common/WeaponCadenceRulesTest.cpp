@@ -281,6 +281,19 @@ TEST(WeaponCadenceRulesTest, OnlyARankBowWithIdleReloadRepeatsByItsLook)
 	EXPECT_FALSE(changed.repeatsByLook());
 }
 
+TEST(WeaponCadenceRulesTest, TheWindUpWithoutALoadedWeaponTakesAThirdFrameInARecordedShare)
+{
+	using WeaponCadenceRules::longRankWindUpPercent;
+	EXPECT_EQ(longRankWindUpPercent(5, false), 6);
+	EXPECT_EQ(longRankWindUpPercent(7, false), 0);
+	EXPECT_EQ(longRankWindUpPercent(8, false), 25);
+	EXPECT_EQ(longRankWindUpPercent(9, false), 20);
+	EXPECT_EQ(longRankWindUpPercent(10, false), 75);
+	EXPECT_EQ(longRankWindUpPercent(5, true), 6);
+	EXPECT_EQ(longRankWindUpPercent(8, true), 100);
+	EXPECT_EQ(longRankWindUpPercent(9, true), 0);
+}
+
 TEST(WeaponCadenceRulesTest, ANewbornRankBowBesideALoadedWeaponStartsAtItsFirstEvenLook)
 {
 	const std::array<std::array<unsigned, 2>, 7> looks{{{4, 4}, {5, 4}, {6, 6}, {7, 6}, {8, 6}, {9, 10}, {10, 10}}};

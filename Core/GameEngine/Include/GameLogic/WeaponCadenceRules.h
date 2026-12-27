@@ -149,12 +149,30 @@ inline constexpr bool startsReloadWithRankShot(bool firedWeapon, int clipSize, u
 	return !firedWeapon && !isAlwaysLoaded(clipSize, longestReload);
 }
 
+struct RankBowTurn
+{
+	unsigned look = 0;
+	int longWindUpPercent = 0;
+};
+
 inline constexpr unsigned rankBowLook(unsigned bowReload, unsigned shortestReload, bool anotherLoaded)
 {
 	const auto step = [](unsigned reload) { return reload <= 5 ? 0 : reload <= 8 ? 1 : 2; };
 	constexpr unsigned besideLoaded[] = {3, 7, 9};
 	constexpr unsigned byShortest[][3] = {{5, 5, 5}, {7, 8, 8}, {9, 10, 9}};
 	return anotherLoaded ? besideLoaded[step(bowReload)] : byShortest[step(bowReload)][step(shortestReload)];
+}
+
+inline constexpr int longRankWindUpPercent(unsigned look, bool onlyClip)
+{
+	switch (look)
+	{
+		case 5: return 6;
+		case 8: return onlyClip ? 100 : 25;
+		case 9: return onlyClip ? 0 : 20;
+		case 10: return 75;
+		default: return 0;
+	}
 }
 
 inline constexpr bool holdsRankBow(unsigned frame, unsigned shot, unsigned look)

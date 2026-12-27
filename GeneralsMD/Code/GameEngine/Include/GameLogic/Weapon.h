@@ -30,6 +30,8 @@
 #pragma once
 
 // INCLUDES ///////////////////////////////////////////////////////////////////////////////////////
+#include <optional>
+
 #include "Common/AudioEventRTS.h"
 #include "Common/GameCommon.h"
 
@@ -932,6 +934,8 @@ public:
 	Real getPrimaryDamageRadius(const Object *source) const;
 
 	Int getPreAttackDelay(const Object* source, const Object* victim, Int randomDelay) const;
+	std::optional<WeaponCadenceRules::RankBowTurn> rankBowTurn(const Object& source, const Object& victim) const;
+	Int rollLongRankWindUp(const Object* source, const Object* victim) const;
 	Bool holdsFirstClipAim(const Object& source, UnsignedInt frame) const;
 	Bool holdsRankBowAim(const Object& source, const Object& victim, UnsignedInt frame) const;
 	WeaponCadenceRules::RankRepeat rankBow(const Object& source) const;
