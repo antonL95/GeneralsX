@@ -373,14 +373,14 @@ TEST(BuildingReachRules, SiegeGoalMayLieAQuarterCellInsideTheMinimumRange)
 	const SiegeBox ballista{40.0f, 15.0f, -22.5f};
 	const SiegeBox mangonel{29.0f, 15.0f, 0.0f};
 	const auto accepts = [&](const SiegeBox& box, float x, float y) {
-		return siegeGoalFarEnough(siegeBoxGap(x, y, 1.0f, 0.0f, box, 8.0f, math), 100.0f);
+		return siegeGoalFarEnough(siegeBoxGap(x, y, 1.0f, 0.0f, box, 8.0f, math), 97.5f);
 	};
 	EXPECT_FALSE(accepts(ballista, 85, 115));
 	EXPECT_TRUE(accepts(ballista, 95, 115));
 	EXPECT_FALSE(accepts(mangonel, 65, 115));
 	EXPECT_TRUE(accepts(mangonel, 75, 115));
-	EXPECT_TRUE(siegeGoalFarEnough(97.5f, 100.0f));
-	EXPECT_FALSE(siegeGoalFarEnough(97.4f, 100.0f));
+	EXPECT_TRUE(siegeGoalFarEnough(97.5f, 97.5f));
+	EXPECT_FALSE(siegeGoalFarEnough(97.4f, 97.5f));
 }
 
 TEST(BuildingReachRules, SiegeGoalReachesFromTheTurnedBoxToTheMaximumRange)
@@ -390,7 +390,7 @@ TEST(BuildingReachRules, SiegeGoalReachesFromTheTurnedBoxToTheMaximumRange)
 	const SiegeBox ballista{40.0f, 15.0f, -22.5f};
 	const SiegeBox catapult{29.0f, 15.0f, 0.0f};
 	const auto accepts = [&](const SiegeBox& box, float distance, float cosAngle, float sinAngle) {
-		return siegeGoalNearEnough(siegeBoxGap(distance, 0, cosAngle, sinAngle, box, 8.0f, math), 0.0f, 500.0f);
+		return siegeGoalNearEnough(siegeBoxGap(distance, 0, cosAngle, sinAngle, box, 8.0f, math), 0.0f, 497.5f);
 	};
 	EXPECT_TRUE(accepts(catapult, 533, 1, 0));
 	EXPECT_FALSE(accepts(catapult, 535, 1, 0));
@@ -400,5 +400,5 @@ TEST(BuildingReachRules, SiegeGoalReachesFromTheTurnedBoxToTheMaximumRange)
 	EXPECT_FALSE(accepts(ballista, 555, 1, 0));
 	EXPECT_TRUE(accepts(ballista, 585, -1, 0));
 	EXPECT_FALSE(accepts(ballista, 595, -1, 0));
-	EXPECT_FALSE(siegeGoalNearEnough(495.0f, 60.0f, 500.0f));
+	EXPECT_FALSE(siegeGoalNearEnough(495.0f, 60.0f, 497.5f));
 }

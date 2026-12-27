@@ -98,18 +98,15 @@ inline float siegeBoxGap(float dx, float dy, float cosAngle, float sinAngle, con
 	return std::max({corner, along - length, across - box.minor}) - targetRadius;
 }
 
-inline constexpr float kSiegeGoalSlack = 2.5f;
-
-inline bool siegeGoalFarEnough(float gap, float minimum)
+inline bool siegeGoalFarEnough(float gap, float undersizedMinimum)
 {
-	return gap >= minimum - kSiegeGoalSlack;
+	return gap >= undersizedMinimum;
 }
 
-inline bool siegeGoalNearEnough(float gap, float height, float range)
+inline bool siegeGoalNearEnough(float gap, float height, float undersizedRange)
 {
-	const float reach = range - kSiegeGoalSlack;
 	const float near = std::max(gap, 0.0f);
-	return reach >= 0.0f && near * near + height * height <= reach * reach;
+	return near * near + height * height <= undersizedRange * undersizedRange;
 }
 
 struct Point2D
