@@ -80,6 +80,24 @@ inline float minimumRangeSourceRadius(bool siege, float major, float bounding)
 	return siege ? major : bounding;
 }
 
+struct SiegeBox
+{
+	float major;
+	float minor;
+	float offset;
+};
+
+inline float siegeBoxGap(float dx, float dy, float cosAngle, float sinAngle, const SiegeBox& box, float targetRadius,
+	const MathOps& math)
+{
+	const float along = absFloat(dx * cosAngle + dy * sinAngle - box.offset);
+	const float across = absFloat(dy * cosAngle - dx * sinAngle);
+	const float length = box.major + absFloat(box.offset);
+	const float apart = math.sqrt(along * along + across * across);
+	const float corner = apart > 0.0f ? apart - (length * along + box.minor * across) / apart : -length;
+	return std::max({corner, along - length, across - box.minor}) - targetRadius;
+}
+
 inline float circleGapSquared2D(float dx, float dy, float sourceRadius, float targetRadius, const MathOps& math)
 {
 	const float gap = math.sqrt(dx * dx + dy * dy) - sourceRadius - targetRadius;

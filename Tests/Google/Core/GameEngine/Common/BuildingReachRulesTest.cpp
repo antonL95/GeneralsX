@@ -341,3 +341,27 @@ TEST(BuildingReachRulesTest, SiegeGoalsUseTheAuthoredMinimumAgainstUnits)
 	EXPECT_LT(circleGapSquared2D(186.6f, 0, radius, 8, kTestMath), goalMinimum * goalMinimum);
 	EXPECT_GE(circleGapSquared2D(187.1f, 0, radius, 8, kTestMath), goalMinimum * goalMinimum);
 }
+
+TEST(BuildingReachRules, SiegeGapRunsFromTheTurnedBoxToTheCircleOfTheTarget)
+{
+	using namespace BuildingReachRules;
+	const SiegeBox ballista{40.0f, 15.0f, -22.5f};
+	const MathOps math{testSqrt};
+	const auto gap = [&](float x, float y) { return siegeBoxGap(x, y, 1.0f, 0.0f, ballista, 8.0f, math); };
+	EXPECT_NEAR(gap(145, 0), 97.0f, 0.001f);
+	EXPECT_NEAR(gap(-180, 0), 87.0f, 0.001f);
+	EXPECT_NEAR(gap(-200, 0), 107.0f, 0.001f);
+	EXPECT_NEAR(gap(-5, 125), 102.0f, 0.001f);
+	EXPECT_NEAR(gap(85, 115), 95.782f, 0.001f);
+	EXPECT_NEAR(gap(95, 115), 101.253f, 0.001f);
+}
+
+TEST(BuildingReachRules, SiegeGapTurnsWithTheFacingAndOverlapsAtTheSameCentre)
+{
+	using namespace BuildingReachRules;
+	const SiegeBox ballista{40.0f, 15.0f, -22.5f};
+	const MathOps math{testSqrt};
+	EXPECT_NEAR(siegeBoxGap(0, 145, 0.0f, 1.0f, ballista, 8.0f, math), 97.0f, 0.001f);
+	EXPECT_NEAR(siegeBoxGap(-145, 0, -1.0f, 0.0f, ballista, 8.0f, math), 97.0f, 0.001f);
+	EXPECT_LT(siegeBoxGap(0, 0, 1.0f, 0.0f, ballista, 8.0f, math), 0.0f);
+}
