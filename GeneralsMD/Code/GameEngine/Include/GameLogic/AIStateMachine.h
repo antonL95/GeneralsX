@@ -34,6 +34,7 @@
 #include "Common/GameMemory.h"
 #include "Common/StateMachine.h"
 
+#include "GameLogic/AttackRetaliationRules.h"
 #include "GameLogic/TerrainLogic.h"
 
 // FORWARD DECLARATIONS ///////////////////////////////////////////////////////////////////////////
@@ -643,6 +644,7 @@ protected:
 	StateMachine *m_attackMoveMachine;
 	UnsignedInt		m_frameToSleepUntil;
 	Int						m_retryCount;
+	AttackRetaliationRules::RefusedTarget m_refusedTarget;
 protected:
 	// snapshot interface
 	virtual void crc( Xfer *xfer ) override;

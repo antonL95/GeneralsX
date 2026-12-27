@@ -19,6 +19,23 @@ inline constexpr bool allowsIdleAutoAcquire(bool hasIdleFlag, bool hasStances)
 	return hasIdleFlag || hasStances;
 }
 
+struct RefusedTarget
+{
+	unsigned int id = 0;
+	unsigned int until = 0;
+
+	bool blocks(unsigned int target, unsigned int now) const
+	{
+		return target != 0 && target == id && now < until;
+	}
+
+	void refuse(unsigned int target, unsigned int now, unsigned int wait)
+	{
+		id = target;
+		until = now + (wait > 0 ? wait : 1);
+	}
+};
+
 struct BuildingAcquire
 {
 	bool freeIdleScan;

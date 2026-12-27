@@ -112,3 +112,19 @@ TEST(AttackRetaliationRules, AGuardOfABuildingDoesNotComeBeforeTheBuilding)
 	EXPECT_FALSE(AttackRetaliationRules::comesBeforeBuildings(false, RetailAIKindOf::PATROL));
 	EXPECT_FALSE(AttackRetaliationRules::comesBeforeBuildings(true, INFANTRY));
 }
+
+TEST(AttackRetaliationRulesTest, ATargetThatCannotBeApproachedIsLeftAloneForOneScan)
+{
+	AttackRetaliationRules::RefusedTarget refused;
+	EXPECT_FALSE(refused.blocks(0, 0));
+	EXPECT_FALSE(refused.blocks(74, 200));
+	refused.refuse(74, 200, 15);
+	EXPECT_TRUE(refused.blocks(74, 200));
+	EXPECT_TRUE(refused.blocks(74, 214));
+	EXPECT_FALSE(refused.blocks(74, 215));
+	EXPECT_FALSE(refused.blocks(75, 201));
+	refused.refuse(75, 201, 0);
+	EXPECT_TRUE(refused.blocks(75, 201));
+	EXPECT_FALSE(refused.blocks(75, 202));
+	EXPECT_FALSE(refused.blocks(74, 202));
+}

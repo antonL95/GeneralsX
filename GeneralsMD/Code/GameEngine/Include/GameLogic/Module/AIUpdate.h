@@ -535,6 +535,7 @@ public:
 	void xferRetailBlocks(Xfer* xfer, Bool present);
 	UnsignedInt getRetailRampageDeadline() const { return m_rampageUntil; }
 	const Coord3D& getRetailPursuitOrigin() const { return m_autoAttackOrigin; }
+	UnsignedInt getMoodAttackCheckRate() const { return getAIUpdateModuleData()->m_moodAttackCheckRate; }
 	Real getStopChaseDistance() const { return getAIUpdateModuleData()->m_stopChaseDistance; }
 	Bool shouldStandGround() const { return getAIUpdateModuleData()->m_standGround; }
 	void braceForCrush(UnsignedInt deadline);

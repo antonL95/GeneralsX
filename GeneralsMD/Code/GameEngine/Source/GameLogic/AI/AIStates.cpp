@@ -4403,6 +4403,8 @@ AIAttackMoveToState::~AIAttackMoveToState()
 // ------------------------------------------------------------------------------------------------
 void AIAttackMoveToState::crc( Xfer *xfer )
 {
+	xfer->xferUnsignedInt(&m_refusedTarget.id);
+	xfer->xferUnsignedInt(&m_refusedTarget.until);
 	xfer->xferSnapshot(m_attackMoveMachine);
 }
 
@@ -4423,6 +4425,8 @@ void AIAttackMoveToState::xfer( Xfer *xfer )
 		xfer->xferUnsignedInt(&m_frameToSleepUntil);
 		xfer->xferInt(&m_retryCount);
 	}
+	xfer->xferUnsignedInt(&m_refusedTarget.id);
+	xfer->xferUnsignedInt(&m_refusedTarget.until);
 	xfer->xferSnapshot(m_attackMoveMachine);
 }
 
@@ -4455,6 +4459,7 @@ StateReturnType AIAttackMoveToState::onEnter()
 	m_commandSrc = ai->getLastCommandSource();
 	m_retryCount = ATTACK_RETRY_COUNT;
 	m_frameToSleepUntil = 0;
+	m_refusedTarget = {};
 
 	return AIMoveToState::onEnter();
 }
@@ -4506,16 +4511,22 @@ StateReturnType AIAttackMoveToState::update()
 
 		Object* nextObjectToAttack;
 		nextObjectToAttack = ai->getNextMoodTarget( !forceRetargetThisFrame, false, true );
-		if (nextObjectToAttack != nullptr)
+		const UnsignedInt now = TheGameLogic->getFrame();
+		if (nextObjectToAttack != nullptr && !m_refusedTarget.blocks(nextObjectToAttack->getID(), now))
 		{
 			ai->friend_endingMove();
 			m_attackMoveMachine->setGoalObject(nextObjectToAttack);
 			m_attackMoveMachine->setState( AI_ATTACK_OBJECT );
-			shouldRepathThisFrame = false;	// we're about to drop out of this function, but this is semantic emphasis.
-			// Note that we picked up this command from the ai.
-			ai->friend_setLastCommandSource(CMD_FROM_AI);
-			// we don't want an update to take place 'till next frame.
-			return STATE_CONTINUE;
+			if (!m_attackMoveMachine->isInIdleState())
+			{
+				// Note that we picked up this command from the ai.
+				ai->friend_setLastCommandSource(CMD_FROM_AI);
+				// we don't want an update to take place 'till next frame.
+				return STATE_CONTINUE;
+			}
+			m_refusedTarget.refuse(nextObjectToAttack->getID(), now, ai->getMoodAttackCheckRate());
+			ai->friend_setLastCommandSource(m_commandSrc);
+			shouldRepathThisFrame = true;
 		}
 	}
 
