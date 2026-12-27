@@ -543,7 +543,7 @@ void sampleTrace(UnsignedInt frame)
 	for (TraceUnit& unit : s_trace.units)
 	{
 		const Object* object = TheGameLogic->findObjectByID(unit.objectId);
-		if (!object || object->isEffectivelyDead())
+		if (!object || object->isDestroyed())
 			continue;
 		const Coord3D* position = object->getPosition();
 		unit.samples.push_back({frame, position->x, position->y, object->getOrientation()});
@@ -583,7 +583,7 @@ void traceUnitCommand(const RetailTestCommands::Context& ctx)
 	Real bestDist = TRACE_GROUP_RADIUS * 2.0f;
 	for (Object* obj = TheGameLogic->getFirstObject(); obj; obj = obj->getNextObject())
 	{
-		if (obj->isEffectivelyDead() || obj->getControllingPlayer() != ctx.player ||
+		if (obj->isDestroyed() || obj->getControllingPlayer() != ctx.player ||
 			obj->getTemplate()->getName().compareNoCase(ctx.targetName) != 0)
 			continue;
 		const Real d = dist2D(*obj->getPosition(), unit.anchor);
