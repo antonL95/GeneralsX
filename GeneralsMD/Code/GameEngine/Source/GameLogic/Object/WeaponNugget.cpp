@@ -1055,7 +1055,7 @@ const Object* WeaponTemplate::getNuggetAttacker(const Object* source)
 	return launcher ? launcher : source;
 }
 
-void WeaponTemplate::dealNuggetsAtImpact(ObjectID sourceID, ObjectID victimID, const Coord3D* pos, const WeaponBonus& bonus, Bool contactHit, Bool immediate) const
+void WeaponTemplate::dealNuggetsAtImpact(ObjectID sourceID, ObjectID victimID, const Coord3D* pos, const WeaponBonus& bonus, Bool contactHit, Bool strikesUnit) const
 {
 	const Object* impactSource = TheGameLogic->findObjectByID(sourceID);
 	const Object* attacker = getNuggetAttacker(impactSource);
@@ -1091,7 +1091,7 @@ void WeaponTemplate::dealNuggetsAtImpact(ObjectID sourceID, ObjectID victimID, c
 			continue;
 		if (nugget.m_delayFrames == 0 || nugget.dealsDamage())
 			dealNuggetDamage(static_cast<Int>(index), nuggetSourceID, victimID, pos, bonus, FALSE, contactHit, &velocity, launchTrigger, launchWeapon,
-				nullptr, FALSE, WeaponNuggetRules::directMeleeCreation(immediate, isMeleeWeapon(), projectileKind, flying, nugget.m_delayFrames),
+				nullptr, FALSE, WeaponNuggetRules::directMeleeCreation(strikesUnit, isMeleeWeapon(), projectileKind, flying, nugget.m_delayFrames),
 				strayVictimID);
 		else if (TheWeaponStore && nugget.m_type == WEAPON_NUGGET_META_IMPACT)
 		{

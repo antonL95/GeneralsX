@@ -11,9 +11,14 @@ inline bool creditsLauncher(bool projectileKind, bool flying)
 	return projectileKind || flying;
 }
 
-inline bool directMeleeCreation(bool immediate, bool melee, bool projectileKind, bool flying, unsigned delay)
+inline bool strikesUnitAtOnce(float delayFrames, bool aimedAtUnit)
 {
-	return immediate && melee && !creditsLauncher(projectileKind, flying) && delay == 0;
+	return aimedAtUnit && delayFrames < 1.0f;
+}
+
+inline bool directMeleeCreation(bool strikesUnit, bool melee, bool projectileKind, bool flying, unsigned delay)
+{
+	return strikesUnit && melee && !creditsLauncher(projectileKind, flying) && delay == 0;
 }
 
 template<class Place>

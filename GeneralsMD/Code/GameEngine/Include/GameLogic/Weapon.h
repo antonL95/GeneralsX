@@ -555,9 +555,9 @@ public:
 protected:
 
 	// actually deal out the damage.
-	void dealDamageInternal(ObjectID sourceID, ObjectID victimID, const Coord3D *pos, const WeaponBonus& bonus, Bool isProjectileDetonation, Bool immediate = FALSE) const;
+	void dealDamageInternal(ObjectID sourceID, ObjectID victimID, const Coord3D *pos, const WeaponBonus& bonus, Bool isProjectileDetonation, Bool strikesUnit = FALSE) const;
 	static const Object* getNuggetAttacker(const Object* source);
-	void dealNuggetsAtImpact(ObjectID sourceID, ObjectID victimID, const Coord3D* pos, const WeaponBonus& bonus, Bool contactHit, Bool immediate) const;
+	void dealNuggetsAtImpact(ObjectID sourceID, ObjectID victimID, const Coord3D* pos, const WeaponBonus& bonus, Bool contactHit, Bool strikesUnit) const;
 	void applyMetaImpactNugget(Int index, const Object* source, Object* primaryVictim, const Coord3D& pos,
 		const WeaponBonus& bonus, UnsignedInt impactFrame, RetailDamageFXTrigger trigger) const;
 	void applyModifierNugget(const WeaponNugget& nugget, const Object* attacker, ObjectID victimID, const Coord3D* pos) const;

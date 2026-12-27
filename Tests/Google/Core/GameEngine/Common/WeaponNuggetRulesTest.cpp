@@ -21,6 +21,13 @@ TEST(WeaponNuggetRulesTest, OnlyImmediateMeleeCanPlaceAnAuraAtItsSender)
 	EXPECT_FALSE(directMeleeCreation(true, true, false, false, 1));
 }
 
+TEST(WeaponNuggetRulesTest, OnlyABlowAimedAtAUnitStrikesItAtOnce)
+{
+	EXPECT_TRUE(WeaponNuggetRules::strikesUnitAtOnce(0.0f, true));
+	EXPECT_FALSE(WeaponNuggetRules::strikesUnitAtOnce(0.0f, false));
+	EXPECT_FALSE(WeaponNuggetRules::strikesUnitAtOnce(1.0f, true));
+}
+
 TEST(WeaponNuggetRulesTest, UnitThatCanBeThrownStrikesDirectlyWhileItIsNotFlying)
 {
 	const bool projectileKind = false;
