@@ -51,7 +51,6 @@ FiringTracker::FiringTracker(Thing* thing, const ModuleData *modData) : UpdateMo
 	m_consecutiveShots = 0;
 	m_victimID = INVALID_ID;
 	m_frameToStartCooldown = 0;
- 	m_frameToForceReload = 0;
 	m_frameToStopLoopingSound = 0;
 	m_audioHandle = AHSV_NoSound;
 	setWakeFrame(getObject(), UPDATE_SLEEP_FOREVER);
@@ -126,7 +125,7 @@ void FiringTracker::shotFired(const Weapon* weaponFired, ObjectID victimID)
  	// Push back the time that we should force a reload with each shot
  	UnsignedInt autoReloadDelay = weaponFired->getAutoReloadWhenIdleFrames();
  	if( autoReloadDelay > 0 )
- 		m_frameToForceReload = now + autoReloadDelay;
+		m_idleReload.schedule(now + autoReloadDelay, weaponFired->getWeaponSlot(), weaponFired->rankBow(*me).reloadsEveryClip());
 
 	UnsignedInt coast = weaponFired->getContinuousFireCoastFrames();
 	if (coast)
@@ -184,19 +183,6 @@ void FiringTracker::shotFired(const Weapon* weaponFired, ObjectID victimID)
 }
 
 //-------------------------------------------------------------------------------------------------
-static const Weapon* firedRankBow(const Object& source, UnsignedInt idleDeadline)
-{
-	for (Int slot = 0; slot < WEAPONSLOT_COUNT; ++slot)
-	{
-		const Weapon* weapon = source.getWeaponInWeaponSlot(static_cast<WeaponSlotType>(slot));
-		if (weapon && weapon->getLastShotFrame() != 0 && weapon->rankBow(source).reloadsEveryClip() &&
-			weapon->getLastShotFrame() + weapon->getAutoReloadWhenIdleFrames() == idleDeadline)
-			return weapon;
-	}
-	return nullptr;
-}
-
-//-------------------------------------------------------------------------------------------------
 UpdateSleepTime FiringTracker::update()
 {
 	//DEBUG_ASSERTCRASH(m_frameToStartCooldown != 0 || m_frameToStopLoopingSound != 0, ("hmm, should be asleep"));
@@ -204,16 +190,16 @@ UpdateSleepTime FiringTracker::update()
 	UnsignedInt now = TheGameLogic->getFrame();
 
  	// I have been idle long enough that I should reload, so I do not hang around with a near empty clip forever.
- 	if( m_frameToForceReload != 0  &&  now >= m_frameToForceReload )
+ 	if( m_idleReload.frame != 0  &&  now >= m_idleReload.frame )
  	{
 		Object* source = getObject();
-		const Weapon* rankBow = firedRankBow(*source, m_frameToForceReload);
+		const Bool rankBowFired = m_idleReload.rankBowSlot != WeaponCadenceRules::IdleReload::NO_SLOT;
 		for (Int slot = 0; slot < WEAPONSLOT_COUNT; ++slot)
 		{
 			Weapon* weapon = source->getWeaponInWeaponSlot(static_cast<WeaponSlotType>(slot));
 			if (!weapon)
 				continue;
-			if (rankBow && WeaponCadenceRules::startsReloadWithRankShot(weapon == rankBow, weapon->getClipSize(),
+			if (rankBowFired && WeaponCadenceRules::startsReloadWithRankShot(slot == m_idleReload.rankBowSlot, weapon->getClipSize(),
 				weapon->getTemplate()->getLongestClipReloadFrames()))
 			{
 				weapon->reloadAmmo(source, TRUE);
@@ -221,14 +207,14 @@ UpdateSleepTime FiringTracker::update()
 			}
 			const UnsignedInt idle = weapon->getAutoReloadWhenIdleFrames();
 			if (!HeldAttackRules::applyIdleDeadline(weapon->getTemplate()->holdsDuringReload(),
-				weapon->getLastShotFrame(), idle, m_frameToForceReload))
+				weapon->getLastShotFrame(), idle, m_idleReload.frame))
 				continue;
-			if (WeaponCadenceRules::timedIdleReload(idle) && weapon->getLastShotFrame() + idle == m_frameToForceReload)
+			if (WeaponCadenceRules::timedIdleReload(idle) && weapon->getLastShotFrame() + idle == m_idleReload.frame)
 				weapon->reloadAmmo(source, TRUE);
 			else
 				weapon->loadAmmoNow(source);
 		}
- 		m_frameToForceReload = 0;
+		m_idleReload = {};
  	}
 
 	// If it has been too long since I fired.  I have to start over.
@@ -262,7 +248,7 @@ UpdateSleepTime FiringTracker::calcTimeToSleep()
  	// Figure out the longest amount of time we can sleep as unneeded
 
  	// If all the timers are off, then we aren't needed at all
- 	if (m_frameToStopLoopingSound == 0 && m_frameToStartCooldown == 0 && m_frameToForceReload == 0)
+ 	if (m_frameToStopLoopingSound == 0 && m_frameToStartCooldown == 0 && m_idleReload.frame == 0)
    		return UPDATE_SLEEP_FOREVER;
 
  	// Otherwise, we need to wake up to service the shortest timer
@@ -282,12 +268,12 @@ UpdateSleepTime FiringTracker::calcTimeToSleep()
  		else if( (m_frameToStartCooldown - now) < sleepTime )
  			sleepTime = m_frameToStartCooldown - now;
  	}
- 	if( m_frameToForceReload != 0 )
+ 	if( m_idleReload.frame != 0 )
  	{
- 		if( m_frameToForceReload <= now )
+ 		if( m_idleReload.frame <= now )
  			sleepTime = UPDATE_SLEEP_NONE;
- 		else if( (m_frameToForceReload - now) < sleepTime )
- 			sleepTime = m_frameToForceReload - now;
+ 		else if( (m_idleReload.frame - now) < sleepTime )
+ 			sleepTime = m_idleReload.frame - now;
  	}
 
  	return UPDATE_SLEEP(sleepTime);
@@ -394,6 +380,7 @@ void FiringTracker::crcRetailState(Xfer* xfer)
 {
 	xfer->xferInt(&m_consecutiveShots);
 	xfer->xferObjectID(&m_victimID);
+	m_idleReload.transfer(*xfer);
 }
 
 // ------------------------------------------------------------------------------------------------
@@ -405,7 +392,7 @@ void FiringTracker::xfer( Xfer *xfer )
 {
 
 	// version
-	XferVersion currentVersion = 1;
+	XferVersion currentVersion = 2;
 	XferVersion version = currentVersion;
 	xfer->xferVersion( &version, currentVersion );
 
@@ -420,6 +407,7 @@ void FiringTracker::xfer( Xfer *xfer )
 
 	// frame to start cooldown
 	xfer->xferUnsignedInt( &m_frameToStartCooldown );
+	m_idleReload.transfer(*xfer);
 
 }
 

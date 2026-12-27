@@ -149,6 +149,25 @@ inline constexpr bool startsReloadWithRankShot(bool firedWeapon, int clipSize, u
 	return !firedWeapon && !isAlwaysLoaded(clipSize, longestReload);
 }
 
+struct IdleReload
+{
+	static constexpr int NO_SLOT = -1;
+	unsigned frame = 0;
+	int rankBowSlot = NO_SLOT;
+
+	void schedule(unsigned deadline, int slot, bool rankBow)
+	{
+		frame = deadline;
+		rankBowSlot = rankBow ? slot : NO_SLOT;
+	}
+
+	template <typename Stream> void transfer(Stream& stream)
+	{
+		stream.xferUnsignedInt(&frame);
+		stream.xferInt(&rankBowSlot);
+	}
+};
+
 struct RankBowTurn
 {
 	unsigned look = 0;

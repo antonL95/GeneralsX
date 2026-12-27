@@ -1,3 +1,5 @@
+#include <vector>
+
 #include <gtest/gtest.h>
 #include <array>
 #include <map>
@@ -654,4 +656,37 @@ TEST(WeaponCadenceRules, RankBowWaitsForANewReloadAfterChangingToASetWithoutALoa
 		EXPECT_EQ(changedRankBowWait(6, sinceShot, false), 6u);
 		EXPECT_EQ(changedRankBowWait(9, sinceShot, false), 10u);
 	}
+}
+
+TEST(WeaponCadenceRules, IdleReloadKnowsTheSlotOfTheRankBowThatFired)
+{
+	WeaponCadenceRules::IdleReload reload;
+	EXPECT_EQ(reload.rankBowSlot, WeaponCadenceRules::IdleReload::NO_SLOT);
+	reload.schedule(101, 2, true);
+	EXPECT_EQ(reload.frame, 101u);
+	EXPECT_EQ(reload.rankBowSlot, 2);
+	reload.schedule(130, 1, false);
+	EXPECT_EQ(reload.frame, 130u);
+	EXPECT_EQ(reload.rankBowSlot, WeaponCadenceRules::IdleReload::NO_SLOT);
+}
+
+TEST(WeaponCadenceRules, PendingIdleReloadSurvivesASave)
+{
+	struct Stream
+	{
+		std::vector<long> values;
+		std::size_t next = 0;
+		bool loading = false;
+		void xferUnsignedInt(unsigned* value) { loading ? void(*value = static_cast<unsigned>(values.at(next++))) : values.push_back(*value); }
+		void xferInt(int* value) { loading ? void(*value = static_cast<int>(values.at(next++))) : values.push_back(*value); }
+	};
+	WeaponCadenceRules::IdleReload saved;
+	saved.schedule(101, 2, true);
+	Stream stream;
+	saved.transfer(stream);
+	stream.loading = true;
+	WeaponCadenceRules::IdleReload loaded;
+	loaded.transfer(stream);
+	EXPECT_EQ(loaded.frame, 101u);
+	EXPECT_EQ(loaded.rankBowSlot, 2);
 }
