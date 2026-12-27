@@ -8,12 +8,6 @@ inline constexpr int RUSH_ATTACK_WAVE_CAP = 5;
 inline constexpr unsigned int RUSH_ATTACK_WAVE_COOLDOWN_FRAMES = 250u;
 inline constexpr unsigned int POST_RUSH_ATTACK_WAVE_COOLDOWN_FRAMES = 250u;
 
-inline constexpr float distanceBetweenCircles(float centers, float radius, float otherRadius)
-{
-	const float gap = centers - (radius + otherRadius);
-	return gap > 0.0f ? gap : 0.0f;
-}
-
 inline constexpr int TARGET_MAP_SPLITS = 3;
 
 struct TargetPlace
@@ -54,10 +48,33 @@ inline constexpr TargetPlace targetPlace(float x, float y, float radius, float l
 	return {depthX < depthY ? depthX : depthY, y, x};
 }
 
-inline constexpr bool replacesCombatTarget(float score, float bestScore, float distance, float bestDistance, bool precedes)
+inline constexpr bool replacesCombatTarget(float score, float bestScore, float distance, float bestDistance)
 {
-	return score > bestScore || (score == bestScore && distance == bestDistance && precedes);
+	return score > bestScore || (score == bestScore && distance == bestDistance);
 }
+
+class TwinChoice
+{
+public:
+	template<class Target, class PlaceOf>
+	void offer(Target*& chosen, Target* twin, PlaceOf placeOf)
+	{
+		if (twin == chosen)
+			return;
+		if (!m_placed)
+			m_place = placeOf(*chosen);
+		m_placed = true;
+		const TargetPlace place = placeOf(*twin);
+		if (!place.precedes(m_place))
+			return;
+		chosen = twin;
+		m_place = place;
+	}
+
+private:
+	TargetPlace m_place;
+	bool m_placed = false;
+};
 
 inline constexpr bool isLandAttackWaveUnit(bool isShip)
 {

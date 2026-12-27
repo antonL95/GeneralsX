@@ -96,13 +96,44 @@ TEST(RetailSkirmishAttackRulesTest, ExcludesShipsFromLandAttackWaves)
 	EXPECT_FALSE(isLandAttackWaveUnit(true));
 }
 
-TEST(RetailSkirmishAttackRulesTest, PlaceDecidesOnlyBetweenEquallyGoodAndDistantTargets)
+TEST(RetailSkirmishAttackRulesTest, ScoreAndDistanceStillPickTheWinner)
 {
-	EXPECT_TRUE(replacesCombatTarget(7.5f, 7.5f, 400.0f, 400.0f, true));
-	EXPECT_FALSE(replacesCombatTarget(7.5f, 7.5f, 400.0f, 400.0f, false));
-	EXPECT_TRUE(replacesCombatTarget(8.0f, 7.5f, 900.0f, 400.0f, false));
-	EXPECT_FALSE(replacesCombatTarget(7.0f, 7.5f, 100.0f, 400.0f, true));
-	EXPECT_FALSE(replacesCombatTarget(7.0f, 7.0f, 900.0f, 400.0f, true));
+	EXPECT_TRUE(replacesCombatTarget(7.5f, 7.5f, 400.0f, 400.0f));
+	EXPECT_TRUE(replacesCombatTarget(8.0f, 7.5f, 900.0f, 400.0f));
+	EXPECT_FALSE(replacesCombatTarget(7.0f, 7.5f, 100.0f, 400.0f));
+	EXPECT_FALSE(replacesCombatTarget(7.0f, 7.0f, 900.0f, 400.0f));
+}
+
+TEST(RetailSkirmishAttackRulesTest, TwinsAreOrderedByPlaceWhateverComesFirst)
+{
+	struct Building { float y; };
+	Building lower{1300.0f}, middle{1500.0f}, upper{1700.0f};
+	int placed = 0;
+	const auto placeOf = [&placed](const Building& building)
+	{
+		++placed;
+		return targetPlace(1675.0f, building.y, 65.0f, 0.0f, 0.0f, 4000.0f, 4000.0f);
+	};
+	Building* chosen = &upper;
+	TwinChoice none;
+	none.offer(chosen, &upper, placeOf);
+	EXPECT_EQ(placed, 0);
+	EXPECT_EQ(chosen, &upper);
+	TwinChoice pair;
+	pair.offer(chosen, &upper, placeOf);
+	pair.offer(chosen, &lower, placeOf);
+	EXPECT_EQ(chosen, &lower);
+	EXPECT_EQ(placed, 2);
+	Building* first = &lower;
+	TwinChoice forward;
+	for (Building* twin : {&lower, &middle, &upper})
+		forward.offer(first, twin, placeOf);
+	Building* last = &upper;
+	TwinChoice backward;
+	for (Building* twin : {&upper, &middle, &lower})
+		backward.offer(last, twin, placeOf);
+	EXPECT_EQ(first, &middle);
+	EXPECT_EQ(last, &middle);
 }
 
 TEST(RetailSkirmishAttackRulesTest, BetweenTwoEqualBuildingsTheOneOnTheCoarserMapSplitIsTaken)
@@ -121,12 +152,6 @@ TEST(RetailSkirmishAttackRulesTest, BetweenTwoEqualBuildingsTheOneOnTheCoarserMa
 		EXPECT_TRUE(takesUpper(middle, 30.0f)) << middle;
 	for (const float middle : {1500.0f, 1700.0f, 1900.0f, 2100.0f, 2500.0f, 2700.0f, 2900.0f, 3100.0f})
 		EXPECT_FALSE(takesUpper(middle, 30.0f)) << middle;
-}
-
-TEST(RetailSkirmishAttackRulesTest, DistanceForTheChoiceEndsAtTheCircles)
-{
-	EXPECT_FLOAT_EQ(distanceBetweenCircles(213.6f, 8.0f, 85.0f), 120.6f);
-	EXPECT_EQ(distanceBetweenCircles(75.0f, 8.0f, 85.0f), 0.0f);
 }
 
 TEST(RetailSkirmishAttackRulesTest, OnTheSameSplitTheLowerCoordinateIsTaken)

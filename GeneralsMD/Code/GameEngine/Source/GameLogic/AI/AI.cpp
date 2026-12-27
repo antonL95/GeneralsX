@@ -662,11 +662,11 @@ static void priorityFunc(Object *obj, void *userData)
 
 
 //-----------------------------------------------------------------------------
-static Real wholeBodyRadius(const Object& object, std::vector<GeometryUpgrade::LocalShape>& shapes)
+static Real wholeBodyRadius(const Object& object)
 {
 	if (!object.isKindOf(KINDOF_STRUCTURE))
 		return object.getGeometryInfo().getBoundingCircleRadius();
-	shapes.clear();
+	std::vector<GeometryUpgrade::LocalShape> shapes;
 	GeometryUpgrade::collectLocalShapes(object, shapes);
 	Real radius = 0.0f;
 	for (const auto& shape : shapes)
@@ -677,11 +677,69 @@ static Real wholeBodyRadius(const Object& object, std::vector<GeometryUpgrade::L
 	return radius;
 }
 
+static RetailSkirmishAttackRules::TargetPlace placeOnMap(const Object& object)
+{
+	Region3D map;
+	TheTerrainLogic->getExtent(&map);
+	const Coord3D& at = *object.getPosition();
+	return RetailSkirmishAttackRules::targetPlace(at.x, at.y, wholeBodyRadius(object), map.lo.x, map.lo.y, map.hi.x, map.hi.y);
+}
+
+class TwinTargetFilter final : public PartitionFilter
+{
+public:
+	TwinTargetFilter(const Object& attacker, const Object& target) : m_attacker(attacker), m_target(target),
+		m_distanceSquared(centerDistanceSquared(target)) {}
+
+	Bool allow(Object* candidate) override
+	{
+		const GeometryInfo& shape = candidate->getGeometryInfo();
+		const GeometryInfo& targetShape = m_target.getGeometryInfo();
+		return candidate->getTemplate() == m_target.getTemplate() && shape.getGeomType() == targetShape.getGeomType() &&
+			shape.getMajorRadius() == targetShape.getMajorRadius() && shape.getMinorRadius() == targetShape.getMinorRadius() &&
+			centerDistanceSquared(*candidate) == m_distanceSquared;
+	}
+#if defined(RTS_DEBUG)
+	const char* debugGetName() override { return "TwinTargetFilter"; }
+#endif
+
+private:
+	Real centerDistanceSquared(const Object& object) const
+	{
+		return ThePartitionManager->getDistanceSquared(&m_attacker, &object, FROM_CENTER_2D);
+	}
+
+	const Object& m_attacker;
+	const Object& m_target;
+	const Real m_distanceSquared;
+};
+
+static Object* findNearestTarget(const Object* attacker, Real range, PartitionFilter** filters,
+	const PartitionScanCandidates* prefetched, Real walkBeyond)
+{
+	Object* nearest = ThePartitionManager->getClosestObject(attacker, range, FROM_BOUNDINGSPHERE_2D, filters, nullptr, nullptr,
+		prefetched, walkBeyond);
+	if (!nearest || !nearest->isKindOf(KINDOF_STRUCTURE))
+		return nearest;
+	TwinTargetFilter isTwin(*attacker, *nearest);
+	std::vector<PartitionFilter*> twinFilters{&isTwin};
+	for (PartitionFilter** filter = filters; *filter; ++filter)
+		twinFilters.push_back(*filter);
+	twinFilters.push_back(nullptr);
+	ObjectIterator* iter = ThePartitionManager->iterateObjectsInRange(attacker, range, FROM_BOUNDINGSPHERE_2D,
+		twinFilters.data(), ITER_FASTEST, prefetched, walkBeyond);
+	MemoryPoolObjectHolder holder(iter);
+	RetailSkirmishAttackRules::TwinChoice choice;
+	for (Object* twin = iter->first(); twin; twin = iter->next())
+		choice.offer(nearest, twin, placeOnMap);
+	return nearest;
+}
+
 /**
  * Return the closest enemy, according to the qualifiers.
  */
 static Object* findRetailCombatTarget(const Object* attacker, Real range, PartitionFilter** filters,
-	const AttackPriorityInfo* info, Real distanceScale, const PartitionScanCandidates* prefetched, Real walkBeyond, Bool nearestOnly)
+	const AttackPriorityInfo* info, Real distanceScale, const PartitionScanCandidates* prefetched, Real walkBeyond)
 {
 	if (!info)
 		info = TheScriptEngine->getDefaultAttackInfo();
@@ -691,43 +749,54 @@ static Object* findRetailCombatTarget(const Object* attacker, Real range, Partit
 	Object* selected = nullptr;
 	Real bestScore = 0.0f;
 	Real bestDistance = 0.0f;
-	Region3D map;
-	TheTerrainLogic->getExtent(&map);
-	RetailSkirmishAttackRules::TargetPlace selectedPlace;
-	std::vector<GeometryUpgrade::LocalShape> shapes;
-	const Real attackerRadius = attacker->getGeometryInfo().getBoundingCircleRadius();
+	struct Value
+	{
+		Int priority = 0;
+		Real modifier = 0.0f;
+	};
+	Value bestValue;
 	const Player* const strategicEnemy = AISkirmishPlayer::retailTargetBiasEnemy(attacker->getControllingPlayer());
+	const auto valueOf = [&](Object& target)
+	{
+		const Real chainModifier = AISkirmishPlayer::getRetailCombatChainModifier(*attacker->getTemplate(), *target.getTemplate());
+		if (chainModifier == -1.0f)
+			return Value{};
+		TPriorityInfo priorityInfo;
+		priorityInfo.priority = info->getPriority(target.getTemplate());
+		priorityInfo.info = info;
+		if (priorityInfo.priority == 0)
+			return Value{};
+		if (ContainModuleInterface* contain = target.getContain())
+			contain->iterateContained(priorityFunc, &priorityInfo, false);
+		return Value{priorityInfo.priority,
+			chainModifier + AISkirmishPlayer::getRetailStrategicEnemyBias(strategicEnemy, target.getControllingPlayer())};
+	};
 	for (Object* target = iter->first(); target; target = iter->next())
 	{
-		const Coord3D& at = *target->getPosition();
-		const Real radius = wholeBodyRadius(*target, shapes);
-		const Real distance = RetailSkirmishAttackRules::distanceBetweenCircles(
-			WWMath::SqrtOrigin(ThePartitionManager->getDistanceSquared(attacker, target, FROM_CENTER_2D)), attackerRadius, radius);
-		const auto place = RetailSkirmishAttackRules::targetPlace(at.x, at.y, radius, map.lo.x, map.lo.y, map.hi.x, map.hi.y);
-		Real score = -distance;
-		if (!nearestOnly)
+		const Value value = valueOf(*target);
+		if (value.priority == 0)
+			continue;
+		const Real distance = WWMath::SqrtOrigin(ThePartitionManager->getDistanceSquared(attacker, target, FROM_BOUNDINGSPHERE_2D));
+		const Real score = INT_TO_REAL(value.priority) + WWMath::Div_FixNaN(value.modifier - distance, distanceScale, 0.0f);
+		if (!selected || RetailSkirmishAttackRules::replacesCombatTarget(score, bestScore, distance, bestDistance))
 		{
-			const Real chainModifier = AISkirmishPlayer::getRetailCombatChainModifier(*attacker->getTemplate(), *target->getTemplate());
-			if (chainModifier == -1.0f)
-				continue;
-			const Real modifier = chainModifier + AISkirmishPlayer::getRetailStrategicEnemyBias(strategicEnemy, target->getControllingPlayer());
-			TPriorityInfo priorityInfo;
-			priorityInfo.priority = info->getPriority(target->getTemplate());
-			priorityInfo.info = info;
-			if (priorityInfo.priority == 0)
-				continue;
-			if (ContainModuleInterface* contain = target->getContain())
-				contain->iterateContained(priorityFunc, &priorityInfo, false);
-			score = INT_TO_REAL(priorityInfo.priority) + WWMath::Div_FixNaN(modifier - distance, distanceScale, 0.0f);
-		}
-		if (!selected || RetailSkirmishAttackRules::replacesCombatTarget(score, bestScore, distance, bestDistance,
-			place.precedes(selectedPlace)))
-		{
-			selectedPlace = place;
 			selected = target;
 			bestScore = score;
 			bestDistance = distance;
+			bestValue = value;
 		}
+	}
+	if (!selected)
+		return nullptr;
+	TwinTargetFilter isTwin(*attacker, *selected);
+	RetailSkirmishAttackRules::TwinChoice choice;
+	for (Object* twin = iter->first(); twin; twin = iter->next())
+	{
+		if (!isTwin.allow(twin))
+			continue;
+		const Value value = valueOf(*twin);
+		if (value.priority == bestValue.priority && value.modifier == bestValue.modifier)
+			choice.offer(selected, twin, placeOnMap);
 	}
 	return selected;
 }
@@ -922,12 +991,11 @@ Object *AI::findClosestEnemy( const Object *me, Real range, UnsignedInt qualifie
 
 	if (useCombatChain)
 		return findRetailCombatTarget(me, range, filters, info, getAiData()->m_attackPriorityDistanceModifier, prefetched,
-			walkBeyond, FALSE);
+			walkBeyond);
 
 	if (info == nullptr || info == TheScriptEngine->getDefaultAttackInfo())
 	{
-		return findRetailCombatTarget(me, range, filters, info, getAiData()->m_attackPriorityDistanceModifier, prefetched,
-			walkBeyond, TRUE);
+		return findNearestTarget(me, range, filters, prefetched, walkBeyond);
 	}
 
 	Object *bestEnemy = nullptr;
