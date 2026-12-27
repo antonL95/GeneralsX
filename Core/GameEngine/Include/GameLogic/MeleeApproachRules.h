@@ -127,6 +127,14 @@ inline Id contactWalkVictim(bool wideWalker, bool inWeaponRange, Id victim, Id n
 	return wideWalker && !inWeaponRange ? victim : none;
 }
 
+template<class Id, class Choose>
+inline Id nextContactWalkVictim(Id walkVictim, Id previousVictim, Id victim, Id none, Choose choose)
+{
+	if (victim == none)
+		return none;
+	return victim == previousVictim ? walkVictim : choose(victim);
+}
+
 inline constexpr bool isStandingShotSlot(int weaponSlot)
 {
 	return weaponSlot == 0 || weaponSlot == 1;

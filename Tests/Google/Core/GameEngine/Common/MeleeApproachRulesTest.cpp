@@ -70,6 +70,18 @@ TEST(MeleeApproachRulesTest, FireDrakeAlreadyInRangeStrikesFromWhereItStands)
 	EXPECT_EQ(0u, MeleeApproachRules::contactWalkVictim(false, false, 7u, 0u));
 }
 
+TEST(MeleeApproachRulesTest, FireDrakeWalksToTheContactCellOfItsNextVictimToo)
+{
+	using MeleeApproachRules::nextContactWalkVictim;
+	const auto outOfRange = [](unsigned victim) { return MeleeApproachRules::contactWalkVictim(true, false, victim, 0u); };
+	const auto inRange = [](unsigned victim) { return MeleeApproachRules::contactWalkVictim(true, true, victim, 0u); };
+	EXPECT_EQ(8u, nextContactWalkVictim(7u, 7u, 8u, 0u, outOfRange));
+	EXPECT_EQ(8u, nextContactWalkVictim(7u, 0u, 8u, 0u, outOfRange));
+	EXPECT_EQ(0u, nextContactWalkVictim(7u, 7u, 8u, 0u, inRange));
+	EXPECT_EQ(7u, nextContactWalkVictim(7u, 7u, 7u, 0u, inRange));
+	EXPECT_EQ(0u, nextContactWalkVictim(7u, 7u, 0u, 0u, outOfRange));
+}
+
 TEST(MeleeApproachRulesTest, StagedMonsterMustStartAtRestWithOneStepRates)
 {
 	using MeleeApproachRules::canOpenMonsterStage;
