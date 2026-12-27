@@ -144,9 +144,19 @@ inline constexpr bool isAlwaysLoaded(int clipSize, unsigned longestReload)
 	return clipSize <= 0 || longestReload == 0;
 }
 
-inline constexpr bool startsReloadWithRankShot(bool firedWeapon, int clipSize, unsigned longestReload)
+struct CompanionClip
 {
-	return !firedWeapon && !isAlwaysLoaded(clipSize, longestReload);
+	int clipSize = 0;
+	unsigned longestReload = 0;
+	bool reloadsItself = false;
+	bool held = false;
+	bool melee = false;
+};
+
+inline constexpr bool startsReloadWithRankShot(bool firedWeapon, const CompanionClip& clip)
+{
+	return !firedWeapon && clip.reloadsItself && !clip.held && !clip.melee &&
+		!isAlwaysLoaded(clip.clipSize, clip.longestReload);
 }
 
 struct IdleReload

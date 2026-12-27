@@ -199,8 +199,9 @@ UpdateSleepTime FiringTracker::update()
 			Weapon* weapon = source->getWeaponInWeaponSlot(static_cast<WeaponSlotType>(slot));
 			if (!weapon)
 				continue;
-			if (rankBowFired && WeaponCadenceRules::startsReloadWithRankShot(slot == m_idleReload.rankBowSlot, weapon->getClipSize(),
-				weapon->getTemplate()->getLongestClipReloadFrames()))
+			if (rankBowFired && WeaponCadenceRules::startsReloadWithRankShot(slot == m_idleReload.rankBowSlot,
+				{weapon->getClipSize(), weapon->getTemplate()->getLongestClipReloadFrames(), weapon->getAutoReloadsClip() != FALSE,
+					weapon->getTemplate()->holdsDuringReload() != FALSE, weapon->getTemplate()->isMeleeWeapon() != FALSE}))
 			{
 				weapon->reloadAmmo(source, TRUE);
 				continue;

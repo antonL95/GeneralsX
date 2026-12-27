@@ -214,10 +214,10 @@ TEST(WeaponCadenceRulesTest, AShotOfARankBowWithIdleReloadStartsEveryOtherClip)
 	changed = repeat;
 	changed.sharedReload = true;
 	EXPECT_FALSE(changed.reloadsEveryClip());
-	EXPECT_TRUE(WeaponCadenceRules::startsReloadWithRankShot(false, 1, 10));
-	EXPECT_FALSE(WeaponCadenceRules::startsReloadWithRankShot(true, 1, 10));
-	EXPECT_FALSE(WeaponCadenceRules::startsReloadWithRankShot(false, 0, 10));
-	EXPECT_FALSE(WeaponCadenceRules::startsReloadWithRankShot(false, 1, 0));
+	EXPECT_TRUE(WeaponCadenceRules::startsReloadWithRankShot(false, {1, 10, true}));
+	EXPECT_FALSE(WeaponCadenceRules::startsReloadWithRankShot(true, {1, 10, true}));
+	EXPECT_FALSE(WeaponCadenceRules::startsReloadWithRankShot(false, {0, 10, true}));
+	EXPECT_FALSE(WeaponCadenceRules::startsReloadWithRankShot(false, {1, 0, true}));
 }
 
 TEST(WeaponCadenceRulesTest, ARankBowBesideALoadedWeaponIsLookedAtEverySecondFrame)
@@ -689,4 +689,20 @@ TEST(WeaponCadenceRules, PendingIdleReloadSurvivesASave)
 	loaded.transfer(stream);
 	EXPECT_EQ(loaded.frame, 101u);
 	EXPECT_EQ(loaded.rankBowSlot, 2);
+}
+
+TEST(WeaponCadenceRules, RankShotLeavesClipsAloneThatDoNotReloadByThemselves)
+{
+	using namespace WeaponCadenceRules;
+	const CompanionClip bow{1, 10, true};
+	EXPECT_TRUE(startsReloadWithRankShot(false, bow));
+	CompanionClip noReload = bow;
+	noReload.reloadsItself = false;
+	EXPECT_FALSE(startsReloadWithRankShot(false, noReload));
+	CompanionClip held = bow;
+	held.held = true;
+	EXPECT_FALSE(startsReloadWithRankShot(false, held));
+	CompanionClip sword = bow;
+	sword.melee = true;
+	EXPECT_FALSE(startsReloadWithRankShot(false, sword));
 }
