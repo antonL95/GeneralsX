@@ -366,12 +366,14 @@ bool claims(const BoxAtRest& box, float position, int column)
 }
 }
 
-TEST(PathfindReachRulesTest, ABoxRestsByItsSmallerHalfWidth)
+TEST(PathfindReachRulesTest, ABoxRestsInACentreOnlyIfItsCircleAndItsSmallerSideDo)
 {
 	EXPECT_FALSE(boxAtRest(30, 8).rest.centered);
 	EXPECT_TRUE(boxAtRest(30, 8, 50).rest.centered);
 	EXPECT_TRUE(boxAtRest(40, 15).rest.centered);
-	EXPECT_TRUE(boxAtRest(16, 16).rest.centered);
+	EXPECT_TRUE(boxAtRest(30, 17).rest.centered);
+	EXPECT_TRUE(boxAtRest(29, 15).rest.centered);
+	EXPECT_FALSE(boxAtRest(16, 16).rest.centered);
 	EXPECT_FALSE(boxAtRest(20, 6).rest.centered);
 }
 
@@ -383,7 +385,7 @@ TEST(PathfindReachRulesTest, ABoxKeepsTheClearanceOfItsWholeCircle)
 		EXPECT_EQ(box.shape.radius, 2);
 }
 
-TEST(PathfindReachRulesTest, AnObstacleOnTheOuterRowCountsAsBeforeAtTheNewRestingPlace)
+TEST(PathfindReachRulesTest, AnObstacleOnTheOuterRowCountsAsBeforeAtTheRestingPlace)
 {
 	const auto drake = boxAtRest(30, 8);
 	EXPECT_FLOAT_EQ(drake.rest.coordinate(160, 10.0f), 1600.5f);
@@ -393,11 +395,11 @@ TEST(PathfindReachRulesTest, AnObstacleOnTheOuterRowCountsAsBeforeAtTheNewRestin
 		EXPECT_FALSE(claims(drake, 1600.5f, column));
 
 	const auto trebuchet = boxAtRest(16, 16);
-	EXPECT_FLOAT_EQ(trebuchet.rest.coordinate(160, 10.0f), 1605.0f);
+	EXPECT_FLOAT_EQ(trebuchet.rest.coordinate(160, 10.0f), 1600.5f);
 	for (const int column : {158, 161})
-		EXPECT_TRUE(claims(trebuchet, 1605.0f, column));
+		EXPECT_TRUE(claims(trebuchet, 1600.5f, column));
 	for (const int column : {157, 162})
-		EXPECT_FALSE(claims(trebuchet, 1605.0f, column));
+		EXPECT_FALSE(claims(trebuchet, 1600.5f, column));
 }
 
 TEST(PathfindReachRulesTest, AUnitAtACornerStartsItsSearchInTheCellItClaims)

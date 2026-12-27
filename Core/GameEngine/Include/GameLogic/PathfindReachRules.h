@@ -62,7 +62,7 @@ inline RestAlignment restAlignment(const Footprint& shape, float pathDiameter, f
 {
 	if (boxHalfWidth <= 0.0f)
 		return {shape.centered};
-	return {footprint(boxHalfWidth, pathDiameter, cellSize, 2).centered};
+	return {shape.centered && footprint(boxHalfWidth, pathDiameter, cellSize, 2).centered};
 }
 
 inline Footprint flightDestinationFootprint(float radius, float pathDiameter, float cellSize)
