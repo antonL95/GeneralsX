@@ -4405,6 +4405,7 @@ void AIAttackMoveToState::crc( Xfer *xfer )
 {
 	xfer->xferUnsignedInt(&m_refusedTarget.id);
 	xfer->xferUnsignedInt(&m_refusedTarget.until);
+	xfer->xferUnsignedInt(&m_refusedTarget.marchUntil);
 	xfer->xferSnapshot(m_attackMoveMachine);
 }
 
@@ -4427,6 +4428,7 @@ void AIAttackMoveToState::xfer( Xfer *xfer )
 	}
 	xfer->xferUnsignedInt(&m_refusedTarget.id);
 	xfer->xferUnsignedInt(&m_refusedTarget.until);
+	xfer->xferUnsignedInt(&m_refusedTarget.marchUntil);
 	xfer->xferSnapshot(m_attackMoveMachine);
 }
 
@@ -4509,9 +4511,10 @@ StateReturnType AIAttackMoveToState::update()
 			return STATE_CONTINUE;
 		}
 
-		Object* nextObjectToAttack;
-		nextObjectToAttack = ai->getNextMoodTarget( !forceRetargetThisFrame, false, true );
 		const UnsignedInt now = TheGameLogic->getFrame();
+		Object* nextObjectToAttack = nullptr;
+		if (!m_refusedTarget.marches(now, ai->isWaitingForPath()))
+			nextObjectToAttack = ai->getNextMoodTarget( !forceRetargetThisFrame, false, true );
 		if (nextObjectToAttack != nullptr && !m_refusedTarget.blocks(nextObjectToAttack->getID(), now))
 		{
 			ai->friend_endingMove();

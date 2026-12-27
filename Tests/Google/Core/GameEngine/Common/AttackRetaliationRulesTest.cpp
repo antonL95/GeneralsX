@@ -123,8 +123,27 @@ TEST(AttackRetaliationRulesTest, ATargetThatCannotBeApproachedIsLeftAloneForOneS
 	EXPECT_TRUE(refused.blocks(74, 214));
 	EXPECT_FALSE(refused.blocks(74, 215));
 	EXPECT_FALSE(refused.blocks(75, 201));
-	refused.refuse(75, 201, 0);
-	EXPECT_TRUE(refused.blocks(75, 201));
-	EXPECT_FALSE(refused.blocks(75, 202));
-	EXPECT_FALSE(refused.blocks(74, 202));
+}
+
+TEST(AttackRetaliationRulesTest, AfterARefusalTheUnitMarchesOneWholeUpdateBeforeTheNextTry)
+{
+	for (const unsigned rate : {0u, 1u, 15u})
+	{
+		AttackRetaliationRules::RefusedTarget refused;
+		EXPECT_FALSE(refused.marches(200, true)) << rate;
+		refused.refuse(74, 200, rate);
+		EXPECT_TRUE(refused.marches(201, false)) << rate;
+		EXPECT_FALSE(refused.marches(202, false)) << rate;
+	}
+}
+
+TEST(AttackRetaliationRulesTest, TheMarchAfterARefusalCountsFromTheFrameItsPathIsThere)
+{
+	AttackRetaliationRules::RefusedTarget refused;
+	refused.refuse(74, 200, 1);
+	EXPECT_TRUE(refused.marches(201, true));
+	EXPECT_TRUE(refused.marches(202, true));
+	EXPECT_TRUE(refused.marches(203, false));
+	EXPECT_FALSE(refused.marches(204, true));
+	EXPECT_FALSE(refused.marches(205, true));
 }

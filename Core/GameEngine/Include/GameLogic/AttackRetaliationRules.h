@@ -23,6 +23,16 @@ struct RefusedTarget
 {
 	unsigned int id = 0;
 	unsigned int until = 0;
+	unsigned int marchUntil = 0;
+
+	bool marches(unsigned int now, bool waitingForPath)
+	{
+		if (now >= marchUntil)
+			return false;
+		if (waitingForPath)
+			marchUntil = now + 2;
+		return true;
+	}
 
 	bool blocks(unsigned int target, unsigned int now) const
 	{
@@ -33,6 +43,7 @@ struct RefusedTarget
 	{
 		id = target;
 		until = now + (wait > 0 ? wait : 1);
+		marchUntil = now + 2;
 	}
 };
 
