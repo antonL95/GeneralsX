@@ -273,7 +273,6 @@ protected:
 	virtual void privateAttackObject( Object *victim, Int maxShotsToFire, CommandSourceType cmdSource );					///< attack given object
 	void privateRetailHordeAttack(const AICommandParms& parms);
 	Bool isPanickingAflame() const;
-	Bool waitsForFirstReload() const;
 	virtual void privateForceAttackObject( Object *victim, Int maxShotsToFire, CommandSourceType cmdSource );					///< attack given object
 	virtual void privateGuardRetaliate( Object *victim, const Coord3D *pos, Int maxShotsToFire, CommandSourceType cmdSource );				///< retaliate and attack attacker -- but with guard restrictions
 	virtual void privateAttackTeam( const Team *team, Int maxShotsToFire, CommandSourceType cmdSource );							///< attack the given team
@@ -649,6 +648,8 @@ public:
 		Real attackMoveRadius = 0.0f, Bool afterAttack = FALSE, PartitionFilter* groundUnitReach = nullptr,
 		Bool independentTurret = FALSE );
 	UnsignedInt getNextMoodCheckTime() const { return m_nextMoodCheckTime; }
+	Bool waitsForFirstReload() const;
+	const Weapon* firstWeaponOfIdleFarThrower() const;
 	void attackFromIdle(Object* enemy, const AICommandParms& attack);
 	void changeIdlePostOwner(Bool anotherPlayer) { m_idlePost.changeOwner(anotherPlayer); }
 	virtual Bool hasOrderInForce() const { return getCurrentStateID() != AI_IDLE; }

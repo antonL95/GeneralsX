@@ -1634,6 +1634,13 @@ StateReturnType AIIdleState::update()
 		if (ai->hasHeldAttack())
 			return STATE_CONTINUE;
 
+		if (ai->waitsForFirstReload() && ai->firstWeaponOfIdleFarThrower())
+		{
+			m_initialSleepOffset = oldSleepOffset;
+			ai->setNextMoodCheckTime(TheGameLogic->getFrame() + 1);
+			return STATE_CONTINUE;
+		}
+
 		// do repulsor logic
 		if (obj->isKindOf(KINDOF_CAN_BE_REPULSED) && ai->isIdle())
 		{

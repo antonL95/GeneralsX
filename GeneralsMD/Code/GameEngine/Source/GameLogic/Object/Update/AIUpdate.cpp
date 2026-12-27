@@ -3219,6 +3219,27 @@ Bool AIUpdateInterface::waitsForFirstReload() const
 	return !isPanickingAflame() && getObject()->isHoldingForFirstReload(TheGameLogic->getFrame());
 }
 
+const Weapon* AIUpdateInterface::firstWeaponOfIdleFarThrower() const
+{
+	const Object* obj = getObject();
+	const Weapon* first = obj->getWeaponInWeaponSlot(PRIMARY_WEAPON);
+	if (!first)
+		return nullptr;
+	AttackRetaliationRules::FarThrower unit{};
+	unit.freeIdleScan = !hasOrderInForce() && !obj->isCurWeaponLocked();
+	unit.mobileUnit = obj->isMobile() && !obj->isStructure();
+	unit.siegeEngine = obj->isKindOf(KINDOF_SIEGEENGINE);
+	unit.monster = obj->isKindOf(KINDOF_MONSTER);
+	unit.firstWeaponMinimum = first->getTemplate()->getMinimumAttackRange();
+	for (Int slot = PRIMARY_WEAPON + 1; slot < WEAPONSLOT_COUNT; ++slot)
+	{
+		const Weapon* weapon = obj->getWeaponInWeaponSlot(static_cast<WeaponSlotType>(slot));
+		unit.hasCloseThrow |= weapon && weapon->getTemplate()->getMinimumAttackRange() <= 0.0f &&
+			(weapon->getTemplate()->hasNuggets() || weapon->getTemplate()->getPrimaryDamage(WeaponBonus()) > 0.0f);
+	}
+	return AttackRetaliationRules::picksPastMinimumRange(unit) ? first : nullptr;
+}
+
 namespace
 {
 Object* idlePostBody(Object* target)
@@ -3245,6 +3266,25 @@ public:
 #if defined(RTS_DEBUG)
 	const char* debugGetName() override { return "BeforeBuildingsFilter"; }
 #endif
+};
+
+class PastMinimumRangeFilter final : public PartitionFilter
+{
+public:
+	PastMinimumRangeFilter(const Weapon& weapon, const Object* owner, PartitionFilter* narrower) :
+		m_weapon(weapon), m_owner(owner), m_narrower(narrower) {}
+	Bool allow(Object* other) override
+	{
+		return (!m_narrower || m_narrower->allow(other)) && !m_weapon.isTooClose(m_owner, other);
+	}
+#if defined(RTS_DEBUG)
+	const char* debugGetName() override { return "PastMinimumRangeFilter"; }
+#endif
+
+private:
+	const Weapon& m_weapon;
+	const Object* m_owner;
+	PartitionFilter* m_narrower;
 };
 
 class IdlePostFilter final : public PartitionFilter
@@ -5803,10 +5843,14 @@ Object* AIUpdateInterface::getNextMoodTarget( Bool calledByAI, Bool calledDuring
 	if (weighsByCircle)
 		flags |= AI::IDLE_HERO;
 	BeforeBuildingsFilter beforeBuildings;
+	const Weapon* farThrow = calledDuringIdle && !retaliation && attackMoveRadius <= 0.0f ? firstWeaponOfIdleFarThrower() : nullptr;
 	Object *newVictim = AttackRetaliationRules::idleTarget(calledDuringIdle != FALSE,
 		freeHero && !weighsByCircle, [&](bool unitsOnly) {
 			PartitionFilter* narrowed = retaliation ? static_cast<PartitionFilter*>(&*retaliation) :
 				unitsOnly ? &beforeBuildings : nullptr;
+			std::optional<PastMinimumRangeFilter> pastMinimumRange;
+			if (farThrow)
+				narrowed = &pastMinimumRange.emplace(*farThrow, obj, narrowed);
 			return TheAI->findClosestEnemy(obj, rangeToFindWithin, flags, getAttackInfo(), narrowed,
 				attackMoveRadius, groundUnitReach);
 		});

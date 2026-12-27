@@ -3,6 +3,23 @@
 #include "Common/RetailAIKindOf.h"
 #include "GameLogic/AttackRetaliationRules.h"
 
+TEST(AttackRetaliationRulesTest, AnIdleRockThrowerPicksOnlyPastTheMinimumRangeOfItsFirstWeapon)
+{
+	using namespace AttackRetaliationRules;
+	const FarThrower giant{true, true, true, true, 200.0f, true};
+	EXPECT_TRUE(picksPastMinimumRange(giant));
+	for (bool FarThrower::* needed : {&FarThrower::freeIdleScan, &FarThrower::mobileUnit, &FarThrower::siegeEngine,
+		&FarThrower::monster, &FarThrower::hasCloseThrow})
+	{
+		FarThrower other = giant;
+		other.*needed = false;
+		EXPECT_FALSE(picksPastMinimumRange(other));
+	}
+	FarThrower fists = giant;
+	fists.firstWeaponMinimum = 0.0f;
+	EXPECT_FALSE(picksPastMinimumRange(fists));
+}
+
 TEST(AttackRetaliationRulesTest, RetaliationRequiresGeneralAndSpecificAttackAbility)
 {
 	EXPECT_TRUE(AttackRetaliationRules::canStartRetaliation(true, true));

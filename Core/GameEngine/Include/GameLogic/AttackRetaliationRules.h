@@ -76,6 +76,22 @@ inline constexpr bool rejectsIdleSiegeBuildingInsideMinRange(bool calledDuringId
 	return !hasUsableWeaponNotTooClose;
 }
 
+struct FarThrower
+{
+	bool freeIdleScan;
+	bool mobileUnit;
+	bool siegeEngine;
+	bool monster;
+	float firstWeaponMinimum;
+	bool hasCloseThrow;
+};
+
+inline constexpr bool picksPastMinimumRange(const FarThrower& unit)
+{
+	return unit.freeIdleScan && unit.mobileUnit && unit.siegeEngine && unit.monster &&
+		unit.firstWeaponMinimum > 0.0f && unit.hasCloseThrow;
+}
+
 inline constexpr bool comesBeforeBuildings(bool structure, int aiKind)
 {
 	return !structure && aiKind != RetailAIKindOf::PATROL;
