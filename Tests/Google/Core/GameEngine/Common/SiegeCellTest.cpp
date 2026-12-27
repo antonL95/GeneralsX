@@ -19,6 +19,7 @@ struct RecordedGoal
 	Point2D goal;
 	float major = 40.0f;
 	float undersizedMinimum = 97.5f;
+	std::vector<RouteFixtures::Box> walls{};
 };
 
 float root(float value)
@@ -33,8 +34,10 @@ RouteGrid::Cell cellAt(Point2D point, float shift)
 
 Point2D firstGoal(const RecordedGoal& lane)
 {
-	const RouteFixtures::Lane open{};
-	const RouteFixtures::Map map(open);
+	RouteFixtures::Lane ground{};
+	ground.solid = lane.walls;
+	const RouteFixtures::Map map(ground);
+	const PathfindReachRules::Footprint body{2, true};
 	const MathOps math{root};
 	const SiegeBox box{lane.major, 15.0f, lane.offset};
 	const RouteGrid::Cell start = cellAt(lane.source, 5);
@@ -44,9 +47,10 @@ Point2D firstGoal(const RecordedGoal& lane)
 	const auto accepts = [&](RouteGrid::Cell cell) {
 		const float gap = siegeBoxGap(lane.target.x - (cell.x * 10 + 5), lane.target.y - (cell.y * 10 + 5),
 			lane.facing.x, lane.facing.y, box, 8.0f, math);
-		return cell != start && siegeGoalFarEnough(gap, lane.undersizedMinimum) && siegeGoalNearEnough(gap, 0.0f, 497.5f);
+		return cell != start && siegeGoalLeavesPlace(lane.source, {cell.x * 10.0f + 5, cell.y * 10.0f + 5}) && siegeGoalFarEnough(gap, lane.undersizedMinimum) && siegeGoalNearEnough(gap, 0.0f, 497.5f) &&
+			!CellRoute::solidUnderBody(map, body, cell);
 	};
-	const auto& way = cells.findFirst(map, {{2, true}, false}, start, cellAt(lane.target, 0),
+	const auto& way = cells.findFirst(map, {body, false}, start, cellAt(lane.target, 0),
 		blocks.find(map, start, entry, entry), accepts);
 	return way.empty() ? Point2D{} : Point2D{way.back().x * 10.0f + 5, way.back().y * 10.0f + 5};
 }
@@ -83,4 +87,13 @@ TEST(SiegeCell, FirstCellTakenThatFitsIsTheRecordedGoal)
 		EXPECT_EQ(found.x, lane.goal.x) << lane.source.x << ',' << lane.source.y << " offset " << lane.offset;
 		EXPECT_EQ(found.y, lane.goal.y) << lane.source.x << ',' << lane.source.y << " offset " << lane.offset;
 	}
+}
+
+TEST(SiegeCell, RetreatInAClosedLaneNeverEndsWhereTheEngineStands)
+{
+	const RecordedGoal lane{-22.5f, {1, 0}, {1605, 1605}, {1605, 1480}, {1605, 1355}, 40.0f, 97.5f,
+		{{157, 100, 157, 170}, {163, 100, 163, 170}, {158, 163, 162, 163}}};
+	const Point2D found = firstGoal(lane);
+	EXPECT_EQ(found.x, lane.goal.x);
+	EXPECT_EQ(found.y, lane.goal.y);
 }

@@ -8086,7 +8086,8 @@ Path* Pathfinder::findSiegeFiringCell(const Object* obj, const LocomotorSet& loc
 	firing.accepts = [&](Int x, Int y) {
 		Coord3D position;
 		adjustCoordToCell(x, y, rests, position, LAYER_GROUND);
-		return weapon->isGoalPosWithinAttackRange(obj, &position, victim, victimPos) &&
+		return BuildingReachRules::siegeGoalLeavesPlace({obj->getPosition()->x, obj->getPosition()->y}, {position.x, position.y}) &&
+			weapon->isGoalPosWithinAttackRange(obj, &position, victim, victimPos) &&
 			checkDestination(obj, x, y, LAYER_GROUND, radius, centerInCell) &&
 			!(checkView && isAttackViewBlockedByObstacle(obj, position, victim, *victimPos));
 	};

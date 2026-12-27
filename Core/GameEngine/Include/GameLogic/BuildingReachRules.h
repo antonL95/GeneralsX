@@ -115,6 +115,14 @@ struct Point2D
 	float y;
 };
 
+inline bool siegeGoalLeavesPlace(Point2D source, Point2D goal)
+{
+	constexpr float shortestTravel = 5.0f;
+	const float dx = goal.x - source.x;
+	const float dy = goal.y - source.y;
+	return dx * dx + dy * dy >= shortestTravel * shortestTravel;
+}
+
 inline Point2D siegeRouteEntry(Point2D source, Point2D target, float targetRadius, const MathOps& math)
 {
 	constexpr float clearance = 10.0f;
