@@ -932,6 +932,7 @@ public:
 	Real getPrimaryDamageRadius(const Object *source) const;
 
 	Int getPreAttackDelay(const Object* source, const Object* victim, Int randomDelay) const;
+	Bool holdsFirstClipAim(const Object& source, UnsignedInt frame) const;
 	Bool holdsRankBowAim(const Object& source, const Object& victim, UnsignedInt frame) const;
 	WeaponCadenceRules::RankRepeat rankBow(const Object& source) const;
 	WeaponCadenceRules::RankRepeat rankRepeat(const Object& source, const Object& victim, const WeaponBonus& bonus) const;

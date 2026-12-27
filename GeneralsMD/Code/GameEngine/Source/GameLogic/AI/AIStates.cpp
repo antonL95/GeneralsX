@@ -6132,8 +6132,7 @@ StateReturnType AIAttackAimAtTargetState::update()
 		{
 			const UnsignedInt frame = TheGameLogic->getFrame();
 			if (missesArcs || (m_aimReadyFrame != 0 && frame < m_aimReadyFrame) ||
-				(m_aimReadyFrame == 0 && needsRangedMemberAim(source, weapon) &&
-					BuildingReachRules::waitingForInitialClipAim(frame, weapon->getPossibleNextShotFrame())) ||
+				(m_aimReadyFrame == 0 && needsRangedMemberAim(source, weapon) && weapon->holdsFirstClipAim(*source, frame)) ||
 				holdsAimUntilNextShot(source, victim, weapon, frame))
 			{
 				return STATE_CONTINUE;

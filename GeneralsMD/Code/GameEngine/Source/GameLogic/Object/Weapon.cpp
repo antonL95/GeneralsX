@@ -4100,6 +4100,22 @@ Bool Weapon::holdsRankBowAim(const Object& source, const Object& victim, Unsigne
 		WeaponCadenceRules::rankBowLook(reload, shortest, anotherLoaded));
 }
 
+Bool Weapon::holdsFirstClipAim(const Object& source, UnsignedInt frame) const
+{
+	if (m_lastFireFrame == 0 && rankBow(source).isRankBow())
+	{
+		for (Int slot = 0; slot < WEAPONSLOT_COUNT; ++slot)
+		{
+			const Weapon* other = source.getWeaponInWeaponSlot(static_cast<WeaponSlotType>(slot));
+			if (other && other != this && WeaponCadenceRules::isLoadedAtBirth(other->getClipSize(),
+				other->m_template->getLongestClipReloadFrames(), other->m_template->instantLoadClipOnActivate()))
+				return WeaponCadenceRules::holdsNewbornRankBow(frame, m_whenLastReloadStarted,
+					m_whenWeCanFireAgain - m_whenLastReloadStarted);
+		}
+	}
+	return BuildingReachRules::waitingForInitialClipAim(frame, getPossibleNextShotFrame());
+}
+
 //-------------------------------------------------------------------------------------------------
 Int Weapon::getPreAttackDelay(const Object* source, const Object* victim, Int randomDelay) const
 {

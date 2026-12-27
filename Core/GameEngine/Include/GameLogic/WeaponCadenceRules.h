@@ -162,6 +162,17 @@ inline constexpr bool holdsRankBow(unsigned frame, unsigned shot, unsigned look)
 	return frame <= shot + look;
 }
 
+inline constexpr bool isLoadedAtBirth(int clipSize, unsigned longestReload, bool instantLoad)
+{
+	return isAlwaysLoaded(clipSize, longestReload) || instantLoad;
+}
+
+inline constexpr bool holdsNewbornRankBow(unsigned frame, unsigned birth, unsigned reload)
+{
+	const unsigned ready = RotwkDuration::clipReloadFrames(reload);
+	return frame <= birth + ready + (ready & 1u);
+}
+
 inline constexpr unsigned rankRepeatWait(unsigned frame, unsigned ready, unsigned previousShot)
 {
 	const unsigned start = std::max(frame, ready + (previousShot & 1u));

@@ -281,6 +281,25 @@ TEST(WeaponCadenceRulesTest, OnlyARankBowWithIdleReloadRepeatsByItsLook)
 	EXPECT_FALSE(changed.repeatsByLook());
 }
 
+TEST(WeaponCadenceRulesTest, ANewbornRankBowBesideALoadedWeaponStartsAtItsFirstEvenLook)
+{
+	const std::array<std::array<unsigned, 2>, 7> looks{{{4, 4}, {5, 4}, {6, 6}, {7, 6}, {8, 6}, {9, 10}, {10, 10}}};
+	const unsigned birth = 11;
+	for (const auto& [reload, look] : looks)
+	{
+		EXPECT_TRUE(WeaponCadenceRules::holdsNewbornRankBow(birth + look, birth, reload)) << reload;
+		EXPECT_FALSE(WeaponCadenceRules::holdsNewbornRankBow(birth + look + 1, birth, reload)) << reload;
+	}
+}
+
+TEST(WeaponCadenceRulesTest, AWeaponIsLoadedAtBirthWithoutAClipOrWithInstantLoad)
+{
+	EXPECT_TRUE(WeaponCadenceRules::isLoadedAtBirth(0, 10, false));
+	EXPECT_TRUE(WeaponCadenceRules::isLoadedAtBirth(1, 0, false));
+	EXPECT_TRUE(WeaponCadenceRules::isLoadedAtBirth(1, 10, true));
+	EXPECT_FALSE(WeaponCadenceRules::isLoadedAtBirth(1, 10, false));
+}
+
 TEST(WeaponCadenceRulesTest, RankRepeatResumesFromSavedClipAndPreAttackDeadlines)
 {
 	const unsigned ready = 29;
