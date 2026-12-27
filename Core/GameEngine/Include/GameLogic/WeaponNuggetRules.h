@@ -6,14 +6,26 @@
 
 namespace WeaponNuggetRules
 {
-inline bool directMeleeCreation(bool immediate, bool melee, bool projectile, unsigned delay)
+inline bool creditsLauncher(bool projectileKind, bool flying)
 {
-	return immediate && melee && !projectile && delay == 0;
+	return projectileKind || flying;
 }
 
-inline bool placeAtMeleeSender(bool inert, bool slaved, bool aura)
+inline bool directMeleeCreation(bool immediate, bool melee, bool projectileKind, bool flying, unsigned delay)
 {
-	return inert && slaved && aura;
+	return immediate && melee && !creditsLauncher(projectileKind, flying) && delay == 0;
+}
+
+template<class Place>
+Place creationPlace(bool meleeCreation, const Place& attacker, const Place& impact)
+{
+	Place place = impact;
+	if (meleeCreation)
+	{
+		place.x = attacker.x;
+		place.y = attacker.y;
+	}
+	return place;
 }
 
 struct FilterFacts
@@ -124,11 +136,6 @@ inline bool upgradeGateOpen(bool hasRequiredNames, bool anyRequiredPresent, bool
 	if (anyForbiddenPresent)
 		return false;
 	return !hasRequiredNames || anyRequiredPresent;
-}
-
-inline bool creditsLauncher(bool projectileKind, bool flying)
-{
-	return projectileKind || flying;
 }
 
 inline bool isFullArc(float arcDegrees)

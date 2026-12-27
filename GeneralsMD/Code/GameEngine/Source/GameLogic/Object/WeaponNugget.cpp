@@ -1075,6 +1075,8 @@ void WeaponTemplate::dealNuggetsAtImpact(ObjectID sourceID, ObjectID victimID, c
 	const Object* stray = attacker && projectile && projectile->projectileIsAimedOff() && victimID == INVALID_ID ?
 		enemyBodyAt(*attacker, *pos) : nullptr;
 	const ObjectID strayVictimID = stray ? stray->getID() : INVALID_ID;
+	const Bool projectileKind = projectile && impactSource->isKindOf(KINDOF_PROJECTILE);
+	const Bool flying = projectile && projectile->projectileIsFlying();
 
 	for (size_t index = 0; index < m_nuggets.size(); ++index)
 	{
@@ -1089,7 +1091,7 @@ void WeaponTemplate::dealNuggetsAtImpact(ObjectID sourceID, ObjectID victimID, c
 			continue;
 		if (nugget.m_delayFrames == 0 || nugget.dealsDamage())
 			dealNuggetDamage(static_cast<Int>(index), nuggetSourceID, victimID, pos, bonus, FALSE, contactHit, &velocity, launchTrigger, launchWeapon,
-				nullptr, FALSE, WeaponNuggetRules::directMeleeCreation(immediate, isMeleeWeapon(), projectile != nullptr, nugget.m_delayFrames),
+				nullptr, FALSE, WeaponNuggetRules::directMeleeCreation(immediate, isMeleeWeapon(), projectileKind, flying, nugget.m_delayFrames),
 				strayVictimID);
 		else if (TheWeaponStore && nugget.m_type == WEAPON_NUGGET_META_IMPACT)
 		{

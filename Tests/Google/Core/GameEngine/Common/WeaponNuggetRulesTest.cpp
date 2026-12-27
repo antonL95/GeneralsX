@@ -15,20 +15,48 @@ WeaponNuggetRules::FilterFacts facts()
 TEST(WeaponNuggetRulesTest, OnlyImmediateMeleeCanPlaceAnAuraAtItsSender)
 {
 	using WeaponNuggetRules::directMeleeCreation;
-	EXPECT_TRUE(directMeleeCreation(true, true, false, 0));
-	EXPECT_FALSE(directMeleeCreation(false, true, false, 0));
-	EXPECT_FALSE(directMeleeCreation(true, false, false, 0));
-	EXPECT_FALSE(directMeleeCreation(true, true, true, 0));
-	EXPECT_FALSE(directMeleeCreation(true, true, false, 1));
+	EXPECT_TRUE(directMeleeCreation(true, true, false, false, 0));
+	EXPECT_FALSE(directMeleeCreation(false, true, false, false, 0));
+	EXPECT_FALSE(directMeleeCreation(true, false, false, false, 0));
+	EXPECT_FALSE(directMeleeCreation(true, true, false, false, 1));
 }
 
-TEST(WeaponNuggetRulesTest, OnlyInertSlavedAurasUseTheSenderPosition)
+TEST(WeaponNuggetRulesTest, UnitThatCanBeThrownStrikesDirectlyWhileItIsNotFlying)
 {
-	using WeaponNuggetRules::placeAtMeleeSender;
-	EXPECT_TRUE(placeAtMeleeSender(true, true, true));
-	EXPECT_FALSE(placeAtMeleeSender(false, true, true));
-	EXPECT_FALSE(placeAtMeleeSender(true, false, true));
-	EXPECT_FALSE(placeAtMeleeSender(true, true, false));
+	const bool projectileKind = false;
+	EXPECT_TRUE(WeaponNuggetRules::directMeleeCreation(true, true, projectileKind, false, 0));
+	EXPECT_FALSE(WeaponNuggetRules::directMeleeCreation(true, true, projectileKind, true, 0));
+	EXPECT_FALSE(WeaponNuggetRules::directMeleeCreation(true, true, true, false, 0));
+}
+
+namespace
+{
+struct Place
+{
+	float x;
+	float y;
+	float z;
+};
+}
+
+TEST(WeaponNuggetRulesTest, MeleeBlowCreatesItsObjectWhereTheAttackerStoodAtTheBlow)
+{
+	Place attacker{304.9f, 3068.7f, 12.0f};
+	const Place victim{304.9f, 3100.8f, 10.0f};
+	const Place created = WeaponNuggetRules::creationPlace(true, attacker, victim);
+	attacker.x += 5.0f;
+	EXPECT_FLOAT_EQ(created.x, 304.9f);
+	EXPECT_FLOAT_EQ(created.y, 3068.7f);
+	EXPECT_FLOAT_EQ(created.z, victim.z);
+}
+
+TEST(WeaponNuggetRulesTest, ProjectileCreatesItsObjectAtTheImpact)
+{
+	const Place impact{304.9f, 3100.8f, 10.0f};
+	const Place created = WeaponNuggetRules::creationPlace(false, Place{304.9f, 3068.7f, 12.0f}, impact);
+	EXPECT_FLOAT_EQ(created.x, impact.x);
+	EXPECT_FLOAT_EQ(created.y, impact.y);
+	EXPECT_FLOAT_EQ(created.z, impact.z);
 }
 
 TEST(WeaponNuggetRulesTest, NoneWithKindsMatchesOnlyThoseKinds)

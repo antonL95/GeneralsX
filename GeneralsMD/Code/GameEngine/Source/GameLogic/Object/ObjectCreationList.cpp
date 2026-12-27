@@ -1288,23 +1288,8 @@ protected:
 				container->getContain()->addToContain(debris);
 
 			Coord3D spawnPosition = *pos;
-			if (meleeCreation && retailObject && sourceObj)
-			{
-				const ModuleInfo& modules = tmpl->getBehaviorModuleInfo();
-				Bool slaved = FALSE;
-				Bool aura = FALSE;
-				for (Int index = 0; index < modules.getCount(); ++index)
-				{
-					const AsciiString name = modules.getNthName(index);
-					slaved |= name == "SlavedUpdate";
-					aura |= name == "AttributeModifierAuraUpdate";
-				}
-				if (WeaponNuggetRules::placeAtMeleeSender(tmpl->isKindOf(KINDOF_INERT), slaved, aura))
-				{
-					spawnPosition.x = sourceObj->getPosition()->x;
-					spawnPosition.y = sourceObj->getPosition()->y;
-				}
-			}
+			if (retailObject && sourceObj)
+				spawnPosition = WeaponNuggetRules::creationPlace(meleeCreation != FALSE, *sourceObj->getPosition(), *pos);
 			if (!spawnPoints.empty())
 			{
 				const Waypoint* point = spawnPoints[GameLogicRandomValue(0, static_cast<Int>(spawnPoints.size()) - 1)];
