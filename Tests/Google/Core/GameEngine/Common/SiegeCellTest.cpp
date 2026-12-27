@@ -17,6 +17,8 @@ struct RecordedGoal
 	Point2D source;
 	Point2D target;
 	Point2D goal;
+	float major = 40.0f;
+	float minimum = 100.0f;
 };
 
 float root(float value)
@@ -34,7 +36,7 @@ Point2D firstGoal(const RecordedGoal& lane)
 	const RouteFixtures::Lane open{};
 	const RouteFixtures::Map map(open);
 	const MathOps math{root};
-	const SiegeBox box{40.0f, 15.0f, lane.offset};
+	const SiegeBox box{lane.major, 15.0f, lane.offset};
 	const RouteGrid::Cell start = cellAt(lane.source, 5);
 	const RouteGrid::Cell entry = cellAt(siegeRouteEntry(lane.source, lane.target, 8.0f, math), 0);
 	BlockRoute::Search blocks;
@@ -42,7 +44,7 @@ Point2D firstGoal(const RecordedGoal& lane)
 	const auto accepts = [&](RouteGrid::Cell cell) {
 		const float gap = siegeBoxGap(lane.target.x - (cell.x * 10 + 5), lane.target.y - (cell.y * 10 + 5),
 			lane.facing.x, lane.facing.y, box, 8.0f, math);
-		return cell != start && siegeGoalFarEnough(gap, 100.0f) && siegeGoalNearEnough(gap, 0.0f, 500.0f);
+		return cell != start && siegeGoalFarEnough(gap, lane.minimum) && siegeGoalNearEnough(gap, 0.0f, 500.0f);
 	};
 	const auto& way = cells.findFirst(map, {{2, true}, false}, start, cellAt(lane.target, 0),
 		blocks.find(map, start, entry, entry), accepts);
@@ -73,6 +75,7 @@ TEST(SiegeCell, FirstCellTakenThatFitsIsTheRecordedGoal)
 		{-22.5f, {0, 1}, {1715, 1380}, {1640, 1380}, {1755, 1285}},
 		{-22.5f, {0, 1}, {2210, 1375}, {2210, 1450}, {2215, 1295}},
 		{-22.5f, {0, -1}, {3650, 1375}, {3650, 1450}, {3525, 1435}},
+		{0.0f, {1, 0}, {2775, 3700}, {2700, 3700}, {2565, 3835}, 29.0f, 150.0f},
 	};
 	for (const RecordedGoal& lane : lanes)
 	{
