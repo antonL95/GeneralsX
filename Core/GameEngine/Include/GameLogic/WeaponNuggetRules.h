@@ -223,20 +223,6 @@ inline bool excludesName(bool damageScalar, const Name& target, const std::vecto
 	return damageScalar ? includesName(target, equivalents, token, equal) : equal(target, token);
 }
 
-template<typename Name, typename Equal, typename ExcludedByKind>
-inline bool includedByNames(bool damageScalar, const Name& target, const std::vector<Name>& equivalents,
-	const std::vector<Name>& listedBy, const std::vector<Name>& included, Equal equal, ExcludedByKind excludedByKind)
-{
-	const auto namesTarget = [&](const Name& token) { return equal(target, token); };
-	if (std::any_of(included.begin(), included.end(), namesTarget))
-		return true;
-	const bool linked = std::any_of(included.begin(), included.end(), [&](const Name& token)
-	{
-		return includesTarget(damageScalar, target, equivalents, listedBy, token, equal);
-	});
-	return linked && (damageScalar || !excludedByKind());
-}
-
 template<class Scalars, class Matches>
 inline float firstScalar(const Scalars& scalars, Matches matches)
 {

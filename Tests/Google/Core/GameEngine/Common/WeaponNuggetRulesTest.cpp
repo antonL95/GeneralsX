@@ -175,7 +175,8 @@ TEST(WeaponNuggetRulesTest, ALinkToAnIncludedNameWinsOverAnExcludedName)
 		const auto equal = [](int a, int b) { return a == b; };
 		return WeaponNuggetRules::filterMatchesLazily({false, false, true, false, true},
 			[] { return true; },
-			[&] { return WeaponNuggetRules::includedByNames(damageScalar, target, links, listedBy, included, equal, [] { return false; }); },
+			[&] { return std::any_of(included.begin(), included.end(), [&](int token) {
+				return WeaponNuggetRules::includesTarget(damageScalar, target, links, listedBy, token, equal); }); },
 			[] { return false; },
 			[&] { return std::find(excluded.begin(), excluded.end(), target) != excluded.end(); });
 	};
@@ -192,26 +193,28 @@ TEST(WeaponNuggetRulesTest, ALinkToAnIncludedNameWinsOverAnExcludedName)
 	EXPECT_FALSE(matches(false, bystander, {}, {}, {archer}, {}));
 }
 
-TEST(WeaponNuggetRulesTest, AnExcludedKindStaysOutWhenOnlyALinkIncludesIt)
+TEST(WeaponNuggetRulesTest, ALinkToAnIncludedNameWinsOverAnExcludedKind)
 {
 	const auto matches = [](bool damageScalar, bool excludedKind, bool includedKind, int target, std::vector<int> links,
 		std::vector<int> listedBy, std::vector<int> included) {
 		const auto equal = [](int a, int b) { return a == b; };
 		return WeaponNuggetRules::filterMatchesLazily({false, false, true, includedKind, true},
 			[] { return true; },
-			[&] { return WeaponNuggetRules::includedByNames(damageScalar, target, links, listedBy, included, equal,
-				[&] { return excludedKind; }); },
+			[&] { return std::any_of(included.begin(), included.end(), [&](int token) {
+				return WeaponNuggetRules::includesTarget(damageScalar, target, links, listedBy, token, equal); }); },
 			[&] { return includedKind; },
 			[&] { return excludedKind; });
 	};
 	constexpr int parent = 1, child = 2;
-	EXPECT_FALSE(matches(false, true, false, child, {parent}, {}, {parent}));
-	EXPECT_FALSE(matches(false, true, false, child, {}, {parent}, {parent}));
-	EXPECT_FALSE(matches(false, true, true, child, {parent}, {}, {parent}));
+	EXPECT_TRUE(matches(false, true, false, child, {parent}, {}, {parent}));
+	EXPECT_TRUE(matches(false, true, false, child, {}, {parent}, {parent}));
+	EXPECT_TRUE(matches(false, true, true, child, {parent}, {}, {parent}));
 	EXPECT_TRUE(matches(false, false, false, child, {parent}, {}, {parent}));
 	EXPECT_TRUE(matches(false, false, false, child, {}, {parent}, {parent}));
 	EXPECT_TRUE(matches(false, true, false, parent, {}, {}, {parent}));
 	EXPECT_TRUE(matches(false, true, false, child, {parent}, {}, {parent, child}));
+	EXPECT_FALSE(matches(false, true, true, child, {}, {}, {parent}));
+	EXPECT_FALSE(matches(false, true, false, child, {}, {}, {parent}));
 	EXPECT_TRUE(matches(true, true, false, child, {parent}, {}, {parent}));
 }
 
