@@ -343,16 +343,59 @@ TEST(PathfindReachRulesTest, AClimbNeverStepsOntoTheEdgeOrFurtherOffTheMap)
 	EXPECT_EQ(step(3.0f, 0.0f), 3.0f);
 }
 
-TEST(PathfindReachRulesTest, ABoxRestsByItsSmallerHalfWidthAndKeepsItsClearance)
+namespace
 {
-	const auto box = [](float major, float minor, float pathDiameter = 0.0f) {
-		return movementFootprint(std::hypot(major, minor), pathDiameter, 10.0f, false, std::min(major, minor));
-	};
-	EXPECT_FALSE(box(30, 8).centered);
-	EXPECT_TRUE(box(30, 8, 50).centered);
-	EXPECT_TRUE(box(40, 15).centered);
-	EXPECT_TRUE(box(16, 16).centered);
-	EXPECT_FALSE(box(20, 6).centered);
-	for (const auto shape : {box(30, 8), box(40, 15), box(16, 16), box(30, 8, 50)})
-		EXPECT_EQ(shape.radius, 2);
+struct BoxAtRest
+{
+	Footprint shape;
+	RestAlignment rest;
+};
+
+BoxAtRest boxAtRest(float major, float minor, float pathDiameter = 0.0f)
+{
+	const auto shape = movementFootprint(std::hypot(major, minor), pathDiameter, 10.0f, false);
+	return {shape, restAlignment(shape, pathDiameter, 10.0f, std::min(major, minor))};
+}
+
+bool claims(const BoxAtRest& box, float position, int column)
+{
+	const int cell = box.rest.cell(position, 10.0f);
+	bool found = false;
+	GoalShape{box.shape.radius, box.shape.centered}.visit(cell, cell, [&](int x, int) { found = found || x == column; });
+	return found;
+}
+}
+
+TEST(PathfindReachRulesTest, ABoxRestsByItsSmallerHalfWidth)
+{
+	EXPECT_FALSE(boxAtRest(30, 8).rest.centered);
+	EXPECT_TRUE(boxAtRest(30, 8, 50).rest.centered);
+	EXPECT_TRUE(boxAtRest(40, 15).rest.centered);
+	EXPECT_TRUE(boxAtRest(16, 16).rest.centered);
+	EXPECT_FALSE(boxAtRest(20, 6).rest.centered);
+}
+
+TEST(PathfindReachRulesTest, ABoxKeepsTheClearanceOfItsWholeCircle)
+{
+	EXPECT_TRUE(boxAtRest(30, 8).shape.centered);
+	EXPECT_FALSE(boxAtRest(16, 16).shape.centered);
+	for (const auto& box : {boxAtRest(30, 8), boxAtRest(40, 15), boxAtRest(16, 16), boxAtRest(30, 8, 50)})
+		EXPECT_EQ(box.shape.radius, 2);
+}
+
+TEST(PathfindReachRulesTest, AnObstacleOnTheOuterRowCountsAsBeforeAtTheNewRestingPlace)
+{
+	const auto drake = boxAtRest(30, 8);
+	EXPECT_FLOAT_EQ(drake.rest.coordinate(160, 10.0f), 1600.5f);
+	for (const int column : {158, 162})
+		EXPECT_TRUE(claims(drake, 1600.5f, column));
+	for (const int column : {157, 163})
+		EXPECT_FALSE(claims(drake, 1600.5f, column));
+
+	const auto trebuchet = boxAtRest(16, 16);
+	EXPECT_FLOAT_EQ(trebuchet.rest.coordinate(160, 10.0f), 1605.0f);
+	for (const int column : {158, 161})
+		EXPECT_TRUE(claims(trebuchet, 1605.0f, column));
+	for (const int column : {157, 162})
+		EXPECT_FALSE(claims(trebuchet, 1605.0f, column));
 }

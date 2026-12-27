@@ -25,16 +25,34 @@ inline Footprint footprint(float radius, float pathDiameter, float cellSize, int
 	return {cells / 2, (cells & 1) != 0};
 }
 
-inline Footprint movementFootprint(float radius, float pathDiameter, float cellSize, bool horde,
-	float centeringRadius = 0.0f)
+inline Footprint movementFootprint(float radius, float pathDiameter, float cellSize, bool horde)
 {
-	const int maxRadius = horde ? 4 : 2;
-	auto shape = footprint(radius, pathDiameter, cellSize, maxRadius);
-	if (centeringRadius > 0.0f)
-		shape.centered = footprint(centeringRadius, pathDiameter, cellSize, maxRadius).centered;
+	auto shape = footprint(radius, pathDiameter, cellSize, horde ? 4 : 2);
 	if (shape.radius > 2)
 		shape.radius = 2;
 	return shape;
+}
+
+struct RestAlignment
+{
+	bool centered = false;
+
+	int cell(float position, float cellSize) const
+	{
+		return static_cast<int>(std::floor((centered ? 0.0f : 0.5f) + position / cellSize));
+	}
+
+	float coordinate(int index, float cellSize) const
+	{
+		return (index + (centered ? 0.5f : 0.05f)) * cellSize;
+	}
+};
+
+inline RestAlignment restAlignment(const Footprint& shape, float pathDiameter, float cellSize, float boxHalfWidth)
+{
+	if (boxHalfWidth <= 0.0f)
+		return {shape.centered};
+	return {footprint(boxHalfWidth, pathDiameter, cellSize, 2).centered};
 }
 
 inline Footprint flightDestinationFootprint(float radius, float pathDiameter, float cellSize)

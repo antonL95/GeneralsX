@@ -2021,9 +2021,10 @@ Pathfinder::NeighbourCheck Pathfinder::checkNeighbourForTest(const Object* obj, 
 {
 	NeighbourCheck result;
 	getRadiusAndCenter(obj, result.radius, result.center);
-	const auto cellOf = [this, &result](const Coord3D& position) {
+	const Bool rests = restsInCellCenter(obj, result.center);
+	const auto cellOf = [this, rests](const Coord3D& position) {
 		Coord3D adjusted = position;
-		if (!result.center) {
+		if (!rests) {
 			adjusted.x += PATHFIND_CELL_SIZE_F/2;
 			adjusted.y += PATHFIND_CELL_SIZE_F/2;
 		}
@@ -2062,12 +2063,12 @@ void Pathfinder::snapPosition(Object *obj, Coord3D *pos)
 	getRadiusAndCenter(obj, iRadius, center);
 	ICoord2D cell;
 	Coord3D adjustDest = *pos;
-	if (!center) {
+	if (!restsInCellCenter(obj, center)) {
 		adjustDest.x += PATHFIND_CELL_SIZE_F/2;
 		adjustDest.y += PATHFIND_CELL_SIZE_F/2;
 	}
 	worldToCell( &adjustDest, &cell );
-	adjustCoordToCell(cell.x, cell.y,  center, *pos, LAYER_GROUND);
+	adjustCoordToCell(cell.x, cell.y,  restsInCellCenter(obj, center), *pos, LAYER_GROUND);
 }
 
 /**
@@ -2081,13 +2082,13 @@ void Pathfinder::snapClosestGoalPosition(Object *obj, Coord3D *pos)
 	getRadiusAndCenter(obj, iRadius, center);
 	ICoord2D cell;
 	Coord3D adjustDest = *pos;
-	if (!center) {
+	if (!restsInCellCenter(obj, center)) {
 		adjustDest.x += PATHFIND_CELL_SIZE_F/2;
 		adjustDest.y += PATHFIND_CELL_SIZE_F/2;
 	}
 	PathfindLayerEnum layer = TheTerrainLogic->getLayerForDestination(pos);
 	worldToCell( &adjustDest, &cell );
-	adjustCoordToCell(cell.x, cell.y,  center, *pos, LAYER_GROUND);
+	adjustCoordToCell(cell.x, cell.y,  restsInCellCenter(obj, center), *pos, LAYER_GROUND);
 	if (checkDestination(obj, cell.x, cell.y , layer, iRadius, center)) {
 		return;
 	}
@@ -2097,7 +2098,7 @@ void Pathfinder::snapClosestGoalPosition(Object *obj, Coord3D *pos)
 	for (i = cell.x - 1; i < cell.x + 2; i++) {
 		for (j = cell.y - 1; j < cell.y + 2; j++) {
 			if (checkDestination(obj, i, j, layer, iRadius, center)) {
-				adjustCoordToCell(i, j, center, *pos, layer);
+				adjustCoordToCell(i, j, restsInCellCenter(obj, center), *pos, layer);
 				return;
 			}
 		}
@@ -2114,7 +2115,7 @@ void Pathfinder::snapClosestGoalPosition(Object *obj, Coord3D *pos)
 				continue;
 
 			if (newCell->getGoalUnit() == INVALID_ID || newCell->getGoalUnit() == obj->getID()) {
-				adjustCoordToCell(i, j, center, *pos, layer);
+				adjustCoordToCell(i, j, restsInCellCenter(obj, center), *pos, layer);
 				return;
 			}
 		}
@@ -2127,7 +2128,7 @@ void Pathfinder::snapClosestGoalPosition(Object *obj, Coord3D *pos)
 				continue;
 
 			if (newCell->getFlags()!=PathfindCell::UNIT_PRESENT_FIXED) {
-				adjustCoordToCell(i, j, center, *pos, layer);
+				adjustCoordToCell(i, j, restsInCellCenter(obj, center), *pos, layer);
 				return;
 			}
 		}
@@ -2172,7 +2173,7 @@ Bool Pathfinder::checkForAdjust(Object *obj, const LocomotorSet& locomotorSet, B
 				cellY > m_logicalExtent.hi.y) return false;
 	}
 	if (checkDestination(obj, cellX, cellY, layer, iRadius, center, FALSE, claims, plainFlight)) {
-		adjustCoordToCell(cellX, cellY,  center, adjustDest, cellP->getLayer());
+		adjustCoordToCell(cellX, cellY, plainFlight ? center : restsInCellCenter(obj, center), adjustDest, cellP->getLayer());
 		Bool adjustedPathExists;
 		if (obj->isKindOf(KINDOF_AIRCRAFT)) {
 			adjustedPathExists = true;
@@ -2323,7 +2324,7 @@ Bool Pathfinder::adjustDestination(Object *obj, const LocomotorSet& locomotorSet
 		getRadiusAndCenter(obj, iRadius, center);
 	ICoord2D cell;
 	Coord3D cellDest = *dest;
-	if (!center) {
+	if (!(plainFlight ? center : restsInCellCenter(obj, center))) {
 		cellDest.x += PATHFIND_CELL_SIZE_F/2;
 		cellDest.y += PATHFIND_CELL_SIZE_F/2;
 	}
@@ -2428,7 +2429,7 @@ Bool Pathfinder::checkForTarget(const Object *obj, 	Int cellX, Int cellY, const 
 {
 	Coord3D adjustDest;
 	if (checkDestination(obj, cellX, cellY, LAYER_GROUND, iRadius, center)) {
-		adjustCoordToCell(cellX, cellY,  center, adjustDest, LAYER_GROUND);
+		adjustCoordToCell(cellX, cellY,  restsInCellCenter(obj, center), adjustDest, LAYER_GROUND);
 		if (weapon->isGoalPosWithinAttackRange( obj, &adjustDest, victim, victimPos ))	{
 			*dest = adjustDest;
 			return true;
@@ -2449,7 +2450,7 @@ Bool Pathfinder::adjustTargetDestination(const Object *obj, const Object *target
 	getRadiusAndCenter(obj, iRadius, center);
 	ICoord2D cell;
 	Coord3D adjustDest = *dest;
-	if (!center) {
+	if (!restsInCellCenter(obj, center)) {
 		adjustDest.x += PATHFIND_CELL_SIZE_F/2;
 		adjustDest.y += PATHFIND_CELL_SIZE_F/2;
 	}
@@ -2531,7 +2532,7 @@ Bool Pathfinder::adjustToPossibleDestination(Object *obj, const LocomotorSet& lo
 	getRadiusAndCenter(obj, radius, center);
 	ICoord2D goalCellNdx;
 	Coord3D adjustDest = *dest;
-	if (!center) {
+	if (!restsInCellCenter(obj, center)) {
 		adjustDest.x += PATHFIND_CELL_SIZE_F/2;
 		adjustDest.y += PATHFIND_CELL_SIZE_F/2;
 	}
@@ -2591,7 +2592,7 @@ Bool Pathfinder::adjustToPossibleDestination(Object *obj, const LocomotorSet& lo
 		for (count = delta; count>0; count--) {
 			i++;
 			limit--;
-			if (checkForPossible(isCrusher, zone1, center, locomotorSet, i,j, destinationLayer, dest, isObstacle)) {
+			if (checkForPossible(isCrusher, zone1, restsInCellCenter(obj, center), locomotorSet, i,j, destinationLayer, dest, isObstacle)) {
 				if (checkDestination(obj, i, j, destinationLayer, radius, center)) {
 					return true;
 				}
@@ -2600,7 +2601,7 @@ Bool Pathfinder::adjustToPossibleDestination(Object *obj, const LocomotorSet& lo
 		for (count = delta; count>0; count--) {
 			j++;
 			limit--;
-			if (checkForPossible(isCrusher, zone1, center, locomotorSet, i,j, destinationLayer, dest, isObstacle)) {
+			if (checkForPossible(isCrusher, zone1, restsInCellCenter(obj, center), locomotorSet, i,j, destinationLayer, dest, isObstacle)) {
 				if (checkDestination(obj, i, j, destinationLayer, radius, center)) {
 					return true;
 				}
@@ -2610,7 +2611,7 @@ Bool Pathfinder::adjustToPossibleDestination(Object *obj, const LocomotorSet& lo
 		for (count = delta; count>0; count--) {
 			i--;
 			limit--;
-			if (checkForPossible(isCrusher, zone1, center, locomotorSet, i,j, destinationLayer, dest, isObstacle)) {
+			if (checkForPossible(isCrusher, zone1, restsInCellCenter(obj, center), locomotorSet, i,j, destinationLayer, dest, isObstacle)) {
 				if (checkDestination(obj, i, j, destinationLayer, radius, center)) {
 					return true;
 				}
@@ -2619,7 +2620,7 @@ Bool Pathfinder::adjustToPossibleDestination(Object *obj, const LocomotorSet& lo
 		for (count = delta; count>0; count--) {
 			j--;
 			limit--;
-			if (checkForPossible(isCrusher, zone1, center, locomotorSet, i,j, destinationLayer, dest, isObstacle)) {
+			if (checkForPossible(isCrusher, zone1, restsInCellCenter(obj, center), locomotorSet, i,j, destinationLayer, dest, isObstacle)) {
 				if (checkDestination(obj, i, j, destinationLayer, radius, center)) {
 					return true;
 				}
@@ -3562,7 +3563,7 @@ Path *Pathfinder::findSearchedRoute( Object *obj, const LocomotorSet& locomotorS
 	RouteGrid::Cell ordered = goal;
 	HordeAIUpdate* hordeAI = m_forWalker ? dynamic_cast<HordeAIUpdate*>(ai) : nullptr;
 	Coord3D goalPosition;
-	adjustCoordToCell(goal.x, goal.y, centerInCell, goalPosition, LAYER_GROUND);
+	adjustCoordToCell(goal.x, goal.y, restsInCellCenter(obj, centerInCell), goalPosition, LAYER_GROUND);
 	if (hordeAI)
 	{
 		const LogicRate::RestOffset rest = hordeAI->restOffsetFor(goalPosition);
@@ -3592,7 +3593,7 @@ Path *Pathfinder::findSearchedRoute( Object *obj, const LocomotorSet& locomotorS
 	for (std::size_t i = cells.size(); i-- > lowest;)
 	{
 		Coord3D position;
-		adjustCoordToCell(cells[i].x, cells[i].y, centerInCell, position, LAYER_GROUND);
+		adjustCoordToCell(cells[i].x, cells[i].y, restsInCellCenter(obj, centerInCell), position, LAYER_GROUND);
 		path->prependNode(&position, LAYER_GROUND);
 		path->getFirstNode()->setCanOptimize(true);
 		if (unmatched && cells[i] == kept[unmatched - 1])
@@ -3663,7 +3664,7 @@ Path *Pathfinder::internalFindPath( Object *obj, const LocomotorSet& locomotorSe
 	Coord3D clipFrom = *from;
 	clip(&clipFrom, &adjustTo);
 
-	if (!centerInCell) {
+	if (!restsInCellCenter(obj, centerInCell)) {
 		adjustTo.x += PATHFIND_CELL_SIZE_F/2;
 		adjustTo.y += PATHFIND_CELL_SIZE_F/2;
 	}
@@ -4584,9 +4585,10 @@ Path *Pathfinder::findMemberRoute(const Object *member, const Coord3D& goal)
 	Int radius;
 	Bool center;
 	getRadiusAndCenter(member, radius, center);
-	const auto cellOf = [this, center](const Coord3D& position) {
+	const Bool rests = restsInCellCenter(member, center);
+	const auto cellOf = [this, rests](const Coord3D& position) {
 		Coord3D adjusted = position;
-		if (!center) {
+		if (!rests) {
 			adjusted.x += PATHFIND_CELL_SIZE_F/2;
 			adjusted.y += PATHFIND_CELL_SIZE_F/2;
 		}
@@ -4632,7 +4634,7 @@ Path *Pathfinder::findMemberRoute(const Object *member, const Coord3D& goal)
 		parentCell->removeFromOpenList(m_openList);
 		if (parentCell == goalCell) {
 			route = newInstance(Path);
-			prependCells(route, member->getPosition(), goalCell, center);
+			prependCells(route, member->getPosition(), goalCell, rests);
 			for (PathNode *node = route->getFirstNode(); node; node = node->getNext())
 				node->setNextOptimized(node->getNext());
 			route->markOptimized();
@@ -5978,7 +5980,7 @@ Path *Pathfinder::findClosestPath( Object *obj, const LocomotorSet& locomotorSet
 
 	Coord3D adjustTo = *rawTo;
 	Coord3D *to = &adjustTo;
-	if (!centerInCell) {
+	if (!restsInCellCenter(obj, centerInCell)) {
 		adjustTo.x += PATHFIND_CELL_SIZE_F/2;
 		adjustTo.y += PATHFIND_CELL_SIZE_F/2;
 	}
@@ -6288,7 +6290,7 @@ Path *Pathfinder::buildActualPath( const Object *obj, LocomotorSurfaceTypeMask a
 		goalCell = goalCell->getParentCell();
 	}
 
-	prependCells(path, fromPos, goalCell, center);
+	prependCells(path, fromPos, goalCell, restsInCellCenter(obj, center));
 
 	// cleanup the path by checking line of sight
 	path->optimize(obj, acceptableSurfaces, blocked, contactTravel);
@@ -7218,12 +7220,19 @@ void Pathfinder::getRadiusAndCenter(const Object *obj, Int &iRadius, Bool &cente
 	}
 	const GeometryInfo& geometry = obj->getGeometryInfo();
 	const Bool horde = obj->isKindOf(KINDOF_HORDE);
-	const Real centeringRadius = !horde && geometry.getGeomType() == GEOMETRY_BOX
-		? std::min(geometry.getMajorRadius(), geometry.getMinorRadius()) : 0.0f;
 	const auto footprint = PathfindReachRules::movementFootprint(geometry.getBoundingCircleRadius(),
-		obj->getTemplate()->getRotWKObjectData().pathfindDiameter, PATHFIND_CELL_SIZE_F, horde, centeringRadius);
+		obj->getTemplate()->getRotWKObjectData().pathfindDiameter, PATHFIND_CELL_SIZE_F, horde);
 	iRadius = footprint.radius;
 	center = footprint.centered;
+}
+
+Bool Pathfinder::restsInCellCenter(const Object* obj, Bool shapeCentered)
+{
+	if (!obj || obj->isKindOf(KINDOF_HORDE) || obj->getGeometryInfo().getGeomType() != GEOMETRY_BOX)
+		return shapeCentered;
+	const GeometryInfo& geometry = obj->getGeometryInfo();
+	return PathfindReachRules::restAlignment({0, shapeCentered != FALSE}, obj->getTemplate()->getRotWKObjectData().pathfindDiameter,
+		PATHFIND_CELL_SIZE_F, std::min(geometry.getMajorRadius(), geometry.getMinorRadius())).centered;
 }
 
 /**
@@ -7267,7 +7276,7 @@ void Pathfinder::updateGoal( Object *obj, const Coord3D *newGoalPos, PathfindLay
 	ICoord2D newCell;
 	getRadiusAndCenter(obj, radius, centerInCell);
 
-	if (centerInCell) {
+	if (restsInCellCenter(obj, centerInCell)) {
 		newCell.x = REAL_TO_INT_FLOOR(newGoalPos->x/PATHFIND_CELL_SIZE_F);
 		newCell.y = REAL_TO_INT_FLOOR(newGoalPos->y/PATHFIND_CELL_SIZE_F);
 	} else {
@@ -7408,7 +7417,7 @@ void Pathfinder::updatePos( Object *obj, const Coord3D *newPos)
 	Int numCellsAbove = radius;
 	if (centerInCell)
 		numCellsAbove++;
-	if (centerInCell)
+	if (restsInCellCenter(obj, centerInCell))
 	{
 		newCell.x = REAL_TO_INT_FLOOR(newPos->x/PATHFIND_CELL_SIZE_F);
 		newCell.y = REAL_TO_INT_FLOOR(newPos->y/PATHFIND_CELL_SIZE_F);
@@ -7674,7 +7683,7 @@ Path *Pathfinder::getMoveAwayFromPath(Object* obj, Object *otherObj,
 	// determine start cell
 	ICoord2D startCellNdx;
 	Coord3D startPos = *obj->getPosition();
-	if (!centerInCell) {
+	if (!restsInCellCenter(obj, centerInCell)) {
 		startPos.x += PATHFIND_CELL_SIZE_F*0.5f;
 		startPos.x += PATHFIND_CELL_SIZE_F*0.5f;
 	}
@@ -7758,7 +7767,7 @@ Path *Pathfinder::getMoveAwayFromPath(Object* obj, Object *otherObj,
 
 		Region2D bounds;
 		Coord3D cellCenter;
-		adjustCoordToCell(parentCell->getXIndex(), parentCell->getYIndex(), centerInCell, cellCenter, parentCell->getLayer());
+		adjustCoordToCell(parentCell->getXIndex(), parentCell->getYIndex(), restsInCellCenter(obj, centerInCell), cellCenter, parentCell->getLayer());
 		bounds.lo.x = cellCenter.x-boxHalfWidth;
 		bounds.lo.y = cellCenter.y-boxHalfWidth;
 		bounds.hi.x = cellCenter.x+boxHalfWidth;
@@ -7871,7 +7880,7 @@ Path *Pathfinder::patchPath( const Object *obj, const LocomotorSet& locomotorSet
 	// determine start cell
 	ICoord2D startCellNdx;
 	Coord3D startPos = *obj->getPosition();
-	if (!centerInCell) {
+	if (!restsInCellCenter(obj, centerInCell)) {
 		startPos.x += PATHFIND_CELL_SIZE_F*0.5f;
 		startPos.x += PATHFIND_CELL_SIZE_F*0.5f;
 	}
@@ -7979,7 +7988,7 @@ Path *Pathfinder::patchPath( const Object *obj, const LocomotorSet& locomotorSet
 		parentCell->removeFromOpenList(m_openList);
 
 		Coord3D cellCenter;
-		adjustCoordToCell(parentCell->getXIndex(), parentCell->getYIndex(), centerInCell, cellCenter, parentCell->getLayer());
+		adjustCoordToCell(parentCell->getXIndex(), parentCell->getYIndex(), restsInCellCenter(obj, centerInCell), cellCenter, parentCell->getLayer());
 		PathNode *matchNode;
 		Bool found = false;
 		for( matchNode = originalPath->getLastNode(); matchNode != startNode; matchNode = matchNode->getPrevious() )	{
@@ -8002,7 +8011,7 @@ Path *Pathfinder::patchPath( const Object *obj, const LocomotorSet& locomotorSet
 				if (!node->isGeneratedArc())
 					path->prependNode(node->getPosition(), node->getLayer());
 			}
-			prependCells(path, obj->getPosition(), parentCell, centerInCell);
+			prependCells(path, obj->getPosition(), parentCell, restsInCellCenter(obj, centerInCell));
 
 			// cleanup the path by checking line of sight
 			path->optimize(obj, locomotorSet.getValidSurfaces(), blocked);
@@ -8191,7 +8200,7 @@ Path *Pathfinder::findAttackPath( const Object *obj, const LocomotorSet& locomot
 		parentCell->removeFromOpenList(m_openList);
 
 		Coord3D cellCenter;
-		adjustCoordToCell(parentCell->getXIndex(), parentCell->getYIndex(), centerInCell, cellCenter, parentCell->getLayer());
+		adjustCoordToCell(parentCell->getXIndex(), parentCell->getYIndex(), restsInCellCenter(obj, centerInCell), cellCenter, parentCell->getLayer());
 
 		///@todo - Adjust cost intersecting path - closer to front is more expensive. jba.
 		if (weapon->isGoalPosWithinAttackRange(obj, &cellCenter, victim, victimPos) &&
@@ -8214,7 +8223,7 @@ Path *Pathfinder::findAttackPath( const Object *obj, const LocomotorSet& locomot
 				// If through some unfortunate rounding, we end up moving near ourselves,
 				// don't want it.
 				Coord3D cellPos;
-				adjustCoordToCell(parentCell->getXIndex(), parentCell->getYIndex(), centerInCell, cellPos, parentCell->getLayer());
+				adjustCoordToCell(parentCell->getXIndex(), parentCell->getYIndex(), restsInCellCenter(obj, centerInCell), cellPos, parentCell->getLayer());
 				Real dx = (cellPos.x - objPos.x);
 				Real dy = (cellPos.y - objPos.y);
 				if (sqr(dx) + sqr(dy) < sqr(PATHFIND_CELL_SIZE_F*0.5f)) {
@@ -8448,7 +8457,7 @@ Path *Pathfinder::findSafePath( const Object *obj, const LocomotorSet& locomotor
 		parentCell->removeFromOpenList(m_openList);
 
 		Coord3D cellCenter;
-		adjustCoordToCell(parentCell->getXIndex(), parentCell->getYIndex(), centerInCell, cellCenter, parentCell->getLayer());
+		adjustCoordToCell(parentCell->getXIndex(), parentCell->getYIndex(), restsInCellCenter(obj, centerInCell), cellCenter, parentCell->getLayer());
 
 		///@todo - Adjust cost intersecting path - closer to front is more expensive. jba.
 		Real dx = cellCenter.x-repulsorPos1->x;
