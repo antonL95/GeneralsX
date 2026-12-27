@@ -96,11 +96,47 @@ TEST(RetailSkirmishAttackRulesTest, ExcludesShipsFromLandAttackWaves)
 	EXPECT_FALSE(isLandAttackWaveUnit(true));
 }
 
-TEST(RetailSkirmishAttackRulesTest, TakesTheFirstScannedOfTwoEquallyGoodAndDistantTargets)
+TEST(RetailSkirmishAttackRulesTest, PlaceDecidesOnlyBetweenEquallyGoodAndDistantTargets)
 {
-	EXPECT_TRUE(replacesCombatTarget(7.5f, 7.5f, 400.0f, 400.0f));
-	EXPECT_TRUE(replacesCombatTarget(8.0f, 7.5f, 900.0f, 400.0f));
-	EXPECT_FALSE(replacesCombatTarget(7.0f, 7.5f, 100.0f, 400.0f));
-	EXPECT_FALSE(replacesCombatTarget(7.0f, 7.0f, 900.0f, 400.0f));
+	EXPECT_TRUE(replacesCombatTarget(7.5f, 7.5f, 400.0f, 400.0f, true));
+	EXPECT_FALSE(replacesCombatTarget(7.5f, 7.5f, 400.0f, 400.0f, false));
+	EXPECT_TRUE(replacesCombatTarget(8.0f, 7.5f, 900.0f, 400.0f, false));
+	EXPECT_FALSE(replacesCombatTarget(7.0f, 7.5f, 100.0f, 400.0f, true));
+	EXPECT_FALSE(replacesCombatTarget(7.0f, 7.0f, 900.0f, 400.0f, true));
+}
+
+TEST(RetailSkirmishAttackRulesTest, BetweenTwoEqualBuildingsTheOneOnTheCoarserMapSplitIsTaken)
+{
+	const auto takesUpper = [](float middle, float radius)
+	{
+		const auto at = [&](float y) { return targetPlace(1675.0f, y, radius, 0.0f, 0.0f, 4000.0f, 4000.0f); };
+		return at(middle + 200.0f).precedes(at(middle - 200.0f));
+	};
+	for (const float middle : {1300.0f, 1350.0f, 1750.0f, 1800.0f, 1850.0f, 2300.0f, 2750.0f, 2800.0f, 2850.0f, 3300.0f})
+		EXPECT_TRUE(takesUpper(middle, 65.0f)) << middle;
+	for (const float middle : {1400.0f, 1450.0f, 1500.0f, 1550.0f, 1600.0f, 1650.0f, 1700.0f, 1900.0f, 1950.0f, 2000.0f,
+		2050.0f, 2100.0f, 2150.0f, 2200.0f, 2250.0f, 2500.0f, 2650.0f, 2700.0f, 2900.0f, 3100.0f})
+		EXPECT_FALSE(takesUpper(middle, 65.0f)) << middle;
+	for (const float middle : {1300.0f, 2300.0f, 3300.0f})
+		EXPECT_TRUE(takesUpper(middle, 30.0f)) << middle;
+	for (const float middle : {1500.0f, 1700.0f, 1900.0f, 2100.0f, 2500.0f, 2700.0f, 2900.0f, 3100.0f})
+		EXPECT_FALSE(takesUpper(middle, 30.0f)) << middle;
+}
+
+TEST(RetailSkirmishAttackRulesTest, DistanceForTheChoiceEndsAtTheCircles)
+{
+	EXPECT_FLOAT_EQ(distanceBetweenCircles(213.6f, 8.0f, 85.0f), 120.6f);
+	EXPECT_EQ(distanceBetweenCircles(75.0f, 8.0f, 85.0f), 0.0f);
+}
+
+TEST(RetailSkirmishAttackRulesTest, OnTheSameSplitTheLowerCoordinateIsTaken)
+{
+	const TargetPlace low{3, 100.0f, 900.0f};
+	const TargetPlace high{3, 200.0f, 100.0f};
+	EXPECT_TRUE(low.precedes(high));
+	EXPECT_FALSE(high.precedes(low));
+	EXPECT_FALSE(low.precedes(low));
+	EXPECT_TRUE((TargetPlace{3, 100.0f, 800.0f}.precedes(low)));
+	EXPECT_TRUE((TargetPlace{0, 900.0f, 900.0f}.precedes(low)));
 }
 }

@@ -8,9 +8,55 @@ inline constexpr int RUSH_ATTACK_WAVE_CAP = 5;
 inline constexpr unsigned int RUSH_ATTACK_WAVE_COOLDOWN_FRAMES = 250u;
 inline constexpr unsigned int POST_RUSH_ATTACK_WAVE_COOLDOWN_FRAMES = 250u;
 
-inline constexpr bool replacesCombatTarget(float score, float bestScore, float distance, float bestDistance)
+inline constexpr float distanceBetweenCircles(float centers, float radius, float otherRadius)
 {
-	return score > bestScore || (score == bestScore && distance == bestDistance);
+	const float gap = centers - (radius + otherRadius);
+	return gap > 0.0f ? gap : 0.0f;
+}
+
+inline constexpr int TARGET_MAP_SPLITS = 3;
+
+struct TargetPlace
+{
+	int depth = 0;
+	float y = 0.0f;
+	float x = 0.0f;
+
+	constexpr bool precedes(const TargetPlace& other) const
+	{
+		if (depth != other.depth)
+			return depth < other.depth;
+		if (y != other.y)
+			return y < other.y;
+		return x < other.x;
+	}
+};
+
+inline constexpr int mapSplitDepth(float position, float radius, float low, float high)
+{
+	for (int depth = 0; depth < TARGET_MAP_SPLITS; ++depth)
+	{
+		const float middle = 0.5f * (low + high);
+		if (position + radius <= middle)
+			high = middle;
+		else if (position - radius >= middle)
+			low = middle;
+		else
+			return depth;
+	}
+	return TARGET_MAP_SPLITS;
+}
+
+inline constexpr TargetPlace targetPlace(float x, float y, float radius, float lowX, float lowY, float highX, float highY)
+{
+	const int depthX = mapSplitDepth(x, radius, lowX, highX);
+	const int depthY = mapSplitDepth(y, radius, lowY, highY);
+	return {depthX < depthY ? depthX : depthY, y, x};
+}
+
+inline constexpr bool replacesCombatTarget(float score, float bestScore, float distance, float bestDistance, bool precedes)
+{
+	return score > bestScore || (score == bestScore && distance == bestDistance && precedes);
 }
 
 inline constexpr bool isLandAttackWaveUnit(bool isShip)
