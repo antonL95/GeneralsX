@@ -685,6 +685,23 @@ static RetailSkirmishAttackRules::TargetPlace placeOnMap(const Object& object)
 	return RetailSkirmishAttackRules::targetPlace(at.x, at.y, wholeBodyRadius(object), map.lo.x, map.lo.y, map.hi.x, map.hi.y);
 }
 
+class OtherTargetFilter final : public PartitionFilter
+{
+public:
+	explicit OtherTargetFilter(PartitionFilter& twins) : m_twins(twins) {}
+
+	Bool allow(Object* candidate) override
+	{
+		return !m_twins.allow(candidate);
+	}
+#if defined(RTS_DEBUG)
+	const char* debugGetName() override { return "OtherTargetFilter"; }
+#endif
+
+private:
+	PartitionFilter& m_twins;
+};
+
 class TwinTargetFilter final : public PartitionFilter
 {
 public:
@@ -714,6 +731,11 @@ private:
 	const Real m_distanceSquared;
 };
 
+static Real wallDistance(const Object& attacker, const Object& target)
+{
+	return WWMath::SqrtOrigin(ThePartitionManager->getDistanceSquared(&attacker, &target, FROM_BOUNDINGSPHERE_2D));
+}
+
 static Object* findNearestTarget(const Object* attacker, Real range, PartitionFilter** filters,
 	const PartitionScanCandidates* prefetched, Real walkBeyond)
 {
@@ -730,9 +752,18 @@ static Object* findNearestTarget(const Object* attacker, Real range, PartitionFi
 		twinFilters.data(), ITER_FASTEST, prefetched, walkBeyond);
 	MemoryPoolObjectHolder holder(iter);
 	RetailSkirmishAttackRules::TwinChoice choice;
+	Object* selected = nearest;
 	for (Object* twin = iter->first(); twin; twin = iter->next())
-		choice.offer(nearest, twin, placeOnMap);
-	return nearest;
+		choice.offer(selected, twin, placeOnMap);
+	return RetailSkirmishAttackRules::settleTwin(nearest, selected, [&](const Object& twin)
+	{
+		OtherTargetFilter isOther(isTwin);
+		twinFilters.front() = &isOther;
+		const Object* other = ThePartitionManager->getClosestObject(attacker, range, FROM_BOUNDINGSPHERE_2D,
+			twinFilters.data(), nullptr, nullptr, prefetched, walkBeyond);
+		return other && RetailSkirmishAttackRules::comesBeforeTwin(wallDistance(*attacker, *other),
+			wallDistance(*attacker, twin), 0.0f, 0.0f);
+	});
 }
 
 /**
@@ -771,13 +802,17 @@ static Object* findRetailCombatTarget(const Object* attacker, Real range, Partit
 		return Value{priorityInfo.priority,
 			chainModifier + AISkirmishPlayer::getRetailStrategicEnemyBias(strategicEnemy, target.getControllingPlayer())};
 	};
+	const auto scoreAt = [&](const Value& value, Real distance)
+	{
+		return INT_TO_REAL(value.priority) + WWMath::Div_FixNaN(value.modifier - distance, distanceScale, 0.0f);
+	};
 	for (Object* target = iter->first(); target; target = iter->next())
 	{
 		const Value value = valueOf(*target);
 		if (value.priority == 0)
 			continue;
-		const Real distance = WWMath::SqrtOrigin(ThePartitionManager->getDistanceSquared(attacker, target, FROM_BOUNDINGSPHERE_2D));
-		const Real score = INT_TO_REAL(value.priority) + WWMath::Div_FixNaN(value.modifier - distance, distanceScale, 0.0f);
+		const Real distance = wallDistance(*attacker, *target);
+		const Real score = scoreAt(value, distance);
 		if (!selected || RetailSkirmishAttackRules::replacesCombatTarget(score, bestScore, distance, bestDistance))
 		{
 			selected = target;
@@ -789,16 +824,35 @@ static Object* findRetailCombatTarget(const Object* attacker, Real range, Partit
 	if (!selected)
 		return nullptr;
 	TwinTargetFilter isTwin(*attacker, *selected);
+	const auto isEqualTwin = [&](Object& target)
+	{
+		if (!isTwin.allow(&target))
+			return false;
+		const Value value = valueOf(target);
+		return value.priority == bestValue.priority && value.modifier == bestValue.modifier;
+	};
 	RetailSkirmishAttackRules::TwinChoice choice;
+	Object* preferred = selected;
 	for (Object* twin = iter->first(); twin; twin = iter->next())
 	{
-		if (!isTwin.allow(twin))
-			continue;
-		const Value value = valueOf(*twin);
-		if (value.priority == bestValue.priority && value.modifier == bestValue.modifier)
-			choice.offer(selected, twin, placeOnMap);
+		if (isEqualTwin(*twin))
+			choice.offer(preferred, twin, placeOnMap);
 	}
-	return selected;
+	return RetailSkirmishAttackRules::settleTwin(selected, preferred, [&](const Object& twin)
+	{
+		const Real twinDistance = wallDistance(*attacker, twin);
+		const Real twinScore = scoreAt(bestValue, twinDistance);
+		for (Object* other = iter->first(); other; other = iter->next())
+		{
+			const Value value = valueOf(*other);
+			if (value.priority == 0 || isEqualTwin(*other))
+				continue;
+			const Real distance = wallDistance(*attacker, *other);
+			if (RetailSkirmishAttackRules::comesBeforeTwin(distance, twinDistance, scoreAt(value, distance), twinScore))
+				return true;
+		}
+		return false;
+	});
 }
 
 static Real edgeDistanceToNearestBody(const Object* me, const Object* enemy)

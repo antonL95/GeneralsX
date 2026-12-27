@@ -136,6 +136,32 @@ TEST(RetailSkirmishAttackRulesTest, TwinsAreOrderedByPlaceWhateverComesFirst)
 	EXPECT_EQ(last, &middle);
 }
 
+TEST(RetailSkirmishAttackRulesTest, ATwinTakesOverOnlyWhenNoOtherTargetIsNearerOrWorthMore)
+{
+	struct Target { float x; float y; float radius; float distance; float score; };
+	Target east{1400.0f, 1200.0f, 85.0f, 110.0f, 6.0f};
+	Target south{1200.0f, 1000.0f, 85.0f, 160.0f, 5.5f};
+	const auto placeOf = [](const Target& target)
+	{
+		return targetPlace(target.x, target.y, target.radius, 0.0f, 0.0f, 4000.0f, 4000.0f);
+	};
+	const auto choose = [&](const Target& other)
+	{
+		Target* chosen = &east;
+		TwinChoice choice;
+		choice.offer(chosen, &south, placeOf);
+		return settleTwin(&east, chosen, [&](const Target& twin)
+		{
+			return comesBeforeTwin(other.distance, twin.distance, other.score, twin.score);
+		});
+	};
+	EXPECT_EQ(choose({1030.0f, 1200.0f, 30.0f, 130.0f, 5.8f}), &east);
+	EXPECT_EQ(choose({1030.0f, 1200.0f, 30.0f, 159.0f, 1.0f}), &east);
+	EXPECT_EQ(choose({900.0f, 1200.0f, 30.0f, 260.0f, 5.8f}), &east);
+	EXPECT_EQ(choose({900.0f, 1200.0f, 30.0f, 260.0f, 4.5f}), &south);
+	EXPECT_EQ(choose({1010.0f, 1200.0f, 30.0f, 160.0f, 5.5f}), &south);
+}
+
 TEST(RetailSkirmishAttackRulesTest, BetweenTwoEqualBuildingsTheOneOnTheCoarserMapSplitIsTaken)
 {
 	const auto takesUpper = [](float middle, float radius)

@@ -76,6 +76,17 @@ private:
 	bool m_placed = false;
 };
 
+inline constexpr bool comesBeforeTwin(float distance, float twinDistance, float score, float twinScore)
+{
+	return distance < twinDistance || score > twinScore;
+}
+
+template<class Target, class IsBeaten>
+Target* settleTwin(Target* first, Target* twin, IsBeaten isBeaten)
+{
+	return twin != first && isBeaten(*twin) ? first : twin;
+}
+
 inline constexpr bool isLandAttackWaveUnit(bool isShip)
 {
 	return !isShip;
