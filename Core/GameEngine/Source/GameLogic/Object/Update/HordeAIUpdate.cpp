@@ -443,6 +443,52 @@ void HordeAIUpdate::crcReformState(Xfer* xfer)
 		xfer->xferUnsignedInt(&m_cavalryWakeFrame);
 }
 
+void HordeAIUpdate::orderMemberAttack(AIUpdateInterface* ai, Object* victim)
+{
+	if (m_forceAttack)
+		ai->aiForceAttackObject(victim, m_maxShots, m_attackSource);
+	else if (m_plannerOrder && m_order == AICMD_ATTACK_OBJECT)
+		ai->issueRetailPlannerAttack(victim);
+	else
+		ai->aiAttackObject(victim, m_maxShots, m_attackSource);
+}
+
+void HordeAIUpdate::memberStepped(Object* member)
+{
+	Object* anchor = HordeContain::getAnchor(member);
+	AIUpdateInterface* ai = anchor ? anchor->getAI() : nullptr;
+	if (ai && ai->getModuleNameKey() == NAMEKEY("HordeAIUpdate"))
+		static_cast<HordeAIUpdate*>(ai)->strikeOnArrival(member);
+}
+
+void HordeAIUpdate::strikeOnArrival(Object* member)
+{
+	const auto strike = std::find_if(m_openingStrikes.begin(), m_openingStrikes.end(),
+		[&](const OpeningStrike& entry) { return entry.member == member->getID(); });
+	if (strike == m_openingStrikes.end())
+		return;
+	const OpeningStrike opening = *strike;
+	m_openingStrikes.erase(strike);
+	auto* contain = const_cast<HordeContain*>(HordeContain::get(getObject()));
+	AIUpdateInterface* ai = member->getAI();
+	Object* victim = TheGameLogic->findObjectByID(opening.victim);
+	const Weapon* weapon = member->getCurrentWeapon();
+	if (!contain || !ai || !weapon || !isFollowingMeleeMembers())
+		return;
+	HordeMelee::OpeningArrival arrival;
+	arrival.steppedThisFrame = m_openingStrikeFrame == TheGameLogic->getFrame();
+	arrival.idle = ai->isIdle();
+	arrival.rankMayAttack = !member->isEffectivelyDead() && member->isAbleToAttack() && contain->rankCanAttack(member);
+	arrival.victimAlive = victim && !victim->isEffectivelyDead();
+	arrival.inContactReach = arrival.victimAlive && weapon->isWithinAttackRange(member, victim, TRUE);
+	const auto attackType = m_forceAttack ? ATTACK_NEW_TARGET_FORCED : ATTACK_NEW_TARGET;
+	if (!HordeMelee::strikesOnArrival(arrival) ||
+		member->getAbleToAttackSpecificObject(attackType, victim, m_attackSource) != ATTACKRESULT_POSSIBLE)
+		return;
+	contain->resetAmoebaPause(member, *opening.melee);
+	orderMemberAttack(ai, victim);
+}
+
 void HordeAIUpdate::memberCollided(Object* member, Object* target)
 {
 	Object* anchor = HordeContain::getAnchor(member);
@@ -1610,6 +1656,8 @@ UpdateSleepTime HordeAIUpdate::update()
 	const auto attackType = m_forceAttack ? ATTACK_NEW_TARGET_FORCED : ATTACK_NEW_TARGET;
 	Bool groundAttackInProgress = FALSE;
 	Bool amoebaMelee = FALSE;
+	m_openingStrikes.clear();
+	m_openingStrikeFrame = TheGameLogic->getFrame();
 	const auto chooseVictim = [&](Object* member, CanAttackResult& result) {
 		if (enemy)
 			return enemy->findAttackTarget(member, attackType, m_attackSource, (WeaponSlotType)-1, &result,
@@ -1622,14 +1670,6 @@ UpdateSleepTime HordeAIUpdate::update()
 		}
 		result = member->getAbleToAttackSpecificObject(attackType, target, m_attackSource);
 		return target;
-	};
-	const auto orderAttack = [&](AIUpdateInterface* ai, Object* victim) {
-		if (m_forceAttack)
-			ai->aiForceAttackObject(victim, m_maxShots, m_attackSource);
-		else if (m_plannerOrder && m_order == AICMD_ATTACK_OBJECT)
-			ai->issueRetailPlannerAttack(victim);
-		else
-			ai->aiAttackObject(victim, m_maxShots, m_attackSource);
 	};
 	const auto attacksTarget = [&](const AIUpdateInterface* ai, const Object* current) {
 		return ai->isAttacking() && current && !current->isEffectivelyDead() &&
@@ -1714,7 +1754,7 @@ UpdateSleepTime HordeAIUpdate::update()
 				{
 					if (useAmoebaPause)
 						group->resetAmoebaPause(member, *melee);
-					orderAttack(ai, victim);
+					orderMemberAttack(ai, victim);
 				}
 				else if (opening != OpeningAction::Reserve && victim && weapon && HordeMelee::stepsBeforeAttack(
 					weapon->isMemberMeleeCellApproach(member, victim), victim->isKindOf(KINDOF_STRUCTURE),
@@ -1747,7 +1787,7 @@ UpdateSleepTime HordeAIUpdate::update()
 				{
 					if (useAmoebaPause)
 						group->resetAmoebaPause(member, *melee);
-					orderAttack(member->getAI(), victim);
+					orderMemberAttack(member->getAI(), victim);
 				}
 			}
 			if (!steppers.empty())
@@ -1803,6 +1843,7 @@ UpdateSleepTime HordeAIUpdate::update()
 		}
 		const Bool recovered = backing == HordeContain::BackingPhase::Recovered;
 		Bool wasPausedBefore = TRUE;
+		ObjectID pausedVictim = INVALID_ID;
 		if (isFollowingMeleeMembers() && ai->isIdle())
 			member->clearModelConditionState(MODELCONDITION_MOVING);
 		const Bool rankMayAttack = contain->rankCanAttack(member);
@@ -1879,6 +1920,8 @@ UpdateSleepTime HordeAIUpdate::update()
 							{
 								amoebaPaused = TRUE;
 								wasPausedBefore = wasPaused;
+								if (rankMayAttack && !stationaryMelee)
+									pausedVictim = victim->getID();
 							}
 							else if (wasPaused && !ai->isIdle())
 								ai->aiIdle(CMD_FROM_SCRIPT);
@@ -1911,7 +1954,7 @@ UpdateSleepTime HordeAIUpdate::update()
 						{
 							if (useAmoebaPause)
 								const_cast<HordeContain*>(contain)->resetAmoebaPause(member, *melee);
-							orderAttack(ai, victim);
+							orderMemberAttack(ai, victim);
 							continue;
 						}
 					}
@@ -1974,6 +2017,8 @@ UpdateSleepTime HordeAIUpdate::update()
 			ai->aiIdle(CMD_FROM_SCRIPT);
 		else if (goal.error > HordeLayout::slotWakeDistance(goal.directStep && !goal.directRider) || goal.hordeMoving)
 		{
+			if (goal.openingPause && pausedVictim != INVALID_ID)
+				m_openingStrikes.push_back({member->getID(), pausedVictim, melee});
 			if (HordeMelee::hordeTakesOpeningPauseStep(HordeMelee::updatesBeforeHorde(member->getID(), horde->getID()),
 				wasPausedBefore, goal.openingPause, ai->isUpdateDueThisFrame()))
 				ai->takeFormationStep();

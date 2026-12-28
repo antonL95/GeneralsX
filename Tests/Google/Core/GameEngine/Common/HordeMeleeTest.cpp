@@ -313,6 +313,22 @@ TEST(HordeMeleeTest, ThePauseCommandTakesTheFirstStepOfASleepingMemberOnce)
 	EXPECT_FALSE(hordeTakesOpeningPauseStep(false, false, false, false));
 }
 
+TEST(HordeMeleeTest, AMemberWhoseOpeningStepBringsHimIntoReachStrikesWithoutWaitingForHisHorde)
+{
+	const HordeMelee::OpeningArrival arrived{true, true, true, true, true};
+	EXPECT_TRUE(HordeMelee::strikesOnArrival(arrived));
+	const auto strikesWith = [&](auto change) {
+		auto arrival = arrived;
+		change(arrival);
+		return HordeMelee::strikesOnArrival(arrival);
+	};
+	EXPECT_FALSE(strikesWith([](auto& arrival) { arrival.steppedThisFrame = false; }));
+	EXPECT_FALSE(strikesWith([](auto& arrival) { arrival.idle = false; }));
+	EXPECT_FALSE(strikesWith([](auto& arrival) { arrival.rankMayAttack = false; }));
+	EXPECT_FALSE(strikesWith([](auto& arrival) { arrival.victimAlive = false; }));
+	EXPECT_FALSE(strikesWith([](auto& arrival) { arrival.inContactReach = false; }));
+}
+
 TEST(HordeMeleeTest, AMemberThatUpdatesBeforeItsHordeStepsOnceInThePauseAndNotAtRelease)
 {
 	EXPECT_TRUE(HordeMelee::updatesBeforeHorde(7, 9));

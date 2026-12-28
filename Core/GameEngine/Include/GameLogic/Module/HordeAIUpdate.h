@@ -3,6 +3,7 @@
 #include "Common/HordeEngagement.h"
 #include "Common/LogicRate.h"
 #include "GameLogic/Module/AIUpdate.h"
+#include "GameLogic/Module/HordeContain.h"
 #include "GameLogic/RestOrder.h"
 #include <optional>
 
@@ -61,6 +62,7 @@ public:
 	Object* getAttackTarget() const;
 	std::optional<WeaponSlotType> rangedAttackSlot(const Object* victim, CommandSourceType source) const;
 	static void memberCollided(Object* member, Object* target);
+	static void memberStepped(Object* member);
 	Bool hasRecentContact() const;
 	Bool isOnPlannerAdvance() const { return m_plannerOrder && m_order == AICMD_ATTACKMOVE_TO_POSITION; }
 	Bool isOnPlannerAdvance(UnsignedInt frame) const { return isOnPlannerAdvance() && m_plannerOrderFrame == frame; }
@@ -117,10 +119,19 @@ private:
 		SiegeDeploymentPhase phase = SiegeDeploymentPhase::Follow;
 	};
 
+	struct OpeningStrike
+	{
+		ObjectID member = INVALID_ID;
+		ObjectID victim = INVALID_ID;
+		const HordeContainModuleData::MeleeBehavior* melee = nullptr;
+	};
+
 	static constexpr AICommandType NO_ORDER = (AICommandType)-1;
 	Bool advanceSiegeDeployment();
 	void respondToAttack(Object* attacker, Int maxShots, CommandSourceType source);
 	Object* updateOrder(Object* anchor, Object* target, Bool refresh);
+	void orderMemberAttack(AIUpdateInterface* ai, Object* victim);
+	void strikeOnArrival(Object* member);
 	enum class AttackState : UnsignedByte { None, Approach, Charge, Engaged, Opening, FollowingMembers, MixedRanged, IdleBow, BowApproach, BowEngaged, BowWalk };
 	void approach(const Coord3D& position, Bool inRange, AttackState moving);
 	void advance(const Coord3D& position);
@@ -168,5 +179,7 @@ private:
 	Bool asksAgainAfterShortWay() const;
 	SiegeDeployment m_siegeDeployment;
 	RestOrder m_rest;
+	std::vector<OpeningStrike> m_openingStrikes;
+	UnsignedInt m_openingStrikeFrame = 0;
 	Bool m_nextMoveIsSeparate = FALSE;
 };

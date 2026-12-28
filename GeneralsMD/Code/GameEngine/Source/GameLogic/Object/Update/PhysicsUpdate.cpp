@@ -48,6 +48,7 @@
 #include "GameLogic/Module/AttributeModifierHelper.h"
 #include "GameLogic/Module/BodyModule.h"
 #include "GameLogic/Module/ContainModule.h"
+#include "GameLogic/Module/HordeAIUpdate.h"
 #include "GameLogic/Module/HordeContain.h"
 #include "GameLogic/Module/PhysicsUpdate.h"
 #include "GameLogic/Module/RotWKBodyModules.h"
@@ -1017,6 +1018,8 @@ UpdateSleepTime PhysicsBehavior::update()
 	setFlag(WAS_AIRBORNE_LAST_FRAME, airborneAtEnd);
 
 	setFlag(IS_IN_UPDATE, false);
+	if (obj->getContainedBy())
+		HordeAIUpdate::memberStepped(obj);
 	return calcSleepTime();
 }
 

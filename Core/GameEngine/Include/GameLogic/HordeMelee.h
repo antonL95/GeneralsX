@@ -249,6 +249,20 @@ inline bool hordeTakesOpeningPauseStep(bool updatesBefore, bool wasPaused, bool 
 	return openingPause && (updatesBefore || (!wasPaused && !updateStillDue));
 }
 
+struct OpeningArrival
+{
+	bool steppedThisFrame = false;
+	bool idle = false;
+	bool rankMayAttack = false;
+	bool victimAlive = false;
+	bool inContactReach = false;
+};
+
+inline bool strikesOnArrival(const OpeningArrival& arrival)
+{
+	return arrival.steppedThisFrame && arrival.idle && arrival.rankMayAttack && arrival.victimAlive && arrival.inContactReach;
+}
+
 inline bool leavesOpeningStepToHorde(bool calledByHorde, bool openingPause, bool updatesBefore)
 {
 	return !calledByHorde && openingPause && updatesBefore;
