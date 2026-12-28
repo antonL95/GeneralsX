@@ -5994,7 +5994,8 @@ StateReturnType AIAttackAimAtTargetState::onEnter()
 						ThePartitionManager->getRelativeAngle2D(source, targetPos);
 					needsTurn = MeleeApproachRules::needsContactTurn(angle, weapon->getAimDelta());
 				}
-				if (BuildingReachRules::skipsContactAimOnEnter(isMeleeWeapon, rotatesInPlace, needsTurn))
+				const Bool turnsFirst = rotatesInPlace || (arcLoco && arcLoco->turnsAboutCenterToStrike(source));
+				if (BuildingReachRules::skipsContactAimOnEnter(isMeleeWeapon, turnsFirst, needsTurn))
 					return STATE_SUCCESS;
 				if (fromCharge && victim && isMeleeWeapon && weapon->getStatus() == READY_TO_FIRE &&
 					!MeleeApproachRules::needsContactTurn(ThePartitionManager->getRelativeAngle2D(source, victim), weapon->getAimDelta()))

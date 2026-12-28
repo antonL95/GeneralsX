@@ -1338,6 +1338,22 @@ Real Locomotor::getRetailTurnRadius(Real speed, Real maxSpeed) const
 	return m_template->m_slowTurnRadius + (m_template->m_fastTurnRadius - m_template->m_slowTurnRadius) * fraction;
 }
 
+Bool Locomotor::turnsAboutCenterToStrike(const Object* source) const
+{
+	const AIUpdateInterface* ai = source->getAI();
+	const Weapon* weapon = source->getCurrentWeapon();
+	if (!ai || !weapon || !weapon->isContactWeapon() || !weapon->getTemplate()->isMeleeWeapon() || source->isKindOf(KINDOF_HORDE))
+		return FALSE;
+	RotwkLocomotorRules::ContactTurner turner;
+	turner.fourWheels = getAppearance() == LOCO_WHEELS_FOUR;
+	turner.normalSet = ai->getCurLocomotorSetType() == LOCOMOTORSET_NORMAL;
+	turner.groundLayer = source->getLayer() == LAYER_GROUND;
+	turner.airborne = source->isAirborneTarget();
+	turner.canStand = getMinSpeed() == 0.0f;
+	turner.contained = source->getContainedBy() != nullptr;
+	return RotwkLocomotorRules::turnsAboutCenterToStrike(turner);
+}
+
 void Locomotor::locoUpdate_moveTowardsAngle(Object* obj, Real goalAngle)
 {
 	m_rearApproachTarget = INVALID_ID;
@@ -1410,7 +1426,8 @@ void Locomotor::locoUpdate_moveTowardsAngle(Object* obj, Real goalAngle)
 			const Bool independentCavalry = retailIndependent && !retailHero && obj->isKindOf(KINDOF_CAVALRY);
 			const Bool forwardOnlyFourWheels = RotwkLocomotorRules::usesForwardOnlyFourWheelsCenterTurn(
 				getAppearance() == LOCO_WHEELS_FOUR, canMoveBackwards(), mountedHero, independentCavalry);
-			if (forwardOnlyFourWheels)
+			const Bool aimsStrike = obj->testStatus(OBJECT_STATUS_IS_AIMING_WEAPON) && turnsAboutCenterToStrike(obj);
+			if (forwardOnlyFourWheels || aimsStrike)
 			{
 				const Real rate = getMaxTurnRate(obj->getBodyModule()->getDamageState());
 				physics->setTurning(rotateAroundCenter(obj, desiredPos, rate, nullptr));

@@ -6,6 +6,7 @@
 #include <gtest/gtest.h>
 
 #include "Common/RotwkDuration.h"
+#include "GameLogic/BuildingReachRules.h"
 #include "GameLogic/MeleeApproachRules.h"
 #include "GameLogic/RotwkLocomotorRules.h"
 
@@ -1091,6 +1092,25 @@ TEST(RotwkLocomotorRules, BowWalkBrakesOnlyOnTheFinalSegment)
 	check(215.058f, {6.667f, 6.667f, 3.333f, 3.333f, 3.333f, 1.725f});
 	state.finalPathSegment = false;
 	EXPECT_FALSE(RotwkLocomotorRules::usesHordeAnchorDiscreteBraking(state));
+}
+
+TEST(RotwkLocomotorRulesTest, AStandingFourWheelerOnTheGroundTurnsAboutItsCenterBeforeItStrikes)
+{
+	using RotwkLocomotorRules::ContactTurner;
+	const ContactTurner smaugOnFoot{.fourWheels = true, .normalSet = true, .groundLayer = true, .canStand = true};
+	EXPECT_TRUE(turnsAboutCenterToStrike(smaugOnFoot));
+	EXPECT_FALSE(BuildingReachRules::skipsContactAimOnEnter(true, turnsAboutCenterToStrike(smaugOnFoot), true));
+	const auto strikesAtOnce = [&](auto change) {
+		auto turner = smaugOnFoot;
+		change(turner);
+		return BuildingReachRules::skipsContactAimOnEnter(true, turnsAboutCenterToStrike(turner), true);
+	};
+	EXPECT_TRUE(strikesAtOnce([](auto& bird) { bird.fourWheels = false; }));
+	EXPECT_TRUE(strikesAtOnce([](auto& mountedHero) { mountedHero.normalSet = false; }));
+	EXPECT_TRUE(strikesAtOnce([](auto& onWall) { onWall.groundLayer = false; }));
+	EXPECT_TRUE(strikesAtOnce([](auto& flyer) { flyer.airborne = true; }));
+	EXPECT_TRUE(strikesAtOnce([](auto& neverStands) { neverStands.canStand = false; }));
+	EXPECT_TRUE(strikesAtOnce([](auto& passenger) { passenger.contained = true; }));
 }
 
 TEST(RotwkLocomotorRulesTest, AHordeAnchorCutsItsLastStepToTheDistanceLeft)

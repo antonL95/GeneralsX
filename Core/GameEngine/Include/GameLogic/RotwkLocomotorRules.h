@@ -435,6 +435,21 @@ inline bool usesForwardOnlyFourWheelsCenterTurn(bool isFourWheels, bool canMoveB
 	return isFourWheels && !canMoveBackward && !mountedHero && !independentCavalry;
 }
 
+struct ContactTurner
+{
+	bool fourWheels = false;
+	bool normalSet = false;
+	bool groundLayer = false;
+	bool airborne = false;
+	bool canStand = false;
+	bool contained = false;
+};
+
+inline bool turnsAboutCenterToStrike(const ContactTurner& turner)
+{
+	return turner.fourWheels && turner.normalSet && turner.groundLayer && turner.canStand && !turner.airborne && !turner.contained;
+}
+
 struct WheelDriver
 {
 	bool contained = false;

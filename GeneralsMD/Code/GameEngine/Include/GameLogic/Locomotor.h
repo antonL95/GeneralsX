@@ -467,6 +467,7 @@ public:
 	void setChargeApproach(Bool active);
 	void beginChargeContactLeg();
 	void clearFinalBrakingCoast() { setFlag(FINAL_BRAKING_COAST, FALSE); }
+	Bool turnsAboutCenterToStrike(const Object* source) const;
 	Bool hasRearMonsterReach(const Object* source, const Object* victim) const;
 	Bool finishRearMonsterStep(Object* source, Object* victim);
 	void endRearMonsterApproach();

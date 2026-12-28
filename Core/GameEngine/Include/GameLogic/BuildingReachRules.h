@@ -310,9 +310,9 @@ inline float approachAttackRange(float attackRange, bool isMeleeWeapon, bool isI
 
 inline constexpr unsigned int kSingleUnitInitialAimFrames = 1u;
 
-inline bool skipsContactAimOnEnter(bool isMeleeWeapon, bool rotatesInPlace, bool needsTurn)
+inline bool skipsContactAimOnEnter(bool isMeleeWeapon, bool turnsWhileStanding, bool needsTurn)
 {
-	return !isMeleeWeapon || (!rotatesInPlace && needsTurn);
+	return !isMeleeWeapon || (!turnsWhileStanding && needsTurn);
 }
 
 inline unsigned int meleeAimReadyFrame(bool isMeleeWeapon, bool isBetweenShotsOrReloading, unsigned int enterFrame)
