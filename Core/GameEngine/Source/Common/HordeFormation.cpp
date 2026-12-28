@@ -787,11 +787,6 @@ std::vector<int> HordeLayout::farthestFirstSlots(const std::vector<int>& current
 	const std::vector<std::string>& memberTypes) const
 {
 	std::vector<int> result(currentSlots.size(), -1);
-	struct Group
-	{
-		std::vector<std::size_t> members;
-		std::vector<int> slots;
-	};
 	const auto typeKey = [](std::string type) {
 		for (char& letter : type)
 		{
@@ -800,7 +795,13 @@ std::vector<int> HordeLayout::farthestFirstSlots(const std::vector<int>& current
 		}
 		return type;
 	};
-	std::map<std::string, Group> groups;
+	std::vector<std::string> slotTypes;
+	slotTypes.reserve(m_slots.size());
+	for (const HordeSlot& slot : m_slots)
+		slotTypes.push_back(typeKey(slot.unitType));
+	std::vector<std::size_t> members;
+	std::vector<std::string> types;
+	std::vector<int> slots;
 	std::vector<bool> slotAdded(m_slots.size(), false);
 	for (std::size_t member = 0; member < currentSlots.size() && member < positions.size(); ++member)
 	{
@@ -808,13 +809,12 @@ std::vector<int> HordeLayout::farthestFirstSlots(const std::vector<int>& current
 		if (slot >= 0 && static_cast<std::size_t>(slot) < m_slots.size() &&
 			std::isfinite(positions[member].x) && std::isfinite(positions[member].y))
 		{
-			const std::string slotKey = typeKey(m_slots[slot].unitType);
-			const std::string key = member < memberTypes.size() ? typeKey(memberTypes[member]) : slotKey;
-			groups[key].members.push_back(member);
-			if (key == slotKey && !(static_cast<std::size_t>(slot) < reserved.size() && reserved[slot]) &&
+			members.push_back(member);
+			types.push_back(member < memberTypes.size() ? typeKey(memberTypes[member]) : slotTypes[slot]);
+			if (types.back() == slotTypes[slot] && !(static_cast<std::size_t>(slot) < reserved.size() && reserved[slot]) &&
 				!slotAdded[slot] && std::isfinite(m_slots[slot].position.x) && std::isfinite(m_slots[slot].position.y))
 			{
-				groups[key].slots.push_back(slot);
+				slots.push_back(slot);
 				slotAdded[slot] = true;
 			}
 		}
@@ -826,47 +826,48 @@ std::vector<int> HordeLayout::farthestFirstSlots(const std::vector<int>& current
 		const HordeSlot& point = m_slots[slot];
 		if (!std::isfinite(point.position.x) || !std::isfinite(point.position.y))
 			continue;
-		groups[typeKey(point.unitType)].slots.push_back(static_cast<int>(slot));
+		slots.push_back(static_cast<int>(slot));
 	}
-	for (auto& entry : groups)
+	while (!members.empty())
 	{
-		auto& members = entry.second.members;
-		auto& slots = entry.second.slots;
-		while (!members.empty() && !slots.empty())
+		std::size_t worstMember = members.size();
+		std::size_t worstSlot = slots.size();
+		float worstDistSq = -1.0f;
+		for (std::size_t mi = 0; mi < members.size(); ++mi)
 		{
-			std::size_t worstMember = 0;
-			std::size_t worstSlot = 0;
-			float worstDistSq = -1.0f;
-			for (std::size_t mi = 0; mi < members.size(); ++mi)
+			const HordePoint& pos = positions[members[mi]];
+			std::size_t bestSlot = slots.size();
+			float bestDistSq = std::numeric_limits<float>::infinity();
+			for (std::size_t si = 0; si < slots.size(); ++si)
 			{
-				const HordePoint& pos = positions[members[mi]];
-				std::size_t bestSlot = 0;
-				float bestDistSq = std::numeric_limits<float>::infinity();
-				for (std::size_t si = 0; si < slots.size(); ++si)
+				const std::size_t slot = slots[si];
+				if (slotTypes[slot] != types[mi])
+					continue;
+				const HordePoint& dst = slot < places.size() ? places[slot] : m_slots[slot].position;
+				const float dx = pos.x - dst.x;
+				const float dy = pos.y - dst.y;
+				const float distSq = dx * dx + dy * dy;
+				if (distSq < bestDistSq)
 				{
-					const std::size_t slot = slots[si];
-					const HordePoint& dst = slot < places.size() ? places[slot] : m_slots[slot].position;
-					const float dx = pos.x - dst.x;
-					const float dy = pos.y - dst.y;
-					const float distSq = dx * dx + dy * dy;
-					if (distSq < bestDistSq)
-					{
-						bestDistSq = distSq;
-						bestSlot = si;
-					}
-				}
-				if (bestDistSq > worstDistSq)
-				{
-					worstDistSq = bestDistSq;
-					worstMember = mi;
-					worstSlot = bestSlot;
+					bestDistSq = distSq;
+					bestSlot = si;
 				}
 			}
-			result[members[worstMember]] = slots[worstSlot];
-			members[worstMember] = members.back();
-			members.pop_back();
-			slots.erase(slots.begin() + static_cast<std::ptrdiff_t>(worstSlot));
+			if (bestSlot < slots.size() && bestDistSq > worstDistSq)
+			{
+				worstDistSq = bestDistSq;
+				worstMember = mi;
+				worstSlot = bestSlot;
+			}
 		}
+		if (worstMember == members.size())
+			break;
+		result[members[worstMember]] = slots[worstSlot];
+		members[worstMember] = members.back();
+		members.pop_back();
+		types[worstMember] = types.back();
+		types.pop_back();
+		slots.erase(slots.begin() + static_cast<std::ptrdiff_t>(worstSlot));
 	}
 	return result;
 }

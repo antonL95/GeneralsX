@@ -1011,6 +1011,30 @@ TEST(HordeFormation, ADoubleHordeTurnsWestTheWayItWasRecorded)
 	EXPECT_EQ(layout.farthestFirstSlots(before, men, {}, places), recorded);
 }
 
+TEST(HordeFormation, AMixedHordeTurnsNorthTheWayItWasRecorded)
+{
+	const auto ranked = [](const char* type, std::vector<HordePoint> places) {
+		HordeRankInfo info;
+		info.unitType = type;
+		for (const HordePoint place : places)
+			info.positions.push_back({place});
+		return info;
+	};
+	HordeLayout layout;
+	layout.addRank(ranked("Guard", {{50, 60}, {50, -60}, {30, -60}, {30, 60}, {10, -60}, {50, 0}, {50, 20}, {50, -20},
+		{50, 40}, {50, -40}}));
+	layout.addRank(ranked("Archer", {{30, 0}, {30, 20}, {30, -20}, {30, 40}, {30, -40}, {10, 0}, {10, 20}, {10, -20},
+		{10, 40}, {10, -40}}));
+	std::vector<int> before;
+	for (int slot = 0; slot < 20; ++slot)
+		before.push_back(slot);
+	const HordePoint anchor{2835.0f, 1105.0f};
+	const auto men = layout.placesAt(anchor, {1, 0}, {30, 0}, {});
+	const auto places = layout.placesAt(anchor, {0, 1}, {30, 0}, {});
+	const std::vector<int> recorded{5, 2, 4, 6, 3, 1, 0, 9, 8, 7, 17, 12, 14, 10, 18, 16, 13, 19, 11, 15};
+	EXPECT_EQ(layout.farthestFirstSlots(before, men, {}, places), recorded);
+}
+
 TEST(HordeFormation, FootReformUsesTheLocomotorTurnLimit)
 {
 	EXPECT_FALSE(HordeLayout::needsFootReform(false, false, 1.5f, 1.5f));
