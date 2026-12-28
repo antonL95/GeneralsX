@@ -34,6 +34,15 @@ TEST(RotwkLocomotorRulesTest, FootChargeProjectsTheChargedBrakingRate)
 	EXPECT_FALSE(shouldBrakeFootMove(28.91f, 10, 4, 3));
 }
 
+TEST(RotwkLocomotorRulesTest, OnlyAFreeSingleOnAHordeGaitBrakesWithoutTheExtraStep)
+{
+	using RotwkLocomotorRules::brakesWithExtraStep;
+	EXPECT_FALSE(brakesWithExtraStep(true, false, false));
+	EXPECT_TRUE(brakesWithExtraStep(true, true, false));
+	EXPECT_TRUE(brakesWithExtraStep(true, false, true));
+	EXPECT_TRUE(brakesWithExtraStep(false, false, false));
+}
+
 TEST(RotwkLocomotorRulesTest, FootMoveProjectsOneStepBeforeTestingTheDiscreteStop)
 {
 	using RotwkLocomotorRules::shouldBrakeFootMove;

@@ -1833,7 +1833,9 @@ void Locomotor::locoUpdate_moveTowardsPosition(Object* obj, const Coord3D& goalP
 	handleBehaviorZ(obj, physics, goalPos);
 	obj->setStatus( MAKE_OBJECT_STATUS_MASK( OBJECT_STATUS_BRAKING ), getFlag(IS_BRAKING) );
 
-	if (wasBraking && !usedRetailGroundSteering && maxSpeed > 0.0f &&
+	const bool brakesWithExtraStep = RotwkLocomotorRules::brakesWithExtraStep(getAppearance() == LOCO_HORDE,
+		HordeContain::get(obj) != nullptr, HordeContain::isHordeMember(obj));
+	if (wasBraking && !usedRetailGroundSteering && brakesWithExtraStep && maxSpeed > 0.0f &&
 		(obj->isKindOf(KINDOF_PROJECTILE) || fabs(physics->getForwardSpeed2D()) < PATHFIND_CELL_SIZE_F / static_cast<float>(LOGICFRAMES_PER_SECOND)))
 	{
 	#define MIN_VEL (PATHFIND_CELL_SIZE_F/(static_cast<float>(LOGICFRAMES_PER_SECOND)))

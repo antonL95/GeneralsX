@@ -58,6 +58,11 @@ inline bool shouldBrakeFootMove(float remaining, float speed, float braking, flo
 	return remaining - speed < stoppingDistance * SLOW_DOWN_FACTOR;
 }
 
+inline bool brakesWithExtraStep(bool hordeGait, bool horde, bool hordeMember)
+{
+	return !hordeGait || horde || hordeMember;
+}
+
 struct DiscreteFinalBrakingState
 {
 	bool isTwoLegs = false;
