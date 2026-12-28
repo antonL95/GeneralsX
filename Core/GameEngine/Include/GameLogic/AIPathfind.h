@@ -407,8 +407,9 @@ protected:
 		ICoord2D cell{-1, -1};
 	};
 	ArcStop findArcStop(const Object* obj, LocomotorSurfaceTypeMask acceptableSurfaces, PathfindLayerEnum layer,
-		const Coord3D& startWorld, const Coord3D& endWorld, Bool blocked, Bool allowPinched);
+		const Coord3D& startWorld, const Coord3D& endWorld, Bool blocked, Bool allowPinched, ObjectID fringeHouse = INVALID_ID);
 	Bool isBuildingCell(Int x, Int y);
+	Bool isNarrowOnlyByHouse(Int x, Int y, ObjectID house);
 	static Int linePassableCallback(Pathfinder* pathfinder, PathfindCell* from, PathfindCell* to, Int to_x, Int to_y, void* userData);
 	static Int groundPathPassableCallback(Pathfinder* pathfinder, PathfindCell* from, PathfindCell* to, Int to_x, Int to_y, void* userData);
 	static Int lineBlockedByObstacleCallback(Pathfinder* pathfinder, PathfindCell* from, PathfindCell* to, Int to_x, Int to_y, void* userData);

@@ -50,6 +50,7 @@
 #include "GameLogic/GameLogic.h"
 #include "GameLogic/GoalReservationRules.h"
 #include "GameLogic/GuardStepAside.h"
+#include "GameLogic/HouseFringe.h"
 #include "GameLogic/RetailTestCommands.h"
 #include "GameLogic/Locomotor.h"
 #include "GameLogic/Module/ContainModule.h"
@@ -6991,6 +6992,7 @@ struct LinePassableStruct
 	const std::set<ObjectID>* departingGroup;
 	const Object* soleContact = nullptr;
 	ICoord2D previousCell = {};
+	ObjectID fringeHouse = INVALID_ID;
 };
 
 /*static*/ Int Pathfinder::linePassableCallback(Pathfinder* pathfinder, PathfindCell* from, PathfindCell* to, Int to_x, Int to_y, void* userData)
@@ -7024,7 +7026,7 @@ struct LinePassableStruct
 		return 1;	// bail out
 	}
 
-	if (!d->allowPinched && to->getPinched()) {
+	if (!d->allowPinched && to->getPinched() && !pathfinder->isNarrowOnlyByHouse(to_x, to_y, d->fringeHouse)) {
 		return 1; // bail out.
 	}
 
@@ -7142,6 +7144,23 @@ Bool Pathfinder::isBuildingCell(Int x, Int y)
 	return cell && cell->getType() == PathfindCell::CELL_OBSTACLE && !cell->hasWallOrGate();
 }
 
+Bool Pathfinder::isNarrowOnlyByHouse(Int x, Int y, ObjectID house)
+{
+	if (house == INVALID_ID)
+		return FALSE;
+	return HouseFringe::isNarrowOnlyByHouse(x, y, [&](Int cellX, Int cellY)
+	{
+		const PathfindCell* cell = getCell(LAYER_GROUND, cellX, cellY);
+		if (!cell)
+			return HouseFringe::Cover::Closed;
+		if (cell->isSoleObstacle(house))
+			return HouseFringe::Cover::OwnHouse;
+		if (cell->getType() == PathfindCell::CELL_OBSTACLE)
+			return HouseFringe::Cover::OtherObstacle;
+		return cell->getType() == PathfindCell::CELL_CLEAR ? HouseFringe::Cover::Clear : HouseFringe::Cover::Closed;
+	});
+}
+
 StartCurve::Stop Pathfinder::getDepartureStop(const Object& guard, LocomotorSurfaceTypeMask acceptableSurfaces,
 	const Coord3D& startWorld, const Coord3D& endWorld)
 {
@@ -7167,7 +7186,7 @@ Bool Pathfinder::isDepartureSegmentPassable(const Object& guard, LocomotorSurfac
 {
 	const ObjectID ignoredBefore = m_ignoreObstacleID;
 	m_ignoreObstacleID = ownHouse;
-	const ArcStop stop = findArcStop(&guard, acceptableSurfaces, LAYER_GROUND, startWorld, endWorld, FALSE, TRUE);
+	const ArcStop stop = findArcStop(&guard, acceptableSurfaces, LAYER_GROUND, startWorld, endWorld, FALSE, FALSE, ownHouse);
 	m_ignoreObstacleID = ignoredBefore;
 	if (stop.stopped && RetailTestCommands::tracesCombat())
 	{
@@ -7182,7 +7201,7 @@ Bool Pathfinder::isDepartureSegmentPassable(const Object& guard, LocomotorSurfac
 }
 
 Pathfinder::ArcStop Pathfinder::findArcStop(const Object* obj, LocomotorSurfaceTypeMask acceptableSurfaces,
-	PathfindLayerEnum layer, const Coord3D& startWorld, const Coord3D& endWorld, Bool blocked, Bool allowPinched)
+	PathfindLayerEnum layer, const Coord3D& startWorld, const Coord3D& endWorld, Bool blocked, Bool allowPinched, ObjectID fringeHouse)
 {
 	ICoord2D current, end;
 	if (worldToCell(&startWorld, &current) || worldToCell(&endWorld, &end))
@@ -7194,6 +7213,7 @@ Pathfinder::ArcStop Pathfinder::findArcStop(const Object* obj, LocomotorSurfaceT
 	getRadiusAndCenter(obj, info.radius, info.centerInCell);
 	info.blocked = blocked;
 	info.allowPinched = allowPinched;
+	info.fringeHouse = fringeHouse;
 	info.departingGroup = nullptr;
 	const Int stepX = endWorld.x >= startWorld.x ? 1 : -1;
 	const Int stepY = endWorld.y >= startWorld.y ? 1 : -1;
