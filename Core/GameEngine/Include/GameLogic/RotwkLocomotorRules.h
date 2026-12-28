@@ -157,6 +157,27 @@ inline bool usesHordeAnchorDiscreteBraking(const HordeAnchorDiscreteBrakingState
 		!state.charging && !state.chargeApproach && state.braking > 0.0f;
 }
 
+struct FinalAnchorStep
+{
+	bool plainFinalBrake = false;
+	float distance = 0.0f;
+	float speed = 0.0f;
+	float braking = 0.0f;
+	float speedAlongWay = 0.0f;
+};
+
+inline bool cutsFinalAnchorStep(const FinalAnchorStep& step)
+{
+	constexpr float IN_LINE_WITH_THE_WAY = 0.99f;
+	return step.plainFinalBrake && step.distance < std::max(0.0f, step.speed - step.braking) &&
+		step.speedAlongWay >= step.speed * IN_LINE_WITH_THE_WAY;
+}
+
+inline float steeringImpulseScale(float deltaLength, float limit, const FinalAnchorStep& finalStep)
+{
+	return deltaLength > limit && !cutsFinalAnchorStep(finalStep) ? limit / deltaLength : 1.0f;
+}
+
 struct CavalryBend
 {
 	bool cavalryAnchor = false;

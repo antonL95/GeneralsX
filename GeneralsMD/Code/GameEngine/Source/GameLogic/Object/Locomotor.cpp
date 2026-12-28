@@ -4468,7 +4468,13 @@ void Locomotor::steerVelocity(Object* obj, PhysicsBehavior *physics, const Coord
 		if (deltaLength > 0.0f)
 		{
 			const Real limit = goalSpeed > actualSpeed ? getMaxAcceleration(bdt) : getBraking();
-			const Real impulseScale = deltaLength > limit ? limit / deltaLength : 1.0f;
+			RotwkLocomotorRules::FinalAnchorStep finalStep;
+			finalStep.plainFinalBrake = hordeAnchorDiscreteBrake && hordeAnchorPlainBrake;
+			finalStep.distance = onPathDistToGoal;
+			finalStep.speed = actualSpeed;
+			finalStep.braking = getBraking();
+			finalStep.speedAlongWay = velocity->x * dirToApplyForce.x + velocity->y * dirToApplyForce.y;
+			const Real impulseScale = RotwkLocomotorRules::steeringImpulseScale(deltaLength, limit, finalStep);
 			const Real scale = physics->getMass() * impulseScale;
 			force.x = velocityDelta.x * scale;
 			force.y = velocityDelta.y * scale;

@@ -1093,6 +1093,33 @@ TEST(RotwkLocomotorRules, BowWalkBrakesOnlyOnTheFinalSegment)
 	EXPECT_FALSE(RotwkLocomotorRules::usesHordeAnchorDiscreteBraking(state));
 }
 
+TEST(RotwkLocomotorRulesTest, AHordeAnchorCutsItsLastStepToTheDistanceLeft)
+{
+	struct Recording { float distance, speed, braking; };
+	for (const Recording& recorded : {Recording{3.5f, 7.70f, 2.75f}, {2.67f, 7.0f, 2.5f}, {1.59f, 5.25f, 2.625f}})
+	{
+		SCOPED_TRACE(recorded.distance);
+		const float delta = recorded.speed - recorded.distance;
+		const float scale = RotwkLocomotorRules::steeringImpulseScale(delta, recorded.braking,
+			{true, recorded.distance, recorded.speed, recorded.braking, recorded.speed});
+		EXPECT_FLOAT_EQ(recorded.speed - delta * scale, recorded.distance);
+	}
+}
+
+TEST(RotwkLocomotorRulesTest, AnAngledOrderOnTheLastStepStillBrakesByOneStep)
+{
+	constexpr float BRAKING = 2.75f;
+	constexpr float DELTA = 8.0f;
+	const auto change = [&](float speedAlongWay, bool plainFinalBrake, float distance) {
+		return DELTA * RotwkLocomotorRules::steeringImpulseScale(DELTA, BRAKING,
+			{plainFinalBrake, distance, 7.70f, BRAKING, speedAlongWay});
+	};
+	EXPECT_FLOAT_EQ(change(7.70f * 0.9f, true, 3.5f), BRAKING);
+	EXPECT_FLOAT_EQ(change(0.0f, true, 3.5f), BRAKING);
+	EXPECT_FLOAT_EQ(change(7.70f, false, 3.5f), BRAKING);
+	EXPECT_FLOAT_EQ(change(7.70f, true, 4.95f), BRAKING);
+}
+
 TEST(RotwkLocomotorRulesTest, WheeledCreepDoesNotAddToTheFirstAcceleration)
 {
 	using namespace RotwkLocomotorRules;
