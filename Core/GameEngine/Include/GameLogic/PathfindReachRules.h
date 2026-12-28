@@ -35,6 +35,11 @@ inline Footprint movementFootprint(float radius, float pathDiameter, float cellS
 	return shape;
 }
 
+inline Footprint monsterClaimFootprint(float radius, float pathDiameter, float cellSize)
+{
+	return footprint(radius, pathDiameter, cellSize, 4);
+}
+
 struct RestAlignment
 {
 	bool centered = false;

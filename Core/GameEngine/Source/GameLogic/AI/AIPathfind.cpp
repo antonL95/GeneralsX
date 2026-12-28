@@ -1597,10 +1597,21 @@ struct Pathfinder::DestinationClaims
 		return ai && ai->getSeparateMoveEnd() ? ai : nullptr;
 	}
 
+	static PathfindReachRules::Footprint singleUnitShape(const Object& unit, const PathfindReachRules::Footprint& movement)
+	{
+		const AIUpdateInterface* ai = unit.getAI();
+		if (!unit.isKindOf(KINDOF_MONSTER) || unit.isKindOf(KINDOF_GIANT_BIRD) || !ai || !ai->isDoingGroundMovement())
+			return movement;
+		return PathfindReachRules::monsterClaimFootprint(unit.getGeometryInfo().getBoundingCircleRadius(),
+			unit.getTemplate()->getRotWKObjectData().pathfindDiameter, PATHFIND_CELL_SIZE_F);
+	}
+
 	void collect(Pathfinder& finder, Object* mover, const ICoord2D& origin, Int radius, Bool center, Int limit, Bool separateMove)
 	{
-		lowX = lowY = -radius;
-		highX = highY = radius - (center ? 0 : 1);
+		const PathfindReachRules::Footprint movement{radius, center != FALSE};
+		const auto walker = separateMove || HordeContain::get(mover) ? movement : singleUnitShape(*mover, movement);
+		lowX = lowY = -walker.radius;
+		highX = highY = walker.radius - (walker.centered ? 0 : 1);
 		if (HordeContain::get(mover))
 		{
 			const auto& shape = mover->getGeometryInfo();
@@ -1692,13 +1703,15 @@ struct Pathfinder::DestinationClaims
 					mark(x, y);
 			}
 
-		const auto reserve = [&](const Object* unit, PathfindReachRules::ClaimPoint point) {
+		const auto reserve = [&](const Object* unit, PathfindReachRules::ClaimPoint point, bool singleUnit = false) {
 			if (!blocks(unit))
 				return;
 			Int r;
 			Bool centered;
 			finder.getRadiusAndCenter(unit, r, centered);
-			PathfindReachRules::reserveClaim(point, {r, centered != FALSE}, {restsInCellCenter(unit, centered) != FALSE}, PATHFIND_CELL_SIZE_F,
+			const PathfindReachRules::Footprint movement{r, centered != FALSE};
+			const auto shape = singleUnit ? singleUnitShape(*unit, movement) : movement;
+			PathfindReachRules::reserveClaim(point, shape, {restsInCellCenter(unit, centered) != FALSE}, PATHFIND_CELL_SIZE_F,
 				[this](int x, int y) { mark(x, y); });
 		};
 		for (const auto& entry : owners)
@@ -1707,7 +1720,7 @@ struct Pathfinder::DestinationClaims
 			const HordeContain* horde = HordeContain::get(unit);
 			if (!horde)
 			{
-				reserve(unit, point);
+				reserve(unit, point, true);
 				continue;
 			}
 			if (blocks(unit))

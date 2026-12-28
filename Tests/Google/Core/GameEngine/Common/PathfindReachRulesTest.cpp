@@ -138,6 +138,38 @@ TEST(PathfindReachRulesTest, SameTickClaimsDoNotDependOnOwnerIteration)
 	EXPECT_FALSE(claims.contains({100, 99}));
 }
 
+TEST(PathfindReachRulesTest, AWideMonsterClaimsItsRealWidth)
+{
+	const auto span = [](float radius) {
+		const Footprint shape = monsterClaimFootprint(radius, 0, 10);
+		return std::pair{-shape.radius, shape.centered ? shape.radius : shape.radius - 1};
+	};
+	EXPECT_EQ(span(30), (std::pair{-3, 2}));
+	EXPECT_EQ(span(40), (std::pair{-4, 3}));
+	EXPECT_EQ(span(17.6f), (std::pair{-1, 1}));
+	EXPECT_EQ(span(25), (std::pair{-2, 2}));
+}
+
+TEST(PathfindReachRulesTest, AWideMonsterRestsFiveCellsBesideATrollThatWasAskedFirst)
+{
+	const auto firstFree = [](float owner, float walker) {
+		ClaimCells taken;
+		const Footprint own = monsterClaimFootprint(owner, 0, 10);
+		reserveClaim({0, 0}, own, {false}, 10.0f, [&](int x, int y) { taken.emplace(x, y); });
+		const Footprint wide = monsterClaimFootprint(walker, 0, 10);
+		for (int n = 1; n < 20; ++n)
+		{
+			bool free = true;
+			reserveClaim({n * 10.0f, 0}, wide, {false}, 10.0f, [&](int x, int y) { free = free && !taken.contains({x, y}); });
+			if (free)
+				return n;
+		}
+		return 20;
+	};
+	EXPECT_EQ(5, firstFree(17.6f, 30));
+	EXPECT_EQ(5, firstFree(40, 17.6f));
+}
+
 TEST(PathfindReachRulesTest, NewQueryReplacesOldGrantAndDropsLostMembers)
 {
 	const ClaimPoint anchor{400, 400};
