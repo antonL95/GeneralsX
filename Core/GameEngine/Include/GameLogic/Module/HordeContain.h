@@ -134,6 +134,7 @@ public:
 	virtual void addToContainList( Object *obj ) override;
 
 	Int getMemberSlot( ObjectID id ) const;
+	Coord3D getMemberPositionAt(ObjectID id, Bool followLeader, const Coord3D& anchorPos, Real anchorOrientation) const;
 	Bool rankCanAttack(const Object* member) const;
 	Bool rankStopsAdvance(const Object* member) const;
 	Real directionalVisionScale(const Object* target) const;
@@ -244,7 +245,6 @@ protected:
 	void redeployOccupants() override {}
 
 private:
-	Coord3D getMemberPositionAt(ObjectID id, Bool followLeader, const Coord3D& anchorPos, Real anchorOrientation) const;
 	const Object* getBannerCarrier() const;
 	const HordeBannerCarrierPosition* getBannerFormationPosition() const;
 	HordePoint getBannerOffset() const;

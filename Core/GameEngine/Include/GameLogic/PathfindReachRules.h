@@ -143,6 +143,26 @@ inline int rectangleHighY(float minorRadius, float cellSize)
 	return static_cast<int>(std::ceil(minorRadius / cellSize)) - 1;
 }
 
+struct CellSpan
+{
+	int low;
+	int high;
+};
+
+inline CellSpan playerClaimSpan(float radius, float cellSize)
+{
+	constexpr float EDGE_TOLERANCE = 4.0f;
+	const int cells = static_cast<int>(std::floor((2.0f * radius + EDGE_TOLERANCE) / cellSize));
+	const int low = -(cells / 2);
+	return {low, low + cells - 1};
+}
+
+inline float claimBearing(float angle)
+{
+	constexpr float TWELFTH_OF_A_TURN = 0.52359878f;
+	return std::floor(angle / TWELFTH_OF_A_TURN + 0.5f) * TWELFTH_OF_A_TURN;
+}
+
 inline ClaimPoint memberClaim(ClaimPoint destination, ClaimPoint anchor, ClaimPoint member)
 {
 	return {destination.x + (member.x - anchor.x), destination.y + (member.y - anchor.y)};

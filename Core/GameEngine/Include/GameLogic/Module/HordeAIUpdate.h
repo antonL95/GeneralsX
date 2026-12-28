@@ -41,6 +41,10 @@ public:
 			!isEnteringAtPoint() && !isFollowingRetailGroupRoute() && isDoingGroundMovement();
 	}
 	Bool isEnteringAtPoint() const;
+	static HordeAIUpdate* getForSeparateMove(Object* object);
+	void moveSeparately(const Coord3D& destination);
+	Bool isMovingSeparately() const { return m_separateMove && isPlainGroundMove(); }
+	Real getClaimBearing(const Coord3D& pathEnd) const;
 	Bool hasStoppedAtPlainDestination();
 	Bool shiftRestEnd(Coord3D& pathEnd);
 	LogicRate::RestOffset restOffsetFor(const Coord3D& pathEnd) const;
@@ -166,4 +170,6 @@ private:
 	Bool m_restEndSet = FALSE;
 	Coord3D m_restEnd{};
 	Coord3D m_restClaim{};
+	Bool m_separateMove = FALSE;
+	Bool m_nextMoveIsSeparate = FALSE;
 };

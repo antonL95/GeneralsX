@@ -45,6 +45,7 @@
 
 #include "GameLogic/AI.h"
 #include "GameLogic/FormationAssistant.h"
+#include "GameLogic/Module/HordeAIUpdate.h"
 #include "GameLogic/Module/HordeContain.h"
 #include "GameLogic/AIPathfind.h"
 #include "GameLogic/Locomotor.h"
@@ -1990,6 +1991,7 @@ void AIGroup::groupMoveToPosition( const Coord3D *p_posIn, Bool addWaypoint, Com
 	Bool didVehicles = false;
 	Bool didRotwkBlock = false;
 	Bool useIndividualGroundOrders = FALSE;
+	const Bool onlyOneSelected = m_memberList.size() == 1;
 	// compute current centroid of the team
 	Coord3D center;
 	Coord2D min;
@@ -2166,6 +2168,14 @@ void AIGroup::groupMoveToPosition( const Coord3D *p_posIn, Bool addWaypoint, Com
 			TheAI->pathfinder()->adjustDestination(theUnit, ai->getLocomotorSet(), &dest, isFormation ? nullptr : &goalPos);
 			TheAI->pathfinder()->updateGoal(theUnit, &dest, LAYER_GROUND);
 		}
+		HordeAIUpdate* separateMover = onlyOneSelected && retailMove && cmdSource == CMD_FROM_PLAYER &&
+			TheTerrainLogic->getLayerForDestination(&dest) == LAYER_GROUND ? HordeAIUpdate::getForSeparateMove(theUnit) : nullptr;
+		if (separateMover)
+		{
+			TheAI->pathfinder()->adjustDestination(theUnit, ai->getLocomotorSet(), &dest, nullptr,
+				Pathfinder::DestinationSearch::SeparatePlayerMove);
+			TheAI->pathfinder()->updateGoal(theUnit, &dest, LAYER_GROUND);
+		}
 
 		if( cmdSource == CMD_FROM_PLAYER && theUnit->getStatusBits().test( OBJECT_STATUS_CAN_STEALTH ) && ai->canAutoAcquire() )
 		{
@@ -2191,7 +2201,11 @@ void AIGroup::groupMoveToPosition( const Coord3D *p_posIn, Bool addWaypoint, Com
 			}
 		}
 
-		if( !addWaypoint )
+		if( separateMover )
+		{
+			separateMover->moveSeparately( dest );
+		}
+		else if( !addWaypoint )
 		{
 			ai->aiMoveToPosition( &dest, cmdSource );
 		}

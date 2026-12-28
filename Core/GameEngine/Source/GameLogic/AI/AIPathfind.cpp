@@ -1589,14 +1589,30 @@ struct Pathfinder::DestinationClaims
 		return FALSE;
 	}
 
-	void collect(Pathfinder& finder, Object* mover, const ICoord2D& origin, Int radius, Bool center, Int limit)
+	static HordeAIUpdate* separateMover(Object* unit)
+	{
+		HordeAIUpdate* ai = HordeAIUpdate::getForSeparateMove(unit);
+		return ai && ai->isMovingSeparately() && !ai->isFollowingRetailGroupRoute() && !ai->isWaitingForPath() &&
+			ai->getPath() && ai->getPath()->getLastNode() ? ai : nullptr;
+	}
+
+	void collect(Pathfinder& finder, Object* mover, const ICoord2D& origin, Int radius, Bool center, Int limit, Bool separateMove)
 	{
 		lowX = lowY = -radius;
 		highX = highY = radius - (center ? 0 : 1);
 		if (HordeContain::get(mover))
 		{
 			const auto& shape = mover->getGeometryInfo();
-			if (mover->isKindOf(KINDOF_LARGE_RECTANGLE_PATHFIND))
+			if (separateMove)
+			{
+				const auto across = PathfindReachRules::playerClaimSpan(shape.getMajorRadius(), PATHFIND_CELL_SIZE_F);
+				const auto along = PathfindReachRules::playerClaimSpan(shape.getMinorRadius(), PATHFIND_CELL_SIZE_F);
+				lowX = across.low;
+				highX = across.high;
+				lowY = along.low;
+				highY = along.high;
+			}
+			else if (mover->isKindOf(KINDOF_LARGE_RECTANGLE_PATHFIND))
 			{
 				lowX = -REAL_TO_INT_FLOOR(shape.getMajorRadius() / PATHFIND_CELL_SIZE_F);
 				highX = -lowX - 1;
@@ -1630,6 +1646,7 @@ struct Pathfinder::DestinationClaims
 		{
 			Object* unit;
 			PathfindReachRules::ClaimPoint destination;
+			HordeAIUpdate* separateMover;
 		};
 		std::map<ObjectID, Owner> owners;
 		for (Object* unit = TheGameLogic->getFirstObject(); unit; unit = unit->getNextObject())
@@ -1639,7 +1656,10 @@ struct Pathfinder::DestinationClaims
 				continue;
 			auto* ai = unit->getAI();
 			const Coord3D* destination;
-			if (projects(unit))
+			HordeAIUpdate* moving = separateMove ? separateMover(unit) : nullptr;
+			if (moving)
+				destination = moving->getPath()->getLastNode()->getPosition();
+			else if (!separateMove && projects(unit))
 			{
 				const auto* last = !ai->isWaitingForPath() && ai->getPath() ? ai->getPath()->getLastNode() : nullptr;
 				destination = last ? last->getPosition() : ai->friend_getRequestedDestination();
@@ -1654,7 +1674,7 @@ struct Pathfinder::DestinationClaims
 				destination = unit->getPosition();
 			}
 			if (mover->getRelationship(unit) == ALLIES)
-				owners.emplace(unit->getID(), Owner{unit, {destination->x, destination->y}});
+				owners.emplace(unit->getID(), Owner{unit, {destination->x, destination->y}, moving});
 		}
 
 		for (Int y = bottom; y < bottom + height; ++y)
@@ -1682,7 +1702,7 @@ struct Pathfinder::DestinationClaims
 		};
 		for (const auto& entry : owners)
 		{
-			const auto& [unit, point] = entry.second;
+			const auto& [unit, point, moving] = entry.second;
 			const HordeContain* horde = HordeContain::get(unit);
 			if (!horde)
 			{
@@ -1700,6 +1720,13 @@ struct Pathfinder::DestinationClaims
 				const Int slot = horde->getMemberSlot(member->getID());
 				if (slot < 0 || static_cast<std::size_t>(slot) >= slots.size())
 					continue;
+				if (moving)
+				{
+					const Coord3D& end = *moving->getPath()->getLastNode()->getPosition();
+					const Coord3D seat = horde->getMemberPositionAt(member->getID(), FALSE, end, moving->getClaimBearing(end));
+					reserve(member, {seat.x, seat.y});
+					continue;
+				}
 				const Coord3D& position = *member->getPosition();
 				reserve(member, PathfindReachRules::memberClaim(point, {anchor.x, anchor.y}, {position.x, position.y}));
 			}
@@ -2345,9 +2372,11 @@ Bool Pathfinder::adjustDestination(Object *obj, const LocomotorSet& locomotorSet
 	Coord3D adjustDest = *dest;
 	DestinationClaims window;
 	const DestinationClaims* claims = nullptr;
-	if (search == DestinationSearch::NearestInFirstRing && !groupDest && layer == LAYER_GROUND && DestinationClaims::projects(obj))
+	const Bool separateMove = search == DestinationSearch::SeparatePlayerMove;
+	if (!groupDest && layer == LAYER_GROUND &&
+		(separateMove || (search == DestinationSearch::NearestInFirstRing && DestinationClaims::projects(obj))))
 	{
-		window.collect(*this, obj, cell, iRadius, center, TheGlobalData->m_maxCellsAdjustDestination);
+		window.collect(*this, obj, cell, iRadius, center, TheGlobalData->m_maxCellsAdjustDestination, separateMove);
 		claims = &window;
 	}
 	if (checkForAdjust(obj, locomotorSet, isHuman, i, j, layer, iRadius, center, &adjustDest, groupDest, claims, plainFlight)) {
@@ -2355,7 +2384,8 @@ Bool Pathfinder::adjustDestination(Object *obj, const LocomotorSet& locomotorSet
 		// even when no adjustment is necessary because there are no obstructions. For single units this adjustment
 		// can be skipped in order to provide more accurate movement, which is especially noticeable for chinooks.
 		const Bool singleUnit = obj && obj->getGroup() && obj->getGroup()->getCount() == 1;
-		const Bool plainMove = search == DestinationSearch::NearestInFirstRing && obj->getAI() && obj->getAI()->isPlainGroundMove();
+		const Bool plainMove = separateMove ||
+			(search == DestinationSearch::NearestInFirstRing && obj->getAI() && obj->getAI()->isPlainGroundMove());
 		const Bool useExactDestination = PathfindReachRules::keepExactDestination(isHuman, singleUnit, plainMove, plainFlight);
 		if (!useExactDestination) {
 			*dest = adjustDest;
@@ -2373,7 +2403,7 @@ Bool Pathfinder::adjustDestination(Object *obj, const LocomotorSet& locomotorSet
 	//
 	Int limit = TheGlobalData->m_maxCellsAdjustDestination;
 	Int segmentLength = 1;
-	const Bool isRetailRingSearch = search == DestinationSearch::NearestInFirstRing;
+	const Bool isRetailRingSearch = separateMove || search == DestinationSearch::NearestInFirstRing;
 	const Int noDistance = std::numeric_limits<Int>::max();
 	const ICoord2D directions[4] = {
 		{1, 0},

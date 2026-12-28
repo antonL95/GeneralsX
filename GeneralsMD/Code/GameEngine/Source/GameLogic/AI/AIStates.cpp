@@ -1905,7 +1905,10 @@ StateReturnType AIInternalMoveToState::onEnter()
 
 	if( getAdjustsDestination() && !obj->testStatus( OBJECT_STATUS_RIDER8 ) )
 	{
-		const auto search = getID() == AI_MOVE_TO && ai->isPlainGroundMove()
+		const HordeAIUpdate* separateMover = getID() == AI_MOVE_TO ? HordeAIUpdate::getForSeparateMove(obj) : nullptr;
+		const auto search = separateMover && separateMover->isMovingSeparately()
+			? Pathfinder::DestinationSearch::SeparatePlayerMove
+			: getID() == AI_MOVE_TO && ai->isPlainGroundMove()
 			? Pathfinder::DestinationSearch::NearestInFirstRing
 			: ai->isPlainFlightMove()
 				? Pathfinder::DestinationSearch::PlainFlight : Pathfinder::DestinationSearch::FirstValid;

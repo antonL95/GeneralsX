@@ -24,6 +24,7 @@
 #include "GameLogic/Module/RotwkParseOnlyModules.h"
 #include "GameLogic/Object.h"
 #include "GameLogic/PartitionManager.h"
+#include "GameLogic/PathfindReachRules.h"
 #include "GameLogic/Pathfinder/Path.h"
 #include "GameLogic/Pathfinder/PathNode.h"
 #include "GameLogic/PolygonTrigger.h"
@@ -629,6 +630,7 @@ void HordeAIUpdate::aiDoCommand(const AICommandParms* parms)
 		m_reformUntil = 0;
 		m_restSource = LogicRate::RestSource::None;
 		m_restEndSet = FALSE;
+		m_separateMove = FALSE;
 		m_plainRiderMove = FALSE;
 		m_startedRiders.clear();
 	}
@@ -787,9 +789,33 @@ void HordeAIUpdate::aiDoCommand(const AICommandParms* parms)
 			: parms->m_cmdSource == CMD_FROM_PLAYER ? LogicRate::RestSource::Player : LogicRate::RestSource::None;
 		m_restStart = *getObject()->getPosition();
 		m_restEndSet = FALSE;
+		m_separateMove = m_nextMoveIsSeparate;
 	}
 
 	AIUpdateInterface::aiDoCommand(parms);
+}
+
+HordeAIUpdate* HordeAIUpdate::getForSeparateMove(Object* object)
+{
+	if (!object || !HordeContain::get(object) || !object->isKindOf(KINDOF_LARGE_RECTANGLE_PATHFIND) ||
+		object->isKindOf(KINDOF_AIRCRAFT) || object->getContainedBy() || object->isEffectivelyDead())
+		return nullptr;
+	auto* ai = dynamic_cast<HordeAIUpdate*>(object->getAI());
+	return ai && ai->isDoingGroundMovement() ? ai : nullptr;
+}
+
+void HordeAIUpdate::moveSeparately(const Coord3D& destination)
+{
+	m_nextMoveIsSeparate = TRUE;
+	aiMoveToPosition(&destination, CMD_FROM_PLAYER);
+	m_nextMoveIsSeparate = FALSE;
+}
+
+Real HordeAIUpdate::getClaimBearing(const Coord3D& pathEnd) const
+{
+	Coord3D ordered = pathEnd;
+	claimCellOfRestEnd(ordered);
+	return PathfindReachRules::claimBearing(WWMath::Atan2Origin(ordered.y - m_restStart.y, ordered.x - m_restStart.x));
 }
 
 LogicRate::RestOffset HordeAIUpdate::restOffsetFor(const Coord3D& pathEnd) const
@@ -2078,6 +2104,7 @@ void HordeAIUpdate::xferRestOrder(Xfer* xfer)
 	xfer->xferBool(&m_restEndSet);
 	xfer->xferCoord3D(&m_restEnd);
 	xfer->xferCoord3D(&m_restClaim);
+	xfer->xferBool(&m_separateMove);
 }
 
 void HordeAIUpdate::xferRetailBlocks(Xfer* xfer, Bool present)

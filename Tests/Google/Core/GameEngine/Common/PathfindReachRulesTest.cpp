@@ -444,3 +444,25 @@ TEST(PathfindReachRulesTest, GoalClaimAndOccupancyCoverTheSameCellsBeforeAndAfte
 		EXPECT_EQ(claimAt(arrived), expected) << unit.name;
 	}
 }
+
+TEST(PathfindReachRulesTest, APlayersHordeKeepsTheMeasuredCellsFreeAroundItsGoal)
+{
+	using namespace PathfindReachRules;
+	const auto span = [](float radius) {
+		const CellSpan cells = playerClaimSpan(radius, 10.0f);
+		return std::pair{cells.low, cells.high};
+	};
+	EXPECT_EQ(span(30.0f), (std::pair{-3, 2}));
+	EXPECT_EQ(span(45.0f), (std::pair{-4, 4}));
+	EXPECT_EQ(span(24.0f), (std::pair{-2, 2}));
+}
+
+TEST(PathfindReachRulesTest, AMovingHordeClaimsItsSeatsOnTheNearestTwelfthOfATurn)
+{
+	using PathfindReachRules::claimBearing;
+	constexpr float DEGREE = 3.14159265f / 180.0f;
+	EXPECT_NEAR(claimBearing(14.0f * DEGREE), 0.0f, 1e-5f);
+	EXPECT_NEAR(claimBearing(16.0f * DEGREE), 30.0f * DEGREE, 1e-5f);
+	EXPECT_NEAR(claimBearing(-14.0f * DEGREE), 0.0f, 1e-5f);
+	EXPECT_NEAR(claimBearing(-91.0f * DEGREE), -90.0f * DEGREE, 1e-5f);
+}
