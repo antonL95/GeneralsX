@@ -217,6 +217,11 @@ inline AimCheck checkAim(float relativeAngle, float tolerance)
 	return {turns, !turns};
 }
 
+inline AimCheck checkFiringAnchorAim(float relativeAngle, float tolerance, bool readyToFire)
+{
+	return {readyToFire && needsContactTurn(relativeAngle, tolerance), true};
+}
+
 inline bool canStepAlongAxis(float facingError, float reversalError, float aimDelta)
 {
 	return !needsContactTurn(facingError, aimDelta) || !needsContactTurn(reversalError, aimDelta);

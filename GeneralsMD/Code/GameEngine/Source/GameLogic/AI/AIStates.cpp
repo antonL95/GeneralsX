@@ -6140,7 +6140,10 @@ StateReturnType AIAttackAimAtTargetState::update()
 			aimDelta = BuildingReachRules::hordeMemberAimTolerance(aimDelta, hordeMemberTurnPerFrame(source));
 
 		//DEBUG_LOG(("AIM: desired %f, actual %f, delta %f, aimDelta %f, goalpos %f %f",rad2deg(obj->getOrientation() + relAngle),rad2deg(obj->getOrientation()),rad2deg(relAngle),rad2deg(aimDelta),victim->getPosition()->x,victim->getPosition()->y));
-		const MeleeApproachRules::AimCheck aim = MeleeApproachRules::checkAim(relAngle, aimDelta);
+		const Bool firingAnchor = source->isKindOf(KINDOF_HORDE) && HordeAIUpdate::firesOwnRangedWeapon(source);
+		const MeleeApproachRules::AimCheck aim = firingAnchor ?
+			MeleeApproachRules::checkFiringAnchorAim(relAngle, aimDelta, weapon->getStatus() == READY_TO_FIRE) :
+			MeleeApproachRules::checkAim(relAngle, aimDelta);
 		const Bool missesArcs = m_canTurnInPlace && m_isAttackingObject && tur == TURRET_INVALID &&
 			aim.aimed && needsContactArcTurn(source, victim, weapon);
 		Locomotor* loco = sourceAI->getCurLocomotor();
@@ -6183,6 +6186,8 @@ StateReturnType AIAttackAimAtTargetState::update()
 			}
 			else
 			{
+				if (firingAnchor)
+					m_setLocomotor = false;
 				return STATE_SUCCESS;
 			}
 		}
@@ -6446,8 +6451,11 @@ void AIAttackFireWeaponState::onExit( StateExitType status )
 {
 	// contained by AIAttackState, so no separate timer
 	Object *obj = getMachineOwner();
-	if (AIUpdateInterface* ai = obj->getAI(); ai && ai->getCurLocomotor())
+	AIUpdateInterface* ai = obj->getAI();
+	if (ai && ai->getCurLocomotor())
 		ai->getCurLocomotor()->endRearMonsterApproach();
+	if (ai && obj->isKindOf(KINDOF_HORDE) && ai->hasLocomotorGoalAngle())
+		ai->setLocomotorGoalNone();
 	obj->clearStatus( MAKE_OBJECT_STATUS_MASK2( OBJECT_STATUS_IS_FIRING_WEAPON, OBJECT_STATUS_IGNORING_STEALTH ) );
 
 	// this can occur if we start a preattack (eg, bayonet)

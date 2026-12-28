@@ -214,6 +214,23 @@ TEST(MeleeApproachRulesTest, AnAttackerExactlyAtHisAimToleranceTurnsInsteadOfWai
 	}
 }
 
+TEST(MeleeApproachRulesTest, AFiringAnchorShootsBeforeItHasTurnedAndTurnsOnlyWhileItWindsUp)
+{
+	const float tolerance = 0.349f;
+	for (const float angle : {3.1415f, -3.1415f, 1.5708f})
+	{
+		const auto ready = MeleeApproachRules::checkFiringAnchorAim(angle, tolerance, true);
+		EXPECT_TRUE(ready.aimed) << angle;
+		EXPECT_TRUE(ready.turns) << angle;
+		const auto cooling = MeleeApproachRules::checkFiringAnchorAim(angle, tolerance, false);
+		EXPECT_TRUE(cooling.aimed) << angle;
+		EXPECT_FALSE(cooling.turns) << angle;
+	}
+	const auto ahead = MeleeApproachRules::checkFiringAnchorAim(0.0f, tolerance, true);
+	EXPECT_TRUE(ahead.aimed);
+	EXPECT_FALSE(ahead.turns);
+}
+
 TEST(MeleeApproachRulesTest, DirectApproachRequiresBothFacingAndTravelWithinContactTolerance)
 {
 	EXPECT_TRUE(MeleeApproachRules::isDirectApproach(0.0f, 0.0f, 0.0f));

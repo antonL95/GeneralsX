@@ -448,6 +448,7 @@ public:
 	LocomotorSetType getCurLocomotorSetType() const { return m_curLocomotorSet; }
 	Int getLocomotorGoalTypeInt() const { return static_cast<Int>(m_locomotorGoalType); }
 	Bool hasLocomotorGoalPosition() const { return m_locomotorGoalType == POSITION_ON_PATH || m_locomotorGoalType == POSITION_EXPLICIT; }
+	Bool hasLocomotorGoalAngle() const { return m_locomotorGoalType == ANGLE; }
 	const Coord3D& getLocomotorGoalData() const { return m_locomotorGoalData; }
 	Bool hasLocomotorForSurface(LocomotorSurfaceType surfaceType);
 
