@@ -75,6 +75,14 @@ inline bool holdFirstStepHeading(float speed, float x, float y, float dx, float 
 	return speed < 0.01f && start >= 512.0f && start <= 2048.0f;
 }
 
+inline bool holdSlantedFirstStepHeading(float speed, float dx, float dy)
+{
+	constexpr float STEEPEST_AXIS_WAY = 0.0222f;
+	const float along = std::max(std::abs(dx), std::abs(dy));
+	const float across = std::min(std::abs(dx), std::abs(dy));
+	return speed < 0.01f && across > STEEPEST_AXIS_WAY * along;
+}
+
 inline bool hordeReformsForTurn(float angle, float maximumWithoutReform, float remaining)
 {
 	return std::abs(angle) > maximumWithoutReform && remaining > 20.0f;

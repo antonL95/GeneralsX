@@ -2913,13 +2913,15 @@ static Bool riderStepsIntoContact(const Object* obj, Real stepLength)
 	return weapon && weapon->riderStepEndsInContact(obj, victim, stepLength);
 }
 
-Bool Locomotor::holdFirstStepHeading(Object* obj, PhysicsBehavior* physics, const Coord3D& goalPos)
+Bool Locomotor::holdFirstStepHeading(Object* obj, PhysicsBehavior* physics, const Coord3D& goalPos, Bool holdsOnSlant)
 {
 	const Coord3D& velocity = *physics->getVelocity();
 	const Real speed = WWMath::SqrtfOrigin(sqr(velocity.x) + sqr(velocity.y));
 	const Coord3D& pos = *obj->getPosition();
-	const Bool hold = RotwkLocomotorRules::holdFirstStepHeading(speed,
-		pos.x, pos.y, goalPos.x - pos.x, goalPos.y - pos.y);
+	const Real dx = goalPos.x - pos.x;
+	const Real dy = goalPos.y - pos.y;
+	const Bool hold = RotwkLocomotorRules::holdFirstStepHeading(speed, pos.x, pos.y, dx, dy) ||
+		(holdsOnSlant && RotwkLocomotorRules::holdSlantedFirstStepHeading(speed, dx, dy));
 	if (hold)
 	{
 		physics->setTurning(TURN_NONE);
@@ -4233,7 +4235,9 @@ void Locomotor::moveTowardsPositionHorde(Object* obj, PhysicsBehavior *physics, 
 		}
 		else if (m_template->m_turnWhileMoving)
 		{
-			heldHeading = fabs(relAngle) <= m_template->m_maxTurnWithoutReform && holdFirstStepHeading(obj, physics, goalPos);
+			const Bool plainCavalryMarch = cavalryAI && bend.plainDestination && !bend.charging;
+			heldHeading = fabs(relAngle) <= m_template->m_maxTurnWithoutReform &&
+				holdFirstStepHeading(obj, physics, goalPos, plainCavalryMarch);
 			bend.holdsHeading = heldHeading;
 			if (!heldHeading)
 				physics->setTurning(rotateTowardsPosition(obj, goalPos));

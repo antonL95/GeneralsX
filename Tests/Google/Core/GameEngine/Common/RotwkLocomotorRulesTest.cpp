@@ -895,6 +895,20 @@ TEST(RotwkLocomotorRulesTest, FirstAndLaterLegsHoldHeadingFromRestOnTheDominantA
 	EXPECT_TRUE(holdFirstStepHeading(0, 1000, 3000, -100, 100));
 }
 
+TEST(RotwkLocomotorRulesTest, ASlantedWayHoldsTheFirstStepOfARestingCavalryHorde)
+{
+	using RotwkLocomotorRules::holdFirstStepHeading;
+	using RotwkLocomotorRules::holdSlantedFirstStepHeading;
+	EXPECT_TRUE(holdSlantedFirstStepHeading(0.0f, 59.0f, 100.0f));
+	EXPECT_TRUE(holdSlantedFirstStepHeading(0.0f, -100.0f, 59.0f));
+	EXPECT_TRUE(holdSlantedFirstStepHeading(0.0f, 2.3f, 100.0f));
+	EXPECT_FALSE(holdSlantedFirstStepHeading(0.0f, 1.9f, 100.0f));
+	EXPECT_FALSE(holdSlantedFirstStepHeading(0.0f, 0.0f, 100.0f));
+	EXPECT_FALSE(holdSlantedFirstStepHeading(0.0f, 0.0f, 0.0f));
+	EXPECT_FALSE(holdSlantedFirstStepHeading(2.5f, 59.0f, 100.0f));
+	EXPECT_FALSE(holdFirstStepHeading(0.0f, 750.0f, 2300.0f, 59.0f, 100.0f));
+}
+
 TEST(RotwkLocomotorRulesTest, ReformTurnsTakePrecedenceOverFirstStepHeading)
 {
 	using RotwkLocomotorRules::hordeReformsForTurn;

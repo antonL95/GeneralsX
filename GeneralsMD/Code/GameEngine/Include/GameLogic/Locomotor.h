@@ -583,7 +583,7 @@ protected:
 	PhysicsTurningType rotateTowardsPosition(Object* obj, const Coord3D& goalPos, Real *relAngle=nullptr);
 	PhysicsTurningType rotateAroundCenter(Object* obj, const Coord3D& goalPos, Real maxTurnRate, Real* relAngle);
 	void updateRetailTurnConditions(Object* obj, Real requestedTurn) const;
-	Bool holdFirstStepHeading(Object* obj, PhysicsBehavior* physics, const Coord3D& goalPos);
+	Bool holdFirstStepHeading(Object* obj, PhysicsBehavior* physics, const Coord3D& goalPos, Bool holdsOnSlant = FALSE);
 
 	/*
 		return true if we can maintain the position without being called every frame (eg, we are
