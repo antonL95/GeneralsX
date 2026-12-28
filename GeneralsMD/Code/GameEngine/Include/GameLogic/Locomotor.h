@@ -30,6 +30,7 @@
 #pragma once
 
 // INCLUDES ///////////////////////////////////////////////////////////////////////////////////////
+#include "Common/HordeFormation.h"
 #include "Common/NameKeyGenerator.h"
 #include "Common/Override.h"
 #include "Common/Snapshot.h"
@@ -356,7 +357,7 @@ public:
 
 	void locoUpdate_moveTowardsFormationSlot(Object* obj, const Coord3D& goalPos, Real onPathDistToGoal, Real desiredSpeed,
 		Bool backing = FALSE, ObjectID backingSource = INVALID_ID, Bool settling = FALSE, Bool directStep = FALSE,
-		Bool directRider = FALSE, Bool openingPause = FALSE);
+		Bool directRider = FALSE, const HordeLayout::OpeningStep& opening = {});
 	void locoUpdate_turnInPlace(Object* obj, Real goalAngle);
 	void locoUpdate_moveTowardsPosition(Object* obj, const Coord3D& goalPos,
 		Real onPathDistToGoal, Real desiredSpeed, Bool *blocked);

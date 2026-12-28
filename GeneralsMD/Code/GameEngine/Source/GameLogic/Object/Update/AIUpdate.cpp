@@ -2712,8 +2712,20 @@ Bool AIUpdateInterface::steerInFormation(Bool calledByHorde)
 	if (goal.backing)
 		m_curLocomotor->locoUpdate_moveTowardsFormationSlot(obj, goal.position, goal.distance, goal.speed, TRUE, goal.backingSource);
 	else
+	{
+		HordeLayout::OpeningStep opening;
+		opening.openingPause = goal.openingPause;
+		if (goal.openingPause)
+		{
+			const auto appearance = m_curLocomotor->getAppearance();
+			opening.stopped = hordeStopped;
+			opening.rider = goal.directRider || obj->isKindOf(KINDOF_CAVALRY) || anchor->isKindOf(KINDOF_CAVALRY);
+			opening.mixedRanks = anchor->isKindOf(KINDOF_COMBO_HORDE) || horde->hasMixedRanks();
+			opening.walksOnTwoLegs = appearance == LOCO_LEGS_TWO || appearance == LOCO_HUGE_TWO_LEGS;
+		}
 		m_curLocomotor->locoUpdate_moveTowardsFormationSlot(obj, goal.position, goal.distance, goal.speed, FALSE, INVALID_ID,
-			hordeStopped && !goal.directRider, goal.directStep, goal.directRider, goal.openingPause);
+			hordeStopped && !goal.directRider, goal.directStep, goal.directRider, opening);
+	}
 	if (goal.directRider)
 	{
 		static_cast<HordeAIUpdate*>(anchor->getAI())->markRiderStarted(obj->getID());

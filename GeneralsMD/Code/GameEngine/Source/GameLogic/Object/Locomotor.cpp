@@ -4214,7 +4214,7 @@ void Locomotor::locoUpdate_turnInPlace(Object* obj, Real goalAngle)
 
 void Locomotor::locoUpdate_moveTowardsFormationSlot(Object* obj, const Coord3D& goalPos, Real onPathDistToGoal,
 	Real desiredSpeed, Bool backing, ObjectID backingSource, Bool settling, Bool directStep, Bool directRider,
-	Bool openingPause)
+	const HordeLayout::OpeningStep& opening)
 {
 	const Bool exactArrival = settling && directStep && !directRider;
 	const Real SLIDE_IN_PLACE_DISTANCE = directRider ? 0.00001f : 0.1f;
@@ -4263,6 +4263,12 @@ void Locomotor::locoUpdate_moveTowardsFormationSlot(Object* obj, const Coord3D& 
 			else
 				updateRetailTurnConditions(obj, 0.0f);
 		}
+		else if (HordeLayout::facesOpeningStep(opening, HordeLayout::footDirectSlotStep(distToGoal, desiredSpeed)))
+		{
+			physics->setTurning(TURN_NONE);
+			updateRetailTurnConditions(obj, 0.0f);
+			obj->setOrientation(WWMath::Atan2Origin(dir.y, dir.x));
+		}
 		else if (!quietCorrection && RotwkLocomotorRules::shouldRotateTowardsFormationSlot(
 			distToGoal, getMaxAcceleration(obj->getBodyModule()->getDamageState())))
 		{
@@ -4284,7 +4290,7 @@ void Locomotor::locoUpdate_moveTowardsFormationSlot(Object* obj, const Coord3D& 
 			}
 			physics->setTurning(turn);
 			obj->setOrientation(normalizeAngle(obj->getOrientation() + amount));
-			if (HordeLayout::waitsForFacing(settling, HordeLayout::isRiderHeadingAligned(relAngle), openingPause))
+			if (HordeLayout::waitsForFacing(settling, HordeLayout::isRiderHeadingAligned(relAngle), opening.openingPause))
 				desiredSpeed = 0.0f;
 		}
 		else

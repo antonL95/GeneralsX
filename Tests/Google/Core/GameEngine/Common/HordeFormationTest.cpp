@@ -1472,6 +1472,32 @@ TEST(HordeFormation, APausedMemberWalksToItsPlaceWhileItStillTurns)
 	EXPECT_FALSE(HordeLayout::waitsForFacing(false, false, false));
 }
 
+TEST(HordeFormation, AFootSoldierFacesALongStepOfTheOpeningPauseAtOnce)
+{
+	const HordeLayout::OpeningStep step{true, true, false, false, false, true};
+	EXPECT_TRUE(HordeLayout::facesOpeningStep(step, 7.73f));
+	EXPECT_TRUE(HordeLayout::facesOpeningStep(step, 2.001f));
+	EXPECT_FALSE(HordeLayout::facesOpeningStep(step, 2.0f));
+	EXPECT_FALSE(HordeLayout::facesOpeningStep(step, 0.0f));
+}
+
+TEST(HordeFormation, OnlyAPlainFootSoldierInTheOpeningPauseFacesHisStepAtOnce)
+{
+	const HordeLayout::OpeningStep plain{true, true, false, false, false, true};
+	const auto facesWith = [&](auto change) {
+		HordeLayout::OpeningStep step = plain;
+		change(step);
+		return HordeLayout::facesOpeningStep(step, 7.73f);
+	};
+	EXPECT_TRUE(facesWith([](auto&) {}));
+	EXPECT_FALSE(facesWith([](auto& step) { step.openingPause = false; }));
+	EXPECT_FALSE(facesWith([](auto& step) { step.stopped = false; }));
+	EXPECT_FALSE(facesWith([](auto& step) { step.backing = true; }));
+	EXPECT_FALSE(facesWith([](auto& step) { step.rider = true; }));
+	EXPECT_FALSE(facesWith([](auto& step) { step.mixedRanks = true; }));
+	EXPECT_FALSE(facesWith([](auto& step) { step.walksOnTwoLegs = false; }));
+}
+
 TEST(HordeFormationTest, CentreMemberIsNearestThePlainFloatMeanOfThePositions)
 {
 	const std::vector<HordePoint> outriders{{988.1818f, 3700.0f}, {988.1818f, 3720.0f}, {988.1818f, 3680.0f},

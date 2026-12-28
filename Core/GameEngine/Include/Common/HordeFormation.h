@@ -195,6 +195,21 @@ public:
 	{
 		return settling && !headingAligned && !openingPauseStep;
 	}
+	struct OpeningStep
+	{
+		bool openingPause = false;
+		bool stopped = false;
+		bool backing = false;
+		bool rider = false;
+		bool mixedRanks = false;
+		bool walksOnTwoLegs = false;
+	};
+	static bool facesOpeningStep(const OpeningStep& member, float step)
+	{
+		constexpr float LONGEST_STEP_THAT_KEEPS_THE_HEADING = 2.0f;
+		return member.openingPause && member.stopped && !member.backing && !member.rider && !member.mixedRanks &&
+			member.walksOnTwoLegs && step > LONGEST_STEP_THAT_KEEPS_THE_HEADING;
+	}
 	static bool placeFootOnSlot(bool exactArrival, float distance, float step)
 	{
 		return exactArrival && step > 0.0f && step == distance;

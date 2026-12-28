@@ -2322,6 +2322,20 @@ Bool HordeContain::usesCavalryStart() const
 	return cavalry && riderRanks().usesCavalryStart(cavalry);
 }
 
+Bool HordeContain::hasMixedRanks() const
+{
+	const ThingTemplate* rank = nullptr;
+	for (const Object* member : getContainList())
+	{
+		if (member->isEffectivelyDead() || isBannerCarrier(member) || getMemberSlot(member->getID()) < 0)
+			continue;
+		if (rank && !member->getTemplate()->isEquivalentTo(rank))
+			return TRUE;
+		rank = member->getTemplate();
+	}
+	return FALSE;
+}
+
 void HordeContain::startQuarrel(ObjectID& center, ObjectID& partner)
 {
 	std::vector<Object*> members;
