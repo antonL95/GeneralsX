@@ -765,8 +765,25 @@ std::vector<int> HordeLayout::nearestSlots(const std::vector<int>& currentSlots,
 	return result;
 }
 
+std::vector<HordePoint> HordeLayout::placesAt(HordePoint anchor, HordePoint axes, HordePoint center,
+	const std::vector<HordePoint>& slotOffsets) const
+{
+	std::vector<HordePoint> places;
+	places.reserve(m_slots.size());
+	for (std::size_t slot = 0; slot < m_slots.size(); ++slot)
+	{
+		const HordePoint random = slot < slotOffsets.size() ? slotOffsets[slot] : HordePoint{};
+		HordePoint offset = m_slots[slot].position;
+		offset.x += random.x - center.x;
+		offset.y += random.y - center.y;
+		const HordePoint turned = rotate(offset, axes.x, axes.y);
+		places.push_back({anchor.x + turned.x, anchor.y + turned.y});
+	}
+	return places;
+}
+
 std::vector<int> HordeLayout::farthestFirstSlots(const std::vector<int>& currentSlots, const std::vector<HordePoint>& positions,
-	const std::vector<bool>& reserved, const std::vector<HordePoint>& slotOffsets,
+	const std::vector<bool>& reserved, const std::vector<HordePoint>& places,
 	const std::vector<std::string>& memberTypes) const
 {
 	std::vector<int> result(currentSlots.size(), -1);
@@ -828,12 +845,7 @@ std::vector<int> HordeLayout::farthestFirstSlots(const std::vector<int>& current
 				for (std::size_t si = 0; si < slots.size(); ++si)
 				{
 					const std::size_t slot = slots[si];
-					HordePoint dst = m_slots[slot].position;
-					if (slot < slotOffsets.size())
-					{
-						dst.x += slotOffsets[slot].x;
-						dst.y += slotOffsets[slot].y;
-					}
+					const HordePoint& dst = slot < places.size() ? places[slot] : m_slots[slot].position;
 					const float dx = pos.x - dst.x;
 					const float dy = pos.y - dst.y;
 					const float distSq = dx * dx + dy * dy;

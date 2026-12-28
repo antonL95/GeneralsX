@@ -2648,7 +2648,8 @@ void HordeContain::reassignSlotsByPosition(Real turnMagnitude, const Coord3D* an
 	const HordeLayout& layout = getActiveFormation()->m_layout;
 	const Bool cavalry = horde->isKindOf(KINDOF_CAVALRY);
 	const Real angle = horde->getOrientation();
-	const HordePoint axes = HordeLayout::formationAxes(-angle, Cos(-angle), Sin(-angle), cavalry);
+	const Real turn = cavalry ? -angle : angle;
+	const HordePoint axes = HordeLayout::formationAxes(turn, Cos(turn), Sin(turn), cavalry);
 	std::vector<ObjectID> ids;
 	std::vector<int> current;
 	std::vector<HordePoint> positions;
@@ -2663,24 +2664,31 @@ void HordeContain::reassignSlotsByPosition(Real turnMagnitude, const Coord3D* an
 		const Int slot = getMemberSlot(member->getID());
 		if (!HordeLayout::countsInMelee(member->isEffectivelyDead(), isPendingMember(member->getID()), slot >= 0))
 			continue;
-		const HordePoint offset = HordeLayout::reformOffset(*member->getPosition(), *horde->getPosition(), anchorPos);
-		HordePoint local = HordeLayout::rotate(offset, axes.x, axes.y);
-		local.x += center.x - (cavalry ? m_slotOffsets[slot].x : 0.0f);
-		local.y += center.y - (cavalry ? m_slotOffsets[slot].y : 0.0f);
+		HordePoint position{member->getPosition()->x, member->getPosition()->y};
+		if (cavalry)
+		{
+			position = HordeLayout::rotate(HordeLayout::reformOffset(*member->getPosition(), *horde->getPosition(), anchorPos),
+				axes.x, axes.y);
+			position.x += center.x - m_slotOffsets[slot].x;
+			position.y += center.y - m_slotOffsets[slot].y;
+		}
 		ids.push_back(member->getID());
 		current.push_back(slot);
-		positions.push_back(local);
+		positions.push_back(position);
 		if (regroupByUnit)
 			types.push_back(seatTypeOf(layout, member));
 		reserved[slot] = false;
 	}
 
-	std::vector<HordePoint> slotOffsets;
+	std::vector<HordePoint> places;
 	if (!cavalry)
 	{
+		std::vector<HordePoint> slotOffsets;
 		slotOffsets.reserve(m_slotOffsets.size());
 		for (const auto& offset : m_slotOffsets)
 			slotOffsets.push_back({offset.x, offset.y});
+		const Coord3D& anchor = anchorPos ? *anchorPos : *horde->getPosition();
+		places = layout.placesAt({anchor.x, anchor.y}, axes, center, slotOffsets);
 		std::vector<std::size_t> order(ids.size());
 		for (std::size_t i = 0; i < order.size(); ++i)
 			order[i] = i;
@@ -2707,7 +2715,7 @@ void HordeContain::reassignSlotsByPosition(Real turnMagnitude, const Coord3D* an
 
 	const std::vector<int> slots = cavalry
 		? layout.nearestSlots(current, positions, WWMath::SqrtfOrigin, turnMagnitude, reserved)
-		: layout.farthestFirstSlots(current, positions, reserved, slotOffsets, types);
+		: layout.farthestFirstSlots(current, positions, reserved, places, types);
 	std::vector<ObjectID> members(m_slotMembers.size(), INVALID_ID);
 	std::vector<Coord2D> offsets(cavalry ? m_slotOffsets.size() : 0, Coord2D{0.0f, 0.0f});
 	for (std::size_t index = 0; index < m_slotMembers.size(); ++index)

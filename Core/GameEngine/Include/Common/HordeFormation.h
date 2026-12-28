@@ -138,8 +138,10 @@ public:
 	std::vector<std::pair<int, int>> overflowMoves(const std::vector<bool>& occupied, int capacity) const;
 	std::vector<int> nearestSlots(const std::vector<int>& currentSlots, const std::vector<HordePoint>& positions,
 		float (*squareRoot)(float), float turnMagnitude, const std::vector<bool>& reserved = {}) const;
+	std::vector<HordePoint> placesAt(HordePoint anchor, HordePoint axes, HordePoint center,
+		const std::vector<HordePoint>& slotOffsets) const;
 	std::vector<int> farthestFirstSlots(const std::vector<int>& currentSlots, const std::vector<HordePoint>& positions,
-		const std::vector<bool>& reserved = {}, const std::vector<HordePoint>& slotOffsets = {},
+		const std::vector<bool>& reserved = {}, const std::vector<HordePoint>& places = {},
 		const std::vector<std::string>& memberTypes = {}) const;
 
 	enum class FootFormationStep
@@ -163,14 +165,18 @@ public:
 	}
 	static HordePoint formationAxes(float angle, float cosAngle, float sinAngle, bool cavalry)
 	{
-		constexpr float quarterTurn = 1.57079632679489661923f;
-		if (!cavalry)
-		{
-			if (angle == quarterTurn || angle == -quarterTurn)
-				return {0.0f, angle > 0.0f ? 1.0f : -1.0f};
-			if (angle == 2.0f * quarterTurn || angle == -2.0f * quarterTurn)
-				return {-1.0f, 0.0f};
-		}
+		constexpr float QUARTER_TURN = 1.57079632679489661923f;
+		constexpr float ROUNDING_DRIFT = 2e-6f;
+		const float side = angle > 0.0f ? 1.0f : -1.0f;
+		const float turn = angle * side;
+		if (cavalry)
+			return {cosAngle, sinAngle};
+		if (turn <= ROUNDING_DRIFT)
+			return {1.0f, 0.0f};
+		if (std::fabs(turn - QUARTER_TURN) <= ROUNDING_DRIFT)
+			return {0.0f, side};
+		if (std::fabs(turn - 2.0f * QUARTER_TURN) <= ROUNDING_DRIFT)
+			return {-1.0f, 0.0f};
 		return {cosAngle, sinAngle};
 	}
 	static bool needsFootReform(bool facingOrder, bool armyOfTheDead, float turnMagnitude, float maxTurnWithoutReform)

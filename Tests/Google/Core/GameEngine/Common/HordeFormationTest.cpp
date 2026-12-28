@@ -735,8 +735,9 @@ TEST(HordeFormation, FootReformMeasuresTheOffsetOfEachDestination)
 	layout.addRank(rank("RankNumber:1 UnitType:Pike Position:X:0 Y:0 Position:X:0 Y:20"));
 	const std::vector<HordePoint> offsets = {{0, 3}, {0, 5}};
 	const std::vector<HordePoint> members = {{0, 11}, {0, 25}};
-	EXPECT_EQ(layout.farthestFirstSlots({1, 0}, members, {}, offsets), (std::vector<int>{0, 1}));
-	EXPECT_EQ(layout.farthestFirstSlots({0, 1}, members, {}, offsets), (std::vector<int>{0, 1}));
+	const auto places = layout.placesAt({}, {1, 0}, {}, offsets);
+	EXPECT_EQ(layout.farthestFirstSlots({1, 0}, members, {}, places), (std::vector<int>{0, 1}));
+	EXPECT_EQ(layout.farthestFirstSlots({0, 1}, members, {}, places), (std::vector<int>{0, 1}));
 }
 
 TEST(HordeFormation, AlternateWithoutRandomOffsetUsesExactPlaces)
@@ -774,7 +775,8 @@ TEST(HordeFormation, NamedBannerOutsideTheRanksKeepsItsOwnPlace)
 	}
 	current.push_back(-1);
 	members.push_back(banner.position);
-	EXPECT_EQ(layout.farthestFirstSlots(current, members, {}, std::vector<HordePoint>(12, {1, 2})), current);
+	const auto places = layout.placesAt({}, {1, 0}, {}, std::vector<HordePoint>(12, {1, 2}));
+	EXPECT_EQ(layout.farthestFirstSlots(current, members, {}, places), current);
 }
 
 TEST(HordeFormation, FarthestFirstSlotsRespectsUnitTypesAndCasualtyReservations)
@@ -963,10 +965,50 @@ TEST(HordeFormation, CardinalFootReformPreservesQuarterTurnTies)
 		EXPECT_EQ(horse.x, std::cos(angle));
 		EXPECT_EQ(horse.y, std::sin(angle));
 	}
-	const float nearQuarter = std::nextafter(quarter, 0.0f);
-	const auto near = HordeLayout::formationAxes(nearQuarter, std::cos(nearQuarter), std::sin(nearQuarter), false);
-	EXPECT_EQ(near.x, std::cos(nearQuarter));
-	EXPECT_EQ(near.y, std::sin(nearQuarter));
+}
+
+TEST(HordeFormation, AFootHeadingThatDriftedByRoundingCountsAsStraight)
+{
+	const float quarter = 1.57079632679489661923f;
+	const auto axes = [](float angle) { return HordeLayout::formationAxes(angle, std::cos(angle), std::sin(angle), false); };
+	for (const float straight : {-2.0f * quarter, -quarter, 0.0f, quarter, 2.0f * quarter})
+	{
+		for (const float drift : {-6.7e-7f, 6.7e-7f})
+		{
+			EXPECT_EQ(axes(straight + drift).x, std::round(std::cos(straight))) << straight;
+			EXPECT_EQ(axes(straight + drift).y, std::round(std::sin(straight))) << straight;
+		}
+		const float slanted = straight + 1e-4f;
+		EXPECT_EQ(axes(slanted).x, std::cos(slanted));
+		EXPECT_EQ(axes(slanted).y, std::sin(slanted));
+	}
+}
+
+TEST(HordeFormation, ADoubleHordeTurnsWestTheWayItWasRecorded)
+{
+	HordeRankInfo info;
+	info.unitType = "Soldier";
+	for (const HordePoint place : std::vector<HordePoint>{{50, 0}, {50, 20}, {50, -20}, {50, 40}, {50, -40}, {50, -60},
+		{30, -60}, {10, -60}, {-10, -60}, {-30, -60}, {30, 0}, {30, 20}, {30, -20}, {30, 40}, {30, -40},
+		{10, 0}, {10, 20}, {10, -20}, {10, 40}, {10, -40}, {-10, 0}, {-10, 20}, {-10, -20}, {-10, 40}, {-10, -40},
+		{50, 60}, {30, 60}, {10, 60}, {-10, 60}, {-30, 60}})
+		info.positions.push_back({place});
+	HordeLayout layout;
+	layout.addRank(info);
+	const std::vector<HordePoint> men{{495, 3136.6125f}, {495, 3116.6125f}, {495, 3096.6125f}, {475, 3116.6125f},
+		{495, 3076.6125f}, {495, 3056.6125f}, {455, 3076.6125f}, {435, 3076.6125f}, {415, 3076.6125f}, {375, 3076.6125f},
+		{415, 3096.6125f}, {455, 3096.6125f}, {475, 3096.6125f}, {455, 3116.6125f}, {475, 3076.6125f}, {395, 3096.6125f},
+		{395, 3116.6125f}, {395, 3076.6125f}, {435, 3116.6125f}, {435, 3096.6125f}, {375, 3116.6125f}, {375, 3136.6125f},
+		{375, 3096.6125f}, {415, 3116.6125f}, {375, 3056.6125f}, {475, 3136.6125f}, {455, 3136.6125f}, {435, 3136.6125f},
+		{415, 3136.6125f}, {395, 3136.6125f}};
+	const std::vector<int> before{5, 6, 7, 14, 8, 9, 22, 20, 21, 28, 16, 17, 19, 12, 24, 18, 13, 23, 10, 15, 26, 25, 27, 11, 29,
+		4, 2, 0, 1, 3};
+	const std::vector<int> recorded{9, 22, 20, 24, 21, 25, 28, 27, 26, 1, 16, 17, 15, 7, 29, 10, 12, 11, 6, 23, 2, 4, 0, 13, 3,
+		8, 5, 18, 19, 14};
+	const float heading = 3.14159265f - 6.7e-7f;
+	const auto axes = HordeLayout::formationAxes(heading, std::cos(heading), std::sin(heading), false);
+	const auto places = layout.placesAt({435.0f, 3104.9998f}, axes, {570.0f / 31.0f, 0.0f}, {});
+	EXPECT_EQ(layout.farthestFirstSlots(before, men, {}, places), recorded);
 }
 
 TEST(HordeFormation, FootReformUsesTheLocomotorTurnLimit)
