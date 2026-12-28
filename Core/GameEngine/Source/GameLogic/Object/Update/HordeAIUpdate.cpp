@@ -461,6 +461,17 @@ void HordeAIUpdate::memberStepped(Object* member)
 		static_cast<HordeAIUpdate*>(ai)->strikeOnArrival(member);
 }
 
+void HordeAIUpdate::memberTookOpeningStep(Object* member)
+{
+	Object* anchor = HordeContain::getAnchor(member);
+	AIUpdateInterface* ai = anchor ? anchor->getAI() : nullptr;
+	if (!ai || ai->getModuleNameKey() != NAMEKEY("HordeAIUpdate"))
+		return;
+	for (OpeningStrike& strike : static_cast<HordeAIUpdate*>(ai)->m_openingStrikes)
+		if (strike.member == member->getID())
+			strike.stepTaken = TRUE;
+}
+
 void HordeAIUpdate::strikeOnArrival(Object* member)
 {
 	const auto strike = std::find_if(m_openingStrikes.begin(), m_openingStrikes.end(),
@@ -475,8 +486,13 @@ void HordeAIUpdate::strikeOnArrival(Object* member)
 	const Weapon* weapon = member->getCurrentWeapon();
 	if (!contain || !ai || !weapon || !isFollowingMeleeMembers())
 		return;
+	HordeMelee::OpeningWalk walk;
+	walk.orderedThisFrame = m_openingStrikeFrame == TheGameLogic->getFrame();
+	walk.stepTaken = opening.stepTaken != FALSE;
+	walk.thrown = !member->getPhysics() || member->getPhysics()->getIsStunned();
+	walk.mixedRanks = getObject()->isKindOf(KINDOF_COMBO_HORDE) || contain->hasMixedRanks();
 	HordeMelee::OpeningArrival arrival;
-	arrival.steppedThisFrame = m_openingStrikeFrame == TheGameLogic->getFrame();
+	arrival.steppedThisFrame = HordeMelee::arrivesByOpeningStep(walk);
 	arrival.idle = ai->isIdle();
 	arrival.rankMayAttack = !member->isEffectivelyDead() && member->isAbleToAttack() && contain->rankCanAttack(member);
 	arrival.victimAlive = victim && !victim->isEffectivelyDead();

@@ -63,6 +63,7 @@ public:
 	std::optional<WeaponSlotType> rangedAttackSlot(const Object* victim, CommandSourceType source) const;
 	static void memberCollided(Object* member, Object* target);
 	static void memberStepped(Object* member);
+	static void memberTookOpeningStep(Object* member);
 	Bool hasRecentContact() const;
 	Bool isOnPlannerAdvance() const { return m_plannerOrder && m_order == AICMD_ATTACKMOVE_TO_POSITION; }
 	Bool isOnPlannerAdvance(UnsignedInt frame) const { return isOnPlannerAdvance() && m_plannerOrderFrame == frame; }
@@ -124,6 +125,7 @@ private:
 		ObjectID member = INVALID_ID;
 		ObjectID victim = INVALID_ID;
 		const HordeContainModuleData::MeleeBehavior* melee = nullptr;
+		Bool stepTaken = FALSE;
 	};
 
 	static constexpr AICommandType NO_ORDER = (AICommandType)-1;

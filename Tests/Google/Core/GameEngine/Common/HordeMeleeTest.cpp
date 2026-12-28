@@ -329,6 +329,30 @@ TEST(HordeMeleeTest, AMemberWhoseOpeningStepBringsHimIntoReachStrikesWithoutWait
 	EXPECT_FALSE(strikesWith([](auto& arrival) { arrival.inContactReach = false; }));
 }
 
+TEST(HordeMeleeTest, ARealOpeningStepOfThisFrameCountsAsArrival)
+{
+	using HordeMelee::arrivesByOpeningStep;
+	EXPECT_TRUE(arrivesByOpeningStep({.orderedThisFrame = true, .stepTaken = true}));
+	EXPECT_FALSE(arrivesByOpeningStep({.orderedThisFrame = false, .stepTaken = true}));
+}
+
+TEST(HordeMeleeTest, ARefusedOpeningStepIsNoArrivalEvenWhenTheVictimWalksIn)
+{
+	EXPECT_FALSE(HordeMelee::arrivesByOpeningStep({.orderedThisFrame = true, .stepTaken = false}));
+}
+
+TEST(HordeMeleeTest, APushedOrThrownManDoesNotArriveByHisOpeningStep)
+{
+	using HordeMelee::arrivesByOpeningStep;
+	EXPECT_FALSE(arrivesByOpeningStep({.orderedThisFrame = true, .stepTaken = false, .thrown = true}));
+	EXPECT_FALSE(arrivesByOpeningStep({.orderedThisFrame = true, .stepTaken = true, .thrown = true}));
+}
+
+TEST(HordeMeleeTest, AHordeWithMixedRanksNeverStrikesOnArrival)
+{
+	EXPECT_FALSE(HordeMelee::arrivesByOpeningStep({.orderedThisFrame = true, .stepTaken = true, .mixedRanks = true}));
+}
+
 TEST(HordeMeleeTest, AMemberThatUpdatesBeforeItsHordeStepsOnceInThePauseAndNotAtRelease)
 {
 	EXPECT_TRUE(HordeMelee::updatesBeforeHorde(7, 9));

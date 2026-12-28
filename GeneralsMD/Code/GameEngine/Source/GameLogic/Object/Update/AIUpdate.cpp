@@ -2723,8 +2723,10 @@ Bool AIUpdateInterface::steerInFormation(Bool calledByHorde)
 			opening.mixedRanks = anchor->isKindOf(KINDOF_COMBO_HORDE) || horde->hasMixedRanks();
 			opening.walksOnTwoLegs = appearance == LOCO_LEGS_TWO || appearance == LOCO_HUGE_TWO_LEGS;
 		}
-		m_curLocomotor->locoUpdate_moveTowardsFormationSlot(obj, goal.position, goal.distance, goal.speed, FALSE, INVALID_ID,
-			hordeStopped && !goal.directRider, goal.directStep, goal.directRider, opening);
+		const Bool tookDirectStep = m_curLocomotor->locoUpdate_moveTowardsFormationSlot(obj, goal.position, goal.distance,
+			goal.speed, FALSE, INVALID_ID, hordeStopped && !goal.directRider, goal.directStep, goal.directRider, opening);
+		if (goal.openingPause && tookDirectStep)
+			HordeAIUpdate::memberTookOpeningStep(obj);
 	}
 	if (goal.directRider)
 	{

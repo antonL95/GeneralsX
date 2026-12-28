@@ -249,6 +249,19 @@ inline bool hordeTakesOpeningPauseStep(bool updatesBefore, bool wasPaused, bool 
 	return openingPause && (updatesBefore || (!wasPaused && !updateStillDue));
 }
 
+struct OpeningWalk
+{
+	bool orderedThisFrame = false;
+	bool stepTaken = false;
+	bool thrown = false;
+	bool mixedRanks = false;
+};
+
+inline bool arrivesByOpeningStep(const OpeningWalk& walk)
+{
+	return walk.orderedThisFrame && walk.stepTaken && !walk.thrown && !walk.mixedRanks;
+}
+
 struct OpeningArrival
 {
 	bool steppedThisFrame = false;
