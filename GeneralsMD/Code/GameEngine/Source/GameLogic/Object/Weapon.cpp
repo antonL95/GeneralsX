@@ -2756,7 +2756,6 @@ Real Weapon::standingMinimumDistanceSqr(const Object& source, const Object& targ
 		stand.againstOwnTarget = source.getAI() && source.getAI()->getGoalObject() == &target;
 		stand.againstWall = target.isKindOf(KINDOF_STRUCTURE) && isWallPiece(target);
 		stand.reloadsAfterShot = m_lastFireFrame != 0 && TheGameLogic->getFrame() < getPossibleNextShotFrame();
-		stand.cornered = source.getAI() && source.getAI()->isCorneredBy(target);
 		if (stand.isMeasuredByTurnedBox())
 			return sqr(std::max(siegeGapAt(&source, *box, source.getPosition(), &target), 0.0f));
 	}
@@ -3455,8 +3454,7 @@ std::optional<Weapon::SiegeRetreat> Weapon::findSiegeRetreat(const Object* sourc
 	const Coord3D& to = *target->getPosition();
 	const auto point = BuildingReachRules::siegeRouteEntry({from.x, from.y}, {to.x, to.y}, minimumRangeRadius(target),
 		{&WWMath::SqrtfOrigin});
-	const Bool cornered = source->getAI() && source->getAI()->isCorneredBy(*target);
-	return SiegeRetreat{{point.x, point.y, to.z}, target->isKindOf(KINDOF_STRUCTURE) && !isWallPiece(*target) && !cornered};
+	return SiegeRetreat{{point.x, point.y, to.z}, target->isKindOf(KINDOF_STRUCTURE) && !isWallPiece(*target)};
 }
 
 //-------------------------------------------------------------------------------------------------
