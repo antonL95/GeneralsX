@@ -296,6 +296,9 @@ public:
 	inline Bool isCaptured() const { return BitIsSet(m_privateStatus, CAPTURED); }
 	void setCaptured(Bool isCaptured);
 
+	Bool leavesGroundOpen() const { return BitIsSet(m_privateStatus, LEAVES_GROUND_OPEN); }
+	void leaveGroundOpen() { BitSet(m_privateStatus, LEAVES_GROUND_OPEN); }
+
 	inline const GeometryInfo& getGeometryInfo() const { return m_geometryInfo; }
 	void setGeometryInfo(const GeometryInfo& geom);
 	void setLuaGeometryActive(const AsciiString& name, Bool active);
@@ -786,7 +789,8 @@ private:
 		EFFECTIVELY_DEAD		= (1 << 0),		///< Object is effectively dead
 		UNDETECTED_DEFECTOR	= (1 << 1),		///< set to true when I defect from my team; set to false when I attack anything or when time runs out
 		CAPTURED						= (1 << 2),		///< set to true if I've been captured, otherwise, its false. (Note: Never becomes false once it's true)
-		OFF_MAP							= (1 << 3)		///< set to true if I am known to be OFF the current map.
+		OFF_MAP							= (1 << 3),		///< set to true if I am known to be OFF the current map.
+		LEAVES_GROUND_OPEN = (1 << 4)
 		// NOTE: Object currently only uses a Byte for this, so if you add status bits, you may need to enlarge that field.
 	};
 

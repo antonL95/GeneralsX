@@ -99,6 +99,7 @@
 #include "GameLogic/ScriptActions.h"
 #include "GameClient/RetailMusicScripts.h"
 #include "GameLogic/ScriptEngine.h"
+#include "GameLogic/ScriptedObstacleRules.h"
 #include "GameLogic/Weapon.h"
 #include "GameLogic/VictoryConditions.h"
 #include "GameLogic/AIPathfind.h"
@@ -954,6 +955,21 @@ void ScriptActions::doRotateCameraTowardWaypoint(const AsciiString& waypointName
 }
 
 
+static void registerScriptedStructure(Object& object)
+{
+	if (ScriptedObstacleRules::staysOpenGround({
+			.structure = object.isKindOf(KINDOF_STRUCTURE) != FALSE,
+			.blastCrater = object.isKindOf(KINDOF_BLAST_CRATER) != FALSE,
+			.wall = object.isKindOf(KINDOF_WALK_ON_TOP_OF_WALL) || object.isKindOf(KINDOF_DEFENSIVE_WALL) ||
+				object.isKindOf(KINDOF_WALL_UPGRADE) || object.isKindOf(KINDOF_WALL_HUB) ||
+				object.isKindOf(KINDOF_WALL_SEGMENT) || object.isKindOf(KINDOF_WALL_GATE),
+			.castlePiece = object.isKindOf(KINDOF_CASTLE_KEEP) || object.isKindOf(KINDOF_CASTLE_CENTER) ||
+				object.findUpdateModule(NAMEKEY("CastleBehavior")) != nullptr,
+			.geometryUpgrade = object.findUpdateModule(NAMEKEY("GeometryUpgrade")) != nullptr}))
+		object.leaveGroundOpen();
+	TheAI->pathfinder()->addObjectToPathfindMap(&object);
+}
+
 //-------------------------------------------------------------------------------------------------
 /** doCreateObject */
 //-------------------------------------------------------------------------------------------------
@@ -1013,7 +1029,7 @@ void ScriptActions::doCreateObject(const AsciiString& objectName, const AsciiStr
         TheAI->pathfinder()->addObjectToPathfindMap( obj );
       }
 			else if ((obj->isKindOf(KINDOF_STRUCTURE) || obj->isKindOf(KINDOF_WALK_ON_TOP_OF_WALL)))
-				TheAI->pathfinder()->addObjectToPathfindMap(obj);
+				registerScriptedStructure(*obj);
 			if (!obj->testStatus(OBJECT_STATUS_UNDER_CONSTRUCTION))
 				GrantUpgradeCreate::completeInstantBuild(*obj);
 
@@ -1158,7 +1174,7 @@ void ScriptActions::createUnitOnTeamAt(const AsciiString& unitName, const AsciiS
 				obj->setPosition(&destination);
 				obj->markPlacementJump();
 				if ((obj->isKindOf(KINDOF_STRUCTURE) || obj->isKindOf(KINDOF_WALK_ON_TOP_OF_WALL)))
-					TheAI->pathfinder()->addObjectToPathfindMap(obj);
+					registerScriptedStructure(*obj);
 			}
 			if (!obj->testStatus(OBJECT_STATUS_UNDER_CONSTRUCTION))
 				GrantUpgradeCreate::completeInstantBuild(*obj);

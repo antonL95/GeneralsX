@@ -790,6 +790,8 @@ void Pathfinder::classifyObjectFootprint( Object *obj, Bool insert, Bool updateW
 		return;
 	if (!insert)
 		m_retailTrackedFootprints.erase(obj->getID());
+	else if (obj->leavesGroundOpen())
+		return;
 	if (insert && obj->getStatusBits().test(OBJECT_STATUS_MASKED))
 	{
 		const auto* castle = static_cast<const CastleBehavior*>(obj->findUpdateModule(NAMEKEY("CastleBehavior")));
