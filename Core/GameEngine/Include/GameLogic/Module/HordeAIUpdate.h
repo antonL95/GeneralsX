@@ -89,6 +89,8 @@ public:
 	Bool isApproachingAttackTarget() const { return m_attackTarget != INVALID_ID && !isEngaging() && isMoving(); }
 	Real getCavalryTurn() const { return m_cavalryTurn; }
 	Bool isCavalryReforming() const { return m_cavalryReforming; }
+	Bool isWalkingToNewPlaces() const { return m_cavalryReforming && m_reformPlacesChanged; }
+	void markWalkedToNewPlace(ObjectID id);
 	Bool allowsDirectRiders() const
 	{
 		return m_plainRiderMove && m_attackState == AttackState::None && isMovingToPlainDestination();
@@ -151,6 +153,10 @@ private:
 	UnsignedInt m_contactUntil = 0;
 	Real m_cavalryTurn = 0.0f;
 	Bool m_cavalryReforming = FALSE;
+	Bool m_reformPlacesChanged = FALSE;
+	std::vector<ObjectID> m_reformWalkers;
+	Bool haveAllWalkedToNewPlaces(const HordeContain& horde) const;
+	void endCavalryReform();
 	Bool m_plainRiderMove = FALSE;
 	std::vector<ObjectID> m_startedRiders;
 	UnsignedInt m_cavalryWakeFrame = 0;

@@ -1040,6 +1040,42 @@ TEST(HordeFormation, SmallHeadingCorrectionsDoNotScheduleRiders)
 	EXPECT_EQ(HordeLayout::riderWake(43, 0), HordeLayout::RiderWake::Steer);
 }
 
+TEST(HordeFormation, AMemberOfAMixedCavalryHordeWalksOnlyWithinHalfATurnStep)
+{
+	constexpr float DEGREE = 0.017453293f;
+	constexpr float SPEARMAN = 120.0f * DEGREE;
+	constexpr float RIDER = 45.0f * DEGREE;
+	EXPECT_TRUE(HordeLayout::walksToNewPlace(0.0f, SPEARMAN, 34.0f));
+	EXPECT_TRUE(HordeLayout::walksToNewPlace(59.0f * DEGREE, SPEARMAN, 34.0f));
+	EXPECT_TRUE(HordeLayout::walksToNewPlace(-59.0f * DEGREE, SPEARMAN, 34.0f));
+	EXPECT_FALSE(HordeLayout::walksToNewPlace(61.0f * DEGREE, SPEARMAN, 34.0f));
+	EXPECT_TRUE(HordeLayout::walksToNewPlace(22.0f * DEGREE, RIDER, 34.0f));
+	EXPECT_FALSE(HordeLayout::walksToNewPlace(26.0f * DEGREE, RIDER, 34.0f));
+	EXPECT_TRUE(HordeLayout::walksToNewPlace(0.0f, RIDER, 2.2f));
+	EXPECT_FALSE(HordeLayout::walksToNewPlace(0.0f, RIDER, 1.1f));
+}
+
+TEST(HordeFormation, ARecordedRiderTurnsByTheShareOfTwentyUnitsLeftToHisNewPlace)
+{
+	struct Recording { float distance, needed, turned; };
+	for (const Recording& recorded : {Recording{2.20f, 16.7f, 1.8f}, {2.65f, 66.3f, 8.8f}, {5.37f, 66.6f, 17.9f},
+		{7.05f, 119.5f, 42.1f}, {10.19f, 179.6f, 91.5f}, {25.0f, 168.0f, 168.0f}})
+	{
+		SCOPED_TRACE(recorded.distance);
+		EXPECT_NEAR(recorded.needed * HordeLayout::headingShareOfReformStep(true, recorded.distance), recorded.turned, 0.1f);
+		EXPECT_FLOAT_EQ(HordeLayout::headingShareOfReformStep(false, recorded.distance), 1.0f);
+	}
+}
+
+TEST(HordeFormation, AMixedCavalryReformEndsWhenAllAreAlignedAndHaveWalkedToTheirNewPlaces)
+{
+	EXPECT_FALSE(HordeLayout::endsCavalryReform(true, true, false));
+	EXPECT_TRUE(HordeLayout::endsCavalryReform(true, true, true));
+	EXPECT_FALSE(HordeLayout::endsCavalryReform(false, true, true));
+	EXPECT_TRUE(HordeLayout::endsCavalryReform(true, false, false));
+	EXPECT_FALSE(HordeLayout::endsCavalryReform(false, false, false));
+}
+
 TEST(HordeFormation, ShouldHoldCavalryTurnUntilRidersAlign)
 {
 	EXPECT_TRUE(HordeLayout::shouldHoldCavalryTurn(true, false, true));

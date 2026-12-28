@@ -2661,7 +2661,7 @@ Bool AIUpdateInterface::steerInFormation(Bool calledByHorde)
 	const Real arrivedDistance = HordeLayout::slotArrivalDistance(goal.directStep && !goal.directRider);
 	const Real FACING_TOLERANCE = 0.05f;
 	const Bool hordeStopped = !goal.hordeMoving || goal.anchorStoppedAtDestination;
-	if (goal.directRider && goal.turnInPlace && obj->getPhysics())
+	if ((goal.directRider || goal.reformingPlaces) && goal.turnInPlace && obj->getPhysics())
 		obj->getPhysics()->scrubVelocity2D(0.0f);
 	if (goal.turnInPlace || (!goal.directRider && hordeStopped && (goal.error == 0.0f || goal.error < arrivedDistance)))
 	{
@@ -2699,10 +2699,18 @@ Bool AIUpdateInterface::steerInFormation(Bool calledByHorde)
 			opening.walksOnTwoLegs = appearance == LOCO_LEGS_TWO || appearance == LOCO_HUGE_TWO_LEGS;
 		}
 		const Coord3D before = *obj->getPosition();
+		const Real headingBefore = obj->getOrientation();
 		const Bool tookDirectStep = m_curLocomotor->locoUpdate_moveTowardsFormationSlot(obj, goal.position, goal.distance,
 			goal.speed, FALSE, INVALID_ID, hordeStopped && !goal.directRider, goal.directStep, goal.directRider, opening);
 		if (goal.openingPause && tookDirectStep)
 			HordeAIUpdate::memberTookOpeningStep(obj, before, goal.position);
+		if (goal.reformingPlaces && tookDirectStep)
+		{
+			const Real way = WWMath::Atan2Origin(goal.position.y - before.y, goal.position.x - before.x);
+			const Real share = HordeLayout::headingShareOfReformStep(obj->isKindOf(KINDOF_CAVALRY) != FALSE, goal.error);
+			obj->setOrientation(normalizeAngle(headingBefore + share * stdAngleDiff(way, headingBefore)));
+			static_cast<HordeAIUpdate*>(anchor->getAI())->markWalkedToNewPlace(obj->getID());
+		}
 	}
 	if (goal.directRider)
 	{

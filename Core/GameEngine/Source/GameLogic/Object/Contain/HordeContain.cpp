@@ -2382,6 +2382,7 @@ Bool HordeContain::getFormationGoal(const Object* member, FormationGoal& goal) c
 	goal.directStep = FALSE;
 	goal.directRider = FALSE;
 	goal.openingPause = FALSE;
+	goal.reformingPlaces = FALSE;
 	if (const auto move = m_backingMoves.find(member->getID());
 		move != m_backingMoves.end() && TheGameLogic->getFrame() >= move->second.start)
 	{
@@ -2454,6 +2455,17 @@ Bool HordeContain::getFormationGoal(const Object* member, FormationGoal& goal) c
 		goal.distance = goal.error;
 		goal.directStep = TRUE;
 		goal.directRider = TRUE;
+		return TRUE;
+	}
+	if (cavalryAI && !hordeStopped && cavalryAI->isWalkingToNewPlaces() && memberAI && memberAI->getCurLocomotor())
+	{
+		const Real turnRate = memberAI->getCurLocomotor()->getMaxTurnRate(member->getBodyModule()->getDamageState());
+		goal.reformingPlaces = TRUE;
+		goal.turnInPlace = !HordeLayout::walksToNewPlace(stdAngleDiff(goal.facing, member->getOrientation()), turnRate, goal.error);
+		goal.directStep = !goal.turnInPlace;
+		goal.position = goal.turnInPlace ? position : goal.slot;
+		goal.speed = goal.turnInPlace ? 0.0f : FAST_AS_POSSIBLE;
+		goal.distance = goal.turnInPlace ? 0.0f : goal.error;
 		return TRUE;
 	}
 	if (cavalryAI && !hordeStopped)

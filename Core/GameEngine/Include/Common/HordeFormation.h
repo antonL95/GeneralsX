@@ -1,5 +1,6 @@
 #pragma once
 
+#include <cmath>
 #include <cstddef>
 #include <functional>
 #include <string>
@@ -272,6 +273,20 @@ public:
 	}
 
 	static bool shouldHoldCavalryTurn(bool reforming, bool lowSpeed, bool ridersAligned);
+	static bool walksToNewPlace(float headingOff, float turnRate, float distance)
+	{
+		constexpr float CLOSE_TO_PLACE = 2.0f;
+		return distance > CLOSE_TO_PLACE && std::fabs(headingOff) <= 0.5f * turnRate;
+	}
+	static float headingShareOfReformStep(bool rider, float distance)
+	{
+		constexpr float FULL_TURN_DISTANCE = 20.0f;
+		return rider && distance < FULL_TURN_DISTANCE ? distance / FULL_TURN_DISTANCE : 1.0f;
+	}
+	static bool endsCavalryReform(bool aligned, bool placesChanged, bool allWalked)
+	{
+		return aligned && (!placesChanged || allWalked);
+	}
 
 private:
 	std::vector<HordeSlot> m_slots;

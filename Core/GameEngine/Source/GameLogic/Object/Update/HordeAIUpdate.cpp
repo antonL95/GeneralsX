@@ -1250,6 +1250,31 @@ void HordeAIUpdate::markRiderStarted(ObjectID id)
 		m_startedRiders.push_back(id);
 }
 
+void HordeAIUpdate::markWalkedToNewPlace(ObjectID id)
+{
+	if (std::find(m_reformWalkers.begin(), m_reformWalkers.end(), id) == m_reformWalkers.end())
+		m_reformWalkers.push_back(id);
+}
+
+Bool HordeAIUpdate::haveAllWalkedToNewPlaces(const HordeContain& horde) const
+{
+	for (const Object* member : *horde.getContainedItemsList())
+	{
+		const AIUpdateInterface* ai = member->getAI();
+		const Bool cannotWalk = member->isEffectivelyDead() || member->isDisabled() || !ai || !ai->isIdle() || ai->hasMemberRoute();
+		if (!cannotWalk && std::find(m_reformWalkers.begin(), m_reformWalkers.end(), member->getID()) == m_reformWalkers.end())
+			return FALSE;
+	}
+	return TRUE;
+}
+
+void HordeAIUpdate::endCavalryReform()
+{
+	m_cavalryReforming = FALSE;
+	m_reformPlacesChanged = FALSE;
+	m_reformWalkers.clear();
+}
+
 void HordeAIUpdate::delayCavalryRiders(Real turn, Bool heldHeading)
 {
 	if (m_attackTarget == INVALID_ID && !isCharging())
@@ -1337,8 +1362,9 @@ UpdateSleepTime HordeAIUpdate::update()
 		distanceSquared(*horde->getPosition(), *end->getPosition()) < sqr(locomotor->getCloseEnoughDist());
 	if (const HordeContain* reformed = HordeContain::get(horde); reformed && m_cavalryReforming && isMoving() && reformed->usesCavalryStart())
 	{
-		if (reformed->isHeadingAligned(facingBefore))
-			m_cavalryReforming = FALSE;
+		if (HordeLayout::endsCavalryReform(reformed->isHeadingAligned(facingBefore) != FALSE, m_reformPlacesChanged != FALSE,
+			haveAllWalkedToNewPlaces(*reformed) != FALSE))
+			endCavalryReform();
 	}
 	using Release = HordeLayout::MeleeRelease;
 	const auto checkRelease = [&](const Object* victim) {
@@ -1399,6 +1425,8 @@ UpdateSleepTime HordeAIUpdate::update()
 			m_plainRiderMove = FALSE;
 			m_cavalryTurn = 0.0f;
 			m_cavalryReforming = TRUE;
+			m_reformPlacesChanged = horde->isKindOf(KINDOF_COMBO_HORDE);
+			m_reformWalkers.clear();
 		}
 		else if (isMoving() && locomotor &&
 			locomotor->getRetailScalarSpeed() <= 0.25f * locomotor->getMaxSpeedForCondition(horde->getBodyModule()->getDamageState(), horde) &&
@@ -1407,7 +1435,7 @@ UpdateSleepTime HordeAIUpdate::update()
 			m_cavalryReforming = TRUE;
 		}
 		if (!isMoving())
-			m_cavalryReforming = FALSE;
+			endCavalryReform();
 	}
 	else if (HordeLayout::needsFootReform(faceReform, contain->isAodFormation(), fabs(turn),
 		locomotor ? locomotor->getMaxTurnWithoutReform() : FORMATION_REFORM_ANGLE))
@@ -2190,6 +2218,10 @@ void HordeAIUpdate::xferRetailBlocks(Xfer* xfer, Bool present)
 	RetailSaveBlocks::transferSection<Xfer>(xfer, xfer->getXferMode() == XFER_LOAD, present, {
 		{"cavalry-reforming", [this](Xfer* block) { block->xferBool(&m_cavalryReforming); },
 			[this] { m_cavalryReforming = FALSE; }},
+		{"cavalry-reform-walk", [this](Xfer* block) {
+			block->xferBool(&m_reformPlacesChanged);
+			block->xferSTLObjectIDVector(&m_reformWalkers);
+		}, [this] { m_reformPlacesChanged = FALSE; m_reformWalkers.clear(); }},
 		{"rider-move", [this](Xfer* block) {
 			block->xferBool(&m_plainRiderMove);
 			block->xferSTLObjectIDVector(&m_startedRiders);

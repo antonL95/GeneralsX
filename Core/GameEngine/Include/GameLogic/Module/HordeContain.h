@@ -164,6 +164,7 @@ public:
 		Bool directStep = FALSE;
 		Bool directRider = FALSE;
 		Bool openingPause = FALSE;
+		Bool reformingPlaces = FALSE;
 		ObjectID backingSource;
 	};
 	virtual Coord3D getMemberPosition(ObjectID id, Bool followLeader) const;
