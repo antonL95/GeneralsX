@@ -132,8 +132,8 @@ void BezierProjectileBehavior::projectileLaunchAtObjectOrPosition(const Object* 
 	DumbProjectileBehavior::projectileLaunchAtObjectOrPosition(victim, victimPos, launcher, wslot, specificBarrelToUse,
 		detWeap, exhaustSysOverride);
 	const auto* data = getBezierProjectileBehaviorModuleData();
-	if (!m_storedAimFlight && launcher && WeaponNuggetRules::skipsBowLaunchPoint({
-		launcher->isKindOf(KINDOF_ARCHER) != FALSE, launcher->isKindOf(KINDOF_SIEGEENGINE) != FALSE,
+	if (!m_storedAimFlight && launcher && WeaponNuggetRules::skipsLaunchPoint({
+		launcher->isKindOf(KINDOF_SIEGEENGINE) != FALSE,
 		victim != nullptr, isSelfFlight() || isPassengerFlight(), data->m_bounceCount != 0, data->m_crushStyle != FALSE}))
 		m_currentFlightPathStep = static_cast<Int>(WeaponNuggetRules::initialFlightPathStep(true,
 			static_cast<unsigned int>(m_flightPath.size())));

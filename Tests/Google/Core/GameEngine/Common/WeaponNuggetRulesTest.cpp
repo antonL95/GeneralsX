@@ -689,8 +689,8 @@ TEST(WeaponNuggetRulesTest, ArrowWarheadTakesDirectDamageNuggetsIncludingThrownA
 TEST(WeaponNuggetRulesTest, OrdinaryArrowStartsOnFirstTravelSample)
 {
 	using namespace WeaponNuggetRules;
-	const BowFlight arrow{true, false, true, false, false, false};
-	const bool skip = skipsBowLaunchPoint(arrow);
+	const CurvedFlight arrow{false, true, false, false, false};
+	const bool skip = skipsLaunchPoint(arrow);
 	for (unsigned int count = 1; count <= 4; ++count)
 	{
 		EXPECT_EQ(count == 1 ? 0u : 1u, initialFlightPathStep(skip, count));
@@ -702,12 +702,12 @@ TEST(WeaponNuggetRulesTest, OrdinaryArrowStartsOnFirstTravelSample)
 TEST(WeaponNuggetRulesTest, GroundSiegeAndSpecialFlightsKeepTheirLaunchSample)
 {
 	using namespace WeaponNuggetRules;
-	EXPECT_FALSE(skipsBowLaunchPoint({false, false, true, false, false, false}));
-	EXPECT_FALSE(skipsBowLaunchPoint({true, true, true, false, false, false}));
-	EXPECT_FALSE(skipsBowLaunchPoint({true, false, false, false, false, false}));
-	EXPECT_FALSE(skipsBowLaunchPoint({true, false, true, true, false, false}));
-	EXPECT_FALSE(skipsBowLaunchPoint({true, false, true, false, true, false}));
-	EXPECT_FALSE(skipsBowLaunchPoint({true, false, true, false, false, true}));
+	EXPECT_TRUE(skipsLaunchPoint({false, true, false, false, false}));
+	EXPECT_FALSE(skipsLaunchPoint({true, true, false, false, false}));
+	EXPECT_FALSE(skipsLaunchPoint({false, false, false, false, false}));
+	EXPECT_FALSE(skipsLaunchPoint({false, true, true, false, false}));
+	EXPECT_FALSE(skipsLaunchPoint({false, true, false, true, false}));
+	EXPECT_FALSE(skipsLaunchPoint({false, true, false, false, true}));
 }
 
 TEST(WeaponNuggetRulesTest, StoredPositionSiegeFlightStartsAtStepOne)

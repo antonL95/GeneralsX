@@ -338,9 +338,8 @@ inline PreFireAimShot resolvePreFireAimShot(bool hasPreFireAimPos, unsigned int 
 	};
 }
 
-struct BowFlight
+struct CurvedFlight
 {
-	bool archer;
 	bool siege;
 	bool objectTarget;
 	bool carried;
@@ -348,15 +347,9 @@ struct BowFlight
 	bool crushStyle;
 };
 
-inline bool ordinaryBowFlight(const BowFlight& flight)
+inline bool skipsLaunchPoint(const CurvedFlight& flight)
 {
-	return flight.archer && !flight.siege && !flight.carried &&
-		!flight.bouncing && !flight.crushStyle;
-}
-
-inline bool skipsBowLaunchPoint(const BowFlight& flight)
-{
-	return flight.objectTarget && ordinaryBowFlight(flight);
+	return flight.objectTarget && !flight.siege && !flight.carried && !flight.bouncing && !flight.crushStyle;
 }
 
 struct ScatteredFlight
