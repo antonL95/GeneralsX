@@ -1912,7 +1912,11 @@ StateReturnType AIInternalMoveToState::onEnter()
 			? Pathfinder::DestinationSearch::NearestInFirstRing
 			: ai->isPlainFlightMove()
 				? Pathfinder::DestinationSearch::PlainFlight : Pathfinder::DestinationSearch::FirstValid;
-		if (!TheAI->pathfinder()->adjustDestination(obj, ai->getLocomotorSet(), &m_goalPosition, nullptr, search))
+		Bool foundPlace = TheAI->pathfinder()->adjustDestination(obj, ai->getLocomotorSet(), &m_goalPosition, nullptr, search);
+		if (!foundPlace && search == Pathfinder::DestinationSearch::SeparatePlayerMove)
+			foundPlace = TheAI->pathfinder()->adjustDestination(obj, ai->getLocomotorSet(), &m_goalPosition, nullptr,
+				Pathfinder::DestinationSearch::NearestInFirstRing);
+		if (!foundPlace)
 		{
 			TheAI->pathfinder()->snapClosestGoalPosition(obj, &m_goalPosition);
 		}

@@ -135,6 +135,7 @@ public:
 
 	Int getMemberSlot( ObjectID id ) const;
 	Coord3D getMemberPositionAt(ObjectID id, Bool followLeader, const Coord3D& anchorPos, Real anchorOrientation) const;
+	Real getLargestSeatDistance() const;
 	Bool rankCanAttack(const Object* member) const;
 	Bool rankStopsAdvance(const Object* member) const;
 	Real directionalVisionScale(const Object* target) const;

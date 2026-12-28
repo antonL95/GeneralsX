@@ -2193,6 +2193,20 @@ Coord3D HordeContain::getMemberPosition(ObjectID id, Bool followLeader) const
 	return getMemberPositionAt(id, followLeader, *horde->getPosition(), horde->getOrientation());
 }
 
+Real HordeContain::getLargestSeatDistance() const
+{
+	const auto& slots = getActiveFormation()->m_layout.slots();
+	const HordePoint center = getFormationCenter();
+	Real largest = 0.0f;
+	for (std::size_t slot = 0; slot < slots.size(); ++slot)
+	{
+		const Real x = slots[slot].position.x + m_slotOffsets[slot].x - center.x;
+		const Real y = slots[slot].position.y + m_slotOffsets[slot].y - center.y;
+		largest = std::max(largest, std::fabs(x) + std::fabs(y));
+	}
+	return largest;
+}
+
 Coord3D HordeContain::getMemberPositionAt(ObjectID id, Bool followLeader, const Coord3D& anchorPos, Real anchorOrientation) const
 {
 	const Object* horde = getObject();

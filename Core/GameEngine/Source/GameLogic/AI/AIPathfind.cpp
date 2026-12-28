@@ -1592,8 +1592,7 @@ struct Pathfinder::DestinationClaims
 	static HordeAIUpdate* separateMover(Object* unit)
 	{
 		HordeAIUpdate* ai = HordeAIUpdate::getForSeparateMove(unit);
-		return ai && ai->isMovingSeparately() && !ai->isFollowingRetailGroupRoute() && !ai->isWaitingForPath() &&
-			ai->getPath() && ai->getPath()->getLastNode() ? ai : nullptr;
+		return ai && ai->getSeparateMoveEnd() ? ai : nullptr;
 	}
 
 	void collect(Pathfinder& finder, Object* mover, const ICoord2D& origin, Int radius, Bool center, Int limit, Bool separateMove)
@@ -1658,7 +1657,7 @@ struct Pathfinder::DestinationClaims
 			const Coord3D* destination;
 			HordeAIUpdate* moving = separateMove ? separateMover(unit) : nullptr;
 			if (moving)
-				destination = moving->getPath()->getLastNode()->getPosition();
+				destination = moving->getSeparateMoveEnd();
 			else if (!separateMove && projects(unit))
 			{
 				const auto* last = !ai->isWaitingForPath() && ai->getPath() ? ai->getPath()->getLastNode() : nullptr;
@@ -1711,6 +1710,8 @@ struct Pathfinder::DestinationClaims
 			}
 			if (blocks(unit))
 				mark(REAL_TO_INT_FLOOR(point.x / PATHFIND_CELL_SIZE_F), REAL_TO_INT_FLOOR(point.y / PATHFIND_CELL_SIZE_F));
+			if (moving && !PathfindReachRules::seatsCanReach(point, horde->getLargestSeatDistance(), {left, bottom, width, height}, PATHFIND_CELL_SIZE_F))
+				continue;
 			const auto& slots = horde->getActiveFormation()->m_layout.slots();
 			const Coord3D& anchor = *unit->getPosition();
 			for (const Object* member : *horde->getContainedItemsList())
@@ -1722,7 +1723,7 @@ struct Pathfinder::DestinationClaims
 					continue;
 				if (moving)
 				{
-					const Coord3D& end = *moving->getPath()->getLastNode()->getPosition();
+					const Coord3D& end = *moving->getSeparateMoveEnd();
 					const Coord3D seat = horde->getMemberPositionAt(member->getID(), FALSE, end, moving->getClaimBearing(end));
 					reserve(member, {seat.x, seat.y});
 					continue;
@@ -2442,6 +2443,9 @@ Bool Pathfinder::adjustDestination(Object *obj, const LocomotorSet& locomotorSet
 			return true;
 		}
 	}
+
+	if (separateMove)
+		return FALSE;
 
 	if (claims)
 	{

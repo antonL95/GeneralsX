@@ -44,6 +44,7 @@ public:
 	static HordeAIUpdate* getForSeparateMove(Object* object);
 	void moveSeparately(const Coord3D& destination);
 	Bool isMovingSeparately() const { return m_separateMove && isPlainGroundMove(); }
+	const Coord3D* getSeparateMoveEnd();
 	Real getClaimBearing(const Coord3D& pathEnd) const;
 	Bool hasStoppedAtPlainDestination();
 	Bool shiftRestEnd(Coord3D& pathEnd);

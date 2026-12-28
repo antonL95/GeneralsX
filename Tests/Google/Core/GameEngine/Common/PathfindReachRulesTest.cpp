@@ -466,3 +466,39 @@ TEST(PathfindReachRulesTest, AMovingHordeClaimsItsSeatsOnTheNearestTwelfthOfATur
 	EXPECT_NEAR(claimBearing(-14.0f * DEGREE), 0.0f, 1e-5f);
 	EXPECT_NEAR(claimBearing(-91.0f * DEGREE), -90.0f * DEGREE, 1e-5f);
 }
+
+TEST(PathfindReachRulesTest, AMoveWithoutLengthKeepsTheFacingOfTheHorde)
+{
+	using PathfindReachRules::marchBearing;
+	EXPECT_FLOAT_EQ(marchBearing({0.0f, 0.0f}, 0.0f, 1.2f), 1.2f);
+	EXPECT_FLOAT_EQ(marchBearing({50.0f, 0.0f}, 0.0f, 1.2f), 0.0f);
+}
+
+TEST(PathfindReachRulesTest, OnlySteppingOutOfTheWayKeepsThePlacesOfASeparateMove)
+{
+	using PathfindReachRules::keepsSeparatePlaces;
+	EXPECT_TRUE(keepsSeparatePlaces(true, true));
+	EXPECT_FALSE(keepsSeparatePlaces(true, false));
+	EXPECT_FALSE(keepsSeparatePlaces(false, true));
+}
+
+TEST(PathfindReachRulesTest, SkipsOnlyHordesWhoseSeatsCannotTouchTheWindow)
+{
+	using namespace PathfindReachRules;
+	constexpr float CELL = 10.0f;
+	constexpr float REACH = 60.0f;
+	const ClaimWindow window{100, 100, 20, 10};
+	EXPECT_FALSE(seatsCanReach({2000.0f, 1050.0f}, REACH, window, CELL));
+	EXPECT_FALSE(seatsCanReach({1100.0f, 100.0f}, REACH, window, CELL));
+	for (float x = 700.0f; x < 1500.0f; x += 7.0f)
+		for (float y = 700.0f; y < 1400.0f; y += 7.0f)
+			for (const ClaimPoint seat : {ClaimPoint{REACH, 0.0f}, {-REACH, 0.0f}, {0.0f, REACH}, {0.0f, -REACH}})
+			{
+				bool touches = false;
+				reserveClaim({x + seat.x, y + seat.y}, {2, true}, {false}, CELL, [&](int cellX, int cellY) {
+					touches = touches || (cellX >= window.left && cellX < window.left + window.width &&
+						cellY >= window.bottom && cellY < window.bottom + window.height);
+				});
+				EXPECT_TRUE(!touches || seatsCanReach({x, y}, REACH, window, CELL));
+			}
+}

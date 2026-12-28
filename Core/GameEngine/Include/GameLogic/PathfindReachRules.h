@@ -163,6 +163,32 @@ inline float claimBearing(float angle)
 	return std::floor(angle / TWELFTH_OF_A_TURN + 0.5f) * TWELFTH_OF_A_TURN;
 }
 
+inline float marchBearing(ClaimPoint march, float angle, float facing)
+{
+	return march.x == 0.0f && march.y == 0.0f ? facing : claimBearing(angle);
+}
+
+inline bool keepsSeparatePlaces(bool held, bool stepsOutOfTheWay)
+{
+	return held && stepsOutOfTheWay;
+}
+
+struct ClaimWindow
+{
+	int left;
+	int bottom;
+	int width;
+	int height;
+};
+
+inline bool seatsCanReach(ClaimPoint center, float seatReach, const ClaimWindow& window, float cellSize)
+{
+	constexpr float LARGEST_BODY_IN_CELLS = 4.0f;
+	const float reach = seatReach + LARGEST_BODY_IN_CELLS * cellSize;
+	return center.x + reach >= window.left * cellSize && center.x - reach <= (window.left + window.width) * cellSize &&
+		center.y + reach >= window.bottom * cellSize && center.y - reach <= (window.bottom + window.height) * cellSize;
+}
+
 inline ClaimPoint memberClaim(ClaimPoint destination, ClaimPoint anchor, ClaimPoint member)
 {
 	return {destination.x + (member.x - anchor.x), destination.y + (member.y - anchor.y)};

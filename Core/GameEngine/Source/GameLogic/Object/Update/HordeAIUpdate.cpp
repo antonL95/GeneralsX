@@ -630,7 +630,7 @@ void HordeAIUpdate::aiDoCommand(const AICommandParms* parms)
 		m_reformUntil = 0;
 		m_restSource = LogicRate::RestSource::None;
 		m_restEndSet = FALSE;
-		m_separateMove = FALSE;
+		m_separateMove = PathfindReachRules::keepsSeparatePlaces(m_separateMove != FALSE, command == AICMD_MOVE_AWAY_FROM_UNIT);
 		m_plainRiderMove = FALSE;
 		m_startedRiders.clear();
 	}
@@ -815,7 +815,18 @@ Real HordeAIUpdate::getClaimBearing(const Coord3D& pathEnd) const
 {
 	Coord3D ordered = pathEnd;
 	claimCellOfRestEnd(ordered);
-	return PathfindReachRules::claimBearing(WWMath::Atan2Origin(ordered.y - m_restStart.y, ordered.x - m_restStart.x));
+	const PathfindReachRules::ClaimPoint march{ordered.x - m_restStart.x, ordered.y - m_restStart.y};
+	return PathfindReachRules::marchBearing(march, WWMath::Atan2Origin(march.y, march.x), getObject()->getOrientation());
+}
+
+const Coord3D* HordeAIUpdate::getSeparateMoveEnd()
+{
+	if (!isMovingSeparately() || isFollowingRetailGroupRoute())
+		return nullptr;
+	if (getTemporaryStateID() == AI_MOVE_OUT_OF_THE_WAY)
+		return friend_getRequestedDestination();
+	const PathNode* last = !isWaitingForPath() && getPath() ? getPath()->getLastNode() : nullptr;
+	return last ? last->getPosition() : nullptr;
 }
 
 LogicRate::RestOffset HordeAIUpdate::restOffsetFor(const Coord3D& pathEnd) const

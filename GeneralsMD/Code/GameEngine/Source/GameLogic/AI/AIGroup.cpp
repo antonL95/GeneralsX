@@ -2172,9 +2172,11 @@ void AIGroup::groupMoveToPosition( const Coord3D *p_posIn, Bool addWaypoint, Com
 			TheTerrainLogic->getLayerForDestination(&dest) == LAYER_GROUND ? HordeAIUpdate::getForSeparateMove(theUnit) : nullptr;
 		if (separateMover)
 		{
-			TheAI->pathfinder()->adjustDestination(theUnit, ai->getLocomotorSet(), &dest, nullptr,
-				Pathfinder::DestinationSearch::SeparatePlayerMove);
-			TheAI->pathfinder()->updateGoal(theUnit, &dest, LAYER_GROUND);
+			if (TheAI->pathfinder()->adjustDestination(theUnit, ai->getLocomotorSet(), &dest, nullptr,
+				Pathfinder::DestinationSearch::SeparatePlayerMove))
+				TheAI->pathfinder()->updateGoal(theUnit, &dest, LAYER_GROUND);
+			else
+				separateMover = nullptr;
 		}
 
 		if( cmdSource == CMD_FROM_PLAYER && theUnit->getStatusBits().test( OBJECT_STATUS_CAN_STEALTH ) && ai->canAutoAcquire() )
