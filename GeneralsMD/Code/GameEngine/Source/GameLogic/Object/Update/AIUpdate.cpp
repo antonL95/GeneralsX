@@ -2023,6 +2023,7 @@ static void askGuardsToStepAside(Object& newborn, const Coord3D& destination, co
 	std::vector<GuardStepAside::Cell> exitLine;
 	for (const ICoord2D& cell : TheAI->pathfinder()->getCellsAhead(*newborn.getPosition(), destination))
 		exitLine.push_back({cell.x, cell.y});
+	exitLine = GuardExitRequests::exitLineTo(GuardStepAside::cellAt({destination.x, destination.y}), exitLine);
 	for (unsigned int id : GuardExitRequests::choose(bornBefore, exitLine))
 	{
 		Object* guard = TheGameLogic->findObjectByID(static_cast<ObjectID>(id));
