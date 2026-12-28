@@ -2,6 +2,7 @@
 
 #include "Common/LogicRate.h"
 #include "GameLogic/PathfindReachRules.h"
+#include <optional>
 
 struct RestOrder
 {
@@ -14,10 +15,33 @@ struct RestOrder
 	Point ordered{};
 	bool separate = false;
 	Point firstGoal{};
+	enum class PathRequest : unsigned char { None, Accepted, Refused };
+	unsigned int orderFrame = 0;
+	PathRequest request = PathRequest::None;
+	unsigned int requestFrame = 0;
+	Point requested{};
 
-	void begin(LogicRate::RestSource from, Point position, Point goal, bool separateMove)
+	void notePathRequest(bool accepted, unsigned int frame, Point goal)
+	{
+		if (request == PathRequest::Accepted)
+			return;
+		request = accepted ? PathRequest::Accepted : PathRequest::Refused;
+		requestFrame = frame;
+		requested = goal;
+	}
+
+	std::optional<Point> claimedEnd(bool waitingForPath, unsigned int frame, std::optional<Point> pathEnd) const
+	{
+		if (waitingForPath)
+			return request == PathRequest::Accepted && requestFrame == orderFrame && frame == orderFrame
+				? std::optional<Point>(requested) : std::nullopt;
+		return request == PathRequest::Refused ? std::nullopt : pathEnd;
+	}
+
+	void begin(LogicRate::RestSource from, Point position, Point goal, bool separateMove, unsigned int frame = 0)
 	{
 		*this = {};
+		orderFrame = frame;
 		source = from;
 		start = position;
 		firstGoal = goal;

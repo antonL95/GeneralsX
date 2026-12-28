@@ -107,6 +107,7 @@ protected:
 	Bool isFreeForIdlePost() const override;
 	Bool targetsIdleEnemy(Object* enemy) override;
 	Bool isIssuingOwnCommand() const override { return m_updatingAnchor; }
+	void onPathQueued(Bool accepted) override;
 
 private:
 	static Bool relaysContact(const Object* member, Object* other, const Object* memberTarget);

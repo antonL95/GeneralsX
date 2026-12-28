@@ -848,7 +848,8 @@ void HordeAIUpdate::aiDoCommand(const AICommandParms* parms)
 		const Coord3D& start = *getObject()->getPosition();
 		m_rest.begin(parms->m_cmdSource == CMD_FROM_SCRIPT ? LogicRate::RestSource::Script
 			: parms->m_cmdSource == CMD_FROM_PLAYER ? LogicRate::RestSource::Player : LogicRate::RestSource::None,
-			{start.x, start.y}, {parms->m_pos.x, parms->m_pos.y}, m_nextMoveIsSeparate);
+			{start.x, start.y}, {parms->m_pos.x, parms->m_pos.y}, m_nextMoveIsSeparate,
+			TheGameLogic->getFrame());
 	}
 
 	AIUpdateInterface::aiDoCommand(parms);
@@ -884,11 +885,18 @@ std::optional<RestOrder::Point> HordeAIUpdate::getSeparateMoveEnd()
 		const Coord3D& requested = *friend_getRequestedDestination();
 		return m_rest.endWhileSteppingAside({requested.x, requested.y});
 	}
-	const PathNode* last = !isWaitingForPath() && getPath() ? getPath()->getLastNode() : nullptr;
-	if (!last)
-		return std::nullopt;
-	const Coord3D& end = *last->getPosition();
-	return RestOrder::Point{end.x, end.y};
+	std::optional<RestOrder::Point> pathEnd;
+	if (const PathNode* last = !isWaitingForPath() && getPath() ? getPath()->getLastNode() : nullptr)
+		pathEnd = RestOrder::Point{last->getPosition()->x, last->getPosition()->y};
+	return m_rest.claimedEnd(isWaitingForPath(), TheGameLogic->getFrame(), pathEnd);
+}
+
+void HordeAIUpdate::onPathQueued(Bool accepted)
+{
+	if (!m_rest.separate || getTemporaryStateID() != INVALID_STATE_ID)
+		return;
+	const Coord3D& requested = *friend_getRequestedDestination();
+	m_rest.notePathRequest(accepted != FALSE, TheGameLogic->getFrame(), {requested.x, requested.y});
 }
 
 LogicRate::RestOffset HordeAIUpdate::restOffsetFor(const Coord3D& pathEnd) const
@@ -2163,11 +2171,14 @@ void HordeAIUpdate::xfer(Xfer* xfer)
 void HordeAIUpdate::xferRestOrder(Xfer* xfer)
 {
 	xfer->xferUser(&m_rest.source, sizeof(m_rest.source));
-	for (RestOrder::Point* point : {&m_rest.start, &m_rest.firstGoal, &m_rest.end, &m_rest.ordered})
+	for (RestOrder::Point* point : {&m_rest.start, &m_rest.firstGoal, &m_rest.end, &m_rest.ordered, &m_rest.requested})
 	{
 		xfer->xferReal(&point->x);
 		xfer->xferReal(&point->y);
 	}
+	xfer->xferUnsignedInt(&m_rest.orderFrame);
+	xfer->xferUser(&m_rest.request, sizeof(m_rest.request));
+	xfer->xferUnsignedInt(&m_rest.requestFrame);
 	xfer->xferBool(&m_rest.endSet);
 	xfer->xferBool(&m_rest.separate);
 }

@@ -116,6 +116,79 @@ TEST(RestOrderTest, AScriptedHordeRestsWestInEveryDirection)
 	expectPoint(walkTo(order, {2400.5f, 1200.5f}), {2380.5f, 1200.5f});
 }
 
+namespace
+{
+constexpr unsigned int ORDER_FRAME = 40;
+constexpr RestOrder::Point OLD_END{10.0f, 90.0f};
+
+RestOrder ordered()
+{
+	RestOrder order;
+	order.begin(LogicRate::RestSource::Player, {0.0f, 0.0f}, CLICK, true, ORDER_FRAME);
+	return order;
+}
+}
+
+TEST(RestOrderTest, AHordeWhoseRouteIsPendingClaimsItsOrderedGoalInTheFrameOfTheOrder)
+{
+	RestOrder order = ordered();
+	order.notePathRequest(true, ORDER_FRAME, CLICK);
+	const auto end = order.claimedEnd(true, ORDER_FRAME, OLD_END);
+	ASSERT_TRUE(end);
+	expectPoint(*end, CLICK);
+	EXPECT_FALSE(order.claimedEnd(true, ORDER_FRAME + 1, OLD_END));
+}
+
+TEST(RestOrderTest, ARouteThatIsReadyClaimsItsRestingPlace)
+{
+	RestOrder order = ordered();
+	order.notePathRequest(true, ORDER_FRAME, CLICK);
+	const auto end = order.claimedEnd(false, ORDER_FRAME, REST);
+	ASSERT_TRUE(end);
+	expectPoint(*end, REST);
+}
+
+TEST(RestOrderTest, ADelayedRequestClaimsNothingUntilItsRouteIsReady)
+{
+	RestOrder order = ordered();
+	EXPECT_FALSE(order.claimedEnd(true, ORDER_FRAME, OLD_END));
+	order.notePathRequest(true, ORDER_FRAME + 5, CLICK);
+	EXPECT_FALSE(order.claimedEnd(true, ORDER_FRAME + 5, OLD_END));
+	EXPECT_TRUE(order.claimedEnd(false, ORDER_FRAME + 6, REST));
+}
+
+TEST(RestOrderTest, AFullQueueClaimsNeitherTheGoalNorTheEndOfTheOldRoute)
+{
+	RestOrder order = ordered();
+	order.notePathRequest(false, ORDER_FRAME, CLICK);
+	EXPECT_FALSE(order.claimedEnd(false, ORDER_FRAME, OLD_END));
+	order.notePathRequest(true, ORDER_FRAME + 2, CLICK);
+	EXPECT_TRUE(order.claimedEnd(false, ORDER_FRAME + 3, REST));
+}
+
+TEST(RestOrderTest, AnAcceptedRequestWithoutARouteClaimsNothingAfterwards)
+{
+	RestOrder order = ordered();
+	order.notePathRequest(true, ORDER_FRAME, CLICK);
+	EXPECT_FALSE(order.claimedEnd(false, ORDER_FRAME, std::nullopt));
+}
+
+TEST(RestOrderTest, ALaterRefusalOfTheSameOrderKeepsTheRouteItAlreadyHas)
+{
+	RestOrder order = ordered();
+	order.notePathRequest(true, ORDER_FRAME, CLICK);
+	order.notePathRequest(false, ORDER_FRAME + 20, CLICK);
+	EXPECT_TRUE(order.claimedEnd(false, ORDER_FRAME + 20, REST));
+}
+
+TEST(RestOrderTest, ANewOrderForgetsTheRequestOfTheOldOne)
+{
+	RestOrder order = ordered();
+	order.notePathRequest(true, ORDER_FRAME, CLICK);
+	order.begin(LogicRate::RestSource::Player, {0.0f, 0.0f}, REST, true, ORDER_FRAME);
+	EXPECT_FALSE(order.claimedEnd(true, ORDER_FRAME, OLD_END));
+}
+
 TEST(RestOrderTest, ANewOrderClearsASeparateMove)
 {
 	RestOrder order = marching(LogicRate::RestSource::Player, true);

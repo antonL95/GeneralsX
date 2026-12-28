@@ -704,6 +704,7 @@ public:
 
 
 protected:
+	virtual void onPathQueued(Bool) {}
 
 	/*
 		AIUpdates run in the initial phase.

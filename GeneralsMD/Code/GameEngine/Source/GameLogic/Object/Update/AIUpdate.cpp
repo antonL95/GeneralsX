@@ -531,7 +531,7 @@ void AIUpdateInterface::requestPath( Coord3D *destination, Bool isFinalGoal )
 		return;
 	}
 	m_waitingForPath = TheAI->pathfinder()->queueForPath(getObject()->getID());
-
+	onPathQueued(m_waitingForPath);
 }
 
 //-------------------------------------------------------------------------------------------------
@@ -1360,6 +1360,7 @@ UpdateSleepTime AIUpdateInterface::update()
 		{
 			m_waitingForPath = TheAI->pathfinder()->queueForPath(getObject()->getID());
 			setQueueForPathTime(0);
+			onPathQueued(m_waitingForPath);
 		}
 		else
 		{
