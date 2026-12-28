@@ -295,6 +295,30 @@ TEST(HordeMeleeTest, AMemberInARankThatCannotAttackTakesThePauseButNotOverItsOwn
 	EXPECT_TRUE(takesMeleeTurn(true, false, true));
 }
 
+TEST(HordeMeleeTest, AnOutsideOrderAtTheTargetOfARunningMeleeRestartsTheClock)
+{
+	EXPECT_TRUE(HordeMelee::orderRestartsClock(true, true, true));
+	EXPECT_FALSE(HordeMelee::orderRestartsClock(false, true, true));
+	EXPECT_FALSE(HordeMelee::orderRestartsClock(true, false, true));
+	EXPECT_FALSE(HordeMelee::orderRestartsClock(true, true, false));
+}
+
+TEST(HordeMeleeTest, AMemberWhoseClockRestartsInHisPauseStepsForTheWholeDelayAgain)
+{
+	const auto draw = [] { return 12u; };
+	HordeMelee::PauseSlot slot;
+	slot.openingCommand();
+	slot.reset(10);
+	for (int frame = 0; frame < 10; ++frame)
+		EXPECT_TRUE(slot.step(10, draw));
+	EXPECT_FALSE(slot.step(10, draw));
+	slot.reset(10);
+	EXPECT_TRUE(slot.opening);
+	for (int frame = 0; frame < 10; ++frame)
+		EXPECT_TRUE(slot.step(10, draw));
+	EXPECT_FALSE(slot.step(10, draw));
+}
+
 TEST(HordeMeleeTest, AMemberOfAHeldRankStrikesOnlyABuildingHeTouches)
 {
 	const HordeMelee::HeldRank held{true, true, false, true, true};

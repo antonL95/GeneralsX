@@ -250,6 +250,18 @@ HordeMelee::HeldRank heldRank(const HordeContain& contain, const Object& member,
 	return rank;
 }
 
+const HordeContainModuleData::MeleeBehavior& activeMelee(const Object* horde, const HordeContain& contain)
+{
+	const auto* formation = contain.getActiveFormation();
+	if (const auto* stances = StancesBehavior::find(horde))
+	{
+		const Int stance = formation->m_isPorcupineFormation ? AttributeModifierRules::STANCE_PORCUPINE : stances->getStance();
+		if (const auto* rule = stances->getMeleeBehavior(stance))
+			return *rule;
+	}
+	return formation->m_meleeBehavior;
+}
+
 Bool touches(const Object* member, const Object* victim)
 {
 	const Weapon* weapon = member->getCurrentWeapon();
@@ -780,6 +792,7 @@ void HordeAIUpdate::aiDoCommand(const AICommandParms* parms)
 			m_forceAttack = command == AICMD_FORCE_ATTACK_OBJECT;
 		}
 		const Bool sameEnemy = m_attackTarget == target->getID();
+		const Bool restartsClock = HordeMelee::orderRestartsClock(external, sameEnemy, isFollowingMeleeMembers());
 		m_attackTarget = target->getID();
 		m_chase.take(target->getID(), TheGameLogic->getFrame(), target->getPosition()->x, target->getPosition()->y);
 		m_freshOrderAdvance = FALSE;
@@ -812,7 +825,11 @@ void HordeAIUpdate::aiDoCommand(const AICommandParms* parms)
 			if (!BuildingReachRules::keepsVictimOnOrder(ai->isAttacking(), victim == target,
 				victim && !victim->isEffectivelyDead() && HordeContain::getAnchor(victim) == target,
 				!weapon || weapon->getTemplate()->isMeleeWeapon()))
+			{
 				ai->aiIdle(m_attackSource);
+				if (restartsClock && !member->isEffectivelyDead())
+					const_cast<HordeContain*>(contain)->restartAmoebaClock(member, activeMelee(getObject(), *contain));
+			}
 		}
 		if (!contain->isPayloadCreated() && hasPrimaryMeleeWeapon(getObject()))
 		{
@@ -1536,13 +1553,7 @@ UpdateSleepTime HordeAIUpdate::update()
 	const auto* stances = StancesBehavior::find(horde);
 	const Bool autonomous = stances && m_order == NO_ORDER && m_attackSource == CMD_FROM_AI;
 	const auto* formation = contain->getActiveFormation();
-	const auto* melee = &formation->m_meleeBehavior;
-	if (stances)
-	{
-		const Int stance = formation->m_isPorcupineFormation ? AttributeModifierRules::STANCE_PORCUPINE : stances->getStance();
-		if (const auto* rule = stances->getMeleeBehavior(stance))
-			melee = rule;
-	}
+	const auto* melee = &activeMelee(horde, *contain);
 	const Bool hold = autonomous && (StancesBehavior::holdsGround(stances->getStance()) ||
 		melee->name.compareNoCase("HoldGround") == 0);
 	const Bool defend = autonomous && stances->getStance() == AttributeModifierRules::STANCE_BATTLE;

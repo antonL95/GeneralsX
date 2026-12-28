@@ -229,6 +229,11 @@ struct PauseSlot
 	}
 };
 
+inline constexpr bool orderRestartsClock(bool externalOrder, bool sameTarget, bool followsMembers)
+{
+	return externalOrder && sameTarget && followsMembers;
+}
+
 inline constexpr bool takesMeleeTurn(bool rankCanAttack, bool usesPause, bool attacksAlready)
 {
 	return rankCanAttack || (usesPause && !attacksAlready);

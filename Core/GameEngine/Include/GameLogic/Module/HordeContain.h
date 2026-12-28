@@ -191,6 +191,7 @@ public:
 	void stopAmoebaMelee();
 	Bool tickAmoebaPause(Object* member, const HordeContainModuleData::MeleeBehavior& melee);
 	void resetAmoebaPause(Object* member, const HordeContainModuleData::MeleeBehavior& melee);
+	void restartAmoebaClock(Object* member, const HordeContainModuleData::MeleeBehavior& melee);
 	Bool isAmoebaMemberIdle(ObjectID id) const;
 	Bool isAmoebaOpeningPause(const Object* member) const;
 	void openAmoebaMelee();

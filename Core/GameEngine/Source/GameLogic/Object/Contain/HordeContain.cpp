@@ -2905,6 +2905,16 @@ void HordeContain::resetAmoebaPause(Object* member, const HordeContainModuleData
 	slot.attack(melee.delayUntilIdle);
 }
 
+void HordeContain::restartAmoebaClock(Object* member, const HordeContainModuleData::MeleeBehavior& melee)
+{
+	const auto it = m_amoebaIdle.find(member->getID());
+	if (it == m_amoebaIdle.end())
+		return;
+	if (it->second.idle && melee.idleModelConditions.any())
+		member->clearModelConditionFlags(melee.idleModelConditions);
+	it->second.reset(melee.delayUntilIdle);
+}
+
 Bool HordeContain::tickAmoebaPause(Object* member, const HordeContainModuleData::MeleeBehavior& melee)
 {
 	if (!member)
