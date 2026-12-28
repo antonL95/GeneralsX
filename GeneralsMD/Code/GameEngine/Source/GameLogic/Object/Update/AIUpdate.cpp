@@ -72,6 +72,7 @@
 #include "GameLogic/Module/BodyModule.h"
 #include "GameLogic/Module/ContainModule.h"
 #include "GameLogic/Module/PhysicsUpdate.h"
+#include "GameLogic/Module/RetailDetectionModules.h"
 #include "GameLogic/Module/RetailGate.h"
 #include "GameLogic/HordeMelee.h"
 #include "GameLogic/Module/HordeContain.h"
@@ -5768,6 +5769,18 @@ Bool AIUpdateInterface::canAutoAcquireWhileStealthed() const
 
 
 //----------------------------------------------------------------------------------------------
+static Bool looksAroundFromOwnCloak(const Object* obj, Bool idleFlag, Bool stances)
+{
+	auto cloak = InvisibilityUpdate::describeCloak(obj);
+	const auto& threats = obj->getTemplate()->getRotWKObjectData().threatBreakdowns;
+	if (!threats.empty())
+		cloak.aiKind = threats.back().aiKindOf;
+	cloak.idleFlag = idleFlag != FALSE;
+	cloak.stances = stances != FALSE;
+	cloak.stealthModule = obj->getStealth() != nullptr;
+	return AttackRetaliationRules::looksAroundWhileCloaked(cloak);
+}
+
 /**
  * Return the next object that our mood suggests we should attack.
  */
@@ -5821,7 +5834,8 @@ Object* AIUpdateInterface::getNextMoodTarget( Bool calledByAI, Bool calledDuring
 			if( !canAutoAcquireWhileStealthed() )
 			{
   			const Object *container = obj->getContainedBy();
-  			if( ! (container && container->getContain()->isPassengerAllowedToFire()) )
+				if( ! (container && container->getContain()->isPassengerAllowedToFire()) &&
+				!looksAroundFromOwnCloak(obj, (d->m_autoAcquireEnemiesWhenIdle & AAS_Idle) != 0, stances != nullptr) )
   			{
 					// Sorry, stealthed and not allowed to idle fire when stealthed.
 					// Being in a firing container is an exception to this veto.

@@ -3,6 +3,7 @@
 #include "Common/SpecialPowerINI.h"
 #include "Common/NameKeyGenerator.h"
 
+#include "GameLogic/AttackRetaliationRules.h"
 #include "GameLogic/Module/UpdateModule.h"
 #include "GameLogic/Module/SpecialAbilityUpdate.h"
 #include "GameLogic/WeaponSetFlags.h"
@@ -89,6 +90,7 @@ class InvisibilityUpdate final : public UpdateModule
 public:
 	InvisibilityUpdate(Thing* thing, const ModuleData* data);
 	static InvisibilityUpdate* find(const Object* object, NameKeyType tag = NAMEKEY_INVALID);
+	static AttackRetaliationRules::OpenGroundCloak describeCloak(const Object* object);
 	void toggle(UnsignedInt duration);
 	Bool isActive() const { return m_active; }
 	Bool isAvailable() const;

@@ -275,6 +275,27 @@ InvisibilityUpdate* InvisibilityUpdate::find(const Object* object, NameKeyType t
 	return nullptr;
 }
 
+AttackRetaliationRules::OpenGroundCloak InvisibilityUpdate::describeCloak(const Object* object)
+{
+	AttackRetaliationRules::OpenGroundCloak cloak;
+	const auto key = NAMEKEY("InvisibilityUpdate");
+	for (BehaviorModule** module = object->getBehaviorModules(); *module; ++module)
+	{
+		if ((*module)->getModuleNameKey() != key)
+			continue;
+		++cloak.cloakModules;
+		const auto* data = static_cast<InvisibilityUpdate*>(*module)->getInvisibilityUpdateModuleData();
+		cloak.camouflage = data->m_nugget.m_type == RetailInvisibilityNugget::CAMOUFLAGE;
+		cloak.startsActive = data->m_startsActive != FALSE;
+		cloak.broadcasts = data->m_broadcast != FALSE;
+		cloak.needsUpgrade = !data->m_required.empty();
+		cloak.needsTrees = data->m_nugget.m_awayFromTrees != FALSE;
+		cloak.hidesUnitNow = object->isHiddenOnlyByOwnModule(
+			TheNameKeyGenerator->keyToName((*module)->getModuleTagNameKey())) != FALSE;
+	}
+	return cloak;
+}
+
 Bool InvisibilityUpdate::isAvailable() const
 {
 	const auto* data = getInvisibilityUpdateModuleData();

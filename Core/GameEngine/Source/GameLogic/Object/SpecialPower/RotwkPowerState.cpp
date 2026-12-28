@@ -40,6 +40,17 @@ Bool Object::hasPowerInvisibility() const
 	return m_rotwkPowerState && m_rotwkPowerState->powerStealthed;
 }
 
+Bool Object::isHiddenOnlyByOwnModule(const AsciiString& module) const
+{
+	if (!hasPowerInvisibility() || TheGameLogic->getFrame() < m_rotwkPowerState->invisibilityEnd)
+		return FALSE;
+	const auto& sources = m_rotwkPowerState->invisibilitySources;
+	return !sources.empty() && std::all_of(sources.begin(), sources.end(), [&](const auto& source)
+	{
+		return source.object == getID() && source.module == module;
+	});
+}
+
 Bool Object::isPowerInvisibilityDetected(UnsignedInt now) const
 {
 	return hasPowerInvisibility() && m_rotwkPowerState->detectionEnd > now;

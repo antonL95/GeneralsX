@@ -196,6 +196,50 @@ TEST(AttackRetaliationRulesTest, TheMarchAfterARefusalCountsFromTheFrameItsPathI
 	EXPECT_FALSE(refused.marches(205, true));
 }
 
+static AttackRetaliationRules::OpenGroundCloak cloakInTheOpen()
+{
+	AttackRetaliationRules::OpenGroundCloak cloak;
+	cloak.cloakModules = 1;
+	cloak.aiKind = RetailAIKindOf::HERO;
+	cloak.idleFlag = true;
+	cloak.stances = true;
+	cloak.camouflage = true;
+	cloak.startsActive = true;
+	cloak.hidesUnitNow = true;
+	return cloak;
+}
+
+TEST(AttackRetaliationRulesTest, AUnitHiddenByItsOwnOpenGroundCloakStillLooksAround)
+{
+	using namespace AttackRetaliationRules;
+	EXPECT_TRUE(looksAroundWhileCloaked(cloakInTheOpen()));
+	for (bool OpenGroundCloak::* needed : {&OpenGroundCloak::idleFlag, &OpenGroundCloak::stances,
+		&OpenGroundCloak::camouflage, &OpenGroundCloak::startsActive, &OpenGroundCloak::hidesUnitNow})
+	{
+		OpenGroundCloak cloak = cloakInTheOpen();
+		cloak.*needed = false;
+		EXPECT_FALSE(looksAroundWhileCloaked(cloak));
+	}
+	for (bool OpenGroundCloak::* barred : {&OpenGroundCloak::stealthModule, &OpenGroundCloak::broadcasts,
+		&OpenGroundCloak::needsUpgrade, &OpenGroundCloak::needsTrees})
+	{
+		OpenGroundCloak cloak = cloakInTheOpen();
+		cloak.*barred = true;
+		EXPECT_FALSE(looksAroundWhileCloaked(cloak));
+	}
+}
+
+TEST(AttackRetaliationRulesTest, FlyersAndUnitsWithTwoCloaksWaitForTheirOrder)
+{
+	using namespace AttackRetaliationRules;
+	OpenGroundCloak flyer = cloakInTheOpen();
+	flyer.aiKind = RetailAIKindOf::FLYERS;
+	EXPECT_FALSE(looksAroundWhileCloaked(flyer));
+	OpenGroundCloak twoCloaks = cloakInTheOpen();
+	twoCloaks.cloakModules = 2;
+	EXPECT_FALSE(looksAroundWhileCloaked(twoCloaks));
+}
+
 TEST(AttackRetaliationRulesTest, OnlyTheIdleHeroItselfWeighsWholeCirclesNotItsTurret)
 {
 	using namespace AttackRetaliationRules;

@@ -19,6 +19,28 @@ inline constexpr bool allowsIdleAutoAcquire(bool hasIdleFlag, bool hasStances)
 	return hasIdleFlag || hasStances;
 }
 
+struct OpenGroundCloak
+{
+	int cloakModules = 0;
+	int aiKind = -1;
+	bool idleFlag = false;
+	bool stances = false;
+	bool stealthModule = false;
+	bool camouflage = false;
+	bool startsActive = false;
+	bool broadcasts = false;
+	bool needsUpgrade = false;
+	bool needsTrees = false;
+	bool hidesUnitNow = false;
+};
+
+inline constexpr bool looksAroundWhileCloaked(const OpenGroundCloak& cloak)
+{
+	return cloak.cloakModules == 1 && cloak.aiKind != RetailAIKindOf::FLYERS && cloak.idleFlag && cloak.stances &&
+		!cloak.stealthModule && cloak.camouflage && cloak.startsActive && !cloak.broadcasts &&
+		!cloak.needsUpgrade && !cloak.needsTrees && cloak.hidesUnitNow;
+}
+
 struct RefusedTarget
 {
 	unsigned int id = 0;
