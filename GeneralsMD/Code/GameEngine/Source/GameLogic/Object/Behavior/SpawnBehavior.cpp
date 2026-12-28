@@ -1064,6 +1064,13 @@ ObjectID SpawnBehavior::getPreviousSpawnSiblingForExitYield(ObjectID spawnID) co
 	return INVALID_ID;
 }
 
+std::vector<ObjectID> SpawnBehavior::getSpawnsLeavingByTheExit() const
+{
+	if (getSpawnBehaviorModuleData()->m_exitByBudding)
+		return {};
+	return {m_spawnIDs.begin(), m_spawnIDs.end()};
+}
+
 Bool SpawnBehavior::areAllSlavesStealthed() const
 {
 	Object *currentSpawn;

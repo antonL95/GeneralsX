@@ -49,6 +49,7 @@
 #include "GameLogic/FeatureFence.h"
 #include "GameLogic/GameLogic.h"
 #include "GameLogic/GoalReservationRules.h"
+#include "GameLogic/GuardStepAside.h"
 #include "GameLogic/Locomotor.h"
 #include "GameLogic/Module/ContainModule.h"
 #include "GameLogic/Module/GeometryUpgrade.h"
@@ -7892,6 +7893,64 @@ Path *Pathfinder::getMoveAwayFromPath(Object* obj, Object *otherObj,
 	return nullptr;
 }
 
+
+Path* Pathfinder::getGuardStepAsidePath(const Object& guard, const Object& newborn, const std::vector<ObjectID>& siblings)
+{
+	const AIUpdateInterface* ai = guard.getAIUpdateInterface();
+	if (!m_isMapReady || !ai)
+		return nullptr;
+
+	const auto place = [](const Object& object)
+	{
+		return GuardStepAside::Point{object.getPosition()->x, object.getPosition()->y};
+	};
+	const auto body = [this](const Object& object)
+	{
+		Int radius;
+		Bool center;
+		getRadiusAndCenter(&object, radius, center);
+		return PathfindReachRules::Footprint{radius, center != FALSE};
+	};
+	GuardStepAside::Request request{place(guard), body(guard), place(newborn), body(newborn), {}};
+	for (ObjectID id : siblings)
+	{
+		const Object* sibling = TheGameLogic->findObjectByID(id);
+		const AIUpdateInterface* siblingAI = sibling ? sibling->getAIUpdateInterface() : nullptr;
+		if (!siblingAI || sibling == &guard || sibling == &newborn)
+			continue;
+		const ICoord2D goal = *siblingAI->getPathfindGoalCell();
+		const auto& shape = siblingAI->getPathfindGoalShape();
+		if (goal.x >= 0 && goal.y >= 0 && !shape.aircraft)
+			request.claims.push_back({{goal.x, goal.y}, {shape.radius, shape.centered}});
+	}
+
+	const LocomotorSurfaceTypeMask surfaces = ai->getLocomotorSet().getValidSurfaces();
+	const Bool crusher = guard.getCrusherLevel() > 0;
+	const auto groundAt = [&](Int x, Int y)
+	{
+		PathfindCell* cell = getCell(LAYER_GROUND, x, y);
+		if (!cell)
+			return GuardStepAside::Ground::Closed;
+		if (cell->getType() == PathfindCell::CELL_OBSTACLE)
+			return GuardStepAside::Ground::Building;
+		return validMovementPosition(crusher, surfaces, cell) ? GuardStepAside::Ground::Open : GuardStepAside::Ground::Closed;
+	};
+	const std::vector<GuardStepAside::Cell> way = GuardStepAside::findWay(request, groundAt);
+	if (way.empty())
+		return nullptr;
+
+	m_zoneManager.setAllPassable();
+	Path* path = newInstance(Path);
+	for (auto cell = way.rbegin(); cell != way.rend(); ++cell)
+	{
+		Coord3D position;
+		adjustCoordToCell(cell->x, cell->y, request.guardBody.centered, position, LAYER_GROUND);
+		path->prependNode(&position, LAYER_GROUND);
+	}
+	path->prependNode(guard.getPosition(), LAYER_GROUND);
+	path->optimize(&guard, surfaces, FALSE);
+	return path;
+}
 
 /** Patch to the exiting path from the current position, either because we became blocked,
   or because we had to move off the path to avoid other units. */

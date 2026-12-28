@@ -209,6 +209,7 @@ public:
 	void removeWallFromMyFootprint( Object *obj ){internal_classifyObjectFootprint(obj, false);}   // Undo createAWallFromMyFootprint.
 
 	Path *getMoveAwayFromPath(Object *obj, Object *otherObj, Path *pathToAvoid, Object *otherObj2, Path *pathToAvoid2);
+	Path* getGuardStepAsidePath(const Object& guard, const Object& newborn, const std::vector<ObjectID>& siblings);
 
 	void changeBridgeState( PathfindLayerEnum layer, Bool repaired );
 

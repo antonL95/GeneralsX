@@ -1968,6 +1968,23 @@ Bool AIUpdateInterface::computeQuickPath( const Coord3D *destination )
 	return TRUE;
 }
 
+static Bool isFootGuardOf(const Object& object, ObjectID producerId)
+{
+	return producerId != INVALID_ID && object.getProducerID() == producerId && object.isKindOf(KINDOF_INFANTRY) &&
+		!object.isKindOf(KINDOF_HORDE) && !HordeContain::isHordeMember(&object) &&
+		!object.getContainedBy() && object.getLayer() == LAYER_GROUND;
+}
+
+static const SpawnBehaviorInterface* guardPostOfNewborn(const Object& newborn)
+{
+	const AIUpdateInterface* ai = newborn.getAIUpdateInterface();
+	if (!ai || ai->getCurrentStateID() != AI_FOLLOW_EXITPRODUCTION_PATH || !ai->canPathThroughUnits() ||
+		!isFootGuardOf(newborn, newborn.getProducerID()))
+		return nullptr;
+	const Object* producer = TheGameLogic->findObjectByID(newborn.getProducerID());
+	return producer && producer->isKindOf(KINDOF_STRUCTURE) ? producer->getSpawnBehaviorInterface() : nullptr;
+}
+
 //-------------------------------------------------------------------------------------------------
 /**
  * Invoke the pathfinder to compute a path to the desired location.
@@ -4166,8 +4183,12 @@ void AIUpdateInterface::privateMoveAwayFromUnit( Object *unit, CommandSourceType
 		unitPath = unit->getAI()->getPath();
 	}
 	if (unitPath == nullptr && (!unit || !unit->isKindOf(KINDOF_HORDE))) return;
-	Path *newPath = TheAI->pathfinder()->getMoveAwayFromPath(getObject(), unit, unitPath, obj2, path2);
-	if (newPath==nullptr && !canPathThroughUnits())	{
+	const SpawnBehaviorInterface* guardPost = guardPostOfNewborn(*unit);
+	const Bool stepsAsideAsGuard = guardPost && isFootGuardOf(*getObject(), unit->getProducerID());
+	Path *newPath = stepsAsideAsGuard
+		? TheAI->pathfinder()->getGuardStepAsidePath(*getObject(), *unit, guardPost->getSpawnsLeavingByTheExit())
+		: TheAI->pathfinder()->getMoveAwayFromPath(getObject(), unit, unitPath, obj2, path2);
+	if (newPath==nullptr && !stepsAsideAsGuard && !canPathThroughUnits())	{
 		setCanPathThroughUnits(TRUE);
 		newPath = TheAI->pathfinder()->getMoveAwayFromPath(getObject(), unit, unitPath, obj2, path2);
 	}
@@ -4185,6 +4206,13 @@ void AIUpdateInterface::privateMoveAwayFromUnit( Object *unit, CommandSourceType
 			producer && producer->isKindOf(KINDOF_STRUCTURE),
 			self->isKindOf(KINDOF_HORDE) || HordeContain::isHordeMember(self),
 			unit->isKindOf(KINDOF_HORDE) || HordeContain::isHordeMember(unit));
+		if (stepsAsideAsGuard && m_stateMachine->getTemporaryState() == AI_MOVE_OUT_OF_THE_WAY)
+		{
+			const ObjectID previousRequester = m_moveOutOfWay2;
+			m_stateMachine->forceEndTemporaryState();
+			m_moveOutOfWay1 = id;
+			m_moveOutOfWay2 = previousRequester;
+		}
 		destroyPath();
 		m_path = newPath;
 		wakeUpNow();
