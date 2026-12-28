@@ -205,6 +205,18 @@ inline bool needsContactTurn(float relativeAngle, float aimDelta)
 	return relativeAngle <= -tolerance || relativeAngle >= tolerance;
 }
 
+struct AimCheck
+{
+	bool turns;
+	bool aimed;
+};
+
+inline AimCheck checkAim(float relativeAngle, float tolerance)
+{
+	const bool turns = needsContactTurn(relativeAngle, tolerance);
+	return {turns, !turns};
+}
+
 inline bool canStepAlongAxis(float facingError, float reversalError, float aimDelta)
 {
 	return !needsContactTurn(facingError, aimDelta) || !needsContactTurn(reversalError, aimDelta);

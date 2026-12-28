@@ -193,6 +193,27 @@ TEST(MeleeApproachRulesTest, ContactTurnUsesTheWeaponToleranceWithAnAngularFloor
 	EXPECT_TRUE(MeleeApproachRules::needsContactTurn(1.0f, 1.0f));
 }
 
+TEST(MeleeApproachRulesTest, AnAttackerExactlyAtHisAimToleranceTurnsInsteadOfWaiting)
+{
+	constexpr float HALF_TURN = 3.14159265f;
+	for (const float tolerance : {0.035f, 0.5f * HALF_TURN, HALF_TURN})
+	{
+		for (const float angle : {tolerance, -tolerance})
+		{
+			const auto atLimit = MeleeApproachRules::checkAim(angle, tolerance);
+			EXPECT_TRUE(atLimit.turns) << angle;
+			EXPECT_FALSE(atLimit.aimed) << angle;
+			EXPECT_EQ(atLimit.turns, MeleeApproachRules::needsContactTurn(angle, tolerance)) << angle;
+			const auto inside = MeleeApproachRules::checkAim(0.99f * angle, tolerance);
+			EXPECT_FALSE(inside.turns) << angle;
+			EXPECT_TRUE(inside.aimed) << angle;
+			const auto outside = MeleeApproachRules::checkAim(1.01f * angle, tolerance);
+			EXPECT_TRUE(outside.turns) << angle;
+			EXPECT_FALSE(outside.aimed) << angle;
+		}
+	}
+}
+
 TEST(MeleeApproachRulesTest, DirectApproachRequiresBothFacingAndTravelWithinContactTolerance)
 {
 	EXPECT_TRUE(MeleeApproachRules::isDirectApproach(0.0f, 0.0f, 0.0f));

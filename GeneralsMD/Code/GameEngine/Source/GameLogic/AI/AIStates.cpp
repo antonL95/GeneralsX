@@ -6140,15 +6140,16 @@ StateReturnType AIAttackAimAtTargetState::update()
 			aimDelta = BuildingReachRules::hordeMemberAimTolerance(aimDelta, hordeMemberTurnPerFrame(source));
 
 		//DEBUG_LOG(("AIM: desired %f, actual %f, delta %f, aimDelta %f, goalpos %f %f",rad2deg(obj->getOrientation() + relAngle),rad2deg(obj->getOrientation()),rad2deg(relAngle),rad2deg(aimDelta),victim->getPosition()->x,victim->getPosition()->y));
+		const MeleeApproachRules::AimCheck aim = MeleeApproachRules::checkAim(relAngle, aimDelta);
 		const Bool missesArcs = m_canTurnInPlace && m_isAttackingObject && tur == TURRET_INVALID &&
-			fabs(relAngle) <= aimDelta && needsContactArcTurn(source, victim, weapon);
+			aim.aimed && needsContactArcTurn(source, victim, weapon);
 		Locomotor* loco = sourceAI->getCurLocomotor();
 		if (loco && loco->hasStagedMonsterArrival() && m_canTurnInPlace && m_isAttackingObject &&
 			tur == TURRET_INVALID && loco->beginMonsterSwing(source, victim, relAngle))
 			return STATE_SUCCESS;
 		if (m_canTurnInPlace)
 		{
-			if (fabs(relAngle) > aimDelta || missesArcs)
+			if (aim.turns || missesArcs)
 			{
 				Real desiredAngle = source->getOrientation() + relAngle;
 				sourceAI->setLocomotorGoalOrientation(desiredAngle);
@@ -6160,7 +6161,7 @@ StateReturnType AIAttackAimAtTargetState::update()
 			sourceAI->setLocomotorGoalPositionExplicit(m_isAttackingObject ? *victim->getPosition() : *getMachineGoalPosition());
 		}
 
-		if (fabs(relAngle) < aimDelta /*&& !m_preAttackFrames*/ )
+		if (aim.aimed)
 		{
 			const UnsignedInt frame = TheGameLogic->getFrame();
 			if (missesArcs || (m_aimReadyFrame != 0 && frame < m_aimReadyFrame) ||
