@@ -6992,7 +6992,7 @@ struct LinePassableStruct
 	const std::set<ObjectID>* departingGroup;
 	const Object* soleContact = nullptr;
 	ICoord2D previousCell = {};
-	ObjectID fringeHouse = INVALID_ID;
+	Bool passesBuildingFringes = FALSE;
 };
 
 /*static*/ Int Pathfinder::linePassableCallback(Pathfinder* pathfinder, PathfindCell* from, PathfindCell* to, Int to_x, Int to_y, void* userData)
@@ -7026,7 +7026,7 @@ struct LinePassableStruct
 		return 1;	// bail out
 	}
 
-	if (!d->allowPinched && to->getPinched() && !pathfinder->isNarrowOnlyByHouse(to_x, to_y, d->fringeHouse)) {
+	if (!d->allowPinched && (d->passesBuildingFringes ? pathfinder->isClosedToDeparture(to_x, to_y) : to->getPinched())) {
 		return 1; // bail out.
 	}
 
@@ -7144,20 +7144,27 @@ Bool Pathfinder::isBuildingCell(Int x, Int y)
 	return cell && cell->getType() == PathfindCell::CELL_OBSTACLE && !cell->hasWallOrGate();
 }
 
-Bool Pathfinder::isNarrowOnlyByHouse(Int x, Int y, ObjectID house)
+Bool Pathfinder::isClosedToDeparture(Int x, Int y)
 {
-	if (house == INVALID_ID)
+	const PathfindCell* center = getCell(LAYER_GROUND, x, y);
+	if (!center || center->getType() != PathfindCell::CELL_CLEAR)
 		return FALSE;
-	return HouseFringe::isNarrowOnlyByHouse(x, y, [&](Int cellX, Int cellY)
+	return HouseFringe::blocks(x, y, [this](Int cellX, Int cellY)
 	{
 		const PathfindCell* cell = getCell(LAYER_GROUND, cellX, cellY);
 		if (!cell)
 			return HouseFringe::Cover::Closed;
-		if (cell->isSoleObstacle(house))
-			return HouseFringe::Cover::OwnHouse;
-		if (cell->getType() == PathfindCell::CELL_OBSTACLE)
-			return HouseFringe::Cover::OtherObstacle;
-		return cell->getType() == PathfindCell::CELL_CLEAR ? HouseFringe::Cover::Clear : HouseFringe::Cover::Closed;
+		switch (cell->getType())
+		{
+			case PathfindCell::CELL_CLEAR:
+				return HouseFringe::Cover::Clear;
+			case PathfindCell::CELL_OBSTACLE:
+				return HouseFringe::obstacleCover(cell->holdsOnlyBuildings());
+			case PathfindCell::CELL_CLIFF:
+				return HouseFringe::Cover::Cliff;
+			default:
+				return HouseFringe::Cover::Closed;
+		}
 	});
 }
 
@@ -7186,7 +7193,7 @@ Bool Pathfinder::isDepartureSegmentPassable(const Object& guard, LocomotorSurfac
 {
 	const ObjectID ignoredBefore = m_ignoreObstacleID;
 	m_ignoreObstacleID = ownHouse;
-	const ArcStop stop = findArcStop(&guard, acceptableSurfaces, LAYER_GROUND, startWorld, endWorld, FALSE, FALSE, ownHouse);
+	const ArcStop stop = findArcStop(&guard, acceptableSurfaces, LAYER_GROUND, startWorld, endWorld, FALSE, FALSE, TRUE);
 	m_ignoreObstacleID = ignoredBefore;
 	if (stop.stopped && RetailTestCommands::tracesCombat())
 	{
@@ -7201,7 +7208,7 @@ Bool Pathfinder::isDepartureSegmentPassable(const Object& guard, LocomotorSurfac
 }
 
 Pathfinder::ArcStop Pathfinder::findArcStop(const Object* obj, LocomotorSurfaceTypeMask acceptableSurfaces,
-	PathfindLayerEnum layer, const Coord3D& startWorld, const Coord3D& endWorld, Bool blocked, Bool allowPinched, ObjectID fringeHouse)
+	PathfindLayerEnum layer, const Coord3D& startWorld, const Coord3D& endWorld, Bool blocked, Bool allowPinched, Bool passesBuildingFringes)
 {
 	ICoord2D current, end;
 	if (worldToCell(&startWorld, &current) || worldToCell(&endWorld, &end))
@@ -7213,7 +7220,7 @@ Pathfinder::ArcStop Pathfinder::findArcStop(const Object* obj, LocomotorSurfaceT
 	getRadiusAndCenter(obj, info.radius, info.centerInCell);
 	info.blocked = blocked;
 	info.allowPinched = allowPinched;
-	info.fringeHouse = fringeHouse;
+	info.passesBuildingFringes = passesBuildingFringes;
 	info.departingGroup = nullptr;
 	const Int stepX = endWorld.x >= startWorld.x ? 1 : -1;
 	const Int stepY = endWorld.y >= startWorld.y ? 1 : -1;

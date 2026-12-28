@@ -2,14 +2,28 @@
 
 namespace HouseFringe
 {
-enum class Cover { Clear, OwnHouse, OtherObstacle, Closed };
+enum class Cover { Clear, Building, OtherObstacle, Cliff, Closed };
+enum class Standing { Everything, OnlyBuildings, NoBuildings };
+
+inline Cover obstacleCover(bool onlyBuildings)
+{
+	return onlyBuildings ? Cover::Building : Cover::OtherObstacle;
+}
+
+inline bool stands(Cover cover, Standing standing)
+{
+	if (cover == Cover::Clear)
+		return false;
+	return standing == Standing::Everything || (cover == Cover::Building) == (standing == Standing::OnlyBuildings);
+}
 
 template<class CoverAt>
-bool isNarrow(int x, int y, bool houseStands, const CoverAt& coverAt)
+bool isNarrow(int x, int y, Standing standing, const CoverAt& coverAt)
 {
 	int open = 0;
 	int openStraight = 0;
 	bool besideObstacle = false;
+	bool besideCliff = false;
 	for (int stepX = -1; stepX <= 1; ++stepX)
 		for (int stepY = -1; stepY <= 1; ++stepY)
 		{
@@ -17,17 +31,20 @@ bool isNarrow(int x, int y, bool houseStands, const CoverAt& coverAt)
 				continue;
 			const bool straight = stepX == 0 || stepY == 0;
 			const Cover cover = coverAt(x + stepX, y + stepY);
-			const bool clear = cover == Cover::Clear || (cover == Cover::OwnHouse && !houseStands);
-			open += clear;
-			openStraight += straight && clear;
-			besideObstacle = besideObstacle || (straight && !clear && cover != Cover::Closed);
+			const bool filled = stands(cover, standing);
+			open += !filled;
+			openStraight += straight && !filled;
+			besideObstacle = besideObstacle ||
+				(straight && filled && (cover == Cover::Building || cover == Cover::OtherObstacle));
+			besideCliff = besideCliff || (filled && cover == Cover::Cliff);
 		}
-	return besideObstacle || openStraight < 2 || open < 4;
+	return besideObstacle || besideCliff || openStraight < 2 || open < 4;
 }
 
 template<class CoverAt>
-bool isNarrowOnlyByHouse(int x, int y, const CoverAt& coverAt)
+bool blocks(int x, int y, const CoverAt& coverAt)
 {
-	return isNarrow(x, y, true, coverAt) && !isNarrow(x, y, false, coverAt);
+	return isNarrow(x, y, Standing::NoBuildings, coverAt) ||
+		(isNarrow(x, y, Standing::Everything, coverAt) && !isNarrow(x, y, Standing::OnlyBuildings, coverAt));
 }
 }
