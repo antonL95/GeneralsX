@@ -54,6 +54,7 @@ public:
 	void setBlockedByAlly(Bool blocked) {m_blockedByAlly = blocked;}
 	Bool getBlockedByAlly() {return m_blockedByAlly;}
 	void optimize( const Object *obj, LocomotorSurfaceTypeMask acceptableSurfaces, Bool blocked, const Coord3D* contactTravel = nullptr );			///< Optimize the path to discard redundant nodes
+	void optimizeStepAside(const Object& guard, LocomotorSurfaceTypeMask acceptableSurfaces);
 	void optimizeKept( const Object *obj, LocomotorSurfaceTypeMask acceptableSurfaces, const std::vector<PathNode*>& kept, Bool blocked, const Coord3D* contactTravel );
 
 	void optimizeGroundPath( Bool crusher, Int diameter );			///< Optimize the ground path to discard redundant nodes
@@ -85,7 +86,10 @@ protected:
 
 	PathNode*		m_path;															///< The list of PathNode objects that define the path
 	PathNode*		m_pathTail;
-	void roundCorners( const Object *obj, LocomotorSurfaceTypeMask acceptableSurfaces, Bool blocked, const Coord3D* contactTravel );
+	void keepVisibleNodes( const Object *obj, LocomotorSurfaceTypeMask acceptableSurfaces, Bool blocked );
+	void roundCorners( const Object *obj, LocomotorSurfaceTypeMask acceptableSurfaces, Bool blocked, const Coord3D* contactTravel, Bool stepsAside = FALSE );
+	void startTightly( const Object& guard, LocomotorSurfaceTypeMask acceptableSurfaces, Real angle );
+	void insertStartCurve( const std::vector<Coord3D>& points, PathNode* corner, Bool addHalfwayPoint );
 
 	Bool				m_isOptimized;											///< True if the path has been optimized
 	Bool				m_blockedByAlly;										///< An ally needs to move off of this path.

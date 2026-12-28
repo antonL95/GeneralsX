@@ -65,6 +65,9 @@ struct StartCurveMath
 {
 	static Real sqrt(Real value) { return WWMath::SqrtfOrigin(value); }
 	static Real atan2(Real y, Real x) { return WWMath::Atan2Origin(y, x); }
+	static Real sin(Real value) { return WWMath::Sin(value); }
+	static Real cos(Real value) { return WWMath::Cos(value); }
+	static Real ceil(Real value) { return WWMath::Ceil(value); }
 };
 
 Bool startCurveEndsOnCornerHeading(const Object* obj, const Locomotor* locomotor)
@@ -355,6 +358,18 @@ void Path::updateLastNode( const Coord3D *pos )
  */
 void Path::optimize( const Object *obj, LocomotorSurfaceTypeMask acceptableSurfaces, Bool blocked, const Coord3D* contactTravel )
 {
+	keepVisibleNodes( obj, acceptableSurfaces, blocked );
+	roundCorners( obj, acceptableSurfaces, blocked, contactTravel );
+}
+
+void Path::optimizeStepAside(const Object& guard, LocomotorSurfaceTypeMask acceptableSurfaces)
+{
+	keepVisibleNodes(&guard, acceptableSurfaces, FALSE);
+	roundCorners(&guard, acceptableSurfaces, FALSE, nullptr, TRUE);
+}
+
+void Path::keepVisibleNodes( const Object *obj, LocomotorSurfaceTypeMask acceptableSurfaces, Bool blocked )
+{
 	PathNode *node, *anchor;
 
 	// start with first node in the path
@@ -473,8 +488,6 @@ void Path::optimize( const Object *obj, LocomotorSurfaceTypeMask acceptableSurfa
 			anchor = anchor->getNext();
 		}
 	}
-
-	roundCorners( obj, acceptableSurfaces, blocked, contactTravel );
 }
 
 void Path::optimizeKept( const Object *obj, LocomotorSurfaceTypeMask acceptableSurfaces, const std::vector<PathNode*>& kept, Bool blocked, const Coord3D* contactTravel )
@@ -491,7 +504,59 @@ void Path::optimizeKept( const Object *obj, LocomotorSurfaceTypeMask acceptableS
 	roundCorners( obj, acceptableSurfaces, blocked, contactTravel );
 }
 
-void Path::roundCorners( const Object *obj, LocomotorSurfaceTypeMask acceptableSurfaces, Bool blocked, const Coord3D* contactTravel )
+void Path::insertStartCurve( const std::vector<Coord3D>& points, PathNode* corner, Bool addHalfwayPoint )
+{
+	PathNode* tail = m_path;
+	const auto insert = [&](const Coord3D& point, Bool onArc)
+	{
+		PathNode* inserted = newInstance(PathNode);
+		inserted->setPosition(&point);
+		inserted->setLayer(m_path->getLayer());
+		if (onArc)
+			inserted->setGeneratedArc(TRUE);
+		tail->append(inserted);
+		tail->setNextOptimized(inserted);
+		tail = inserted;
+	};
+	for (const Coord3D& point : points)
+		insert(point, TRUE);
+	if (addHalfwayPoint)
+	{
+		const Coord3D end = *tail->getPosition();
+		const Coord3D goal = *corner->getPosition();
+		insert({StartCurve::halfway(end.x, goal.x), StartCurve::halfway(end.y, goal.y), StartCurve::halfway(end.z, goal.z)}, FALSE);
+	}
+	tail->setNextOptimized(corner);
+}
+
+void Path::startTightly( const Object& guard, LocomotorSurfaceTypeMask acceptableSurfaces, Real angle )
+{
+	Region3D pathExtent;
+	TheTerrainLogic->getMaximumPathfindExtent(&pathExtent);
+	PathNode* corner = m_path->getNextOptimized();
+	const Coord3D start = *m_path->getPosition();
+	const Coord3D goal = *corner->getPosition();
+	const Real heading = guard.getOrientation();
+	const auto spots = StartCurve::tightCurve<StartCurveMath>({start.x, start.y},
+		{WWMath::Cos(heading), WWMath::Sin(heading)}, angle > 0.0f ? 1.0f : -1.0f, {goal.x, goal.y});
+	if (spots.empty())
+		return;
+	std::vector<Coord3D> points;
+	Coord3D previous = start;
+	for (const StartCurve::Spot& spot : spots)
+	{
+		const Coord3D point{spot.x, spot.y, start.z};
+		if (!pathExtent.containsWithin(point.asCoord2D()) ||
+			!TheAI->pathfinder()->isDepartureSegmentPassable(guard, acceptableSurfaces, previous, point, guard.getProducerID()))
+			return;
+		points.push_back(point);
+		previous = point;
+	}
+	if (TheAI->pathfinder()->isDepartureSegmentPassable(guard, acceptableSurfaces, previous, goal, guard.getProducerID()))
+		insertStartCurve(points, corner, TRUE);
+}
+
+void Path::roundCorners( const Object *obj, LocomotorSurfaceTypeMask acceptableSurfaces, Bool blocked, const Coord3D* contactTravel, Bool stepsAside )
 {
 	if (obj && obj->getAI() && obj->getPhysics() && m_path && m_path->getNextOptimized() &&
 		!isFormationMemberRoute(obj))
@@ -533,6 +598,16 @@ void Path::roundCorners( const Object *obj, LocomotorSurfaceTypeMask acceptableS
 			{
 				if (radius > length * 0.5f)
 					radius = length * 0.5f;
+				StartCurve::Departure departure;
+				departure.stepsAside = stepsAside != FALSE;
+				departure.onGround = m_path->getLayer() == LAYER_GROUND;
+				departure.twoLegs = locomotor->getAppearance() == LOCO_LEGS_TWO;
+				const auto noteWideStop = [&](Int attempt, const Coord3D& from, const Coord3D& to)
+				{
+					if (stepsAside && attempt == 0 && departure.wideStop == StartCurve::Stop::None)
+						departure.wideStop = pathExtent.containsWithin(to.asCoord2D())
+							? TheAI->pathfinder()->getDepartureStop(*obj, acceptableSurfaces, from, to) : StartCurve::Stop::Other;
+				};
 				for (Int attempt = 0; attempt < 2; ++attempt)
 				{
 					if (attempt && (fabs(angle) < PI / 2.0f || locomotor->usesFloatingZ()))
@@ -574,6 +649,7 @@ void Path::roundCorners( const Object *obj, LocomotorSurfaceTypeMask acceptableS
 									previous, point, blocked))
 								{
 									passable = FALSE;
+									noteWideStop(attempt, previous, point);
 									if (!locomotor->usesFloatingZ())
 										break;
 								}
@@ -584,37 +660,16 @@ void Path::roundCorners( const Object *obj, LocomotorSurfaceTypeMask acceptableS
 								(passable && TheAI->pathfinder()->isArcSegmentPassable(obj, acceptableSurfaces, m_path->getLayer(),
 								previous, goal, blocked)))
 							{
-								PathNode* tail = m_path;
-								for (const Coord3D& point : points)
-								{
-									PathNode* inserted = newInstance(PathNode);
-									inserted->setPosition(&point);
-									inserted->setLayer(m_path->getLayer());
-									inserted->setGeneratedArc(TRUE);
-									tail->append(inserted);
-									tail->setNextOptimized(inserted);
-									tail = inserted;
-								}
-								if (startCurveEndsOnCornerHeading(obj, locomotor))
-								{
-									const Coord3D end = *tail->getPosition();
-									Coord3D middle;
-									middle.x = StartCurve::halfway(end.x, goal.x);
-									middle.y = StartCurve::halfway(end.y, goal.y);
-									middle.z = StartCurve::halfway(end.z, goal.z);
-									PathNode* inserted = newInstance(PathNode);
-									inserted->setPosition(&middle);
-									inserted->setLayer(m_path->getLayer());
-									tail->append(inserted);
-									tail->setNextOptimized(inserted);
-									tail = inserted;
-								}
-								tail->setNextOptimized(next);
+								insertStartCurve(points, next, startCurveEndsOnCornerHeading(obj, locomotor));
 								break;
 							}
+							if (passable)
+								noteWideStop(attempt, previous, goal);
 						}
 					}
 				}
+				if (m_path->getNextOptimized() == firstTarget && departure.triesTightCurve())
+					startTightly(*obj, acceptableSurfaces, angle);
 			}
 			PathNode* previous = m_path;
 			while (previous->getNextOptimized() && previous->getNextOptimized() != firstTarget)

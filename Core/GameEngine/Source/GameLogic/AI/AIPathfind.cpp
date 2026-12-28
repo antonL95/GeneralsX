@@ -50,6 +50,7 @@
 #include "GameLogic/GameLogic.h"
 #include "GameLogic/GoalReservationRules.h"
 #include "GameLogic/GuardStepAside.h"
+#include "GameLogic/RetailTestCommands.h"
 #include "GameLogic/Locomotor.h"
 #include "GameLogic/Module/ContainModule.h"
 #include "GameLogic/Module/GeometryUpgrade.h"
@@ -7132,16 +7133,67 @@ Bool Pathfinder::isMovementSegmentPassable( const Object *obj, LocomotorSurfaceT
 Bool Pathfinder::isArcSegmentPassable(const Object* obj, LocomotorSurfaceTypeMask acceptableSurfaces,
 	PathfindLayerEnum layer, const Coord3D& startWorld, const Coord3D& endWorld, Bool blocked)
 {
+	return !findArcStop(obj, acceptableSurfaces, layer, startWorld, endWorld, blocked, FALSE).stopped;
+}
+
+Bool Pathfinder::isBuildingCell(Int x, Int y)
+{
+	const PathfindCell* cell = getCell(LAYER_GROUND, x, y);
+	return cell && cell->getType() == PathfindCell::CELL_OBSTACLE && !cell->hasWallOrGate();
+}
+
+StartCurve::Stop Pathfinder::getDepartureStop(const Object& guard, LocomotorSurfaceTypeMask acceptableSurfaces,
+	const Coord3D& startWorld, const Coord3D& endWorld)
+{
+	const ArcStop stop = findArcStop(&guard, acceptableSurfaces, LAYER_GROUND, startWorld, endWorld, FALSE, FALSE);
+	if (!stop.stopped)
+		return StartCurve::Stop::None;
+	const Int x = stop.cell.x;
+	const Int y = stop.cell.y;
+	if (isBuildingCell(x, y))
+		return StartCurve::Stop::Building;
+	const Bool besideBuilding = isBuildingCell(x - 1, y) || isBuildingCell(x + 1, y) ||
+		isBuildingCell(x, y - 1) || isBuildingCell(x, y + 1);
+	const PathfindCell* cell = getCell(LAYER_GROUND, x, y);
+	if (!besideBuilding || !cell || !cell->getPinched())
+		return StartCurve::Stop::Other;
+	const ArcStop solid = findArcStop(&guard, acceptableSurfaces, LAYER_GROUND, startWorld, endWorld, FALSE, TRUE);
+	const Bool onlyNarrow = !solid.stopped || solid.cell.x != x || solid.cell.y != y;
+	return onlyNarrow ? StartCurve::Stop::Building : StartCurve::Stop::Other;
+}
+
+Bool Pathfinder::isDepartureSegmentPassable(const Object& guard, LocomotorSurfaceTypeMask acceptableSurfaces,
+	const Coord3D& startWorld, const Coord3D& endWorld, ObjectID ownHouse)
+{
+	const ObjectID ignoredBefore = m_ignoreObstacleID;
+	m_ignoreObstacleID = ownHouse;
+	const ArcStop stop = findArcStop(&guard, acceptableSurfaces, LAYER_GROUND, startWorld, endWorld, FALSE, TRUE);
+	m_ignoreObstacleID = ignoredBefore;
+	if (stop.stopped && RetailTestCommands::tracesCombat())
+	{
+		const PathfindCell* cell = getCell(LAYER_GROUND, stop.cell.x, stop.cell.y);
+		std::fprintf(stderr, "TEST tight curve refused frame=%u guard=%u house=%u cell=%d,%d type=%d obstacle=%u\n",
+			TheGameLogic->getFrame(), static_cast<unsigned>(guard.getID()), static_cast<unsigned>(ownHouse),
+			stop.cell.x, stop.cell.y, cell ? static_cast<int>(cell->getType()) : -1,
+			cell ? static_cast<unsigned>(cell->getObstacleID()) : 0u);
+		std::fflush(stderr);
+	}
+	return !stop.stopped;
+}
+
+Pathfinder::ArcStop Pathfinder::findArcStop(const Object* obj, LocomotorSurfaceTypeMask acceptableSurfaces,
+	PathfindLayerEnum layer, const Coord3D& startWorld, const Coord3D& endWorld, Bool blocked, Bool allowPinched)
+{
 	ICoord2D current, end;
 	if (worldToCell(&startWorld, &current) || worldToCell(&endWorld, &end))
-		return FALSE;
+		return {TRUE, {-1, -1}};
 	LinePassableStruct info;
 	info.obj = obj;
 	info.layer = layer;
 	info.acceptableSurfaces = acceptableSurfaces;
 	getRadiusAndCenter(obj, info.radius, info.centerInCell);
 	info.blocked = blocked;
-	info.allowPinched = FALSE;
+	info.allowPinched = allowPinched;
 	info.departingGroup = nullptr;
 	const Int stepX = endWorld.x >= startWorld.x ? 1 : -1;
 	const Int stepY = endWorld.y >= startWorld.y ? 1 : -1;
@@ -7152,9 +7204,9 @@ Bool Pathfinder::isArcSegmentPassable(const Object* obj, LocomotorSurfaceTypeMas
 	{
 		PathfindCell* to = getCell(layer, current.x, current.y);
 		if (!to || linePassableCallback(this, from, to, current.x, current.y, &info))
-			return FALSE;
+			return {TRUE, current};
 		if (current.x == end.x && current.y == end.y)
-			return TRUE;
+			return {};
 		from = to;
 		const double boundaryX = (current.x + (stepX > 0)) * static_cast<double>(PATHFIND_CELL_SIZE);
 		const double boundaryY = (current.y + (stepY > 0)) * static_cast<double>(PATHFIND_CELL_SIZE);
@@ -7997,7 +8049,7 @@ Path* Pathfinder::getGuardStepAsidePath(const Object& guard, const Object& newbo
 		path->prependNode(&position, LAYER_GROUND);
 	}
 	path->prependNode(guard.getPosition(), LAYER_GROUND);
-	path->optimize(&guard, surfaces, FALSE);
+	path->optimizeStepAside(guard, surfaces);
 	return path;
 }
 

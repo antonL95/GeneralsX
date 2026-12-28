@@ -37,6 +37,7 @@
 //#include "GameLogic/Locomotor.h"	// no, do not include this, unless you like long recompiles
 #include "GameLogic/LocomotorSet.h"
 #include "GameLogic/CellReach.h"
+#include "GameLogic/StartCurve.h"
 
 #include "Pathfinder/Path.h"
 #include "Pathfinder/PathfindCell.h"
@@ -251,6 +252,10 @@ public:
 		PathfindLayerEnum layer, const Coord3D& startWorld, const Coord3D& endWorld, Bool terrainOnly );
 	Bool isArcSegmentPassable(const Object* obj, LocomotorSurfaceTypeMask acceptableSurfaces,
 		PathfindLayerEnum layer, const Coord3D& startWorld, const Coord3D& endWorld, Bool blocked);
+	StartCurve::Stop getDepartureStop(const Object& guard, LocomotorSurfaceTypeMask acceptableSurfaces,
+		const Coord3D& startWorld, const Coord3D& endWorld);
+	Bool isDepartureSegmentPassable(const Object& guard, LocomotorSurfaceTypeMask acceptableSurfaces,
+		const Coord3D& startWorld, const Coord3D& endWorld, ObjectID ownHouse);
 
 	void moveAlliesAwayFromDestination( Object *obj,const Coord3D& destination);
 
@@ -396,6 +401,14 @@ protected:
 	Int iterateCellsAlongLine(const ICoord2D &start, const ICoord2D &end,
 		PathfindLayerEnum layer, CellAlongLineProc proc, void* userData);
 
+	struct ArcStop
+	{
+		Bool stopped = FALSE;
+		ICoord2D cell{-1, -1};
+	};
+	ArcStop findArcStop(const Object* obj, LocomotorSurfaceTypeMask acceptableSurfaces, PathfindLayerEnum layer,
+		const Coord3D& startWorld, const Coord3D& endWorld, Bool blocked, Bool allowPinched);
+	Bool isBuildingCell(Int x, Int y);
 	static Int linePassableCallback(Pathfinder* pathfinder, PathfindCell* from, PathfindCell* to, Int to_x, Int to_y, void* userData);
 	static Int groundPathPassableCallback(Pathfinder* pathfinder, PathfindCell* from, PathfindCell* to, Int to_x, Int to_y, void* userData);
 	static Int lineBlockedByObstacleCallback(Pathfinder* pathfinder, PathfindCell* from, PathfindCell* to, Int to_x, Int to_y, void* userData);
