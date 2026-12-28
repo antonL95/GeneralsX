@@ -461,7 +461,7 @@ void HordeAIUpdate::memberStepped(Object* member)
 		static_cast<HordeAIUpdate*>(ai)->strikeOnArrival(member);
 }
 
-void HordeAIUpdate::memberTookOpeningStep(Object* member)
+void HordeAIUpdate::memberTookOpeningStep(Object* member, const Coord3D& from, const Coord3D& place)
 {
 	Object* anchor = HordeContain::getAnchor(member);
 	AIUpdateInterface* ai = anchor ? anchor->getAI() : nullptr;
@@ -469,7 +469,7 @@ void HordeAIUpdate::memberTookOpeningStep(Object* member)
 		return;
 	for (OpeningStrike& strike : static_cast<HordeAIUpdate*>(ai)->m_openingStrikes)
 		if (strike.member == member->getID())
-			strike.stepTaken = TRUE;
+			strike.walk.takeStep({from.x, from.y}, {place.x, place.y}, member->getPhysics()->getIsStunned() != FALSE);
 }
 
 void HordeAIUpdate::strikeOnArrival(Object* member)
@@ -486,13 +486,11 @@ void HordeAIUpdate::strikeOnArrival(Object* member)
 	const Weapon* weapon = member->getCurrentWeapon();
 	if (!contain || !ai || !weapon || !isFollowingMeleeMembers())
 		return;
-	HordeMelee::OpeningWalk walk;
-	walk.orderedThisFrame = m_openingStrikeFrame == TheGameLogic->getFrame();
-	walk.stepTaken = opening.stepTaken != FALSE;
-	walk.thrown = !member->getPhysics() || member->getPhysics()->getIsStunned();
-	walk.mixedRanks = getObject()->isKindOf(KINDOF_COMBO_HORDE) || contain->hasMixedRanks();
+	const Bool thrownNow = !member->getPhysics() || member->getPhysics()->getIsStunned();
+	const Coord3D& position = *member->getPosition();
 	HordeMelee::OpeningArrival arrival;
-	arrival.steppedThisFrame = HordeMelee::arrivesByOpeningStep(walk);
+	arrival.steppedThisFrame = HordeMelee::arrivesByOpeningStep(opening.walk,
+		m_openingStrikeFrame == TheGameLogic->getFrame(), thrownNow != FALSE, {position.x, position.y});
 	arrival.idle = ai->isIdle();
 	arrival.rankMayAttack = !member->isEffectivelyDead() && member->isAbleToAttack() && contain->rankCanAttack(member);
 	arrival.victimAlive = victim && !victim->isEffectivelyDead();
@@ -2042,7 +2040,11 @@ UpdateSleepTime HordeAIUpdate::update()
 		else if (goal.error > HordeLayout::slotWakeDistance(goal.directStep && !goal.directRider) || goal.hordeMoving)
 		{
 			if (goal.openingPause && pausedVictim != INVALID_ID)
-				m_openingStrikes.push_back({member->getID(), pausedVictim, melee});
+			{
+				OpeningStrike strike{member->getID(), pausedVictim, melee, {}};
+				strike.walk.mixedRanks = horde->isKindOf(KINDOF_COMBO_HORDE) || contain->hasMixedRanks();
+				m_openingStrikes.push_back(strike);
+			}
 			if (HordeMelee::hordeTakesOpeningPauseStep(HordeMelee::updatesBeforeHorde(member->getID(), horde->getID()),
 				wasPausedBefore, goal.openingPause, ai->isUpdateDueThisFrame()))
 				ai->takeFormationStep();

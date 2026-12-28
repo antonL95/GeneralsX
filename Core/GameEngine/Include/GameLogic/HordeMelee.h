@@ -251,15 +251,38 @@ inline bool hordeTakesOpeningPauseStep(bool updatesBefore, bool wasPaused, bool 
 
 struct OpeningWalk
 {
-	bool orderedThisFrame = false;
+	struct Spot
+	{
+		float x = 0.0f;
+		float y = 0.0f;
+
+		float distanceSquaredTo(Spot other) const
+		{
+			const float dx = other.x - x;
+			const float dy = other.y - y;
+			return dx * dx + dy * dy;
+		}
+	};
+
+	bool mixedRanks = false;
 	bool stepTaken = false;
 	bool thrown = false;
-	bool mixedRanks = false;
+	Spot from{};
+	Spot place{};
+
+	void takeStep(Spot start, Spot slot, bool isThrown)
+	{
+		stepTaken = true;
+		from = start;
+		place = slot;
+		thrown = isThrown;
+	}
 };
 
-inline bool arrivesByOpeningStep(const OpeningWalk& walk)
+inline bool arrivesByOpeningStep(const OpeningWalk& walk, bool orderedThisFrame, bool thrownNow, OpeningWalk::Spot now)
 {
-	return walk.orderedThisFrame && walk.stepTaken && !walk.thrown && !walk.mixedRanks;
+	return orderedThisFrame && walk.stepTaken && !walk.mixedRanks && !walk.thrown && !thrownNow &&
+		now.distanceSquaredTo(walk.place) < walk.from.distanceSquaredTo(walk.place);
 }
 
 struct OpeningArrival

@@ -329,28 +329,54 @@ TEST(HordeMeleeTest, AMemberWhoseOpeningStepBringsHimIntoReachStrikesWithoutWait
 	EXPECT_FALSE(strikesWith([](auto& arrival) { arrival.inContactReach = false; }));
 }
 
+namespace
+{
+using HordeMelee::OpeningWalk;
+constexpr OpeningWalk::Spot STAND{100.0f, 50.0f};
+constexpr OpeningWalk::Spot NEARER{94.0f, 50.0f};
+constexpr OpeningWalk::Spot PLACE{88.0f, 50.0f};
+
+OpeningWalk stepping(bool thrown = false, bool mixedRanks = false)
+{
+	OpeningWalk walk;
+	walk.mixedRanks = mixedRanks;
+	walk.takeStep(STAND, PLACE, thrown);
+	return walk;
+}
+}
+
 TEST(HordeMeleeTest, ARealOpeningStepOfThisFrameCountsAsArrival)
 {
 	using HordeMelee::arrivesByOpeningStep;
-	EXPECT_TRUE(arrivesByOpeningStep({.orderedThisFrame = true, .stepTaken = true}));
-	EXPECT_FALSE(arrivesByOpeningStep({.orderedThisFrame = false, .stepTaken = true}));
+	EXPECT_TRUE(arrivesByOpeningStep(stepping(), true, false, NEARER));
+	EXPECT_TRUE(arrivesByOpeningStep(stepping(), true, false, PLACE));
+	EXPECT_FALSE(arrivesByOpeningStep(stepping(), false, false, NEARER));
 }
 
 TEST(HordeMeleeTest, ARefusedOpeningStepIsNoArrivalEvenWhenTheVictimWalksIn)
 {
-	EXPECT_FALSE(HordeMelee::arrivesByOpeningStep({.orderedThisFrame = true, .stepTaken = false}));
+	EXPECT_FALSE(HordeMelee::arrivesByOpeningStep({}, true, false, NEARER));
+}
+
+TEST(HordeMeleeTest, AStrideCancelledByAnOpposingPushIsNoArrival)
+{
+	using HordeMelee::arrivesByOpeningStep;
+	EXPECT_FALSE(arrivesByOpeningStep(stepping(), true, false, STAND));
+	EXPECT_FALSE(arrivesByOpeningStep(stepping(), true, false, {103.0f, 50.0f}));
+	EXPECT_FALSE(arrivesByOpeningStep(stepping(), true, false, {100.0f, 56.0f}));
 }
 
 TEST(HordeMeleeTest, APushedOrThrownManDoesNotArriveByHisOpeningStep)
 {
 	using HordeMelee::arrivesByOpeningStep;
-	EXPECT_FALSE(arrivesByOpeningStep({.orderedThisFrame = true, .stepTaken = false, .thrown = true}));
-	EXPECT_FALSE(arrivesByOpeningStep({.orderedThisFrame = true, .stepTaken = true, .thrown = true}));
+	EXPECT_FALSE(arrivesByOpeningStep({}, true, true, NEARER));
+	EXPECT_FALSE(arrivesByOpeningStep(stepping(), true, true, NEARER));
+	EXPECT_FALSE(arrivesByOpeningStep(stepping(true), true, false, NEARER));
 }
 
-TEST(HordeMeleeTest, AHordeWithMixedRanksNeverStrikesOnArrival)
+TEST(HordeMeleeTest, AHordeThatHadMixedRanksWhenHeSteppedDoesNotStrikeOnArrivalAfterTheLastManOfOneRankDied)
 {
-	EXPECT_FALSE(HordeMelee::arrivesByOpeningStep({.orderedThisFrame = true, .stepTaken = true, .mixedRanks = true}));
+	EXPECT_FALSE(HordeMelee::arrivesByOpeningStep(stepping(false, true), true, false, NEARER));
 }
 
 TEST(HordeMeleeTest, AMemberThatUpdatesBeforeItsHordeStepsOnceInThePauseAndNotAtRelease)
