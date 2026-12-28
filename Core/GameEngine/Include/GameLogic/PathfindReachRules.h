@@ -4,6 +4,8 @@
 #include <array>
 #include <cmath>
 
+#include "Common/LogicRate.h"
+
 namespace PathfindReachRules
 {
 struct Footprint
@@ -157,15 +159,16 @@ inline CellSpan playerClaimSpan(float radius, float cellSize)
 	return {low, low + cells - 1};
 }
 
-inline float claimBearing(float angle)
+inline float claimBearing(ClaimPoint march)
 {
 	constexpr float TWELFTH_OF_A_TURN = 0.52359878f;
-	return std::floor(angle / TWELFTH_OF_A_TURN + 0.5f) * TWELFTH_OF_A_TURN;
+	const int twelfth = LogicRate::marchTwelfth(march.x, march.y);
+	return static_cast<float>(twelfth > 6 ? twelfth - 12 : twelfth) * TWELFTH_OF_A_TURN;
 }
 
-inline float marchBearing(ClaimPoint march, float angle, float facing)
+inline float marchBearing(ClaimPoint march, float facing)
 {
-	return march.x == 0.0f && march.y == 0.0f ? facing : claimBearing(angle);
+	return march.x == 0.0f && march.y == 0.0f ? facing : claimBearing(march);
 }
 
 inline bool keepsSeparatePlaces(bool held, bool stepsOutOfTheWay)

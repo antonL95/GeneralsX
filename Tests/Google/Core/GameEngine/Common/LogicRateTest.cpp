@@ -11,6 +11,16 @@
 
 static_assert(LogicRate::FRAMES_PER_SECOND == 5);
 
+namespace
+{
+LogicRate::RestOffset restAfterMarch(LogicRate::RestSource source, float startX, float startY)
+{
+	const float x = 505.0f - startX;
+	const float y = 1005.0f - startY;
+	return LogicRate::largeRectangleRestOffset(source, x, y, x * x + y * y);
+}
+}
+
 TEST(LogicRateTest, RateIsFiveHz)
 {
 	EXPECT_EQ(LogicRate::FRAMES_PER_SECOND, 5);
@@ -153,8 +163,8 @@ TEST(LogicRateTest, LargeRectangleRestOffsetOfAScriptOrderIsTwoCellsWestFromEver
 	for (float angle = 0.0f; angle < 360.0f; angle += 30.0f)
 	{
 		const float radians = angle * 0.017453292f;
-		const auto offset = LogicRate::largeRectangleRestOffset(LogicRate::RestSource::Script,
-			505.0f + 300.0f * std::cos(radians), 1005.0f + 300.0f * std::sin(radians), 505.0f, 1005.0f);
+		const auto offset = restAfterMarch(LogicRate::RestSource::Script,
+			505.0f + 300.0f * std::cos(radians), 1005.0f + 300.0f * std::sin(radians));
 		EXPECT_FLOAT_EQ(offset.x, -20.0f) << angle;
 		EXPECT_FLOAT_EQ(offset.y, 0.0f) << angle;
 	}
@@ -162,7 +172,7 @@ TEST(LogicRateTest, LargeRectangleRestOffsetOfAScriptOrderIsTwoCellsWestFromEver
 
 TEST(LogicRateTest, LargeRectangleRestOffsetIsZeroWithoutAnOrderSource)
 {
-	const auto offset = LogicRate::largeRectangleRestOffset(LogicRate::RestSource::None, 805.0f, 1005.0f, 505.0f, 1005.0f);
+	const auto offset = restAfterMarch(LogicRate::RestSource::None, 805.0f, 1005.0f);
 	EXPECT_FLOAT_EQ(offset.x, 0.0f);
 	EXPECT_FLOAT_EQ(offset.y, 0.0f);
 }
@@ -176,7 +186,9 @@ TEST(LogicRateTest, LargeRectangleRestOffsetOfAPlayerOrderWalksBackTowardTheStar
 		{ 655.0f, 1265.0f, 10.0f, 20.0f },
 		{ 505.0f, 1305.0f, 0.0f, 20.0f },
 		{ 355.0f, 1265.0f, -10.0f, 20.0f },
-		{ 245.0f, 1155.0f, -20.0f, 10.0f },
+		{ 245.0f, 1155.0f, -20.0f, 0.0f },
+		{ 240.0f, 1165.0f, -20.0f, 10.0f },
+		{ 300.0f, 1210.0f, -20.0f, 10.0f },
 		{ 205.0f, 1005.0f, -20.0f, 0.0f },
 		{ 245.0f, 855.0f, -20.0f, -10.0f },
 		{ 355.0f, 745.0f, -10.0f, -20.0f },
@@ -186,7 +198,7 @@ TEST(LogicRateTest, LargeRectangleRestOffsetOfAPlayerOrderWalksBackTowardTheStar
 	};
 	for (const Vector& v : vectors)
 	{
-		const auto offset = LogicRate::largeRectangleRestOffset(LogicRate::RestSource::Player, v.startX, v.startY, 505.0f, 1005.0f);
+		const auto offset = restAfterMarch(LogicRate::RestSource::Player, v.startX, v.startY);
 		EXPECT_FLOAT_EQ(offset.x, v.x) << v.startX << "," << v.startY;
 		EXPECT_FLOAT_EQ(offset.y, v.y) << v.startX << "," << v.startY;
 	}
@@ -196,7 +208,7 @@ TEST(LogicRateTest, LargeRectangleRestOffsetOfAPlayerOrderStepsInYFirstOnAnExact
 {
 	for (float length : { 60.0f, 200.0f })
 	{
-		const auto offset = LogicRate::largeRectangleRestOffset(LogicRate::RestSource::Player, 505.0f + length, 1005.0f + length, 505.0f, 1005.0f);
+		const auto offset = restAfterMarch(LogicRate::RestSource::Player, 505.0f + length, 1005.0f + length);
 		EXPECT_FLOAT_EQ(offset.x, 10.0f) << length;
 		EXPECT_FLOAT_EQ(offset.y, 20.0f) << length;
 	}
@@ -204,10 +216,10 @@ TEST(LogicRateTest, LargeRectangleRestOffsetOfAPlayerOrderStepsInYFirstOnAnExact
 
 TEST(LogicRateTest, LargeRectangleRestOffsetOfAPlayerOrderHandlesAStartOnTheGoalAndABoundary)
 {
-	const auto onGoal = LogicRate::largeRectangleRestOffset(LogicRate::RestSource::Player, 505.0f, 1005.0f, 505.0f, 1005.0f);
+	const auto onGoal = restAfterMarch(LogicRate::RestSource::Player, 505.0f, 1005.0f);
 	EXPECT_FLOAT_EQ(onGoal.x, 0.0f);
 	EXPECT_FLOAT_EQ(onGoal.y, 0.0f);
-	const auto close = LogicRate::largeRectangleRestOffset(LogicRate::RestSource::Player, 515.0f, 1005.0f, 505.0f, 1005.0f);
+	const auto close = restAfterMarch(LogicRate::RestSource::Player, 515.0f, 1005.0f);
 	EXPECT_FLOAT_EQ(close.x, 20.0f);
 	EXPECT_FLOAT_EQ(close.y, 0.0f);
 }

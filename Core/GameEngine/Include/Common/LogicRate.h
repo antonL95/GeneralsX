@@ -32,20 +32,53 @@ struct RestOffset
 	float y;
 };
 
-inline RestOffset largeRectangleRestOffset(RestSource source, float startX, float startY, float goalX, float goalY)
+inline int marchTwelfth(float x, float y)
+{
+	constexpr float TANGENT_OF_15_DEGREES = 0.26794919f;
+	constexpr float TANGENT_OF_60_DEGREES = 1.7320508f;
+	constexpr float TANGENT_OF_75_DEGREES = 3.7320508f;
+	int quarter = 0;
+	float along = x;
+	float across = y;
+	if (x <= 0.0f && y > 0.0f)
+	{
+		quarter = 1;
+		along = y;
+		across = -x;
+	}
+	else if (x < 0.0f && y <= 0.0f)
+	{
+		quarter = 2;
+		along = -x;
+		across = -y;
+	}
+	else if (y < 0.0f)
+	{
+		quarter = 3;
+		along = -y;
+		across = x;
+	}
+	if (quarter == 3 && across >= TANGENT_OF_60_DEGREES * along)
+		return 0;
+	return 3 * quarter + (across >= TANGENT_OF_15_DEGREES * along ? 1 : 0) + (across >= along ? 1 : 0) +
+		(across >= TANGENT_OF_75_DEGREES * along ? 1 : 0);
+}
+
+inline RestOffset largeRectangleRestOffset(RestSource source, float marchX, float marchY, float distanceSquared)
 {
 	constexpr float reach = REST_CELL_SIZE * static_cast<float>(REST_CELLS_FROM_GOAL);
 	if (source == RestSource::Script)
 		return { -reach, 0.0f };
-	if (source != RestSource::Player)
+	if (source != RestSource::Player || distanceSquared <= 0.0f || (marchX == 0.0f && marchY == 0.0f))
 		return { 0.0f, 0.0f };
-	const float dx = startX - goalX;
-	const float dy = startY - goalY;
+	constexpr float COSINE_OF_30_DEGREES = 0.8660254f;
+	constexpr float COSINES[] = { 1.0f, COSINE_OF_30_DEGREES, 0.5f, 0.0f, -0.5f, -COSINE_OF_30_DEGREES,
+		-1.0f, -COSINE_OF_30_DEGREES, -0.5f, 0.0f, 0.5f, COSINE_OF_30_DEGREES };
+	const int twelfth = marchTwelfth(marchX, marchY);
+	const float dx = -COSINES[twelfth];
+	const float dy = -COSINES[(twelfth + 9) % 12];
 	const float ax = dx < 0.0f ? -dx : dx;
 	const float ay = dy < 0.0f ? -dy : dy;
-	if (ax == 0.0f && ay == 0.0f)
-		return { 0.0f, 0.0f };
-	const float distanceSquared = dx * dx + dy * dy;
 	int cx = 0;
 	int cy = 0;
 	while (true)

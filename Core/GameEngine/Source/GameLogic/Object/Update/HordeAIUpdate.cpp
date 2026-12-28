@@ -786,7 +786,7 @@ void HordeAIUpdate::aiDoCommand(const AICommandParms* parms)
 		const Coord3D& start = *getObject()->getPosition();
 		m_rest.begin(parms->m_cmdSource == CMD_FROM_SCRIPT ? LogicRate::RestSource::Script
 			: parms->m_cmdSource == CMD_FROM_PLAYER ? LogicRate::RestSource::Player : LogicRate::RestSource::None,
-			{start.x, start.y}, m_nextMoveIsSeparate);
+			{start.x, start.y}, {parms->m_pos.x, parms->m_pos.y}, m_nextMoveIsSeparate);
 	}
 
 	AIUpdateInterface::aiDoCommand(parms);
@@ -810,8 +810,7 @@ void HordeAIUpdate::moveSeparately(const Coord3D& destination)
 
 Real HordeAIUpdate::getClaimBearing(RestOrder::Point pathEnd) const
 {
-	const RestOrder::Point march = m_rest.marchTo(pathEnd);
-	return PathfindReachRules::marchBearing(march, WWMath::Atan2Origin(march.y, march.x), getObject()->getOrientation());
+	return PathfindReachRules::marchBearing(m_rest.marchTo(pathEnd), getObject()->getOrientation());
 }
 
 std::optional<RestOrder::Point> HordeAIUpdate::getSeparateMoveEnd()
@@ -2103,7 +2102,7 @@ void HordeAIUpdate::xfer(Xfer* xfer)
 void HordeAIUpdate::xferRestOrder(Xfer* xfer)
 {
 	xfer->xferUser(&m_rest.source, sizeof(m_rest.source));
-	for (RestOrder::Point* point : {&m_rest.start, &m_rest.end, &m_rest.ordered})
+	for (RestOrder::Point* point : {&m_rest.start, &m_rest.firstGoal, &m_rest.end, &m_rest.ordered})
 	{
 		xfer->xferReal(&point->x);
 		xfer->xferReal(&point->y);

@@ -459,19 +459,29 @@ TEST(PathfindReachRulesTest, APlayersHordeKeepsTheMeasuredCellsFreeAroundItsGoal
 
 TEST(PathfindReachRulesTest, AMovingHordeClaimsItsSeatsOnTheNearestTwelfthOfATurn)
 {
-	using PathfindReachRules::claimBearing;
 	constexpr float DEGREE = 3.14159265f / 180.0f;
-	EXPECT_NEAR(claimBearing(14.0f * DEGREE), 0.0f, 1e-5f);
-	EXPECT_NEAR(claimBearing(16.0f * DEGREE), 30.0f * DEGREE, 1e-5f);
-	EXPECT_NEAR(claimBearing(-14.0f * DEGREE), 0.0f, 1e-5f);
-	EXPECT_NEAR(claimBearing(-91.0f * DEGREE), -90.0f * DEGREE, 1e-5f);
+	const std::pair<float, float> turns[] = {{0.0f, 0.0f}, {14.0f, 0.0f}, {16.0f, 30.0f}, {-14.0f, 0.0f}, {-91.0f, -90.0f},
+		{-31.0f, -30.0f}, {-29.9f, 0.0f}, {-16.0f, 0.0f}, {44.0f, 30.0f}, {46.0f, 60.0f}, {74.0f, 60.0f}, {76.0f, 90.0f},
+		{104.0f, 90.0f}, {106.0f, 120.0f}, {164.0f, 150.0f}, {166.0f, 180.0f}, {-164.0f, -150.0f}, {-46.0f, -60.0f}};
+	for (const auto& [march, seats] : turns)
+		EXPECT_NEAR(PathfindReachRules::claimBearing({300.0f * std::cos(march * DEGREE), 300.0f * std::sin(march * DEGREE)}),
+			seats * DEGREE, 1e-5f) << march;
+}
+
+TEST(PathfindReachRulesTest, AMarchOnAnExactDiagonalClaimsTheNextTwelfth)
+{
+	constexpr float DEGREE = 3.14159265f / 180.0f;
+	EXPECT_NEAR(PathfindReachRules::claimBearing({500.0f, 500.0f}), 60.0f * DEGREE, 1e-5f);
+	EXPECT_NEAR(PathfindReachRules::claimBearing({-500.0f, 500.0f}), 150.0f * DEGREE, 1e-5f);
+	EXPECT_NEAR(PathfindReachRules::claimBearing({-500.0f, -500.0f}), -120.0f * DEGREE, 1e-5f);
+	EXPECT_NEAR(PathfindReachRules::claimBearing({500.0f, -500.0f}), -30.0f * DEGREE, 1e-5f);
 }
 
 TEST(PathfindReachRulesTest, AMoveWithoutLengthKeepsTheFacingOfTheHorde)
 {
 	using PathfindReachRules::marchBearing;
-	EXPECT_FLOAT_EQ(marchBearing({0.0f, 0.0f}, 0.0f, 1.2f), 1.2f);
-	EXPECT_FLOAT_EQ(marchBearing({50.0f, 0.0f}, 0.0f, 1.2f), 0.0f);
+	EXPECT_FLOAT_EQ(marchBearing({0.0f, 0.0f}, 1.2f), 1.2f);
+	EXPECT_FLOAT_EQ(marchBearing({50.0f, 0.0f}, 1.2f), 0.0f);
 }
 
 TEST(PathfindReachRulesTest, OnlySteppingOutOfTheWayKeepsThePlacesOfASeparateMove)

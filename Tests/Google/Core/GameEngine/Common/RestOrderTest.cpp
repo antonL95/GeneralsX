@@ -1,7 +1,5 @@
 #include <gtest/gtest.h>
 
-#include <cmath>
-
 #include "GameLogic/RestOrder.h"
 
 namespace
@@ -22,15 +20,14 @@ RestOrder::Point walkTo(RestOrder& order, RestOrder::Point goal)
 RestOrder marching(LogicRate::RestSource source, bool separate)
 {
 	RestOrder order;
-	order.begin(source, {0.0f, 0.0f}, separate);
+	order.begin(source, {0.0f, 0.0f}, CLICK, separate);
 	walkTo(order, CLICK);
 	return order;
 }
 
 float bearing(const RestOrder& order, RestOrder::Point end)
 {
-	const RestOrder::Point march = order.marchTo(end);
-	return PathfindReachRules::marchBearing(march, std::atan2(march.y, march.x), 1.2f);
+	return PathfindReachRules::marchBearing(order.marchTo(end), 1.2f);
 }
 
 void expectPoint(RestOrder::Point actual, RestOrder::Point expected)
@@ -65,7 +62,7 @@ TEST(RestOrderTest, SeatsStayInPlaceDuringAndAfterASuccessfulYield)
 TEST(RestOrderTest, AYieldBeforeTheFirstPathStillUsesTheRequest)
 {
 	RestOrder order;
-	order.begin(LogicRate::RestSource::Player, {0.0f, 0.0f}, true);
+	order.begin(LogicRate::RestSource::Player, {0.0f, 0.0f}, CLICK, true);
 	order.receiveOrder(true);
 	expectPoint(order.endWhileSteppingAside(CLICK), CLICK);
 	expectPoint(walkTo(order, CLICK), REST);
@@ -80,6 +77,43 @@ TEST(RestOrderTest, AYieldStillClearsTheRestOfAnOrderThatIsNotSeparate)
 		EXPECT_FALSE(order.separate);
 		expectPoint(walkTo(order, CLICK), CLICK);
 	}
+}
+
+TEST(RestOrderTest, ARecordedPlayerHordeRestsOnTheTwelfthOfATurnTowardItsFirstGoal)
+{
+	struct Recording { RestOrder::Point start, first, request, rest; };
+	const Recording recordings[] = {
+		{{1727.0f, 1007.0f}, {2450.5f, 1200.5f}, {2450.5f, 1200.5f}, {2430.5f, 1200.5f}},
+		{{1919.0f, 1062.0f}, {2400.5f, 1200.5f}, {2400.5f, 1200.5f}, {2380.5f, 1190.5f}},
+		{{2067.0f, 3250.0f}, {2500.5f, 3000.5f}, {2500.5f, 3000.5f}, {2480.5f, 3000.5f}},
+		{{1897.6586f, 3349.7571f}, {2500.5f, 3070.5f}, {2500.5f, 3070.5f}, {2480.5f, 3070.5f}},
+		{{1997.6576f, 3549.7424f}, {2520.5f, 3200.5f}, {2500.5f, 3200.5f}, {2480.5f, 3210.5f}},
+		{{1100.0f, 200.0f}, {1245.0f, 755.0f}, {1265.0f, 755.0f}, {1265.0f, 735.0f}},
+		{{1100.0f, 200.0f}, {1285.0f, 705.0f}, {1315.0f, 705.0f}, {1305.0f, 685.0f}},
+		{{200.0f, 1300.0f}, {745.0f, 1205.0f}, {745.0f, 1205.0f}, {725.0f, 1205.0f}},
+	};
+	for (const Recording& recording : recordings)
+	{
+		SCOPED_TRACE(testing::Message() << recording.start.x << "," << recording.start.y);
+		RestOrder order;
+		order.begin(LogicRate::RestSource::Player, recording.start, recording.first, true);
+		expectPoint(walkTo(order, recording.request), recording.rest);
+	}
+}
+
+TEST(RestOrderTest, SeatsTurnByTheFirstGoalAndNotByTheRequest)
+{
+	constexpr float QUARTER_TURN = 1.5707963f;
+	RestOrder order;
+	order.begin(LogicRate::RestSource::Player, {1100.0f, 200.0f}, {1245.0f, 755.0f}, true);
+	EXPECT_NEAR(bearing(order, walkTo(order, {1265.0f, 755.0f})), QUARTER_TURN, NEAR_ZERO);
+}
+
+TEST(RestOrderTest, AScriptedHordeRestsWestInEveryDirection)
+{
+	RestOrder order;
+	order.begin(LogicRate::RestSource::Script, {1919.0f, 1062.0f}, {2400.5f, 1200.5f}, false);
+	expectPoint(walkTo(order, {2400.5f, 1200.5f}), {2380.5f, 1200.5f});
 }
 
 TEST(RestOrderTest, ANewOrderClearsASeparateMove)

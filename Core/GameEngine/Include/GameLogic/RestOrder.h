@@ -13,12 +13,14 @@ struct RestOrder
 	Point end{};
 	Point ordered{};
 	bool separate = false;
+	Point firstGoal{};
 
-	void begin(LogicRate::RestSource from, Point position, bool separateMove)
+	void begin(LogicRate::RestSource from, Point position, Point goal, bool separateMove)
 	{
 		*this = {};
 		source = from;
 		start = position;
+		firstGoal = goal;
 		separate = separateMove;
 	}
 
@@ -40,7 +42,10 @@ struct RestOrder
 	{
 		if (endsAt(pathEnd))
 			return {0.0f, 0.0f};
-		return LogicRate::largeRectangleRestOffset(source, start.x, start.y, pathEnd.x, pathEnd.y);
+		const Point march = marchTo(pathEnd);
+		const float dx = pathEnd.x - start.x;
+		const float dy = pathEnd.y - start.y;
+		return LogicRate::largeRectangleRestOffset(source, march.x, march.y, dx * dx + dy * dy);
 	}
 
 	void adoptEnd(Point orderedEnd, Point pathEnd)
@@ -62,7 +67,7 @@ struct RestOrder
 
 	Point marchTo(Point pathEnd) const
 	{
-		const Point goal = orderedFor(pathEnd);
+		const Point goal = separate ? firstGoal : orderedFor(pathEnd);
 		return {goal.x - start.x, goal.y - start.y};
 	}
 };
