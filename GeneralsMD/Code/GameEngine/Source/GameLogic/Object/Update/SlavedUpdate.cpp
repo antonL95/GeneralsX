@@ -411,14 +411,26 @@ UpdateSleepTime SlavedUpdate::update()
 		const Bool outsideGuardRange = guardRange > 0 && distToMasterSqr > sqr(guardRange);
 		const Coord3D* goal = myAI->getGoalPosition();
 		const Real reach = guardRange + MAX(CLOSE_ENOUGH, data->m_guardWanderRange);
-		const Bool goalAwayFromPost = goal &&
+		SlavedGuardRules::GuardScope scope;
+		scope.guardMaxRange = guardRange;
+		scope.wanderRange = data->m_guardWanderRange;
+		scope.leashRange = data->m_leashRange;
+		scope.hasOffset = hasOffset;
+		scope.masterIsMobile = masterAI && !master->isKindOf(KINDOF_STRUCTURE) && !master->isKindOf(KINDOF_IMMOBILE);
+		scope.masterIsContained = master->getContainedBy() != nullptr;
+		SlavedGuardRules::GuardSituation guard;
+		guard.finishesPeacefulMarch = SlavedGuardRules::finishesPeacefulMarch(scope);
+		guard.idle = myAI->isIdle();
+		guard.awayFromPost = (guardRange > 0 || hasOffset) &&
+			ThePartitionManager->getDistanceSquared(me, &retailPinned, FROM_CENTER_3D) > CLOSE_ENOUGH_SQR;
+		guard.outsideRange = outsideGuardRange;
+		guard.attackMovesForMaster = myAI->getCurrentStateID() == AI_ATTACK_MOVE_TO &&
+			myAI->getTemporaryStateID() == INVALID_STATE_ID && myAI->getLastCommandSource() == CMD_FROM_AI;
+		guard.attackStatus = me->testStatus(OBJECT_STATUS_IS_ATTACKING);
+		guard.hasVictim = myAI->getCurrentVictim() != nullptr;
+		guard.goalAwayFromPost = goal &&
 			sqr(goal->x - retailPinned.x) + sqr(goal->y - retailPinned.y) > sqr(reach);
-		const Bool needsGuardOrder = myAI->isIdle()
-			? (guardRange > 0 || hasOffset) &&
-				(ThePartitionManager->getDistanceSquared(me, &retailPinned, FROM_CENTER_3D) > CLOSE_ENOUGH_SQR ||
-					outsideGuardRange)
-			: outsideGuardRange && (myAI->getCurrentVictim() || goalAwayFromPost);
-		const auto guardOrder = SlavedGuardRules::selectGuardOrder(needsGuardOrder, guardRange, distToMasterSqr);
+		const auto guardOrder = SlavedGuardRules::guardOrderFor(guard, guardRange, distToMasterSqr);
 		if (guardOrder != SlavedGuardRules::GuardOrderKind::None)
 		{
 			endRepair();
