@@ -98,10 +98,40 @@ inline unsigned siegeRepeatDelay(unsigned delayMsecs, unsigned windupFrames, flo
 	return delay + ((delay + windupFrames) & 1u);
 }
 
-inline constexpr bool holdsAimForShotCooldown(
-	bool betweenShots, bool perShotCooldown, bool singleNonMonsterUnit, unsigned frame, unsigned possibleNextShotFrame)
+struct RepeatingUnit
 {
-	return betweenShots && perShotCooldown && singleNonMonsterUnit && frame + 1 < possibleNextShotFrame;
+	bool horde = false;
+	bool member = false;
+	bool structure = false;
+	bool monster = false;
+	bool siegeRepeat = false;
+};
+
+struct RepeatingBlow
+{
+	bool ordered = false;
+	bool melee = false;
+	bool perShot = false;
+	bool fixedDelay = false;
+	bool randomWindUp = false;
+};
+
+inline constexpr bool repeatsSingleMelee(const RepeatingUnit& unit, const RepeatingBlow& blow)
+{
+	return blow.ordered && blow.melee && blow.perShot && blow.fixedDelay && !blow.randomWindUp &&
+		!unit.horde && !unit.member && !unit.structure && !unit.siegeRepeat;
+}
+
+inline constexpr bool holdsBetweenShots(const RepeatingUnit& unit, const RepeatingBlow& blow)
+{
+	const bool single = !unit.horde && !unit.member && !unit.structure;
+	return (single && !unit.monster) || repeatsSingleMelee(unit, blow);
+}
+
+inline constexpr bool holdsAimForShotCooldown(
+	bool betweenShots, bool perShotCooldown, bool unitHolds, unsigned frame, unsigned possibleNextShotFrame)
+{
+	return betweenShots && perShotCooldown && unitHolds && frame + 1 < possibleNextShotFrame;
 }
 
 struct RankRepeat

@@ -393,6 +393,42 @@ TEST(WeaponCadenceRulesTest, ASingleMeleeUnitLooksForItsNextSwingEveryTwoFramesA
 		EXPECT_EQ(simulatedInterval(unit, true, true), unit.interval) << unit.delay << " " << unit.firing;
 }
 
+TEST(WeaponCadenceRulesTest, MonstersSwingAtTheirMeasuredIntervals)
+{
+	using namespace WeaponCadenceRules;
+	const std::pair<const char*, Hero> measured[] = {
+		{"Castellan", {997, 900, 633, 10}},
+		{"Attack Troll swing", {1000, 1000, 500, 9}},
+		{"Mountain Troll punch", {1000, 1000, 500, 9}},
+		{"Mountain Troll bash", {1400, 900, 600, 11}},
+		{"Snow Troll Despoiler", {1500, 900, 1300, 15}},
+		{"Drummer Troll", {2200, 1200, 800, 15}},
+		{"Fire Drake tail", {2100, 1800, 700, 16}},
+	};
+	const RepeatingUnit monster{.monster = true};
+	const RepeatingBlow blow{true, true, true, true, false};
+	for (const auto& [name, unit] : measured)
+		EXPECT_EQ(simulatedInterval(unit, holdsBetweenShots(monster, blow), repeatsSingleMelee(monster, blow)),
+			unit.interval) << name;
+}
+
+TEST(WeaponCadenceRulesTest, OnlyOrderedFixedBlowsOfSingleUnitsUseTheMeleeRepeat)
+{
+	using namespace WeaponCadenceRules;
+	const RepeatingBlow blow{true, true, true, true, false};
+	EXPECT_TRUE(repeatsSingleMelee({}, blow));
+	EXPECT_FALSE(repeatsSingleMelee({.horde = true}, blow));
+	EXPECT_FALSE(repeatsSingleMelee({.member = true}, blow));
+	EXPECT_FALSE(repeatsSingleMelee({.structure = true}, blow));
+	EXPECT_FALSE(repeatsSingleMelee({.siegeRepeat = true}, blow));
+	EXPECT_FALSE(repeatsSingleMelee({}, {false, true, true, true, false}));
+	EXPECT_FALSE(repeatsSingleMelee({}, {true, false, true, true, false}));
+	EXPECT_FALSE(repeatsSingleMelee({}, {true, true, false, true, false}));
+	EXPECT_FALSE(repeatsSingleMelee({}, {true, true, true, false, false}));
+	EXPECT_FALSE(repeatsSingleMelee({}, {true, true, true, true, true}));
+	EXPECT_FALSE(holdsBetweenShots({.monster = true}, {true, false, true, true, false}));
+}
+
 TEST(WeaponCadenceRulesTest, UnitsWithoutTheHoldKeepTheLateSwingOnOddCooldowns)
 {
 	EXPECT_EQ(simulatedInterval({700, 600, 600, 7}, false), 8u);

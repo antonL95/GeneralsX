@@ -865,7 +865,9 @@ public:
 	UnsignedInt getPossibleNextShotFrame() const;
 	Bool requiresCurrentFrameReloadDeadline(const Object* source) const;
 	Bool usesMemberRepeat(const Object* source) const;
+	WeaponCadenceRules::RepeatingBlow repeatingBlow() const;
 	Bool usesSingleMeleeRepeat(const Object* source) const;
+	Bool holdsAimBetweenShots(const Object& source) const;
 	Bool usesMemberClipReload(const Object* source) const;
 	Bool canFireInCurrentMovement(const Object* source) const;
 	Bool hasCommittedAttack() const;

@@ -836,12 +836,29 @@ Bool Weapon::usesMemberRepeat(const Object* source) const
 	return m_template->usesPerShotCooldown() && usesMemberCadence(source);
 }
 
+static WeaponCadenceRules::RepeatingUnit repeatingUnit(const Object& source, Bool siegeRepeat)
+{
+	return {.horde = source.isKindOf(KINDOF_HORDE), .member = isHordeMemberObject(&source) != FALSE,
+		.structure = source.isKindOf(KINDOF_STRUCTURE), .monster = source.isKindOf(KINDOF_MONSTER),
+		.siegeRepeat = siegeRepeat != FALSE};
+}
+
+WeaponCadenceRules::RepeatingBlow Weapon::repeatingBlow() const
+{
+	return {.ordered = m_lastFireOrigin == WeaponCadenceRules::FireOrigin::Attack,
+		.melee = m_template->isMeleeWeapon() != FALSE, .perShot = m_template->usesPerShotCooldown() != FALSE,
+		.fixedDelay = m_template->getMinDelayBetweenShots() == m_template->getMaxDelayBetweenShots(),
+		.randomWindUp = m_template->m_preAttackRandomAmount != 0};
+}
+
 Bool Weapon::usesSingleMeleeRepeat(const Object* source) const
 {
-	return source && m_lastFireOrigin == WeaponCadenceRules::FireOrigin::Attack && m_template->isMeleeWeapon() &&
-		m_template->usesPerShotCooldown() && m_template->getMinDelayBetweenShots() == m_template->getMaxDelayBetweenShots() &&
-		m_template->m_preAttackRandomAmount == 0 && !source->isKindOf(KINDOF_HORDE) &&
-		!source->isKindOf(KINDOF_STRUCTURE) && !isHordeMemberObject(source) && !usesSiegeRepeat(source);
+	return source && WeaponCadenceRules::repeatsSingleMelee(repeatingUnit(*source, usesSiegeRepeat(source)), repeatingBlow());
+}
+
+Bool Weapon::holdsAimBetweenShots(const Object& source) const
+{
+	return WeaponCadenceRules::holdsBetweenShots(repeatingUnit(source, usesSiegeRepeat(&source)), repeatingBlow());
 }
 
 Bool Weapon::usesMemberClipReload(const Object* source) const
