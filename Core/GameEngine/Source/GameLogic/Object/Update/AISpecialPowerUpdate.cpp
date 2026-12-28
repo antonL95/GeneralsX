@@ -428,6 +428,7 @@ struct PowerScan
 	Bool enemyStructure = FALSE;
 	Bool enemyArmy = FALSE;
 	Bool enemyTypeKiller = FALSE;
+	Bool rangedKiller = FALSE;
 	Bool reveal = FALSE;
 	Bool captureCreep = FALSE;
 	Bool objectTarget = FALSE;
@@ -442,8 +443,25 @@ struct PowerScan
 
 	Bool isInRange(const Object& target) const
 	{
+		if (rangedKiller)
+			return AbilityRules::inRangedKillerWindow(ThePartitionManager->getDistanceSquared(&source, &target, FROM_CENTER_2D), range);
 		return !limitedByRange() || &target == &source ||
 			!(ThePartitionManager->getDistanceSquared(&source, &target, FROM_CENTER_2D) > range * range);
+	}
+
+	AbilityRules::RangedKillerTarget rangedTarget(const Object& target) const
+	{
+		return {bodyHealthFraction(target), ThePartitionManager->getDistanceSquared(&source, &target, FROM_CENTER_2D),
+			static_cast<unsigned int>(target.getID())};
+	}
+
+	Bool prefersBestOver(const Object& target, Real score) const
+	{
+		if (!best)
+			return FALSE;
+		if (rangedKiller)
+			return !AbilityRules::preferredByRangedKiller(rangedTarget(target), rangedTarget(*best));
+		return score < bestScore || (score == bestScore && target.getID() > best->getID());
 	}
 };
 
@@ -460,10 +478,11 @@ void scanTarget(PowerScan& scan, Object* target)
 	const Bool building = target->isKindOf(KINDOF_STRUCTURE);
 	AIUpdateInterface* ai = target->getAI();
 	Real score = 0.0f;
-	if (scan.enemyTypeKiller)
+	if (scan.enemyTypeKiller || scan.rangedKiller)
 	{
 		if (relationship == ENEMIES && (target->isKindOf(KINDOF_HERO) || target->isKindOf(KINDOF_MONSTER) ||
-			target->isKindOf(KINDOF_BIG_MONSTER) || target->isKindOf(KINDOF_CREATE_A_HERO)))
+			target->isKindOf(KINDOF_BIG_MONSTER) || target->isKindOf(KINDOF_CREATE_A_HERO)) &&
+			(!scan.rangedKiller || scan.module.isValidPowerTarget(target)))
 			score = 2.0f - bodyHealthFraction(*target);
 	}
 	else if (scan.captureCreep)
@@ -496,7 +515,7 @@ void scanTarget(PowerScan& scan, Object* target)
 	}
 	if (score <= 0.0f || !scan.isInRange(*target))
 		return;
-	if (scan.best && (score < scan.bestScore || (score == scan.bestScore && target->getID() > scan.best->getID())))
+	if (scan.prefersBestOver(*target, score))
 		return;
 	if (scan.validated)
 		scan.validated->push_back(target->getID());
@@ -1600,15 +1619,15 @@ UpdateSleepTime AISpecialPowerUpdate::updatePolicy()
 		policy == "AI_SPELLBOOK_DEBUFFECONOMYBUILDING" || policy == "AI_SPELLBOOK_DEBUFFPRODUCTIONBUILDING" ||
 		policy == "AI_SPECIAL_POWER_ENEMY_TYPE_KILLER_STRUCTURES";
 	const Bool enemyArmy = policy == "AI_SPELLBOOK_ASSIST_BATTLE_DEBUFF" || policy == "AI_SPELLBOOK_ARMY_BREAKER" ||
-		policy == "AI_SPECIAL_POWER_RANGED_AOE_ATTACK" || policy == "AI_SPECIAL_POWER_RANGED_AOE_ATTACK_UNITS" ||
-		policy == "AI_SPECIAL_POWER_ENEMY_TYPE_KILLER_RANGED";
+		policy == "AI_SPECIAL_POWER_RANGED_AOE_ATTACK" || policy == "AI_SPECIAL_POWER_RANGED_AOE_ATTACK_UNITS";
 	const Bool enemyTypeKiller = policy == "AI_SPECIAL_POWER_ENEMY_TYPE_KILLER";
+	const Bool rangedKiller = policy == "AI_SPECIAL_POWER_ENEMY_TYPE_KILLER_RANGED";
 	const Bool goblinPoison = policy == "AI_SPECIAL_POWER_GOBLIN_POISON";
 	const Bool reveal = policy == "AI_SPELLBOOK_SHROUD_REVEAL";
 	const Bool captureCreep = policy == "AI_SPELLBOOK_CAPTURE_CREEP";
 	const Bool selfDebuff = policy == "AI_SPECIAL_POWER_BASIC_SELF_DEBUFF";
 	if (!(always || allyBattle || repair || heal || allyEconomy || enemyStructure || enemyArmy ||
-		reveal || captureCreep || selfBuff || selfDebuff || goblinPoison || enemyTypeKiller))
+		reveal || captureCreep || selfBuff || selfDebuff || goblinPoison || enemyTypeKiller || rangedKiller))
 		return checkAgain;
 
 	const UnsignedInt options = castOptions;
@@ -1660,7 +1679,7 @@ UpdateSleepTime AISpecialPowerUpdate::updatePolicy()
 
 	Real range = data->m_specialPowerRange > 0.0f || (book && captureCreep)
 		? data->m_specialPowerRange : data->m_specialPowerRadius;
-	if (enemyTypeKiller)
+	if (enemyTypeKiller || rangedKiller)
 	{
 		range = specialPowerSearchRange(*source, *power, data->m_specialPowerRange);
 		if (range <= 0.0f)
@@ -1683,6 +1702,7 @@ UpdateSleepTime AISpecialPowerUpdate::updatePolicy()
 	scan.enemyStructure = enemyStructure;
 	scan.enemyArmy = enemyArmy;
 	scan.enemyTypeKiller = enemyTypeKiller;
+	scan.rangedKiller = rangedKiller;
 	scan.reveal = reveal;
 	scan.captureCreep = captureCreep;
 	scan.objectTarget = objectTarget;

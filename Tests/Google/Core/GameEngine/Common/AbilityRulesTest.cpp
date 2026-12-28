@@ -148,6 +148,32 @@ TEST(AbilityRules, OnlyRangedSiegeTogglesSkipTheDifficultyRoll)
 	EXPECT_EQ(40u, siegeToggleRetryDelay(SIEGE_TOGGLE_RETRY_SPREAD));
 }
 
+TEST(AbilityRules, ARangedKillerPowerNeedsAHeroBeyondAHundredAndWithinItsRange)
+{
+	const auto reaches = [](float distance, float range) { return inRangedKillerWindow(distance * distance, range); };
+	EXPECT_FALSE(reaches(75.0f, 600.0f));
+	EXPECT_FALSE(reaches(99.2f, 600.0f));
+	EXPECT_FALSE(reaches(100.0f, 600.0f));
+	EXPECT_TRUE(reaches(101.0f, 600.0f));
+	EXPECT_TRUE(reaches(101.0f, 250.0f));
+	EXPECT_TRUE(reaches(596.91f, 600.0f));
+	EXPECT_FALSE(reaches(604.67f, 600.0f));
+	EXPECT_FALSE(reaches(150.0f, 0.0f));
+}
+
+TEST(AbilityRules, ARangedKillerPowerPicksTheLowestShareOfHealthThenTheNearest)
+{
+	const auto picksFirst = [](RangedKillerTarget first, RangedKillerTarget second) {
+		EXPECT_NE(preferredByRangedKiller(first, second), preferredByRangedKiller(second, first));
+		return preferredByRangedKiller(first, second);
+	};
+	EXPECT_TRUE(picksFirst({2390.0f / 2800.0f, 153.4183f * 153.4183f, 55}, {1.0f, 151.3268f * 151.3268f, 54}));
+	EXPECT_TRUE(picksFirst({1.0f, 153.245f * 153.245f, 67}, {1.0f, 155.2417f * 155.2417f, 66}));
+	EXPECT_TRUE(picksFirst({1.0f, 130.0f * 130.0f, 67}, {1.0f, 190.0f * 190.0f, 66}));
+	EXPECT_TRUE(picksFirst({1.0f, 130.0f * 130.0f, 58}, {1.0f, 190.0f * 190.0f, 59}));
+	EXPECT_TRUE(picksFirst({1.0f, 155.2417f * 155.2417f, 58}, {1.0f, 155.2417f * 155.2417f, 59}));
+}
+
 TEST(AbilityRulesTest, AComputerHeroInAFightHoldsBackThrowsThatTakeLongToUnpack)
 {
 	const auto holds = [](unsigned milliseconds) { return holdsBackSlowThrow({true, true, false, milliseconds, true}); };

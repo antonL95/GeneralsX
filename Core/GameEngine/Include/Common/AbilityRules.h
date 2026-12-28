@@ -189,6 +189,29 @@ inline constexpr bool holdsBackSlowThrow(const CombatThrow& power)
 		power.unpackMilliseconds >= slowUnpackMilliseconds;
 }
 
+inline constexpr float RANGED_KILLER_MIN_DISTANCE = 100.0f;
+
+inline constexpr bool inRangedKillerWindow(float distanceSquared, float range)
+{
+	return distanceSquared > RANGED_KILLER_MIN_DISTANCE * RANGED_KILLER_MIN_DISTANCE && distanceSquared <= range * range;
+}
+
+struct RangedKillerTarget
+{
+	float healthShare = 1.0f;
+	float distanceSquared = 0.0f;
+	unsigned int id = 0;
+};
+
+inline constexpr bool preferredByRangedKiller(const RangedKillerTarget& candidate, const RangedKillerTarget& best)
+{
+	if (candidate.healthShare != best.healthShare)
+		return candidate.healthShare < best.healthShare;
+	if (candidate.distanceSquared != best.distanceSquared)
+		return candidate.distanceSquared < best.distanceSquared;
+	return candidate.id < best.id;
+}
+
 inline bool mountButtonAllowed(bool mountedOnly, bool unmountedOnly, bool mounted)
 {
 	if (mountedOnly && !mounted)
