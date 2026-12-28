@@ -164,8 +164,8 @@ TEST(PathfindReachRulesTest, NewQueryReplacesOldGrantAndDropsLostMembers)
 
 TEST(PathfindReachRulesTest, RestingRanksLeaveTheMeasuredApproachCellsFree)
 {
-	EXPECT_EQ(3, rectangleHighY(40, 10));
-	EXPECT_EQ(4, rectangleHighY(45, 10));
+	const int highestRow = playerClaimSpan(50, 10).high;
+	EXPECT_EQ(4, highestRow);
 	const ClaimPoint anchor{485, 505};
 	const auto firstFree = [&](ClaimPoint edge, bool fromEast) {
 		ClaimCells cells{{48, 50}};
@@ -176,7 +176,7 @@ TEST(PathfindReachRulesTest, RestingRanksLeaveTheMeasuredApproachCellsFree)
 			const int y = 50 - (fromEast ? 0 : n);
 			bool occupied = false;
 			for (auto [i, j] : cells)
-				occupied |= i >= x - 4 && i < x + 4 && j >= y - 5 && j <= y + rectangleHighY(50, 10);
+				occupied |= i >= x - 4 && i < x + 4 && j >= y - 5 && j <= y + highestRow;
 			if (!occupied)
 				return n;
 		}
@@ -455,6 +455,34 @@ TEST(PathfindReachRulesTest, APlayersHordeKeepsTheMeasuredCellsFreeAroundItsGoal
 	EXPECT_EQ(span(30.0f), (std::pair{-3, 2}));
 	EXPECT_EQ(span(45.0f), (std::pair{-4, 4}));
 	EXPECT_EQ(span(24.0f), (std::pair{-2, 2}));
+}
+
+TEST(PathfindReachRulesTest, AScriptedRectangleHordeTakesTheSameCellsAsAPlayersHorde)
+{
+	using namespace PathfindReachRules;
+	const auto span = [](float radius) {
+		const CellSpan cells = scriptClaimSpan({true}, radius, 10.0f);
+		return std::pair{cells.low, cells.high};
+	};
+	EXPECT_EQ(span(30.4f), (std::pair{-3, 2}));
+	EXPECT_EQ(span(12.0f), (std::pair{-1, 0}));
+	EXPECT_EQ(span(30.0f), (std::pair{-3, 2}));
+	EXPECT_EQ(span(40.0f), (std::pair{-4, 3}));
+	EXPECT_EQ(span(45.0f), (std::pair{-4, 4}));
+	EXPECT_EQ(span(50.0f), (std::pair{-5, 4}));
+}
+
+TEST(PathfindReachRulesTest, AScriptedRoundHordeTakesItsRoundFootprintAndNoRowMore)
+{
+	using namespace PathfindReachRules;
+	const auto span = [](float circle, float diameter) {
+		const CellSpan cells = scriptClaimSpan({false, circle, diameter}, 0.0f, 10.0f);
+		return std::pair{cells.low, cells.high};
+	};
+	EXPECT_EQ(span(20.0f, 0.0f), (std::pair{-2, 1}));
+	EXPECT_EQ(span(24.0f, 0.0f), (std::pair{-2, 2}));
+	EXPECT_EQ(span(24.0f, 40.0f), (std::pair{-2, 1}));
+	EXPECT_EQ(span(70.0f, 0.0f), (std::pair{-4, 4}));
 }
 
 TEST(PathfindReachRulesTest, AMovingHordeClaimsItsSeatsOnTheNearestTwelfthOfATurn)

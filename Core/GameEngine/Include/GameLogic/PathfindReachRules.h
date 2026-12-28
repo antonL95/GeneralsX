@@ -140,11 +140,6 @@ struct ClaimPoint
 	float y;
 };
 
-inline int rectangleHighY(float minorRadius, float cellSize)
-{
-	return static_cast<int>(std::ceil(minorRadius / cellSize)) - 1;
-}
-
 struct CellSpan
 {
 	int low;
@@ -157,6 +152,21 @@ inline CellSpan playerClaimSpan(float radius, float cellSize)
 	const int cells = static_cast<int>(std::floor((2.0f * radius + EDGE_TOLERANCE) / cellSize));
 	const int low = -(cells / 2);
 	return {low, low + cells - 1};
+}
+
+struct HordeBody
+{
+	bool rectangle = false;
+	float circle = 0.0f;
+	float pathDiameter = 0.0f;
+};
+
+inline CellSpan scriptClaimSpan(const HordeBody& body, float radius, float cellSize)
+{
+	if (body.rectangle)
+		return playerClaimSpan(radius, cellSize);
+	const Footprint shape = footprint(body.circle, body.pathDiameter, cellSize, 4);
+	return {-shape.radius, shape.centered ? shape.radius : shape.radius - 1};
 }
 
 inline float claimBearing(ClaimPoint march)

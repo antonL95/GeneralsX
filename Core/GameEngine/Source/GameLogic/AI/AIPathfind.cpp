@@ -1611,17 +1611,16 @@ struct Pathfinder::DestinationClaims
 				lowY = along.low;
 				highY = along.high;
 			}
-			else if (mover->isKindOf(KINDOF_LARGE_RECTANGLE_PATHFIND))
-			{
-				lowX = -REAL_TO_INT_FLOOR(shape.getMajorRadius() / PATHFIND_CELL_SIZE_F);
-				highX = -lowX - 1;
-				lowY = -REAL_TO_INT_FLOOR(shape.getMinorRadius() / PATHFIND_CELL_SIZE_F);
-				highY = PathfindReachRules::rectangleHighY(shape.getMinorRadius(), PATHFIND_CELL_SIZE_F);
-			}
 			else
 			{
-				highX = highY = std::min<Int>(4, REAL_TO_INT_FLOOR(shape.getBoundingCircleRadius() / PATHFIND_CELL_SIZE_F));
-				lowX = lowY = -highX;
+				const PathfindReachRules::HordeBody body{mover->isKindOf(KINDOF_LARGE_RECTANGLE_PATHFIND) != FALSE,
+					shape.getBoundingCircleRadius(), mover->getTemplate()->getRotWKObjectData().pathfindDiameter};
+				const auto across = PathfindReachRules::scriptClaimSpan(body, shape.getMajorRadius(), PATHFIND_CELL_SIZE_F);
+				const auto along = PathfindReachRules::scriptClaimSpan(body, shape.getMinorRadius(), PATHFIND_CELL_SIZE_F);
+				lowX = across.low;
+				highX = across.high;
+				lowY = along.low;
+				highY = along.high;
 			}
 		}
 
