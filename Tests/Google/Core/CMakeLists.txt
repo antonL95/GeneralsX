@@ -68,6 +68,7 @@ set(COREI_GOOGLETEST_SRC
     GameEngine/Common/HeroRulesTest.cpp
     GameEngine/Common/AbilityRulesTest.cpp
     GameEngine/Common/AttributeModifierRulesTest.cpp
+    GameEngine/Common/AuraRangeTest.cpp
     GameEngine/Common/BuildingReachRulesTest.cpp
     GameEngine/Common/MeleeApproachRulesTest.cpp
     GameEngine/Common/CommandPointRulesTest.cpp

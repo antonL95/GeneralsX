@@ -1,5 +1,6 @@
 #include "PreRTS.h"
 
+#include "GameLogic/AuraRange.h"
 #include "GameLogic/QuarrelRules.h"
 #include "GameLogic/Module/HordeAIUpdate.h"
 #include "GameLogic/Module/RotwkModifierModules.h"
@@ -1679,11 +1680,11 @@ void AttributeModifierAuraUpdate::pulse()
 		affect(self);
 	if (data->m_range <= 0.0f)
 		return;
-	SimpleObjectIterator* iter = ThePartitionManager->iterateObjectsInRange(self, data->m_range, FROM_CENTER_2D);
+	SimpleObjectIterator* iter = ThePartitionManager->iterateObjectsInRange(self, data->m_range + AuraRange::kSearchMargin, FROM_CENTER_2D);
 	MemoryPoolObjectHolder hold(iter);
 	for (Object* target = iter->first(); target; target = iter->next())
 	{
-		if (target != self)
+		if (target != self && AuraRange::reaches(data->m_range, squaredDistance(self, target)))
 			affect(target);
 	}
 }
@@ -1781,10 +1782,12 @@ UpdateSleepTime PassiveAreaEffectBehavior::update()
 	const SpecialPowerObjectFilter* filter = data->m_hasAllowFilter ? &data->m_allowFilter : nullptr;
 	Int affected = 0;
 
-	SimpleObjectIterator* iter = ThePartitionManager->iterateObjectsInRange(self, data->m_effectRadius, FROM_CENTER_2D);
+	SimpleObjectIterator* iter = ThePartitionManager->iterateObjectsInRange(self, data->m_effectRadius + AuraRange::kSearchMargin, FROM_CENTER_2D);
 	MemoryPoolObjectHolder hold(iter);
 	for (Object* target = iter->first(); target; target = iter->next())
 	{
+		if (!AuraRange::reaches(data->m_effectRadius, squaredDistance(self, target)))
+			continue;
 		if (target->isEffectivelyDead())
 			continue;
 		if (filter && !objectFilterMatches(*filter, self, target))
