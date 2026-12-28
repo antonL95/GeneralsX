@@ -1256,6 +1256,21 @@ void HordeAIUpdate::markWalkedToNewPlace(ObjectID id)
 		m_reformWalkers.push_back(id);
 }
 
+void HordeAIUpdate::markMarchingMembers(const HordeContain& horde)
+{
+	for (const Object* member : *horde.getContainedItemsList())
+	{
+		const PhysicsBehavior* physics = member->getPhysics();
+		const Locomotor* walker = member->getAI() ? member->getAI()->getCurLocomotor() : nullptr;
+		if (!physics || !walker)
+			continue;
+		const Coord3D& velocity = *physics->getVelocity();
+		const Real step = WWMath::SqrtfOrigin(sqr(velocity.x) + sqr(velocity.y));
+		if (HordeLayout::marchesIntoReform(step, walker->getMaxSpeedForCondition(member->getBodyModule()->getDamageState(), member)))
+			markWalkedToNewPlace(member->getID());
+	}
+}
+
 Bool HordeAIUpdate::haveAllWalkedToNewPlaces(const HordeContain& horde) const
 {
 	for (const Object* member : *horde.getContainedItemsList())
@@ -1427,6 +1442,8 @@ UpdateSleepTime HordeAIUpdate::update()
 			m_cavalryReforming = TRUE;
 			m_reformPlacesChanged = horde->isKindOf(KINDOF_COMBO_HORDE);
 			m_reformWalkers.clear();
+			if (m_reformPlacesChanged)
+				markMarchingMembers(*contain);
 		}
 		else if (isMoving() && locomotor &&
 			locomotor->getRetailScalarSpeed() <= 0.25f * locomotor->getMaxSpeedForCondition(horde->getBodyModule()->getDamageState(), horde) &&

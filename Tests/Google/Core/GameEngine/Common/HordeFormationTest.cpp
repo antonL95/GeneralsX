@@ -1045,14 +1045,30 @@ TEST(HordeFormation, AMemberOfAMixedCavalryHordeWalksOnlyWithinHalfATurnStep)
 	constexpr float DEGREE = 0.017453293f;
 	constexpr float SPEARMAN = 120.0f * DEGREE;
 	constexpr float RIDER = 45.0f * DEGREE;
-	EXPECT_TRUE(HordeLayout::walksToNewPlace(0.0f, SPEARMAN, 34.0f));
-	EXPECT_TRUE(HordeLayout::walksToNewPlace(59.0f * DEGREE, SPEARMAN, 34.0f));
-	EXPECT_TRUE(HordeLayout::walksToNewPlace(-59.0f * DEGREE, SPEARMAN, 34.0f));
-	EXPECT_FALSE(HordeLayout::walksToNewPlace(61.0f * DEGREE, SPEARMAN, 34.0f));
-	EXPECT_TRUE(HordeLayout::walksToNewPlace(22.0f * DEGREE, RIDER, 34.0f));
-	EXPECT_FALSE(HordeLayout::walksToNewPlace(26.0f * DEGREE, RIDER, 34.0f));
-	EXPECT_TRUE(HordeLayout::walksToNewPlace(0.0f, RIDER, 2.2f));
-	EXPECT_FALSE(HordeLayout::walksToNewPlace(0.0f, RIDER, 1.1f));
+	constexpr float STEP = 11.0f;
+	EXPECT_TRUE(HordeLayout::walksToNewPlace(0.0f, SPEARMAN, 34.0f, STEP));
+	EXPECT_TRUE(HordeLayout::walksToNewPlace(59.0f * DEGREE, SPEARMAN, 34.0f, STEP));
+	EXPECT_TRUE(HordeLayout::walksToNewPlace(-59.0f * DEGREE, SPEARMAN, 34.0f, STEP));
+	EXPECT_FALSE(HordeLayout::walksToNewPlace(61.0f * DEGREE, SPEARMAN, 34.0f, STEP));
+	EXPECT_TRUE(HordeLayout::walksToNewPlace(22.0f * DEGREE, RIDER, 34.0f, STEP));
+	EXPECT_FALSE(HordeLayout::walksToNewPlace(26.0f * DEGREE, RIDER, 34.0f, STEP));
+}
+
+TEST(HordeFormation, AMemberWalksToHisNewPlaceFromAFifthOfHisTopStepOn)
+{
+	constexpr float RIDER = 0.7853982f;
+	EXPECT_FALSE(HordeLayout::walksToNewPlace(0.0f, RIDER, 1.1f, 11.0f));
+	EXPECT_FALSE(HordeLayout::walksToNewPlace(0.0f, RIDER, 2.192f, 11.0f));
+	EXPECT_TRUE(HordeLayout::walksToNewPlace(0.0f, RIDER, 2.2f, 11.0f));
+	EXPECT_TRUE(HordeLayout::walksToNewPlace(0.0f, RIDER, 2.2085f, 11.0f));
+}
+
+TEST(HordeFormation, AMemberWhoMarchesIntoTheTurnNeedsNoOtherWalk)
+{
+	EXPECT_TRUE(HordeLayout::marchesIntoReform(11.0f, 11.0f));
+	EXPECT_FALSE(HordeLayout::marchesIntoReform(0.34f, 11.0f));
+	EXPECT_FALSE(HordeLayout::marchesIntoReform(0.92f, 11.0f));
+	EXPECT_FALSE(HordeLayout::marchesIntoReform(0.0f, 11.0f));
 }
 
 TEST(HordeFormation, ARecordedRiderTurnsByTheShareOfTwentyUnitsLeftToHisNewPlace)

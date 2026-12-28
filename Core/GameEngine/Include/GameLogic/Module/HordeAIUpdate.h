@@ -155,6 +155,7 @@ private:
 	Bool m_cavalryReforming = FALSE;
 	Bool m_reformPlacesChanged = FALSE;
 	std::vector<ObjectID> m_reformWalkers;
+	void markMarchingMembers(const HordeContain& horde);
 	Bool haveAllWalkedToNewPlaces(const HordeContain& horde) const;
 	void endCavalryReform();
 	Bool m_plainRiderMove = FALSE;

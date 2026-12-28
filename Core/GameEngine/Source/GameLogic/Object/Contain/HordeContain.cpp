@@ -2459,9 +2459,11 @@ Bool HordeContain::getFormationGoal(const Object* member, FormationGoal& goal) c
 	}
 	if (cavalryAI && !hordeStopped && cavalryAI->isWalkingToNewPlaces() && memberAI && memberAI->getCurLocomotor())
 	{
-		const Real turnRate = memberAI->getCurLocomotor()->getMaxTurnRate(member->getBodyModule()->getDamageState());
+		const BodyDamageType condition = member->getBodyModule()->getDamageState();
+		const Real turnRate = memberAI->getCurLocomotor()->getMaxTurnRate(condition);
+		const Real topStep = memberAI->getCurLocomotor()->getMaxSpeedForCondition(condition, member);
 		goal.reformingPlaces = TRUE;
-		goal.turnInPlace = !HordeLayout::walksToNewPlace(stdAngleDiff(goal.facing, member->getOrientation()), turnRate, goal.error);
+		goal.turnInPlace = !HordeLayout::walksToNewPlace(stdAngleDiff(goal.facing, member->getOrientation()), turnRate, goal.error, topStep);
 		goal.directStep = !goal.turnInPlace;
 		goal.position = goal.turnInPlace ? position : goal.slot;
 		goal.speed = goal.turnInPlace ? 0.0f : FAST_AS_POSSIBLE;

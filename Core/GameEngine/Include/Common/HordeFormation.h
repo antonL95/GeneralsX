@@ -273,10 +273,19 @@ public:
 	}
 
 	static bool shouldHoldCavalryTurn(bool reforming, bool lowSpeed, bool ridersAligned);
-	static bool walksToNewPlace(float headingOff, float turnRate, float distance)
+	static float shortestReformStep(float topStep)
 	{
-		constexpr float CLOSE_TO_PLACE = 2.0f;
-		return distance > CLOSE_TO_PLACE && std::fabs(headingOff) <= 0.5f * turnRate;
+		constexpr float SHARE_OF_TOP_STEP = 0.2f;
+		constexpr float ROUNDING = 0.002f;
+		return SHARE_OF_TOP_STEP * topStep - ROUNDING;
+	}
+	static bool walksToNewPlace(float headingOff, float turnRate, float distance, float topStep)
+	{
+		return distance >= shortestReformStep(topStep) && std::fabs(headingOff) <= 0.5f * turnRate;
+	}
+	static bool marchesIntoReform(float step, float topStep)
+	{
+		return step >= shortestReformStep(topStep);
 	}
 	static float headingShareOfReformStep(bool rider, float distance)
 	{
