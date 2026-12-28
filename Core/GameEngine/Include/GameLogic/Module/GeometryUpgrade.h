@@ -65,6 +65,8 @@ public:
 	static Bool collectLocalShapes(const Object& object, std::vector<LocalShape>& shapes);
 	static UnsignedInt collectStructureReachParts(const Object& object,
 		BuildingReachRules::PartSpec* outParts, UnsignedInt maxParts);
+	static UnsignedInt collectStructureShapeParts(const Object& object,
+		BuildingReachRules::PartSpec* outParts, UnsignedInt maxParts);
 	const GeometryUpgradeModuleData* getWallRampData() const { return getGeometryUpgradeModuleData(); }
 	static void refreshLuaBounds(Object& object);
 

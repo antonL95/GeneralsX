@@ -383,6 +383,22 @@ UnsignedInt GeometryUpgrade::collectStructureReachParts(const Object& object,
 	return count;
 }
 
+UnsignedInt GeometryUpgrade::collectStructureShapeParts(const Object& object,
+	BuildingReachRules::PartSpec* outParts, UnsignedInt maxParts)
+{
+	const UnsignedInt count = collectStructureReachParts(object, outParts, maxParts);
+	if (count > 0u || !outParts || maxParts == 0u || !object.isKindOf(KINDOF_STRUCTURE))
+		return count;
+	const GeometryInfo& shape = object.getGeometryInfo();
+	const Coord3D& position = *object.getPosition();
+	const Real angle = object.getOrientation();
+	const auto kind = shape.getGeomType() == GEOMETRY_SPHERE ? BuildingReachRules::ShapeKind::Sphere :
+		BuildingReachRules::ShapeKind::Cylinder;
+	outParts[0] = {kind, position.x, position.y, position.z, shape.getMajorRadius(), shape.getMinorRadius(),
+		shape.getMaxHeightAbovePosition(), WWMath::CosTrig(angle), WWMath::SinTrig(angle)};
+	return 1u;
+}
+
 void GeometryUpgrade::refreshLuaBounds(Object& object)
 {
 	const ThingTemplate* definition = object.getTemplate();

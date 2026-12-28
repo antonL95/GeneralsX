@@ -132,6 +132,23 @@ TEST(BuildingReachRulesTest, MeleeWeaponsSkipStructureCollisionGateAndCenterAppr
 	EXPECT_FALSE(BuildingReachRules::usesSelfOriginSplash(false, true));
 }
 
+TEST(BuildingReachRulesTest, ARingAroundTheStrikerReachesAStructureByItsShapeAndHisCircle)
+{
+	using namespace BuildingReachRules;
+	const auto necromancerAt = [](float x, float y) { return Striker{x, y, 16.0f, 11.0f}; };
+	const PartSpec tower{ShapeKind::Cylinder, 0.0f, 0.0f, 0.0f, 30.0f, 30.0f, 150.0f, 1.0f, 0.0f};
+	EXPECT_FALSE(ringReachesStructure(necromancerAt(-48.01f, 0.0f), 5.0f, &tower, 1u, kTestMath));
+	EXPECT_TRUE(ringReachesStructure(necromancerAt(-48.01f, 0.0f), 50.0f, &tower, 1u, kTestMath));
+
+	const PartSpec barracks[] = {
+		{ShapeKind::Cylinder, 0.0f, 0.0f, 0.0f, 8.0f, 8.0f, 10.0f, 1.0f, 0.0f},
+		{ShapeKind::Box, 6.27f, -14.2f, 0.0f, 38.7f, 58.0f, 68.0f, 1.0f, 0.0f},
+	};
+	EXPECT_TRUE(ringReachesStructure(necromancerAt(-48.0f, 0.44f), 5.0f, barracks, 2u, kTestMath));
+	EXPECT_FALSE(ringReachesStructure(necromancerAt(-24.5f, -89.5f), 5.0f, barracks, 2u, kTestMath));
+	EXPECT_TRUE(ringReachesStructure(necromancerAt(-24.5f, -89.5f), 50.0f, barracks, 2u, kTestMath));
+}
+
 TEST(BuildingReachRulesTest, InfantryMeleeApproachRangeCapsAtStandardMeleeRange)
 {
 	EXPECT_FLOAT_EQ(BuildingReachRules::approachAttackRange(20.0f, true, true, true), 11.5f);

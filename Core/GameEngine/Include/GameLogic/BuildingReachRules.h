@@ -298,6 +298,20 @@ inline bool usesSelfOriginSplash(bool damageDealtAtSelfPosition, bool hasSource)
 	return damageDealtAtSelfPosition && hasSource;
 }
 
+struct Striker
+{
+	float x;
+	float y;
+	float centerZ;
+	float circle;
+};
+
+inline bool ringReachesStructure(const Striker& striker, float ring,
+	const PartSpec* parts, unsigned int count, const MathOps& math)
+{
+	return nearestSurfaceDistance3D(striker.x, striker.y, striker.centerZ, striker.circle, parts, count, math) < ring;
+}
+
 inline constexpr float kInfantryMeleeApproachRange = 11.5f;
 
 inline float approachAttackRange(float attackRange, bool isMeleeWeapon, bool isInfantry, bool targetIsStructure,

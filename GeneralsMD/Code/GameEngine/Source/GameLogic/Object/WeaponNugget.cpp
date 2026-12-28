@@ -25,6 +25,7 @@
 #include "GameLogic/Module/ContainModule.h"
 #include "GameLogic/Module/DeletionUpdate.h"
 #include "GameLogic/Module/FireWeaponUpdate.h"
+#include "GameLogic/Module/GeometryUpgrade.h"
 #include "GameLogic/Module/GiantBirdAIUpdate.h"
 #include "GameLogic/Module/DumbProjectileBehavior.h"
 #include "GameLogic/Module/BezierProjectileBehavior.h"
@@ -1189,6 +1190,18 @@ void WeaponTemplate::applyMetaImpactNugget(Int nuggetIndex, const Object* source
 		affect(primaryVictim);
 }
 
+static Bool ringReaches(const Object& striker, const Object& structure, Real ring)
+{
+	constexpr BuildingReachRules::MathOps math{&WWMath::SqrtfOrigin};
+	BuildingReachRules::PartSpec parts[16];
+	const UnsignedInt count = GeometryUpgrade::collectStructureShapeParts(structure, parts, 16u);
+	const GeometryInfo& shape = striker.getGeometryInfo();
+	const Coord3D& position = *striker.getPosition();
+	return BuildingReachRules::ringReachesStructure(
+		{position.x, position.y, position.z + shape.getZDeltaToCenterPosition(), shape.getBoundingCircleRadius()},
+		ring, parts, count, math);
+}
+
 void WeaponTemplate::dealNuggetDamage(Int nuggetIndex, ObjectID sourceID, ObjectID victimID, const Coord3D* pos, const WeaponBonus& bonus,
 	Bool dotTick, Bool contactHit, const Coord3D* impactVelocity, RetailDamageFXTrigger launchTrigger,
 	const WeaponTemplate* launchWeapon, const WeaponNuggetDamage* capturedDamage, Bool fromQueue, Bool meleeCreation,
@@ -1419,9 +1432,11 @@ void WeaponTemplate::dealNuggetDamage(Int nuggetIndex, ObjectID sourceID, Object
 	SimpleObjectIterator* iter = nullptr;
 	Object* curVictim = primaryVictim;
 	Real curVictimDistSqr = 0.0f;
+	const Bool ringAroundStriker = radius > 0.0f &&
+		BuildingReachRules::usesSelfOriginSplash(getDamageDealtAtSelfPosition() != FALSE, source != nullptr);
 	if (radius > 0.0f)
 	{
-		if (BuildingReachRules::usesSelfOriginSplash(getDamageDealtAtSelfPosition() != FALSE, source != nullptr))
+		if (ringAroundStriker)
 			iter = ThePartitionManager->iterateObjectsInRange(source, radius, FROM_BOUNDINGSPHERE_3D, nullptr,
 				ITER_SORTED_BY_ID);
 		else
@@ -1445,6 +1460,8 @@ void WeaponTemplate::dealNuggetDamage(Int nuggetIndex, ObjectID sourceID, Object
 		if (HordeContain::get(curVictim))
 			continue;
 		if (curVictim != primaryVictim && curVictim->isKindOf(KINDOF_PROJECTILE))
+			continue;
+		if (ringAroundStriker && curVictim->isKindOf(KINDOF_STRUCTURE) && !ringReaches(*source, *curVictim, radius))
 			continue;
 		const RadiusDamageVerdict verdict = judgeRadiusDamageVictim(source, curVictim, primaryVictim, m_affectsMask);
 		if (verdict == RADIUS_DAMAGE_SKIP || !nugget.affects(source, curVictim))
