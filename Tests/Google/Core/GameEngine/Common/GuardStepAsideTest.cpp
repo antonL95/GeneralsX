@@ -109,6 +109,26 @@ TEST(GuardStepAsideTest, LeavesASolidOutpostLikeTheRecordedGuards)
 	expectGoal(request({1600.0249f, 2687.0002f}, exit, {{1600.5f, 2640.5f}}), OUTPOST_AT_1600_2700, {1620.5f, 2640.5f});
 }
 
+TEST(GuardStepAsideTest, NeverCrossesAWallOrAClosedGate)
+{
+	const auto pocket = [](int x, int y)
+	{
+		return std::max(std::abs(x - 100), std::abs(y - 100)) == 2 ? Ground::WallOrGate : Ground::Open;
+	};
+	EXPECT_TRUE(GuardStepAside::findWay(request({1005.0f, 1005.0f}, {1005.0f, 1009.0f}), pocket).empty());
+}
+
+TEST(GuardStepAsideTest, TreatsTheGroundBesideAWallAsNarrow)
+{
+	const auto wall = [](Ground kind)
+	{
+		return [kind](int x, int) { return x == 101 ? kind : Ground::Open; };
+	};
+	EXPECT_TRUE(GuardStepAside::isNarrow({100, 100}, wall(Ground::WallOrGate)));
+	EXPECT_TRUE(GuardStepAside::isNarrow({100, 100}, wall(Ground::Building)));
+	EXPECT_FALSE(GuardStepAside::isNarrow({99, 100}, wall(Ground::WallOrGate)));
+}
+
 TEST(GuardStepAsideTest, WalksAConnectedWay)
 {
 	const Request asked = request({2775.0979f, 3096.8015f}, {2775.0f, 3100.0f});

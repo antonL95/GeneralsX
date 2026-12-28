@@ -3523,6 +3523,17 @@ void Object::calcNaturalRallyPoint(Coord2D *pt)
 }
 
 //-------------------------------------------------------------------------------------------------
+Bool Object::isWallPiece() const
+{
+	return isKindOf(KINDOF_WALK_ON_TOP_OF_WALL) || isKindOf(KINDOF_DEFENSIVE_WALL) || isKindOf(KINDOF_WALL_UPGRADE) ||
+		isKindOf(KINDOF_WALL_HUB) || isKindOf(KINDOF_WALL_SEGMENT) || isKindOf(KINDOF_WALL_GATE);
+}
+
+Bool Object::isGate() const
+{
+	return isKindOf(KINDOF_BLOCKING_GATE) || hasModule(NAMEKEY("GateOpenAndCloseBehavior"));
+}
+
 Module* Object::findModule(NameKeyType key) const
 {
 	Module* m = nullptr;

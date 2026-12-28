@@ -960,12 +960,11 @@ static void registerScriptedStructure(Object& object)
 	if (ScriptedObstacleRules::staysOpenGround({
 			.structure = object.isKindOf(KINDOF_STRUCTURE) != FALSE,
 			.blastCrater = object.isKindOf(KINDOF_BLAST_CRATER) != FALSE,
-			.wall = object.isKindOf(KINDOF_WALK_ON_TOP_OF_WALL) || object.isKindOf(KINDOF_DEFENSIVE_WALL) ||
-				object.isKindOf(KINDOF_WALL_UPGRADE) || object.isKindOf(KINDOF_WALL_HUB) ||
-				object.isKindOf(KINDOF_WALL_SEGMENT) || object.isKindOf(KINDOF_WALL_GATE),
+			.wall = object.isWallPiece() != FALSE,
+			.gate = object.isGate() != FALSE,
 			.castlePiece = object.isKindOf(KINDOF_CASTLE_KEEP) || object.isKindOf(KINDOF_CASTLE_CENTER) ||
-				object.findUpdateModule(NAMEKEY("CastleBehavior")) != nullptr,
-			.geometryUpgrade = object.findUpdateModule(NAMEKEY("GeometryUpgrade")) != nullptr}))
+				object.hasModule(NAMEKEY("CastleBehavior")),
+			.geometryUpgrade = object.hasModule(NAMEKEY("GeometryUpgrade")) != FALSE}))
 		object.leaveGroundOpen();
 	TheAI->pathfinder()->addObjectToPathfindMap(&object);
 }

@@ -340,6 +340,9 @@ public:
 
 	UpdateModule* findUpdateModule(NameKeyType key) const { return (UpdateModule*)findModule(key); }
 	DamageModule* findDamageModule(NameKeyType key) const { return (DamageModule*)findModule(key); }
+	Bool hasModule(NameKeyType key) const { return findModule(key) != nullptr; }
+	Bool isWallPiece() const;
+	Bool isGate() const;
 
 	//
 	// Find us our production update interface if we have one.  This method exists simply

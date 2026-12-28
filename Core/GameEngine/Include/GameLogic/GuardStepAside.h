@@ -35,6 +35,7 @@ enum class Ground
 {
 	Open,
 	Building,
+	WallOrGate,
 	Closed,
 };
 
@@ -52,6 +53,16 @@ struct Request
 	PathfindReachRules::Footprint newbornBody;
 	std::vector<Claim> claims;
 };
+
+inline bool isBuilding(Ground ground)
+{
+	return ground == Ground::Building || ground == Ground::WallOrGate;
+}
+
+inline bool mayEnter(Ground ground)
+{
+	return ground == Ground::Open || ground == Ground::Building;
+}
 
 inline Cell cellAt(const Point& point)
 {
@@ -116,7 +127,7 @@ bool isNarrow(const Cell& cell, const GroundAt& groundAt)
 			const bool straight = x == 0 || y == 0;
 			open += ground == Ground::Open;
 			openStraight += straight && ground == Ground::Open;
-			besideBuilding = besideBuilding || (straight && ground == Ground::Building);
+			besideBuilding = besideBuilding || (straight && isBuilding(ground));
 		}
 	return besideBuilding || openStraight < 2 || open < 4;
 }
@@ -127,7 +138,8 @@ int groundCost(const Cell& cell, const PathfindReachRules::Footprint& body, cons
 	constexpr int COVERED_BUILDING_CELL = 10;
 	constexpr int INSIDE_BUILDING = 1100;
 	constexpr int NARROW_CELL = 24;
-	const int covered = COVERED_BUILDING_CELL * coveredCells(cell, body, Ground::Building, groundAt);
+	const int covered = COVERED_BUILDING_CELL *
+		(coveredCells(cell, body, Ground::Building, groundAt) + coveredCells(cell, body, Ground::WallOrGate, groundAt));
 	if (groundAt(cell.x, cell.y) == Ground::Building)
 		return covered + INSIDE_BUILDING;
 	return covered + (isNarrow(cell, groundAt) ? NARROW_CELL : 0);
@@ -213,7 +225,7 @@ std::vector<Cell> findWay(const Request& request, const GroundAt& groundAt)
 			if (diagonal && !fresh[(way.eighth + 1) % 8] && !fresh[(way.eighth + 7) % 8])
 				continue;
 			const Cell next{cell.x + way.x, cell.y + way.y};
-			if (groundAt(next.x, next.y) == Ground::Closed || reached.contains(next))
+			if (!mayEnter(groundAt(next.x, next.y)) || reached.contains(next))
 				continue;
 			const int step = (diagonal ? 14 : 10) + (arrival < 0 ? 0 : turnCost(arrival, way.eighth)) +
 				groundCost(next, request.guardBody, groundAt);

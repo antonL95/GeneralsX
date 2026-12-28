@@ -76,6 +76,7 @@ public:
 	Bool isObstacleTransparent() const;
 	Bool isObstacleFence() const;
 	Bool isPassableGate(const Object* unit) const;
+	Bool hasWallOrGate() const;
 	Bool isScalableObstacle() const;
 	Bool getScalableObstacleHeightAt(const Coord3D& position, Real& height) const;
 

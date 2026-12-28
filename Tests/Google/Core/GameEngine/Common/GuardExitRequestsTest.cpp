@@ -28,6 +28,33 @@ std::vector<Cell> cellsFrom(Cell first, int stepX, int stepY, int count)
 }
 }
 
+TEST(GuardExitRequestsTest, OnlyGuardsOfTheSameHallStepAsideForEachOther)
+{
+	EXPECT_TRUE(GuardExitRequests::areBothListed({1, 2, 3}, 1, 3));
+	EXPECT_FALSE(GuardExitRequests::areBothListed({1, 2, 3}, 1, 9));
+	EXPECT_FALSE(GuardExitRequests::areBothListed({1, 2, 3}, 9, 3));
+	EXPECT_FALSE(GuardExitRequests::areBothListed({}, 1, 2));
+}
+
+TEST(GuardExitRequestsTest, ANewbornThatTheHallDoesNotListHasNoElderSiblings)
+{
+	EXPECT_EQ(GuardExitRequests::bornBefore({1, 2, 3}, 3), Asked({1, 2}));
+	EXPECT_TRUE(GuardExitRequests::bornBefore({1, 2, 3}, 9).empty());
+}
+
+TEST(GuardExitRequestsTest, RemembersTheNewbornOnlyWhenAWayWasFound)
+{
+	using GuardExitRequests::Requesters;
+	EXPECT_EQ(GuardExitRequests::requestersAfter({5, 4}, 6, true), (Requesters{6, 5}));
+	EXPECT_EQ(GuardExitRequests::requestersAfter({5, 4}, 6, false), (Requesters{5, 4}));
+}
+
+TEST(GuardExitRequestsTest, TheExitLineEndsAtItsLastPoint)
+{
+	EXPECT_EQ(GuardExitRequests::exitLineTo({11, 11}, {{10, 11}, {11, 11}, {11, 12}}), (std::vector<Cell>{{10, 11}, {11, 11}}));
+	EXPECT_EQ(GuardExitRequests::exitLineTo({9, 9}, {{10, 11}, {11, 11}}), (std::vector<Cell>{{10, 11}, {11, 11}}));
+}
+
 TEST(GuardExitRequestsTest, LeavesTheNewestGuardBesideTheLongHouseLineAlone)
 {
 	const auto line = cellsFrom({20, 290}, 1, 0, 8);

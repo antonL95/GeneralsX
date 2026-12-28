@@ -18,6 +18,7 @@ TEST(ScriptedObstacleRulesTest, KeepsStructuresWithAGeometryUpgradeSolid)
 
 TEST(ScriptedObstacleRulesTest, LeavesCratersWallsAndCastlePiecesAlone)
 {
+	EXPECT_FALSE(staysOpenGround({.structure = true, .gate = true}));
 	EXPECT_FALSE(staysOpenGround({.structure = true, .blastCrater = true}));
 	EXPECT_FALSE(staysOpenGround({.structure = true, .wall = true}));
 	EXPECT_FALSE(staysOpenGround({.structure = true, .castlePiece = true}));

@@ -767,6 +767,23 @@ Bool PathfindCell::isPassableGate(const Object* unit) const
 	return std::all_of(others.begin(), others.end(), [&canPass](const CellObstacle& entry) { return canPass(entry.id); });
 }
 
+Bool PathfindCell::hasWallOrGate() const
+{
+	const auto isWallOrGate = [](ObjectID id)
+	{
+		const Object* owner = TheGameLogic->findObjectByID(id);
+		return owner && (owner->isWallPiece() || owner->isGate());
+	};
+	if (getType() != CELL_OBSTACLE)
+		return false;
+	if (isWallOrGate(getObstacleID()))
+		return true;
+	if (!m_hasSharedObstacles)
+		return false;
+	const auto& others = sharedObstacles().find(this)->second;
+	return std::any_of(others.begin(), others.end(), [&isWallOrGate](const CellObstacle& entry) { return isWallOrGate(entry.id); });
+}
+
 Bool PathfindCell::isScalableObstacle() const
 {
 	if (getType() != CELL_OBSTACLE)

@@ -18,6 +18,41 @@ struct Sibling
 	bool isSteppingAside = false;
 };
 
+inline bool areBothListed(const std::vector<unsigned int>& spawned, unsigned int guard, unsigned int newborn)
+{
+	return std::find(spawned.begin(), spawned.end(), guard) != spawned.end() &&
+		std::find(spawned.begin(), spawned.end(), newborn) != spawned.end();
+}
+
+inline std::vector<unsigned int> bornBefore(const std::vector<unsigned int>& spawned, unsigned int newborn)
+{
+	const auto self = std::find(spawned.begin(), spawned.end(), newborn);
+	if (self == spawned.end())
+		return {};
+	return {spawned.begin(), self};
+}
+
+struct Requesters
+{
+	unsigned int latest = 0;
+	unsigned int previous = 0;
+
+	bool operator==(const Requesters&) const = default;
+};
+
+inline Requesters requestersAfter(const Requesters& held, unsigned int newborn, bool foundWay)
+{
+	return foundWay ? Requesters{newborn, held.latest} : held;
+}
+
+inline std::vector<GuardStepAside::Cell> exitLineTo(const GuardStepAside::Cell& destination, std::vector<GuardStepAside::Cell> cells)
+{
+	const auto end = std::find(cells.begin(), cells.end(), destination);
+	if (end != cells.end())
+		cells.erase(end + 1, cells.end());
+	return cells;
+}
+
 inline bool standsOn(const GuardStepAside::Point& place, const std::vector<GuardStepAside::Cell>& cells)
 {
 	const PathfindReachRules::RestAlignment betweenCells{false};

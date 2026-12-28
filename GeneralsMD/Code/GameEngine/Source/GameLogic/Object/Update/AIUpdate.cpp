@@ -1976,6 +1976,17 @@ static Bool isFootGuardOf(const Object& object, ObjectID producerId)
 		!object.getContainedBy() && object.getLayer() == LAYER_GROUND;
 }
 
+static std::vector<unsigned int> spawnedByTheExit(const SpawnBehaviorInterface& post)
+{
+	const std::vector<ObjectID> spawned = post.getSpawnsLeavingByTheExit();
+	return {spawned.begin(), spawned.end()};
+}
+
+static Bool areGuardsOf(const SpawnBehaviorInterface& post, const Object& guard, const Object& newborn)
+{
+	return GuardExitRequests::areBothListed(spawnedByTheExit(post), guard.getID(), newborn.getID());
+}
+
 static const SpawnBehaviorInterface* guardPostOfNewborn(const Object& newborn)
 {
 	const AIUpdateInterface* ai = newborn.getAIUpdateInterface();
@@ -1983,7 +1994,8 @@ static const SpawnBehaviorInterface* guardPostOfNewborn(const Object& newborn)
 		!isFootGuardOf(newborn, newborn.getProducerID()))
 		return nullptr;
 	const Object* producer = TheGameLogic->findObjectByID(newborn.getProducerID());
-	return producer && producer->isKindOf(KINDOF_STRUCTURE) ? producer->getSpawnBehaviorInterface() : nullptr;
+	const SpawnBehaviorInterface* post = producer && producer->isKindOf(KINDOF_STRUCTURE) ? producer->getSpawnBehaviorInterface() : nullptr;
+	return post && areGuardsOf(*post, newborn, newborn) ? post : nullptr;
 }
 
 static GuardExitRequests::Sibling exitSibling(const Object& guard, ObjectID producerId)
@@ -2002,11 +2014,9 @@ static GuardExitRequests::Sibling exitSibling(const Object& guard, ObjectID prod
 static void askGuardsToStepAside(Object& newborn, const Coord3D& destination, const SpawnBehaviorInterface& guardPost)
 {
 	std::vector<GuardExitRequests::Sibling> bornBefore;
-	for (ObjectID id : guardPost.getSpawnsLeavingByTheExit())
+	for (unsigned int id : GuardExitRequests::bornBefore(spawnedByTheExit(guardPost), newborn.getID()))
 	{
-		if (id == newborn.getID())
-			break;
-		const Object* guard = TheGameLogic->findObjectByID(id);
+		const Object* guard = TheGameLogic->findObjectByID(static_cast<ObjectID>(id));
 		if (guard && !guard->isEffectivelyDead())
 			bornBefore.push_back(exitSibling(*guard, newborn.getProducerID()));
 	}
@@ -4210,8 +4220,15 @@ void AIUpdateInterface::privateMoveAwayFromUnit( Object *unit, CommandSourceType
 			return;
 		}
 	}
-	m_moveOutOfWay2 = m_moveOutOfWay1;
-	m_moveOutOfWay1 = id;
+	const SpawnBehaviorInterface* guardPost = guardPostOfNewborn(*unit);
+	const Bool stepsAsideAsGuard = guardPost && isFootGuardOf(*getObject(), unit->getProducerID()) &&
+		areGuardsOf(*guardPost, *getObject(), *unit);
+	const GuardExitRequests::Requesters heldRequesters{m_moveOutOfWay1, m_moveOutOfWay2};
+	if (!stepsAsideAsGuard)
+	{
+		m_moveOutOfWay2 = m_moveOutOfWay1;
+		m_moveOutOfWay1 = id;
+	}
 	Object *obj2 = TheGameLogic->findObjectByID(m_moveOutOfWay2);
 	Path *path2 = nullptr;
 	if (obj2 && obj2->getAI()) {
@@ -4223,8 +4240,6 @@ void AIUpdateInterface::privateMoveAwayFromUnit( Object *unit, CommandSourceType
 		unitPath = unit->getAI()->getPath();
 	}
 	if (unitPath == nullptr && (!unit || !unit->isKindOf(KINDOF_HORDE))) return;
-	const SpawnBehaviorInterface* guardPost = guardPostOfNewborn(*unit);
-	const Bool stepsAsideAsGuard = guardPost && isFootGuardOf(*getObject(), unit->getProducerID());
 	Path *newPath = stepsAsideAsGuard
 		? TheAI->pathfinder()->getGuardStepAsidePath(*getObject(), *unit, guardPost->getSpawnsLeavingByTheExit())
 		: TheAI->pathfinder()->getMoveAwayFromPath(getObject(), unit, unitPath, obj2, path2);
@@ -4246,12 +4261,13 @@ void AIUpdateInterface::privateMoveAwayFromUnit( Object *unit, CommandSourceType
 			producer && producer->isKindOf(KINDOF_STRUCTURE),
 			self->isKindOf(KINDOF_HORDE) || HordeContain::isHordeMember(self),
 			unit->isKindOf(KINDOF_HORDE) || HordeContain::isHordeMember(unit));
-		if (stepsAsideAsGuard && m_stateMachine->getTemporaryState() == AI_MOVE_OUT_OF_THE_WAY)
+		if (stepsAsideAsGuard)
 		{
-			const ObjectID previousRequester = m_moveOutOfWay2;
-			m_stateMachine->forceEndTemporaryState();
-			m_moveOutOfWay1 = id;
-			m_moveOutOfWay2 = previousRequester;
+			if (m_stateMachine->getTemporaryState() == AI_MOVE_OUT_OF_THE_WAY)
+				m_stateMachine->forceEndTemporaryState();
+			const auto requesters = GuardExitRequests::requestersAfter(heldRequesters, id, true);
+			m_moveOutOfWay1 = static_cast<ObjectID>(requesters.latest);
+			m_moveOutOfWay2 = static_cast<ObjectID>(requesters.previous);
 		}
 		destroyPath();
 		m_path = newPath;
