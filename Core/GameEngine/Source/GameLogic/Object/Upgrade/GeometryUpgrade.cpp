@@ -282,6 +282,14 @@ Bool GeometryUpgrade::collectLocalShapes(const Object& object, std::vector<Local
 UnsignedInt GeometryUpgrade::collectStructureReachParts(const Object& object,
 	BuildingReachRules::PartSpec* outParts, UnsignedInt maxParts)
 {
+	Bool plain = FALSE;
+	return collectActiveParts(object, outParts, maxParts, plain);
+}
+
+UnsignedInt GeometryUpgrade::collectActiveParts(const Object& object,
+	BuildingReachRules::PartSpec* outParts, UnsignedInt maxParts, Bool& plain)
+{
+	plain = FALSE;
 	if (!outParts || maxParts == 0u || !object.isKindOf(KINDOF_STRUCTURE))
 		return 0u;
 	const ThingTemplate* definition = object.getTemplate();
@@ -307,7 +315,10 @@ UnsignedInt GeometryUpgrade::collectStructureReachParts(const Object& object,
 			upgrades[upgradeCount++] = upgrade->getGeometryUpgradeModuleData();
 	}
 
-	if (!hasAdditional && !hasOffset && !isBox && primary.active && !bookending && !hasLua && upgradeCount == 0u)
+	plain = BuildingReachRules::isPlainShape({.additional = hasAdditional != FALSE, .offset = hasOffset != FALSE,
+		.box = isBox != FALSE, .active = primary.active != FALSE, .bookending = bookending != FALSE,
+		.scripted = hasLua != FALSE, .upgraded = upgradeCount > 0u});
+	if (plain)
 		return 0u;
 
 	const auto isPartActive = [&](const ThingTemplate::GeometryDetails& details) -> Bool
@@ -386,8 +397,9 @@ UnsignedInt GeometryUpgrade::collectStructureReachParts(const Object& object,
 UnsignedInt GeometryUpgrade::collectStructureShapeParts(const Object& object,
 	BuildingReachRules::PartSpec* outParts, UnsignedInt maxParts)
 {
-	const UnsignedInt count = collectStructureReachParts(object, outParts, maxParts);
-	if (count > 0u || !outParts || maxParts == 0u || !object.isKindOf(KINDOF_STRUCTURE))
+	Bool plain = FALSE;
+	const UnsignedInt count = collectActiveParts(object, outParts, maxParts, plain);
+	if (!plain)
 		return count;
 	const GeometryInfo& shape = object.getGeometryInfo();
 	const Coord3D& position = *object.getPosition();

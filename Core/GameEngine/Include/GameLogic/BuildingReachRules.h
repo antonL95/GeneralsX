@@ -298,6 +298,23 @@ inline bool usesSelfOriginSplash(bool damageDealtAtSelfPosition, bool hasSource)
 	return damageDealtAtSelfPosition && hasSource;
 }
 
+struct ShapeState
+{
+	bool additional = false;
+	bool offset = false;
+	bool box = false;
+	bool active = true;
+	bool bookending = false;
+	bool scripted = false;
+	bool upgraded = false;
+};
+
+inline constexpr bool isPlainShape(const ShapeState& shape)
+{
+	return !shape.additional && !shape.offset && !shape.box && shape.active && !shape.bookending && !shape.scripted &&
+		!shape.upgraded;
+}
+
 struct Striker
 {
 	float x;
@@ -309,7 +326,7 @@ struct Striker
 inline bool ringReachesStructure(const Striker& striker, float ring,
 	const PartSpec* parts, unsigned int count, const MathOps& math)
 {
-	return nearestSurfaceDistance3D(striker.x, striker.y, striker.centerZ, striker.circle, parts, count, math) < ring;
+	return count > 0u && nearestSurfaceDistance3D(striker.x, striker.y, striker.centerZ, striker.circle, parts, count, math) < ring;
 }
 
 inline constexpr float kInfantryMeleeApproachRange = 11.5f;

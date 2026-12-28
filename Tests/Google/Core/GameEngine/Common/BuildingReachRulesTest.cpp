@@ -149,6 +149,21 @@ TEST(BuildingReachRulesTest, ARingAroundTheStrikerReachesAStructureByItsShapeAnd
 	EXPECT_TRUE(ringReachesStructure(necromancerAt(-24.5f, -89.5f), 50.0f, barracks, 2u, kTestMath));
 }
 
+TEST(BuildingReachRulesTest, ARingAroundTheStrikerMissesABuildingWhosePartsAreAllHidden)
+{
+	using namespace BuildingReachRules;
+	const Striker inside{0.0f, 0.0f, 16.0f, 11.0f};
+	EXPECT_FALSE(ringReachesStructure(inside, 50.0f, nullptr, 0u, kTestMath));
+	EXPECT_TRUE(isPlainShape({}));
+	EXPECT_FALSE(isPlainShape({.additional = true}));
+	EXPECT_FALSE(isPlainShape({.offset = true}));
+	EXPECT_FALSE(isPlainShape({.box = true}));
+	EXPECT_FALSE(isPlainShape({.active = false}));
+	EXPECT_FALSE(isPlainShape({.bookending = true}));
+	EXPECT_FALSE(isPlainShape({.scripted = true}));
+	EXPECT_FALSE(isPlainShape({.upgraded = true}));
+}
+
 TEST(BuildingReachRulesTest, InfantryMeleeApproachRangeCapsAtStandardMeleeRange)
 {
 	EXPECT_FLOAT_EQ(BuildingReachRules::approachAttackRange(20.0f, true, true, true), 11.5f);

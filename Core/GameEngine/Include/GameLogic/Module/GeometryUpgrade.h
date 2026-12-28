@@ -67,6 +67,11 @@ public:
 		BuildingReachRules::PartSpec* outParts, UnsignedInt maxParts);
 	static UnsignedInt collectStructureShapeParts(const Object& object,
 		BuildingReachRules::PartSpec* outParts, UnsignedInt maxParts);
+private:
+	static UnsignedInt collectActiveParts(const Object& object,
+		BuildingReachRules::PartSpec* outParts, UnsignedInt maxParts, Bool& plain);
+
+public:
 	const GeometryUpgradeModuleData* getWallRampData() const { return getGeometryUpgradeModuleData(); }
 	static void refreshLuaBounds(Object& object);
 
