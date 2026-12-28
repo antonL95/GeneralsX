@@ -262,6 +262,32 @@ TEST(HouseFringeTest, ARockATreeOrAWallCountsAsTerrain)
 	EXPECT_TRUE(HouseFringe::blocks(2, 1, acrossFromABuilding));
 }
 
+TEST(HouseFringeTest, OnlyASelectableStructureOfAPeopleIsABuilding)
+{
+	using HouseFringe::isBuilding;
+	for (const char* side : {"Mirkwood", "Rohan", "Harad", "Dale"})
+		EXPECT_TRUE(isBuilding({true, true, false, side})) << side;
+	for (const char* side : {"Neutral", "Civilian", ""})
+		EXPECT_FALSE(isBuilding({true, true, false, side})) << side;
+	EXPECT_FALSE(isBuilding({true, false, false, "Mirkwood"}));
+	EXPECT_FALSE(isBuilding({true, true, true, "Mirkwood"}));
+	EXPECT_FALSE(isBuilding({false, true, false, "Mirkwood"}));
+}
+
+TEST(HouseFringeTest, ASelectableMapRockBesideTheWayBackKeepsTheOriginalWay)
+{
+	const auto besideAn = [](const char* side)
+	{
+		return HouseFringe::blocks(2, 2, [side](int x, int y)
+		{
+			return x == 1 && y >= 1 && y <= 3 ? HouseFringe::obstacleCover(HouseFringe::isBuilding({true, true, false, side}))
+				: Cover::Clear;
+		});
+	};
+	EXPECT_TRUE(besideAn("Neutral"));
+	EXPECT_FALSE(besideAn("Mirkwood"));
+}
+
 TEST(HouseFringeTest, TheOrderOfPlacingDoesNotMatter)
 {
 	std::vector<Placed> placed{

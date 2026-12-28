@@ -18,7 +18,9 @@
 
 #include "GameLogic/Object.h"
 #include "Common/Xfer.h"
+#include "Common/ThingTemplate.h"
 #include "GameLogic/GameLogic.h"
+#include "GameLogic/HouseFringe.h"
 #include "GameLogic/Module/GeometryUpgrade.h"
 #include "GameLogic/Module/RetailGate.h"
 #include "GameLogic/Pathfinder/PathfindCell.h"
@@ -789,8 +791,8 @@ Bool PathfindCell::holdsOnlyBuildings() const
 	const auto isBuilding = [](ObjectID id)
 	{
 		const Object* owner = TheGameLogic->findObjectByID(id);
-		return owner && owner->isKindOf(KINDOF_STRUCTURE) && owner->isKindOf(KINDOF_SELECTABLE) &&
-			!owner->isWallPiece() && !owner->isGate();
+		return owner && HouseFringe::isBuilding({owner->isKindOf(KINDOF_STRUCTURE) != FALSE, owner->isKindOf(KINDOF_SELECTABLE) != FALSE,
+			owner->isWallPiece() || owner->isGate(), owner->getTemplate()->getDefaultOwningSide().str()});
 	};
 	if (getType() != CELL_OBSTACLE || !isBuilding(getObstacleID()))
 		return false;

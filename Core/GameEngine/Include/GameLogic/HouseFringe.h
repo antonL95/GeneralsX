@@ -1,7 +1,27 @@
 #pragma once
 
+#include <string_view>
+
 namespace HouseFringe
 {
+struct Obstacle
+{
+	bool structure = false;
+	bool selectable = false;
+	bool wallOrGate = false;
+	std::string_view side;
+};
+
+inline bool belongsToAPeople(std::string_view side)
+{
+	return !side.empty() && side != "Neutral" && side != "Civilian";
+}
+
+inline bool isBuilding(const Obstacle& obstacle)
+{
+	return obstacle.structure && obstacle.selectable && !obstacle.wallOrGate && belongsToAPeople(obstacle.side);
+}
+
 enum class Cover { Clear, Building, OtherObstacle, Cliff, Closed };
 enum class Standing { Everything, OnlyBuildings, NoBuildings };
 
