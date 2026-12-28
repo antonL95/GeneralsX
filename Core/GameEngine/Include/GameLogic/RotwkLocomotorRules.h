@@ -83,6 +83,11 @@ inline bool holdSlantedFirstStepHeading(float speed, float dx, float dy)
 	return speed < 0.01f && across > STEEPEST_AXIS_WAY * along;
 }
 
+inline bool mayHoldOnSlant(bool plainCavalryMarch, unsigned int riderWakeFrame)
+{
+	return plainCavalryMarch && riderWakeFrame == 0;
+}
+
 inline float cavalryCreepShare(bool plainMarch, bool fromRest, bool headingAligned)
 {
 	return plainMarch && fromRest && !headingAligned ? 0.125f : 0.1f;

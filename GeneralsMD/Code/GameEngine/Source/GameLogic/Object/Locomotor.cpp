@@ -4238,8 +4238,10 @@ void Locomotor::moveTowardsPositionHorde(Object* obj, PhysicsBehavior *physics, 
 		else if (m_template->m_turnWhileMoving)
 		{
 			const Bool plainCavalryMarch = cavalryAI && bend.plainDestination && !bend.charging;
+			const Bool holdsOnSlant = RotwkLocomotorRules::mayHoldOnSlant(plainCavalryMarch,
+				cavalryAI ? cavalryAI->getCavalryWakeFrame() : 0);
 			heldHeading = fabs(relAngle) <= m_template->m_maxTurnWithoutReform &&
-				holdFirstStepHeading(obj, physics, goalPos, plainCavalryMarch);
+				holdFirstStepHeading(obj, physics, goalPos, holdsOnSlant);
 			bend.holdsHeading = heldHeading;
 			if (!heldHeading)
 				physics->setTurning(rotateTowardsPosition(obj, goalPos));

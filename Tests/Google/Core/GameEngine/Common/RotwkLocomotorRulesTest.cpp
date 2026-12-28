@@ -5,6 +5,7 @@
 #include <vector>
 #include <gtest/gtest.h>
 
+#include "Common/HordeFormation.h"
 #include "Common/RotwkDuration.h"
 #include "GameLogic/BuildingReachRules.h"
 #include "GameLogic/MeleeApproachRules.h"
@@ -907,6 +908,29 @@ TEST(RotwkLocomotorRulesTest, ASlantedWayHoldsTheFirstStepOfARestingCavalryHorde
 	EXPECT_FALSE(holdSlantedFirstStepHeading(0.0f, 0.0f, 0.0f));
 	EXPECT_FALSE(holdSlantedFirstStepHeading(2.5f, 59.0f, 100.0f));
 	EXPECT_FALSE(holdFirstStepHeading(0.0f, 750.0f, 2300.0f, 59.0f, 100.0f));
+}
+
+TEST(RotwkLocomotorRulesTest, AStalledCavalryHordeHoldsItsHeadingOnASlantForOneFrameOnly)
+{
+	using RotwkLocomotorRules::mayHoldOnSlant;
+	EXPECT_FALSE(mayHoldOnSlant(false, 0));
+	constexpr unsigned int ORDER = 91;
+	float turn = 1.038f;
+	unsigned int wake = 0;
+	unsigned int ridersTurn = 0;
+	for (unsigned int frame = ORDER; frame < ORDER + 20; ++frame)
+	{
+		const bool held = mayHoldOnSlant(true, wake) &&
+			RotwkLocomotorRules::holdSlantedFirstStepHeading(0.0f, 354.0f, 600.0f);
+		EXPECT_TRUE(frame != ORDER || held);
+		wake = HordeLayout::cavalryRiderWakeFrame(frame, turn, held);
+		if (!held)
+			turn = 0.0f;
+		if (!ridersTurn && HordeLayout::riderWake(frame, wake) != HordeLayout::RiderWake::Sleep)
+			ridersTurn = frame;
+	}
+	EXPECT_EQ(ridersTurn, ORDER + 1);
+	EXPECT_EQ(wake, 0u);
 }
 
 TEST(RotwkLocomotorRulesTest, ARestingCavalryHordeTakesAnEighthForItsFirstStepIntoATurnAndCreepsAfterwards)
