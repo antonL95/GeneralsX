@@ -29,6 +29,34 @@ inline float steeringSpeed(float velocity, float scalarSpeed, bool mountedTravel
 	return mountedTravelFloor ? scalarSpeed : velocity;
 }
 
+struct FreeWalk
+{
+	bool defaultPhysics = false;
+	bool hero = false;
+	bool contained = false;
+	bool twoLegs = false;
+	bool plainMove = false;
+	bool hasTarget = false;
+	bool onGround = false;
+	bool charging = false;
+};
+
+inline bool keepsTravelSpeedAtRest(const FreeWalk& walk)
+{
+	return walk.defaultPhysics && walk.hero && !walk.contained && walk.twoLegs && walk.plainMove &&
+		!walk.hasTarget && walk.onGround && !walk.charging;
+}
+
+inline float speedKeptOnArrival(float remaining, float step, float closeEnough, float speed)
+{
+	return remaining <= step + closeEnough ? speed : 0.0f;
+}
+
+inline float freeRestartSpeed(bool freeWalk, float velocity, float kept)
+{
+	return freeWalk && velocity < 0.01f ? kept : 0.0f;
+}
+
 inline float mountedTurnSpeed(float desiredSpeed, float angle, bool starting, bool contained, float remaining)
 {
 	const float startAngle = contained ? remaining : angle;

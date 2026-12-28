@@ -1103,6 +1103,55 @@ TEST(RotwkLocomotorRulesTest, WheeledCreepDoesNotAddToTheFirstAcceleration)
 	EXPECT_FLOAT_EQ(steeringSpeed(2.5f, 2.5f, true), 2.5f);
 }
 
+static RotwkLocomotorRules::FreeWalk freeHeroWalk()
+{
+	RotwkLocomotorRules::FreeWalk walk;
+	walk.defaultPhysics = true;
+	walk.hero = true;
+	walk.twoLegs = true;
+	walk.plainMove = true;
+	walk.onGround = true;
+	return walk;
+}
+
+TEST(RotwkLocomotorRulesTest, OnlyAFreeHeroWithoutPhysicsKeepsHisSpeedAtRest)
+{
+	using namespace RotwkLocomotorRules;
+	EXPECT_TRUE(keepsTravelSpeedAtRest(freeHeroWalk()));
+	for (bool FreeWalk::* needed : {&FreeWalk::defaultPhysics, &FreeWalk::hero, &FreeWalk::twoLegs,
+		&FreeWalk::plainMove, &FreeWalk::onGround})
+	{
+		FreeWalk walk = freeHeroWalk();
+		walk.*needed = false;
+		EXPECT_FALSE(keepsTravelSpeedAtRest(walk));
+	}
+	for (bool FreeWalk::* barred : {&FreeWalk::contained, &FreeWalk::hasTarget, &FreeWalk::charging})
+	{
+		FreeWalk walk = freeHeroWalk();
+		walk.*barred = true;
+		EXPECT_FALSE(keepsTravelSpeedAtRest(walk));
+	}
+}
+
+TEST(RotwkLocomotorRulesTest, OnlyTheArrivalStepLeavesASpeedForTheNextStart)
+{
+	using namespace RotwkLocomotorRules;
+	EXPECT_FLOAT_EQ(speedKeptOnArrival(5.0f, 5.0f, 1.0f, 5.0f), 5.0f);
+	EXPECT_FLOAT_EQ(speedKeptOnArrival(5.9f, 5.0f, 1.0f, 5.0f), 5.0f);
+	EXPECT_FLOAT_EQ(speedKeptOnArrival(40.0f, 10.0f, 1.0f, 10.0f), 0.0f);
+}
+
+TEST(RotwkLocomotorRulesTest, AFreeRestartTakesTheKeptSpeedOnlyFromRest)
+{
+	using namespace RotwkLocomotorRules;
+	const float kept = freeRestartSpeed(true, 0.0f, 5.0f);
+	EXPECT_FLOAT_EQ(kept, 5.0f);
+	EXPECT_TRUE(usesFastTurnRadius(kept, kept, 10.0f));
+	EXPECT_FALSE(usesFastTurnRadius(5.0f, 0.0f, 10.0f));
+	EXPECT_FLOAT_EQ(freeRestartSpeed(false, 0.0f, 5.0f), 0.0f);
+	EXPECT_FLOAT_EQ(freeRestartSpeed(true, 10.0f, 5.0f), 0.0f);
+}
+
 TEST(RotwkLocomotorRulesTest, FlightPathAdvancesPreviousSpeedBeforeAccelerating)
 {
 	using namespace RotwkLocomotorRules;

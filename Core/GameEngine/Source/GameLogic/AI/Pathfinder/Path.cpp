@@ -503,8 +503,10 @@ void Path::roundCorners( const Object *obj, LocomotorSurfaceTypeMask acceptableS
 			Region3D pathExtent;
 			TheTerrainLogic->getMaximumPathfindExtent(&pathExtent);
 			PathNode* firstTarget = m_path->getNextOptimized();
+			const Real restartSpeed = locomotor->getFreeRestartSpeed(obj);
 			const Bool fast = RotwkLocomotorRules::usesFastTurnRadius(
-				locomotor->getRetailScalarSpeed(), obj->getPhysics()->getVelocityMagnitude(), ai->getCurLocomotorSpeed());
+				std::max(restartSpeed, locomotor->getRetailScalarSpeed()),
+				std::max(restartSpeed, obj->getPhysics()->getVelocityMagnitude()), ai->getCurLocomotorSpeed());
 			Real radius = fast ? locomotor->getFastTurnRadius() : locomotor->getSlowTurnRadius();
 			Real maxTurn = locomotor->getMaxTurnWithoutReform();
 			if (fast && locomotor->getTurnThresholdHighSpeed() < maxTurn)

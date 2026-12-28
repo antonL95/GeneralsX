@@ -974,6 +974,7 @@ Locomotor::Locomotor(const Locomotor& that)
 	m_angleOffset = that.m_angleOffset;
 	m_offsetIncrement = that.m_offsetIncrement;
 	m_retailScalarSpeed = that.m_retailScalarSpeed;
+	m_freeArrivalSpeed = that.m_freeArrivalSpeed;
 	m_rearApproachTarget = that.m_rearApproachTarget;
 	m_crushApproachTarget = that.m_crushApproachTarget;
 	m_retailScalingWall = that.m_retailScalingWall;
@@ -1000,6 +1001,7 @@ Locomotor& Locomotor::operator=(const Locomotor& that)
 		m_preferredHeight = that.m_preferredHeight;
 		m_preferredHeightDamping = that.m_preferredHeightDamping;
 		m_retailScalarSpeed = that.m_retailScalarSpeed;
+		m_freeArrivalSpeed = that.m_freeArrivalSpeed;
 		m_rearApproachTarget = that.m_rearApproachTarget;
 		m_crushApproachTarget = that.m_crushApproachTarget;
 		m_retailScalingWall = that.m_retailScalingWall;
@@ -1024,6 +1026,9 @@ void Locomotor::xferRetailBlocks(Xfer* xfer, Bool present)
 		{ "locomotor-scalar-speed",
 			[this](Xfer* x) { x->xferReal(&m_retailScalarSpeed); },
 			[this] { m_retailScalarSpeed = 0.0f; } },
+		{ "locomotor-free-arrival-speed",
+			[this](Xfer* x) { x->xferReal(&m_freeArrivalSpeed); },
+			[this] { m_freeArrivalSpeed = 0.0f; } },
 		{ "locomotor-scaling-wall",
 			[this](Xfer* x) { x->xferBool(&m_retailScalingWall); },
 			[this] { m_retailScalingWall = FALSE; } },
@@ -1116,6 +1121,7 @@ void Locomotor::setChargeApproach(Bool active)
 		{
 			setNoSlowDownAsApproachingDest(FALSE);
 			m_retailScalarSpeed = 0.0f;
+			m_freeArrivalSpeed = 0.0f;
 		}
 	}
 	setFlag(CHARGE_APPROACH, active);
@@ -2915,6 +2921,44 @@ static Real circleAroundAllShapes(const Object& object)
 	return radius;
 }
 
+static Bool walksFreely(const Object* obj, const Locomotor& loco)
+{
+	const AIUpdateInterface* ai = obj->getAI();
+	const PhysicsBehavior* physics = obj->getPhysics();
+	if (!ai || !physics)
+		return FALSE;
+	static const NameKeyType defaultPhysicsTag = NAMEKEY("ModuleTag_DefaultPhysics");
+	RotwkLocomotorRules::FreeWalk walk;
+	walk.defaultPhysics = physics->getModuleTagNameKey() == defaultPhysicsTag;
+	walk.hero = obj->isKindOf(KINDOF_HERO) != FALSE;
+	walk.contained = obj->getContainedBy() != nullptr;
+	walk.twoLegs = loco.getAppearance() == LOCO_LEGS_TWO;
+	walk.plainMove = ai->getCurrentStateID() == AI_MOVE_TO;
+	walk.hasTarget = ai->getGoalObject() != nullptr || ai->getCurrentVictim() != nullptr;
+	walk.onGround = obj->getLayer() == LAYER_GROUND && ai->isDoingGroundMovement();
+	walk.charging = loco.isChargeApproach() != FALSE;
+	return RotwkLocomotorRules::keepsTravelSpeedAtRest(walk);
+}
+
+Real Locomotor::getFreeRestartSpeed(const Object* obj) const
+{
+	if (m_freeArrivalSpeed <= 0.0f)
+		return 0.0f;
+	return RotwkLocomotorRules::freeRestartSpeed(walksFreely(obj, *this),
+		obj->getPhysics()->getVelocityMagnitude(), m_freeArrivalSpeed);
+}
+
+static Real headingAlongPath(Object* obj, const Locomotor& loco, const Coord3D& goalPos, Real distance,
+	Real reach, Real goalHeading)
+{
+	const Coord3D& position = *obj->getPosition();
+	Coord3D wayEnd;
+	Real lastSegmentHeading = goalHeading;
+	const Bool throughCorner = reach > distance &&
+		advanceRetailStepAlongPath(obj, loco, position, goalPos, distance, reach, wayEnd, lastSegmentHeading);
+	return throughCorner ? WWMath::Atan2Origin(wayEnd.y - position.y, wayEnd.x - position.x) : goalHeading;
+}
+
 void Locomotor::moveRetailGroundTowardsPosition(Object* obj, PhysicsBehavior* physics, const Coord3D& goalPos,
 	Real onPathDistToGoal, Real desiredSpeed, Bool travelTowardGoal, Bool useMountedTravelFloor, Bool aimWheelsFromPivot)
 {
@@ -2935,7 +2979,13 @@ void Locomotor::moveRetailGroundTowardsPosition(Object* obj, PhysicsBehavior* ph
 	const Bool mounted = m_template->m_appearance == LOCO_WHEELS_FOUR;
 	const Real retailTravelFloor = LogicRate::RETAIL_TRAVEL_FLOOR_PER_STEP;
 	const Real minimumTravelSpeed = mounted && useMountedTravelFloor ? std::min(desiredSpeed, retailTravelFloor) : 0.0f;
-	const Real steeringSpeed = RotwkLocomotorRules::steeringSpeed(speed, m_retailScalarSpeed, mounted && useMountedTravelFloor);
+	const Bool freeWalk = walksFreely(obj, *this);
+	const Real restartSpeed = getFreeRestartSpeed(obj);
+	if (restartSpeed > 0.0f)
+		m_retailScalarSpeed = restartSpeed;
+	const Real steeringSpeed = restartSpeed > 0.0f ? restartSpeed :
+		RotwkLocomotorRules::steeringSpeed(speed, m_retailScalarSpeed, mounted && useMountedTravelFloor);
+	const Bool aimAlongPath = freeWalk && steeringSpeed > 0.0f;
 	const Bool startingMountedTurn = mounted && steeringSpeed <= acceleration;
 	const Real facing = obj->getOrientation();
 	const Real goalHeading = distance > 0.0f ? WWMath::Atan2Origin(dy, dx) : facing;
@@ -2950,14 +3000,15 @@ void Locomotor::moveRetailGroundTowardsPosition(Object* obj, PhysicsBehavior* ph
 	{
 		if (aimWheelsFromPivot)
 		{
-			Coord3D wayEnd;
-			Real lastSegmentHeading = goalHeading;
-			const Bool throughCorner = speed > distance &&
-				advanceRetailStepAlongPath(obj, *this, position, goalPos, distance, speed, wayEnd, lastSegmentHeading);
-			const Real wayHeading = throughCorner ?
-				WWMath::Atan2Origin(wayEnd.y - position.y, wayEnd.x - position.x) : goalHeading;
+			const Real wayHeading = headingAlongPath(obj, *this, goalPos, distance, speed, goalHeading);
 			const Coord3D turnTarget{position.x + Cos(wayHeading) * 1000.0f, position.y + Sin(wayHeading) * 1000.0f, position.z};
 			physics->setTurning(rotateObjAroundLocoPivot(obj, turnTarget, turnRate, nullptr, FALSE, circleAroundAllShapes(*obj)));
+		}
+		else if (aimAlongPath)
+		{
+			const Real wayHeading = headingAlongPath(obj, *this, goalPos, distance, steeringSpeed, goalHeading);
+			const Coord3D turnTarget{position.x + Cos(wayHeading) * 1000.0f, position.y + Sin(wayHeading) * 1000.0f, position.z};
+			physics->setTurning(rotateAroundCenter(obj, turnTarget, turnRate, nullptr));
 		}
 		else if (mounted || !holdFirstStepHeading(obj, physics, goalPos))
 		{
@@ -3033,13 +3084,15 @@ void Locomotor::moveRetailGroundTowardsPosition(Object* obj, PhysicsBehavior* ph
 	else
 		advanceRetailScalarSpeed(obj, desiredSpeed);
 	const Real stepLength = std::max(minimumTravelSpeed, steeredSpeed);
+	m_freeArrivalSpeed = freeWalk ? RotwkLocomotorRules::speedKeptOnArrival(onPathDistToGoal, stepLength,
+		m_closeEnoughDist, m_retailScalarSpeed) : 0.0f;
 	Coord3D stepEnd;
 	Real stepHeading = goalHeading;
 	physics->scrubVelocity2D(0.0f);
 	if (distance > 0.0f && stepLength > distance &&
 		advanceRetailStepAlongPath(obj, *this, position, goalPos, distance, stepLength, stepEnd, stepHeading))
 	{
-		if (!aimWheelsFromPivot)
+		if (!aimWheelsFromPivot && !aimAlongPath)
 		{
 			const Real amount = stdAngleDiff(stepHeading, facing);
 			updateRetailTurnConditions(obj, amount);
@@ -4454,6 +4507,8 @@ Bool Locomotor::locoUpdate_maintainCurrentPosition(Object* obj)
 		DEBUG_CRASH(("you can only apply Locomotors to objects with Physics"));
 		return TRUE;
 	}
+	if (obj->testStatus(OBJECT_STATUS_IS_ATTACKING))
+		m_freeArrivalSpeed = 0.0f;
 	const Bool maintainingFlight = m_template->m_appearance == LOCO_WINGS &&
 		((obj->isKindOf(KINDOF_INERT) && !obj->isEffectivelyDead() &&
 			getMinSpeed() > 0.0f && getPreferredHeight() > 0.0f) || (physics->isMotive() && obj->isAboveTerrain()));

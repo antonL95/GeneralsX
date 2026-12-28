@@ -380,6 +380,7 @@ public:
 	Real getSlowTurnRadius() const { return m_template->m_slowTurnRadius; }
 	Real getFastTurnRadius() const { return m_template->m_fastTurnRadius; }
 	Real getRetailScalarSpeed() const { return m_retailScalarSpeed; }
+	Real getFreeRestartSpeed(const Object* obj) const;
 	void setRetailShortTurnSegment(Bool shortTurnSegment) { m_retailShortTurnSegment = shortTurnSegment; }
 	Bool usesFloatingZ() const { return m_template->m_behaviorZ == Z_FLOATING_Z; }
 	Bool getFloatingGoalHeight(UnsignedInt movedFrame, Real& height) const
@@ -675,6 +676,7 @@ private:
 	UnsignedInt m_donutTimer;				///< Frame time to keep units from doing the donut. jba.
 	Bool m_retailWasRunning = FALSE;
 	Real m_retailScalarSpeed = 0.0f;
+	Real m_freeArrivalSpeed = 0.0f;
 	ObjectID m_rearApproachTarget = INVALID_ID;
 	ObjectID m_crushApproachTarget = INVALID_ID;
 	Bool m_retailShortTurnSegment = FALSE;
