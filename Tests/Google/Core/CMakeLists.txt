@@ -11,6 +11,7 @@ set(COREI_GOOGLETEST_SRC
     GameEngine/Common/INIBlockStructureTest.cpp
     GameEngine/Common/INIRetailToleranceTest.cpp
     GameEngine/Common/HeightMapSamplesTest.cpp
+    GameEngine/Common/HordeDecisionsTest.cpp
     GameEngine/Common/HordeFormationTest.cpp
     GameEngine/Common/HordeEntryRulesTest.cpp
     GameEngine/Common/HordeTargetTest.cpp
