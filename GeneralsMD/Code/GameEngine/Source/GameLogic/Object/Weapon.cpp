@@ -788,6 +788,14 @@ Int WeaponTemplate::getMemberDelayBetweenShots(const WeaponBonus& bonus) const
 }
 
 //-------------------------------------------------------------------------------------------------
+Int WeaponTemplate::getSingleMeleeDelayBetweenShots(const WeaponBonus& bonus) const
+{
+	const Int frames = WeaponCadenceRules::singleMeleeCooldownFrames(m_delayBetweenShotsMsecs,
+		m_firingDuration * WeaponCadenceRules::MSECS_PER_FRAME);
+	return retailWeaponDelayInEngineFrames(frames, bonus.getField(WeaponBonus::RATE_OF_FIRE));
+}
+
+//-------------------------------------------------------------------------------------------------
 static Bool isHordeMemberObject(const Object* source)
 {
 	if (!source)
@@ -828,6 +836,14 @@ Bool Weapon::usesMemberRepeat(const Object* source) const
 	return m_template->usesPerShotCooldown() && usesMemberCadence(source);
 }
 
+Bool Weapon::usesSingleMeleeRepeat(const Object* source) const
+{
+	return source && m_lastFireOrigin == WeaponCadenceRules::FireOrigin::Attack && m_template->isMeleeWeapon() &&
+		m_template->usesPerShotCooldown() && m_template->getMinDelayBetweenShots() == m_template->getMaxDelayBetweenShots() &&
+		m_template->m_preAttackRandomAmount == 0 && !source->isKindOf(KINDOF_HORDE) &&
+		!source->isKindOf(KINDOF_STRUCTURE) && !isHordeMemberObject(source) && !usesSiegeRepeat(source);
+}
+
 Bool Weapon::usesMemberClipReload(const Object* source) const
 {
 	return !m_template->isMeleeWeapon() && WeaponCadenceRules::appliesToMemberClip(
@@ -843,6 +859,8 @@ Int Weapon::repeatDelay(const Object* source, const WeaponBonus& bonus) const
 		return WeaponCadenceRules::timedRepeatFrames(m_template->m_delayBetweenShotsMsecs);
 	if (WeaponCadenceRules::usesMemberTimers(m_lastFireOrigin, usesMemberRepeat(source)))
 		return m_template->getMemberDelayBetweenShots(bonus);
+	if (usesSingleMeleeRepeat(source))
+		return m_template->getSingleMeleeDelayBetweenShots(bonus);
 	if (!usesSiegeRepeat(source))
 		return m_template->getDelayBetweenShots(bonus);
 	return WeaponCadenceRules::siegeRepeatDelay(m_template->m_delayBetweenShotsMsecs,

@@ -37,6 +37,14 @@ inline constexpr unsigned shotCooldownFrames(unsigned delayMsecs, unsigned firin
 	return std::max(wholeFrames(delayMsecs), preAttackFrames(firingDurationMsecs)) + STATE_CHANGE_FRAMES;
 }
 
+inline constexpr unsigned singleMeleeCooldownFrames(unsigned delayMsecs, unsigned firingDurationMsecs)
+{
+	const unsigned delay = preAttackFrames(delayMsecs);
+	const unsigned firstLook = preAttackFrames(firingDurationMsecs) + 1;
+	const unsigned missing = delay > firstLook ? delay - firstLook : 0;
+	return firstLook + missing + missing % 2 + PRE_ATTACK_HEAD_START;
+}
+
 enum class FireOrigin : unsigned char { Attack, Triggered, Timed };
 
 inline constexpr bool usesMemberTimers(FireOrigin origin, bool eligible)

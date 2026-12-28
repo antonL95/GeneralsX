@@ -87,9 +87,10 @@ unsigned intervalOf(const Hero& hero)
 		WeaponCadenceRules::preAttackFrames(hero.preAttack) - WeaponCadenceRules::PRE_ATTACK_HEAD_START;
 }
 
-unsigned simulatedInterval(const Hero& hero, bool singleUnit)
+unsigned simulatedInterval(const Hero& hero, bool singleUnit, bool singleMelee = false)
 {
-	const unsigned nextShot = WeaponCadenceRules::shotCooldownFrames(hero.delay, hero.firing);
+	const unsigned nextShot = singleMelee ? WeaponCadenceRules::singleMeleeCooldownFrames(hero.delay, hero.firing) :
+		WeaponCadenceRules::shotCooldownFrames(hero.delay, hero.firing);
 	unsigned frame = 1;
 	while (frame <= nextShot + 2)
 	{
@@ -369,6 +370,27 @@ TEST(WeaponCadenceRulesTest, OddAndEvenCooldownsBothSwingAtTheExactInterval)
 		EXPECT_EQ(intervalOf(hero), hero.interval);
 		EXPECT_EQ(simulatedInterval(hero, true), hero.interval) << hero.delay << " " << hero.firing;
 	}
+}
+
+TEST(WeaponCadenceRulesTest, ASingleMeleeUnitLooksForItsNextSwingEveryTwoFramesAfterTheBlow)
+{
+	const Hero measured[] = {
+		{800, 500, 500, 7},
+		{997, 900, 633, 10},
+		{2200, 1200, 800, 15},
+		{2100, 1800, 700, 16},
+		{800, 800, 500, 8},
+		{1000, 1000, 567, 9},
+		{1000, 1000, 500, 9},
+		{1400, 900, 600, 11},
+		{1500, 900, 1300, 15},
+		{1750, 1350, 1000, 15},
+		{700, 600, 600, 7},
+		{1000, 600, 600, 9},
+		{600, 600, 433, 7},
+	};
+	for (const Hero& unit : measured)
+		EXPECT_EQ(simulatedInterval(unit, true, true), unit.interval) << unit.delay << " " << unit.firing;
 }
 
 TEST(WeaponCadenceRulesTest, UnitsWithoutTheHoldKeepTheLateSwingOnOddCooldowns)

@@ -450,6 +450,7 @@ public:
 	Real getMinimumAttackRange() const;
 	Int getDelayBetweenShots(const WeaponBonus& bonus) const;
 	Int getMemberDelayBetweenShots(const WeaponBonus& bonus) const;
+	Int getSingleMeleeDelayBetweenShots(const WeaponBonus& bonus) const;
 	Int getMinDelayBetweenShots() const { return m_minDelayBetweenShots; }
 	Int getMaxDelayBetweenShots() const { return m_maxDelayBetweenShots; }
 	Int getRawPreAttackDelay() const { return m_preAttackDelay; }
@@ -864,6 +865,7 @@ public:
 	UnsignedInt getPossibleNextShotFrame() const;
 	Bool requiresCurrentFrameReloadDeadline(const Object* source) const;
 	Bool usesMemberRepeat(const Object* source) const;
+	Bool usesSingleMeleeRepeat(const Object* source) const;
 	Bool usesMemberClipReload(const Object* source) const;
 	Bool canFireInCurrentMovement(const Object* source) const;
 	Bool hasCommittedAttack() const;

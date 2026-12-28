@@ -6064,8 +6064,9 @@ static Bool holdsAimUntilNextShot(const Object* source, const Object* victim, co
 		return FALSE;
 	const Bool singleNonMonsterUnit = !HordeContain::isHordeMember(source) && !source->isKindOf(KINDOF_HORDE) &&
 		!source->isKindOf(KINDOF_MONSTER) && !source->isKindOf(KINDOF_STRUCTURE);
+	const Bool stepsByTwo = singleNonMonsterUnit || weapon->usesSingleMeleeRepeat(source);
 	return WeaponCadenceRules::holdsAimForShotCooldown(weapon->getStatus() == BETWEEN_FIRING_SHOTS,
-		weapon->getTemplate()->usesPerShotCooldown(), singleNonMonsterUnit, frame, weapon->getPossibleNextShotFrame());
+		weapon->getTemplate()->usesPerShotCooldown(), stepsByTwo, frame, weapon->getPossibleNextShotFrame());
 }
 
 //----------------------------------------------------------------------------------------------------------
