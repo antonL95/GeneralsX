@@ -285,6 +285,11 @@ inline bool arrivesByOpeningStep(const OpeningWalk& walk, bool orderedThisFrame,
 		now.distanceSquaredTo(walk.place) < walk.from.distanceSquaredTo(walk.place);
 }
 
+inline bool wakesToArrive(bool openingPause, bool tookStep, bool thrown)
+{
+	return openingPause && tookStep && !thrown;
+}
+
 struct OpeningArrival
 {
 	bool steppedThisFrame = false;

@@ -2704,6 +2704,9 @@ Bool AIUpdateInterface::steerInFormation(Bool calledByHorde)
 			goal.speed, FALSE, INVALID_ID, hordeStopped && !goal.directRider, goal.directStep, goal.directRider, opening);
 		if (goal.openingPause && tookDirectStep)
 			HordeAIUpdate::memberTookOpeningStep(obj, before, goal.position);
+		PhysicsBehavior* physics = obj->getPhysics();
+		if (physics && HordeMelee::wakesToArrive(goal.openingPause, tookDirectStep, physics->getIsStunned()))
+			physics->wakeForCurrentFrame();
 		if (goal.reformingPlaces && tookDirectStep)
 		{
 			const Real way = WWMath::Atan2Origin(goal.position.y - before.y, goal.position.x - before.x);

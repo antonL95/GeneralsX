@@ -444,6 +444,14 @@ void PhysicsBehavior::applyMotiveForce( const Coord3D *force )
 	m_motiveForceExpires = TheGameLogic->getFrame() + MOTIVE_FRAMES;
 }
 
+void PhysicsBehavior::wakeForCurrentFrame()
+{
+#ifdef SLEEPY_PHYSICS
+	if (!getFlag(IS_IN_UPDATE))
+		setWakeFrame(getObject(), UPDATE_SLEEP(0));
+#endif
+}
+
 //-------------------------------------------------------------------------------------------------
 void PhysicsBehavior::resetDynamicPhysics()
 {

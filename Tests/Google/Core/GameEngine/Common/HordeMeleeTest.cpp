@@ -353,6 +353,52 @@ TEST(HordeMeleeTest, ARealOpeningStepOfThisFrameCountsAsArrival)
 	EXPECT_FALSE(arrivesByOpeningStep(stepping(), false, false, NEARER));
 }
 
+namespace
+{
+struct SleepyBody
+{
+	static constexpr int MOTIVE_FRAMES = 2;
+	int motiveUntil = 0;
+	bool asleep = true;
+
+	bool strideAt(int frame)
+	{
+		motiveUntil = frame + MOTIVE_FRAMES;
+		asleep = false;
+		return true;
+	}
+
+	bool placeAt(int frame)
+	{
+		if (HordeMelee::wakesToArrive(true, true, false))
+			asleep = false;
+		const bool updated = !asleep;
+		asleep = motiveUntil <= frame;
+		return updated;
+	}
+};
+}
+
+TEST(HordeMeleeTest, AManPlacedOnAMovingSlotArrivesInThatFrameHoweverOftenHeWasPlacedBefore)
+{
+	SleepyBody body;
+	EXPECT_TRUE(body.strideAt(10));
+	EXPECT_TRUE(body.placeAt(11));
+	EXPECT_TRUE(body.placeAt(12));
+	EXPECT_TRUE(body.placeAt(13));
+	EXPECT_TRUE(body.placeAt(14));
+	SleepyBody restedSinceSpawn;
+	EXPECT_TRUE(restedSinceSpawn.placeAt(20));
+}
+
+TEST(HordeMeleeTest, OnlyAStandingManWhoTookHisOpeningStepIsWokenForTheArrival)
+{
+	EXPECT_TRUE(HordeMelee::wakesToArrive(true, true, false));
+	EXPECT_FALSE(HordeMelee::wakesToArrive(false, true, false));
+	EXPECT_FALSE(HordeMelee::wakesToArrive(true, false, false));
+	EXPECT_FALSE(HordeMelee::wakesToArrive(true, true, true));
+}
+
 TEST(HordeMeleeTest, ARefusedOpeningStepIsNoArrivalEvenWhenTheVictimWalksIn)
 {
 	EXPECT_FALSE(HordeMelee::arrivesByOpeningStep({}, true, false, NEARER));
