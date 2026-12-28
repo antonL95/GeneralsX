@@ -234,6 +234,22 @@ inline constexpr bool takesMeleeTurn(bool rankCanAttack, bool usesPause, bool at
 	return rankCanAttack || (usesPause && !attacksAlready);
 }
 
+struct HeldRank
+{
+	bool amoebaPause = false;
+	bool oneMemberType = false;
+	bool bannerCarrier = false;
+	bool meleeWeapon = false;
+	bool standingBuilding = false;
+
+	constexpr bool mayStrike() const
+	{
+		return amoebaPause && oneMemberType && !bannerCarrier && meleeWeapon && standingBuilding;
+	}
+
+	constexpr bool strikes(bool inContact) const { return mayStrike() && inContact; }
+};
+
 inline constexpr bool stepsBeforeAttack(bool memberMeleeCellApproach, bool targetIsStructure, bool canClose)
 {
 	return memberMeleeCellApproach || targetIsStructure || !canClose;

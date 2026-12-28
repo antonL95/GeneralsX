@@ -236,6 +236,26 @@ Bool hasAttackStateMember(const HordeContain& contain)
 	});
 }
 
+HordeMelee::HeldRank heldRank(const HordeContain& contain, const Object& member, const Object* target, Bool amoebaPause)
+{
+	const auto& payloads = contain.getActiveFormation()->m_layout.payloads();
+	const Weapon* weapon = member.getCurrentWeapon();
+	HordeMelee::HeldRank rank;
+	rank.amoebaPause = amoebaPause;
+	rank.oneMemberType = !payloads.empty() && std::all_of(payloads.begin(), payloads.end(),
+		[&](const HordePayload& payload) { return payload.name == payloads.front().name; });
+	rank.bannerCarrier = contain.isBannerCarrier(&member);
+	rank.meleeWeapon = weapon && weapon->getTemplate()->isMeleeWeapon();
+	rank.standingBuilding = target && target->isKindOf(KINDOF_STRUCTURE) && !target->isEffectivelyDead();
+	return rank;
+}
+
+Bool touches(const Object* member, const Object* victim)
+{
+	const Weapon* weapon = member->getCurrentWeapon();
+	return weapon && victim && weapon->isWithinAttackRange(member, victim, TRUE);
+}
+
 Object* enemyHordeOrUnit(Object* target)
 {
 	if (Object* anchor = HordeContain::getAnchor(target))
@@ -495,7 +515,8 @@ void HordeAIUpdate::strikeOnArrival(Object* member)
 	arrival.steppedThisFrame = HordeMelee::arrivesByOpeningStep(opening.walk,
 		m_openingStrikeFrame == TheGameLogic->getFrame(), thrownNow != FALSE, {position.x, position.y});
 	arrival.idle = ai->isIdle();
-	arrival.rankMayAttack = !member->isEffectivelyDead() && member->isAbleToAttack() && contain->rankCanAttack(member);
+	arrival.rankMayAttack = !member->isEffectivelyDead() && member->isAbleToAttack() &&
+		(contain->rankCanAttack(member) || heldRank(*contain, *member, victim, TRUE).mayStrike());
 	arrival.victimAlive = victim && !victim->isEffectivelyDead();
 	arrival.inContactReach = arrival.victimAlive && weapon->isWithinAttackRange(member, victim, TRUE);
 	const auto attackType = m_forceAttack ? ATTACK_NEW_TARGET_FORCED : ATTACK_NEW_TARGET;
@@ -1807,18 +1828,22 @@ UpdateSleepTime HordeAIUpdate::update()
 			});
 			std::vector<std::pair<Object*, Object*>> steppers;
 			steppers.reserve(openingOrder.size());
+			const auto mayStrikeNow = [&](const Object* member) {
+				return contain->rankCanAttack(member) ||
+					heldRank(*contain, *member, target, useAmoebaPause).strikes(touches(member, target));
+			};
 			for (Object* member : openingOrder)
 			{
 				AIUpdateInterface* ai = member->getAI();
 				if (!ai || member->isEffectivelyDead() || contain->isPendingMember(member->getID()) ||
 					!member->isAbleToAttack() || attacksTarget(ai, ai->getGoalObject()) ||
 					group->updateBacking(member) == HordeContain::BackingPhase::Backing ||
-					!HordeMelee::picksOpeningVictim(contain->rankCanAttack(member), opening))
+					!HordeMelee::picksOpeningVictim(mayStrikeNow(member), opening))
 					continue;
 				CanAttackResult result;
 				Object* victim = chooseVictim(member, result);
 				const Weapon* weapon = member->getCurrentWeapon();
-				if (contain->rankCanAttack(member) && victim && weapon && weapon->getTemplate()->isMeleeWeapon() &&
+				if (mayStrikeNow(member) && victim && weapon && weapon->getTemplate()->isMeleeWeapon() &&
 					weapon->isWithinAttackRange(member, victim, TRUE) &&
 					(result == ATTACKRESULT_POSSIBLE || result == ATTACKRESULT_POSSIBLE_AFTER_MOVING))
 				{
@@ -1849,7 +1874,7 @@ UpdateSleepTime HordeAIUpdate::update()
 				contain->takeMeleeStep(member, stepPos);
 				group->forgetUnreachedAmoebaCell(member);
 				const Weapon* weapon = member->getCurrentWeapon();
-				if (!contain->rankCanAttack(member) || !HordeMelee::canAttackAfterOpeningStep(opening, !victim->isEffectivelyDead() && weapon &&
+				if (!mayStrikeNow(member) || !HordeMelee::canAttackAfterOpeningStep(opening, !victim->isEffectivelyDead() && weapon &&
 					weapon->isWithinAttackRange(member, victim, TRUE)))
 					continue;
 				const auto result = member->getAbleToAttackSpecificObject(attackType, victim, m_attackSource);
@@ -1917,7 +1942,8 @@ UpdateSleepTime HordeAIUpdate::update()
 		if (isFollowingMeleeMembers() && ai->isIdle())
 			member->clearModelConditionState(MODELCONDITION_MOVING);
 		const Bool rankMayAttack = contain->rankCanAttack(member);
-		if (isEngaging() && HordeMelee::takesMeleeTurn(rankMayAttack, useAmoebaPause,
+		const HordeMelee::HeldRank held = rankMayAttack ? HordeMelee::HeldRank{} : heldRank(*contain, *member, target, useAmoebaPause);
+		if (isEngaging() && HordeMelee::takesMeleeTurn(rankMayAttack || held.mayStrike(), useAmoebaPause,
 			attacksTarget(ai, ai->getGoalObject())))
 		{
 			if (target)
@@ -1990,7 +2016,7 @@ UpdateSleepTime HordeAIUpdate::update()
 							{
 								amoebaPaused = TRUE;
 								wasPausedBefore = wasPaused;
-								if (rankMayAttack && !stationaryMelee)
+								if ((rankMayAttack || held.mayStrike()) && !stationaryMelee)
 									pausedVictim = victim->getID();
 							}
 							else if (wasPaused && !ai->isIdle())
@@ -2010,13 +2036,13 @@ UpdateSleepTime HordeAIUpdate::update()
 								continue;
 							}
 							contain->takeMeleeStep(member, stepPos);
-							if (!rankMayAttack || victim->isEffectivelyDead() || !weapon ||
+							if ((!rankMayAttack && !held.mayStrike()) || victim->isEffectivelyDead() || !weapon ||
 								!weapon->isWithinAttackRange(member, victim, TRUE))
 								continue;
 							result = member->getAbleToAttackSpecificObject(attackType, victim, m_attackSource);
 						}
 					}
-					if (rankMayAttack && !amoebaPaused)
+					if (!amoebaPaused && (rankMayAttack || held.strikes(touches(member, victim))))
 					{
 						const Bool canStrike = result == ATTACKRESULT_POSSIBLE &&
 							(!stationaryMelee || (victim && memberWeapon->isWithinStationaryMeleeRange(member, victim)));

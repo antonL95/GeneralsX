@@ -295,6 +295,31 @@ TEST(HordeMeleeTest, AMemberInARankThatCannotAttackTakesThePauseButNotOverItsOwn
 	EXPECT_TRUE(takesMeleeTurn(true, false, true));
 }
 
+TEST(HordeMeleeTest, AMemberOfAHeldRankStrikesOnlyABuildingHeTouches)
+{
+	const HordeMelee::HeldRank held{true, true, false, true, true};
+	EXPECT_TRUE(held.mayStrike());
+	EXPECT_TRUE(held.strikes(true));
+	EXPECT_FALSE(held.strikes(false));
+	const auto mayStrikeWith = [&](auto change) {
+		auto other = held;
+		change(other);
+		return other.mayStrike() || other.strikes(true);
+	};
+	EXPECT_FALSE(mayStrikeWith([](auto& rank) { rank.amoebaPause = false; }));
+	EXPECT_FALSE(mayStrikeWith([](auto& rank) { rank.oneMemberType = false; }));
+	EXPECT_FALSE(mayStrikeWith([](auto& rank) { rank.bannerCarrier = true; }));
+	EXPECT_FALSE(mayStrikeWith([](auto& rank) { rank.meleeWeapon = false; }));
+	EXPECT_FALSE(mayStrikeWith([](auto& rank) { rank.standingBuilding = false; }));
+}
+
+TEST(HordeMeleeTest, AMemberOfAHeldRankWhoStrikesABuildingStaysInTheMelee)
+{
+	const HordeMelee::HeldRank held{true, true, false, true, true};
+	EXPECT_TRUE(HordeMelee::takesMeleeTurn(held.mayStrike(), true, true));
+	EXPECT_FALSE(HordeMelee::takesMeleeTurn(HordeMelee::HeldRank{}.mayStrike(), true, true));
+}
+
 TEST(HordeMeleeTest, AMemberOutOfReachOfABuildingStepsInsteadOfClosingInToAttack)
 {
 	using HordeMelee::stepsBeforeAttack;
