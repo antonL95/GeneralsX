@@ -58,6 +58,7 @@ set(COREI_GOOGLETEST_SRC
     GameEngine/Common/MeasuredTraceRulesTest.cpp
     GameEngine/Common/ScriptedObstacleRulesTest.cpp
     GameEngine/Common/GuardStepAsideTest.cpp
+    GameEngine/Common/GuardExitRequestsTest.cpp
     GameEngine/Common/DefaultPhysicsRulesTest.cpp
     GameEngine/Common/RetailEconomyRulesTest.cpp
     GameEngine/Common/CommandButtonRulesTest.cpp

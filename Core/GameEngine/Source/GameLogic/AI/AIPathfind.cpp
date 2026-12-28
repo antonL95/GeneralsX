@@ -7894,6 +7894,19 @@ Path *Pathfinder::getMoveAwayFromPath(Object* obj, Object *otherObj,
 }
 
 
+std::vector<ICoord2D> Pathfinder::getCellsAhead(const Coord3D& from, const Coord3D& to)
+{
+	std::vector<ICoord2D> cells;
+	iterateCellsAlongLine(from, to, LAYER_GROUND, [](Pathfinder*, PathfindCell*, PathfindCell*, Int x, Int y, void* found) -> Int
+	{
+		static_cast<std::vector<ICoord2D>*>(found)->push_back({x, y});
+		return 0;
+	}, &cells);
+	if (!cells.empty())
+		cells.erase(cells.begin());
+	return cells;
+}
+
 Path* Pathfinder::getGuardStepAsidePath(const Object& guard, const Object& newborn, const std::vector<ObjectID>& siblings)
 {
 	const AIUpdateInterface* ai = guard.getAIUpdateInterface();

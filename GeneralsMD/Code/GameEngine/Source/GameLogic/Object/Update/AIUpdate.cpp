@@ -83,6 +83,7 @@
 #include "GameLogic/Module/BehaviorModule.h"
 #include "GameLogic/Object.h"
 #include "GameLogic/Pathfinder/PathfindCell.h"
+#include "GameLogic/GuardExitRequests.h"
 #include "GameLogic/PatrolExitYieldRules.h"
 #include "GameLogic/Module/SpawnBehavior.h"
 
@@ -1985,6 +1986,42 @@ static const SpawnBehaviorInterface* guardPostOfNewborn(const Object& newborn)
 	return producer && producer->isKindOf(KINDOF_STRUCTURE) ? producer->getSpawnBehaviorInterface() : nullptr;
 }
 
+static GuardExitRequests::Sibling exitSibling(const Object& guard, ObjectID producerId)
+{
+	const AIUpdateInterface* ai = guard.getAIUpdateInterface();
+	GuardExitRequests::Sibling sibling{static_cast<unsigned int>(guard.getID()), {guard.getPosition()->x, guard.getPosition()->y}};
+	if (!ai)
+		return sibling;
+	sibling.mayStepAside = isFootGuardOf(guard, producerId) && guard.isMobile() && ai->isAllowedToMoveAwayFromUnit() &&
+		!guard.testStatus(OBJECT_STATUS_IS_USING_ABILITY) && !ai->isBusy() && !ai->isAttacking();
+	sibling.isLeaving = ai->getCurrentStateID() == AI_FOLLOW_EXITPRODUCTION_PATH;
+	sibling.isSteppingAside = ai->getTemporaryStateID() == AI_MOVE_OUT_OF_THE_WAY;
+	return sibling;
+}
+
+static void askGuardsToStepAside(Object& newborn, const Coord3D& destination, const SpawnBehaviorInterface& guardPost)
+{
+	std::vector<GuardExitRequests::Sibling> bornBefore;
+	for (ObjectID id : guardPost.getSpawnsLeavingByTheExit())
+	{
+		if (id == newborn.getID())
+			break;
+		const Object* guard = TheGameLogic->findObjectByID(id);
+		if (guard && !guard->isEffectivelyDead())
+			bornBefore.push_back(exitSibling(*guard, newborn.getProducerID()));
+	}
+	std::vector<GuardStepAside::Cell> exitLine;
+	for (const ICoord2D& cell : TheAI->pathfinder()->getCellsAhead(*newborn.getPosition(), destination))
+		exitLine.push_back({cell.x, cell.y});
+	for (unsigned int id : GuardExitRequests::choose(bornBefore, exitLine))
+	{
+		Object* guard = TheGameLogic->findObjectByID(static_cast<ObjectID>(id));
+		AIUpdateInterface* ai = guard ? guard->getAIUpdateInterface() : nullptr;
+		if (ai)
+			ai->aiMoveAwayFromUnit(&newborn, CMD_FROM_AI);
+	}
+}
+
 //-------------------------------------------------------------------------------------------------
 /**
  * Invoke the pathfinder to compute a path to the desired location.
@@ -2024,7 +2061,10 @@ Bool AIUpdateInterface::computePath( PathfindServicesInterface *pathServices, Co
 			const ObjectID producerId = self->getProducerID();
 			const Object* producer = producerId != INVALID_ID ? TheGameLogic->findObjectByID(producerId) : nullptr;
 			const SpawnBehaviorInterface* spawner = producer ? producer->getSpawnBehaviorInterface() : nullptr;
-			const ObjectID prevId = spawner ? spawner->getPreviousSpawnSiblingForExitYield(self->getID()) : INVALID_ID;
+			const SpawnBehaviorInterface* guardPost = guardPostOfNewborn(*self);
+			if (guardPost && m_path && m_path->getLastNode())
+				askGuardsToStepAside(*self, *m_path->getLastNode()->getPosition(), *guardPost);
+			const ObjectID prevId = spawner && !guardPost ? spawner->getPreviousSpawnSiblingForExitYield(self->getID()) : INVALID_ID;
 			if (prevId != INVALID_ID && prevId != self->getID())
 			{
 				Object* prevSibling = TheGameLogic->findObjectByID(prevId);
