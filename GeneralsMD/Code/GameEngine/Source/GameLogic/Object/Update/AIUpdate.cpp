@@ -4224,7 +4224,7 @@ void AIUpdateInterface::privateMoveAwayFromUnit( Object *unit, CommandSourceType
 	const SpawnBehaviorInterface* guardPost = guardPostOfNewborn(*unit);
 	const Bool stepsAsideAsGuard = guardPost && isFootGuardOf(*getObject(), unit->getProducerID()) &&
 		areGuardsOf(*guardPost, *getObject(), *unit);
-	const GuardExitRequests::Requesters heldRequesters{m_moveOutOfWay1, m_moveOutOfWay2};
+	const GuardExitRequests::Requesters heldRequesters{static_cast<UnsignedInt>(m_moveOutOfWay1), static_cast<UnsignedInt>(m_moveOutOfWay2)};
 	if (!stepsAsideAsGuard)
 	{
 		m_moveOutOfWay2 = m_moveOutOfWay1;
