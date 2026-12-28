@@ -83,9 +83,23 @@ inline bool holdSlantedFirstStepHeading(float speed, float dx, float dy)
 	return speed < 0.01f && across > STEEPEST_AXIS_WAY * along;
 }
 
-inline bool mayHoldOnSlant(bool plainCavalryMarch, unsigned int riderWakeFrame)
+struct MarchStart
 {
-	return plainCavalryMarch && riderWakeFrame == 0;
+	bool stepped = false;
+
+	void begin() { stepped = false; }
+
+	bool takeStep()
+	{
+		const bool first = !stepped;
+		stepped = true;
+		return first;
+	}
+};
+
+inline bool mayHoldOnSlant(bool plainCavalryMarch, bool firstStepOfMarch)
+{
+	return plainCavalryMarch && firstStepOfMarch;
 }
 
 inline float cavalryCreepShare(bool plainMarch, bool fromRest, bool headingAligned)

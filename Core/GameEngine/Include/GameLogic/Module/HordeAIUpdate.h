@@ -5,6 +5,7 @@
 #include "GameLogic/Module/AIUpdate.h"
 #include "GameLogic/Module/HordeContain.h"
 #include "GameLogic/RestOrder.h"
+#include "GameLogic/RotwkLocomotorRules.h"
 #include <optional>
 
 class HordeAIUpdateModuleData : public AIUpdateModuleData
@@ -99,6 +100,7 @@ public:
 	void markRiderStarted(ObjectID id);
 	void delayCavalryRiders(Real turn, Bool heldHeading);
 	UnsignedInt getCavalryWakeFrame() const { return m_cavalryWakeFrame; }
+	Bool takeMarchStep() { return m_marchStart.takeStep(); }
 	void crcReformState(Xfer* xfer);
 	void xferRetailBlocks(Xfer* xfer, Bool present);
 
@@ -161,6 +163,7 @@ private:
 	Bool m_plainRiderMove = FALSE;
 	std::vector<ObjectID> m_startedRiders;
 	UnsignedInt m_cavalryWakeFrame = 0;
+	RotwkLocomotorRules::MarchStart m_marchStart;
 	UnsignedInt m_reformUntil = 0;
 	CommandSourceType m_attackSource = CMD_FROM_AI;
 	Int m_maxShots = 0;

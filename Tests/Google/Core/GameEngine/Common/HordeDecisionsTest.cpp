@@ -9,13 +9,14 @@ struct Decisions
 {
 	bool placesChanged = true;
 	std::vector<unsigned int> walkers{7, 9};
+	bool marchHasStepped = false;
 	RestOrder rest;
 };
 
 std::vector<unsigned char> bytesOf(Decisions decisions)
 {
 	std::vector<unsigned char> bytes;
-	visitHordeDecisions(decisions.placesChanged, decisions.walkers, decisions.rest, [&](auto& value) {
+	visitHordeDecisions(decisions.placesChanged, decisions.walkers, decisions.marchHasStepped, decisions.rest, [&](auto& value) {
 		const auto* first = reinterpret_cast<const unsigned char*>(&value);
 		bytes.insert(bytes.end(), first, first + sizeof(value));
 	});
@@ -34,6 +35,14 @@ TEST(HordeDecisionsTest, OneWalkerMoreOrLessChangesTheChecksum)
 	EXPECT_NE(bytesOf(base), bytesOf(other));
 	other = base;
 	other.placesChanged = false;
+	EXPECT_NE(bytesOf(base), bytesOf(other));
+}
+
+TEST(HordeDecisionsTest, TheFirstStepOfAMarchChangesTheChecksum)
+{
+	const Decisions base;
+	Decisions other = base;
+	other.marchHasStepped = true;
 	EXPECT_NE(bytesOf(base), bytesOf(other));
 }
 

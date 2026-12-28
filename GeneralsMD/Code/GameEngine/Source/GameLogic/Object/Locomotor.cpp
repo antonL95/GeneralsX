@@ -4185,6 +4185,7 @@ void Locomotor::moveTowardsPositionHorde(Object* obj, PhysicsBehavior *physics, 
 	bend.speed = m_retailScalarSpeed;
 	bend.commandedSpeed = desiredSpeed;
 	bend.leavesCorner = leavesCorner;
+	const Bool firstStepOfMarch = cavalryAI && cavalryAI->takeMarchStep();
 	if (carryCavalryThroughCorner(obj, physics, goalPos, distToGoal, onPathDistToGoal, bend))
 		return;
 	if (m_retailScalarSpeed <= 0.25f * maxSpeed && cavalryHorde)
@@ -4238,8 +4239,7 @@ void Locomotor::moveTowardsPositionHorde(Object* obj, PhysicsBehavior *physics, 
 		else if (m_template->m_turnWhileMoving)
 		{
 			const Bool plainCavalryMarch = cavalryAI && bend.plainDestination && !bend.charging;
-			const Bool holdsOnSlant = RotwkLocomotorRules::mayHoldOnSlant(plainCavalryMarch,
-				cavalryAI ? cavalryAI->getCavalryWakeFrame() : 0);
+			const Bool holdsOnSlant = RotwkLocomotorRules::mayHoldOnSlant(plainCavalryMarch, firstStepOfMarch);
 			heldHeading = fabs(relAngle) <= m_template->m_maxTurnWithoutReform &&
 				holdFirstStepHeading(obj, physics, goalPos, holdsOnSlant);
 			bend.holdsHeading = heldHeading;

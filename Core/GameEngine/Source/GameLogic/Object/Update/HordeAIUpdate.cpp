@@ -474,7 +474,7 @@ void HordeAIUpdate::crcReformState(Xfer* xfer)
 	xfer->xferUnsignedInt(&m_reformUntil);
 	if (m_cavalryWakeFrame)
 		xfer->xferUnsignedInt(&m_cavalryWakeFrame);
-	visitHordeDecisions(m_reformPlacesChanged, m_reformWalkers, m_rest,
+	visitHordeDecisions(m_reformPlacesChanged, m_reformWalkers, m_marchStart.stepped, m_rest,
 		[xfer](auto& value) { xfer->xferUser(&value, sizeof(value)); });
 }
 
@@ -727,6 +727,7 @@ void HordeAIUpdate::aiDoCommand(const AICommandParms* parms)
 		m_rest.receiveOrder(command == AICMD_MOVE_AWAY_FROM_UNIT);
 		m_plainRiderMove = FALSE;
 		m_startedRiders.clear();
+		m_marchStart.begin();
 	}
 	if (!m_updatingAnchor)
 		EmotionTrackerUpdate::interruptScriptedFear(getObject());
@@ -1493,7 +1494,10 @@ UpdateSleepTime HordeAIUpdate::update()
 			m_cavalryReforming = TRUE;
 		}
 		if (!isMoving())
+		{
 			endCavalryReform();
+			m_marchStart.begin();
+		}
 	}
 	else if (HordeLayout::needsFootReform(faceReform, contain->isAodFormation(), fabs(turn),
 		locomotor ? locomotor->getMaxTurnWithoutReform() : FORMATION_REFORM_ANGLE))
@@ -2285,6 +2289,8 @@ void HordeAIUpdate::xferRetailBlocks(Xfer* xfer, Bool present)
 		}, [this] { m_plainRiderMove = FALSE; m_startedRiders.clear(); }},
 		{"cavalry-wake", [this](Xfer* block) { block->xferUnsignedInt(&m_cavalryWakeFrame); },
 			[this] { m_cavalryWakeFrame = 0; }},
+		{"march-start", [this](Xfer* block) { block->xferBool(&m_marchStart.stepped); },
+			[this] { m_marchStart.begin(); }},
 		{ "siege-deployment", [this](Xfer* block) {
 			block->xferObjectID(&m_siegeDeployment.carrier);
 			block->xferObjectID(&m_siegeDeployment.wall);

@@ -913,14 +913,15 @@ TEST(RotwkLocomotorRulesTest, ASlantedWayHoldsTheFirstStepOfARestingCavalryHorde
 TEST(RotwkLocomotorRulesTest, AStalledCavalryHordeHoldsItsHeadingOnASlantForOneFrameOnly)
 {
 	using RotwkLocomotorRules::mayHoldOnSlant;
-	EXPECT_FALSE(mayHoldOnSlant(false, 0));
+	EXPECT_FALSE(mayHoldOnSlant(false, true));
 	constexpr unsigned int ORDER = 91;
 	float turn = 1.038f;
+	RotwkLocomotorRules::MarchStart march;
 	unsigned int wake = 0;
 	unsigned int ridersTurn = 0;
 	for (unsigned int frame = ORDER; frame < ORDER + 20; ++frame)
 	{
-		const bool held = mayHoldOnSlant(true, wake) &&
+		const bool held = mayHoldOnSlant(true, march.takeStep()) &&
 			RotwkLocomotorRules::holdSlantedFirstStepHeading(0.0f, 354.0f, 600.0f);
 		EXPECT_TRUE(frame != ORDER || held);
 		wake = HordeLayout::cavalryRiderWakeFrame(frame, turn, held);
@@ -931,6 +932,40 @@ TEST(RotwkLocomotorRulesTest, AStalledCavalryHordeHoldsItsHeadingOnASlantForOneF
 	}
 	EXPECT_EQ(ridersTurn, ORDER + 1);
 	EXPECT_EQ(wake, 0u);
+}
+
+TEST(RotwkLocomotorRulesTest, AStalledCavalryHordeTurnsAfterOneHeldUpdateOnAShallowWay)
+{
+	constexpr float START = 2300.0f;
+	constexpr float TURN_RATE = 0.1f;
+	float turn = 0.4636f;
+	unsigned int wake = 0;
+	int heldUpdates = 0;
+	RotwkLocomotorRules::MarchStart march;
+	for (unsigned int frame = 91; frame < 131; ++frame)
+	{
+		const bool held = RotwkLocomotorRules::holdFirstStepHeading(0.0f, START, START, 100.0f, 50.0f) ||
+			(RotwkLocomotorRules::mayHoldOnSlant(true, march.takeStep()) &&
+				RotwkLocomotorRules::holdSlantedFirstStepHeading(0.0f, 100.0f, 50.0f));
+		EXPECT_EQ(held, frame == 91);
+		heldUpdates += held ? 1 : 0;
+		wake = HordeLayout::cavalryRiderWakeFrame(frame, turn, held);
+		if (!held)
+			turn = std::max(0.0f, turn - TURN_RATE);
+	}
+	EXPECT_EQ(heldUpdates, 1);
+	EXPECT_EQ(turn, 0.0f);
+	EXPECT_EQ(wake, 0u);
+}
+
+TEST(RotwkLocomotorRulesTest, EveryNewMarchHoldsItsFirstStepAgain)
+{
+	RotwkLocomotorRules::MarchStart march;
+	EXPECT_TRUE(march.takeStep());
+	EXPECT_FALSE(march.takeStep());
+	march.begin();
+	EXPECT_TRUE(march.takeStep());
+	EXPECT_FALSE(march.takeStep());
 }
 
 TEST(RotwkLocomotorRulesTest, ARestingCavalryHordeTakesAnEighthForItsFirstStepIntoATurnAndCreepsAfterwards)
