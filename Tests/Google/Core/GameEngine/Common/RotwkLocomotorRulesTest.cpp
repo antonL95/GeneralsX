@@ -909,6 +909,17 @@ TEST(RotwkLocomotorRulesTest, ASlantedWayHoldsTheFirstStepOfARestingCavalryHorde
 	EXPECT_FALSE(holdFirstStepHeading(0.0f, 750.0f, 2300.0f, 59.0f, 100.0f));
 }
 
+TEST(RotwkLocomotorRulesTest, ARestingCavalryHordeTakesAnEighthForItsFirstStepIntoATurnAndCreepsAfterwards)
+{
+	using RotwkLocomotorRules::cavalryCreepShare;
+	EXPECT_FLOAT_EQ(20.0f * cavalryCreepShare(true, true, false), 2.5f);
+	EXPECT_FLOAT_EQ(20.0f * cavalryCreepShare(true, false, false), 2.0f);
+	EXPECT_FLOAT_EQ(17.0f * cavalryCreepShare(true, true, false), 2.125f);
+	EXPECT_FLOAT_EQ(18.0f * cavalryCreepShare(true, true, false), 2.25f);
+	EXPECT_FLOAT_EQ(20.0f * cavalryCreepShare(true, true, true), 2.0f);
+	EXPECT_FLOAT_EQ(20.0f * cavalryCreepShare(false, true, false), 2.0f);
+}
+
 TEST(RotwkLocomotorRulesTest, ReformTurnsTakePrecedenceOverFirstStepHeading)
 {
 	using RotwkLocomotorRules::hordeReformsForTurn;

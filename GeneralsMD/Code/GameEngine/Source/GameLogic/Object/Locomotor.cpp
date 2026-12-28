@@ -4191,9 +4191,11 @@ void Locomotor::moveTowardsPositionHorde(Object* obj, PhysicsBehavior *physics, 
 	{
 		const Bool pacingReform = cavalryAI && cavalryAI->isCavalryReforming();
 		const Bool charging = cavalryAI && cavalryAI->isCharging();
-		if (pacingReform || !HordeLayout::isRiderHeadingAligned(relAngle) ||
-			(!charging && !horde->isHeadingAligned(desiredAngle)))
-			desiredSpeed *= 0.1f;
+		const Bool headingAligned = HordeLayout::isRiderHeadingAligned(relAngle);
+		const Coord3D& velocity = *physics->getVelocity();
+		const Bool fromRest = m_retailScalarSpeed == 0.0f && velocity.x == 0.0f && velocity.y == 0.0f;
+		if (pacingReform || !headingAligned || (!charging && !horde->isHeadingAligned(desiredAngle)))
+			desiredSpeed *= RotwkLocomotorRules::cavalryCreepShare(bend.plainDestination && !bend.charging, fromRest, headingAligned);
 	}
 
 	if (distToGoal < SLIDE_IN_PLACE_DISTANCE)

@@ -83,6 +83,11 @@ inline bool holdSlantedFirstStepHeading(float speed, float dx, float dy)
 	return speed < 0.01f && across > STEEPEST_AXIS_WAY * along;
 }
 
+inline float cavalryCreepShare(bool plainMarch, bool fromRest, bool headingAligned)
+{
+	return plainMarch && fromRest && !headingAligned ? 0.125f : 0.1f;
+}
+
 inline bool hordeReformsForTurn(float angle, float maximumWithoutReform, float remaining)
 {
 	return std::abs(angle) > maximumWithoutReform && remaining > 20.0f;
