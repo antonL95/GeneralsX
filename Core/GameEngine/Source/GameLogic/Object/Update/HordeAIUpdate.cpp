@@ -13,6 +13,7 @@
 #include "GameLogic/AIPathfind.h"
 #include "GameLogic/BuildingReachRules.h"
 #include "GameLogic/GameLogic.h"
+#include "GameLogic/HordeDecisions.h"
 #include "GameLogic/HordeEntryRules.h"
 #include "GameLogic/HordeMelee.h"
 #include "Common/LogicRate.h"
@@ -441,6 +442,8 @@ void HordeAIUpdate::crcReformState(Xfer* xfer)
 	xfer->xferUnsignedInt(&m_reformUntil);
 	if (m_cavalryWakeFrame)
 		xfer->xferUnsignedInt(&m_cavalryWakeFrame);
+	visitHordeDecisions(m_reformPlacesChanged, m_reformWalkers, m_rest,
+		[xfer](auto& value) { xfer->xferUser(&value, sizeof(value)); });
 }
 
 void HordeAIUpdate::orderMemberAttack(AIUpdateInterface* ai, Object* victim)
