@@ -7974,11 +7974,11 @@ Path* Pathfinder::getGuardStepAsidePath(const Object& guard, const Object& newbo
 		PathfindCell* cell = getCell(LAYER_GROUND, x, y);
 		if (!cell)
 			return GuardStepAside::Ground::Closed;
-		if (cell->getType() == PathfindCell::CELL_OBSTACLE && !cell->hasWallOrGate())
-			return GuardStepAside::Ground::Building;
-		if (validMovementPosition(crusher, surfaces, cell, nullptr, &guard))
-			return GuardStepAside::Ground::Open;
-		return cell->getType() == PathfindCell::CELL_OBSTACLE ? GuardStepAside::Ground::WallOrGate : GuardStepAside::Ground::Closed;
+		return GuardStepAside::groundOf({
+			.obstacle = cell->getType() == PathfindCell::CELL_OBSTACLE,
+			.wallOrGate = cell->hasWallOrGate() != FALSE,
+			.forbidden = isBlockedForHuman(*cell, &guard) != FALSE,
+			.passable = validMovementPosition(crusher, surfaces, cell, nullptr, &guard) != FALSE});
 	};
 	const std::vector<GuardStepAside::Cell> way = GuardStepAside::findWay(request, groundAt);
 	if (way.empty())

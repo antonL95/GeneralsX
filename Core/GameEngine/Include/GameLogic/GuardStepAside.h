@@ -35,9 +35,27 @@ enum class Ground
 {
 	Open,
 	Building,
-	WallOrGate,
+	Passage,
+	Barrier,
 	Closed,
 };
+
+struct CellFacts
+{
+	bool obstacle = false;
+	bool wallOrGate = false;
+	bool forbidden = false;
+	bool passable = false;
+};
+
+inline Ground groundOf(const CellFacts& cell)
+{
+	if (!cell.obstacle)
+		return cell.passable ? Ground::Open : Ground::Closed;
+	if (!cell.wallOrGate && !cell.forbidden)
+		return Ground::Building;
+	return cell.passable ? Ground::Passage : Ground::Barrier;
+}
 
 struct Claim
 {
@@ -56,12 +74,17 @@ struct Request
 
 inline bool isBuilding(Ground ground)
 {
-	return ground == Ground::Building || ground == Ground::WallOrGate;
+	return ground == Ground::Building || ground == Ground::Barrier;
+}
+
+inline bool isFree(Ground ground)
+{
+	return ground == Ground::Open || ground == Ground::Passage;
 }
 
 inline bool mayEnter(Ground ground)
 {
-	return ground == Ground::Open || ground == Ground::Building;
+	return isFree(ground) || ground == Ground::Building;
 }
 
 inline Cell cellAt(const Point& point)
@@ -125,8 +148,8 @@ bool isNarrow(const Cell& cell, const GroundAt& groundAt)
 				continue;
 			const Ground ground = groundAt(cell.x + x, cell.y + y);
 			const bool straight = x == 0 || y == 0;
-			open += ground == Ground::Open;
-			openStraight += straight && ground == Ground::Open;
+			open += isFree(ground);
+			openStraight += straight && isFree(ground);
 			besideBuilding = besideBuilding || (straight && isBuilding(ground));
 		}
 	return besideBuilding || openStraight < 2 || open < 4;
@@ -139,7 +162,7 @@ int groundCost(const Cell& cell, const PathfindReachRules::Footprint& body, cons
 	constexpr int INSIDE_BUILDING = 1100;
 	constexpr int NARROW_CELL = 24;
 	const int covered = COVERED_BUILDING_CELL *
-		(coveredCells(cell, body, Ground::Building, groundAt) + coveredCells(cell, body, Ground::WallOrGate, groundAt));
+		(coveredCells(cell, body, Ground::Building, groundAt) + coveredCells(cell, body, Ground::Barrier, groundAt));
 	if (groundAt(cell.x, cell.y) == Ground::Building)
 		return covered + INSIDE_BUILDING;
 	return covered + (isNarrow(cell, groundAt) ? NARROW_CELL : 0);

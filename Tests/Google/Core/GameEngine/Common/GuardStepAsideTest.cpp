@@ -36,13 +36,26 @@ const std::vector<MaskRow> OUTPOST_AT_1600_2700 = {
 	{277, 157, 162},
 };
 
+const std::vector<MaskRow> ENEMY_BARRACKS_AT_1675_1900 = {
+	{182, 164, 171}, {183, 164, 171}, {184, 164, 171}, {185, 164, 171}, {186, 164, 171}, {187, 164, 171},
+	{188, 164, 171}, {189, 164, 171}, {190, 164, 171}, {191, 164, 171}, {192, 164, 171}, {193, 163, 171},
+	{194, 163, 171}, {195, 163, 165},
+};
+
+std::vector<MaskRow> moved(std::vector<MaskRow> mask, int x, int y)
+{
+	for (MaskRow& row : mask)
+		row = {row.y + y, row.first + x, row.last + x};
+	return mask;
+}
+
 auto groundWith(const std::vector<MaskRow>& mask)
 {
 	return [&mask](int x, int y)
 	{
 		for (const MaskRow& row : mask)
 			if (row.y == y && x >= row.first && x <= row.last)
-				return Ground::Building;
+				return GuardStepAside::groundOf({.obstacle = true});
 		return Ground::Open;
 	};
 }
@@ -109,13 +122,59 @@ TEST(GuardStepAsideTest, LeavesASolidOutpostLikeTheRecordedGuards)
 	expectGoal(request({1600.0249f, 2687.0002f}, exit, {{1600.5f, 2640.5f}}), OUTPOST_AT_1600_2700, {1620.5f, 2640.5f});
 }
 
+TEST(GuardStepAsideTest, CrossesTheEnemyBarracksBesideThePavillionLikeTheRecordedGuard)
+{
+	const std::vector<MaskRow> pavillion = moved(PAVILLION_AT_2780_3100, -118, -120);
+	std::vector<MaskRow> bothBuildings = pavillion;
+	bothBuildings.insert(bothBuildings.end(), ENEMY_BARRACKS_AT_1675_1900.begin(), ENEMY_BARRACKS_AT_1675_1900.end());
+	const Point recordedGoal{1670.5f, 1960.5f};
+	const Request second = request({1600.0f, 1896.8f}, {1600.0f, 1900.0f}, {{1540.5f, 1820.5f}});
+	expectGoal(second, bothBuildings, recordedGoal);
+
+	const auto barracksBarred = [&](int x, int y)
+	{
+		return groundWith(ENEMY_BARRACKS_AT_1675_1900)(x, y) == Ground::Building ? Ground::Barrier : groundWith(pavillion)(x, y);
+	};
+	const auto detour = GuardStepAside::findWay(second, barracksBarred);
+	ASSERT_FALSE(detour.empty());
+	EXPECT_NE(detour.back(), GuardStepAside::cellAt(recordedGoal));
+}
+
 TEST(GuardStepAsideTest, NeverCrossesAWallOrAClosedGate)
 {
 	const auto pocket = [](int x, int y)
 	{
-		return std::max(std::abs(x - 100), std::abs(y - 100)) == 2 ? Ground::WallOrGate : Ground::Open;
+		return std::max(std::abs(x - 100), std::abs(y - 100)) == 2 ? Ground::Barrier : Ground::Open;
 	};
 	EXPECT_TRUE(GuardStepAside::findWay(request({1005.0f, 1005.0f}, {1005.0f, 1009.0f}), pocket).empty());
+}
+
+TEST(GuardStepAsideTest, WalksThroughAnOpenGateButNeverRestsInIt)
+{
+	const Ground gate = GuardStepAside::groundOf({.obstacle = true, .wallOrGate = true, .passable = true});
+	const auto gateAhead = [gate](int x, int y)
+	{
+		if (std::abs(y - 100) > 1)
+			return Ground::Closed;
+		return x > 100 && x < 110 ? gate : Ground::Open;
+	};
+	const auto way = GuardStepAside::findWay(request({1005.0f, 1005.0f}, {1005.0f, 1009.0f}), gateAhead);
+	EXPECT_TRUE(GuardStepAside::mayEnter(gate));
+	ASSERT_FALSE(way.empty());
+	EXPECT_EQ(gateAhead(way.back().x, way.back().y), Ground::Open);
+	const auto onlyGate = [gate](int x, int y) { return x == 100 && y == 100 ? Ground::Open : gate; };
+	EXPECT_TRUE(GuardStepAside::findWay(request({1005.0f, 1005.0f}, {1005.0f, 1009.0f}), onlyGate).empty());
+}
+
+TEST(GuardStepAsideTest, CrossesOrdinaryBuildingsButNoWallOrClosedGate)
+{
+	EXPECT_EQ(GuardStepAside::groundOf({.obstacle = true}), Ground::Building);
+	EXPECT_EQ(GuardStepAside::groundOf({.obstacle = true, .wallOrGate = true}), Ground::Barrier);
+}
+
+TEST(GuardStepAsideTest, DoesNotCrossForbiddenGroundUnderABuilding)
+{
+	EXPECT_EQ(GuardStepAside::groundOf({.obstacle = true, .forbidden = true}), Ground::Barrier);
 }
 
 TEST(GuardStepAsideTest, TreatsTheGroundBesideAWallAsNarrow)
@@ -124,9 +183,9 @@ TEST(GuardStepAsideTest, TreatsTheGroundBesideAWallAsNarrow)
 	{
 		return [kind](int x, int) { return x == 101 ? kind : Ground::Open; };
 	};
-	EXPECT_TRUE(GuardStepAside::isNarrow({100, 100}, wall(Ground::WallOrGate)));
+	EXPECT_TRUE(GuardStepAside::isNarrow({100, 100}, wall(Ground::Barrier)));
 	EXPECT_TRUE(GuardStepAside::isNarrow({100, 100}, wall(Ground::Building)));
-	EXPECT_FALSE(GuardStepAside::isNarrow({99, 100}, wall(Ground::WallOrGate)));
+	EXPECT_FALSE(GuardStepAside::isNarrow({99, 100}, wall(Ground::Barrier)));
 }
 
 TEST(GuardStepAsideTest, WalksAConnectedWay)
