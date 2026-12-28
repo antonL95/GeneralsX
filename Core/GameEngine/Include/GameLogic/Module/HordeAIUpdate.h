@@ -3,6 +3,7 @@
 #include "Common/HordeEngagement.h"
 #include "Common/LogicRate.h"
 #include "GameLogic/Module/AIUpdate.h"
+#include "GameLogic/RestOrder.h"
 #include <optional>
 
 class HordeAIUpdateModuleData : public AIUpdateModuleData
@@ -43,13 +44,13 @@ public:
 	Bool isEnteringAtPoint() const;
 	static HordeAIUpdate* getForSeparateMove(Object* object);
 	void moveSeparately(const Coord3D& destination);
-	Bool isMovingSeparately() const { return m_separateMove && isPlainGroundMove(); }
-	const Coord3D* getSeparateMoveEnd();
-	Real getClaimBearing(const Coord3D& pathEnd) const;
+	Bool isMovingSeparately() const { return m_rest.separate && isPlainGroundMove(); }
+	std::optional<RestOrder::Point> getSeparateMoveEnd();
+	Real getClaimBearing(RestOrder::Point pathEnd) const;
 	Bool hasStoppedAtPlainDestination();
 	Bool shiftRestEnd(Coord3D& pathEnd);
 	LogicRate::RestOffset restOffsetFor(const Coord3D& pathEnd) const;
-	Bool searchesPastOrderedCell() const { return m_restSource == LogicRate::RestSource::Script; }
+	Bool searchesPastOrderedCell() const { return m_rest.source == LogicRate::RestSource::Script; }
 	void adoptRestEnd(const Coord3D& ordered, const Coord3D& pathEnd);
 	void claimCellOfRestEnd(Coord3D& goal) const;
 	Bool isOnAttackMoveOrder() const { return m_order == AICMD_ATTACKMOVE_TO_POSITION; }
@@ -166,11 +167,6 @@ private:
 	UnsignedInt m_askAgainFrame = 0;
 	Bool asksAgainAfterShortWay() const;
 	SiegeDeployment m_siegeDeployment;
-	LogicRate::RestSource m_restSource = LogicRate::RestSource::None;
-	Coord3D m_restStart{};
-	Bool m_restEndSet = FALSE;
-	Coord3D m_restEnd{};
-	Coord3D m_restClaim{};
-	Bool m_separateMove = FALSE;
+	RestOrder m_rest;
 	Bool m_nextMoveIsSeparate = FALSE;
 };

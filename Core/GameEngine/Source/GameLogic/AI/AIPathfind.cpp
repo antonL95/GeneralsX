@@ -1654,14 +1654,15 @@ struct Pathfinder::DestinationClaims
 				unit->getLayer() != LAYER_GROUND || unit->getDestinationLayer() != LAYER_GROUND || unit->isKindOf(KINDOF_AIRCRAFT))
 				continue;
 			auto* ai = unit->getAI();
-			const Coord3D* destination;
+			PathfindReachRules::ClaimPoint destination;
 			HordeAIUpdate* moving = separateMove ? separateMover(unit) : nullptr;
 			if (moving)
-				destination = moving->getSeparateMoveEnd();
+				destination = *moving->getSeparateMoveEnd();
 			else if (!separateMove && projects(unit))
 			{
 				const auto* last = !ai->isWaitingForPath() && ai->getPath() ? ai->getPath()->getLastNode() : nullptr;
-				destination = last ? last->getPosition() : ai->friend_getRequestedDestination();
+				const Coord3D& end = last ? *last->getPosition() : *ai->friend_getRequestedDestination();
+				destination = {end.x, end.y};
 			}
 			else
 			{
@@ -1670,10 +1671,10 @@ struct Pathfinder::DestinationClaims
 				const auto* hordeAI = dynamic_cast<const HordeAIUpdate*>(ai);
 				if (!hordeAI || !hordeAI->isRestingForClaim())
 					continue;
-				destination = unit->getPosition();
+				destination = {unit->getPosition()->x, unit->getPosition()->y};
 			}
 			if (mover->getRelationship(unit) == ALLIES)
-				owners.emplace(unit->getID(), Owner{unit, {destination->x, destination->y}, moving});
+				owners.emplace(unit->getID(), Owner{unit, destination, moving});
 		}
 
 		for (Int y = bottom; y < bottom + height; ++y)
@@ -1723,8 +1724,8 @@ struct Pathfinder::DestinationClaims
 					continue;
 				if (moving)
 				{
-					const Coord3D& end = *moving->getSeparateMoveEnd();
-					const Coord3D seat = horde->getMemberPositionAt(member->getID(), FALSE, end, moving->getClaimBearing(end));
+					const Coord3D end{point.x, point.y, anchor.z};
+					const Coord3D seat = horde->getMemberPositionAt(member->getID(), FALSE, end, moving->getClaimBearing(point));
 					reserve(member, {seat.x, seat.y});
 					continue;
 				}

@@ -628,9 +628,7 @@ void HordeAIUpdate::aiDoCommand(const AICommandParms* parms)
 	{
 		setWayCutShort(FALSE);
 		m_reformUntil = 0;
-		m_restSource = LogicRate::RestSource::None;
-		m_restEndSet = FALSE;
-		m_separateMove = PathfindReachRules::keepsSeparatePlaces(m_separateMove != FALSE, command == AICMD_MOVE_AWAY_FROM_UNIT);
+		m_rest.receiveOrder(command == AICMD_MOVE_AWAY_FROM_UNIT);
 		m_plainRiderMove = FALSE;
 		m_startedRiders.clear();
 	}
@@ -785,11 +783,10 @@ void HordeAIUpdate::aiDoCommand(const AICommandParms* parms)
 	if (plainMove && !m_updatingAnchor)
 	{
 		m_plainRiderMove = getObject()->isKindOf(KINDOF_CAVALRY);
-		m_restSource = parms->m_cmdSource == CMD_FROM_SCRIPT ? LogicRate::RestSource::Script
-			: parms->m_cmdSource == CMD_FROM_PLAYER ? LogicRate::RestSource::Player : LogicRate::RestSource::None;
-		m_restStart = *getObject()->getPosition();
-		m_restEndSet = FALSE;
-		m_separateMove = m_nextMoveIsSeparate;
+		const Coord3D& start = *getObject()->getPosition();
+		m_rest.begin(parms->m_cmdSource == CMD_FROM_SCRIPT ? LogicRate::RestSource::Script
+			: parms->m_cmdSource == CMD_FROM_PLAYER ? LogicRate::RestSource::Player : LogicRate::RestSource::None,
+			{start.x, start.y}, m_nextMoveIsSeparate);
 	}
 
 	AIUpdateInterface::aiDoCommand(parms);
@@ -811,38 +808,38 @@ void HordeAIUpdate::moveSeparately(const Coord3D& destination)
 	m_nextMoveIsSeparate = FALSE;
 }
 
-Real HordeAIUpdate::getClaimBearing(const Coord3D& pathEnd) const
+Real HordeAIUpdate::getClaimBearing(RestOrder::Point pathEnd) const
 {
-	Coord3D ordered = pathEnd;
-	claimCellOfRestEnd(ordered);
-	const PathfindReachRules::ClaimPoint march{ordered.x - m_restStart.x, ordered.y - m_restStart.y};
+	const RestOrder::Point march = m_rest.marchTo(pathEnd);
 	return PathfindReachRules::marchBearing(march, WWMath::Atan2Origin(march.y, march.x), getObject()->getOrientation());
 }
 
-const Coord3D* HordeAIUpdate::getSeparateMoveEnd()
+std::optional<RestOrder::Point> HordeAIUpdate::getSeparateMoveEnd()
 {
 	if (!isMovingSeparately() || isFollowingRetailGroupRoute())
-		return nullptr;
+		return std::nullopt;
 	if (getTemporaryStateID() == AI_MOVE_OUT_OF_THE_WAY)
-		return friend_getRequestedDestination();
+	{
+		const Coord3D& requested = *friend_getRequestedDestination();
+		return m_rest.endWhileSteppingAside({requested.x, requested.y});
+	}
 	const PathNode* last = !isWaitingForPath() && getPath() ? getPath()->getLastNode() : nullptr;
-	return last ? last->getPosition() : nullptr;
+	if (!last)
+		return std::nullopt;
+	const Coord3D& end = *last->getPosition();
+	return RestOrder::Point{end.x, end.y};
 }
 
 LogicRate::RestOffset HordeAIUpdate::restOffsetFor(const Coord3D& pathEnd) const
 {
 	if (!getObject()->isKindOf(KINDOF_LARGE_RECTANGLE_PATHFIND) || !isMovingToPlainDestination())
 		return {0.0f, 0.0f};
-	if (m_restEndSet && pathEnd.x == m_restEnd.x && pathEnd.y == m_restEnd.y)
-		return {0.0f, 0.0f};
-	return LogicRate::largeRectangleRestOffset(m_restSource, m_restStart.x, m_restStart.y, pathEnd.x, pathEnd.y);
+	return m_rest.offsetFor({pathEnd.x, pathEnd.y});
 }
 
 void HordeAIUpdate::adoptRestEnd(const Coord3D& ordered, const Coord3D& pathEnd)
 {
-	m_restClaim = ordered;
-	m_restEnd = pathEnd;
-	m_restEndSet = TRUE;
+	m_rest.adoptEnd({ordered.x, ordered.y}, {pathEnd.x, pathEnd.y});
 }
 
 Bool HordeAIUpdate::shiftRestEnd(Coord3D& pathEnd)
@@ -859,11 +856,9 @@ Bool HordeAIUpdate::shiftRestEnd(Coord3D& pathEnd)
 
 void HordeAIUpdate::claimCellOfRestEnd(Coord3D& goal) const
 {
-	if (m_restEndSet && goal.x == m_restEnd.x && goal.y == m_restEnd.y)
-	{
-		goal.x = m_restClaim.x;
-		goal.y = m_restClaim.y;
-	}
+	const RestOrder::Point ordered = m_rest.orderedFor({goal.x, goal.y});
+	goal.x = ordered.x;
+	goal.y = ordered.y;
 }
 
 Bool HordeAIUpdate::hasStoppedAtPlainDestination()
@@ -2102,20 +2097,19 @@ void HordeAIUpdate::xfer(Xfer* xfer)
 	if (version >= 10)
 		xferRestOrder(xfer);
 	else if (xfer->getXferMode() == XFER_LOAD)
-	{
-		m_restSource = LogicRate::RestSource::None;
-		m_restEndSet = FALSE;
-	}
+		m_rest = {};
 }
 
 void HordeAIUpdate::xferRestOrder(Xfer* xfer)
 {
-	xfer->xferUser(&m_restSource, sizeof(m_restSource));
-	xfer->xferCoord3D(&m_restStart);
-	xfer->xferBool(&m_restEndSet);
-	xfer->xferCoord3D(&m_restEnd);
-	xfer->xferCoord3D(&m_restClaim);
-	xfer->xferBool(&m_separateMove);
+	xfer->xferUser(&m_rest.source, sizeof(m_rest.source));
+	for (RestOrder::Point* point : {&m_rest.start, &m_rest.end, &m_rest.ordered})
+	{
+		xfer->xferReal(&point->x);
+		xfer->xferReal(&point->y);
+	}
+	xfer->xferBool(&m_rest.endSet);
+	xfer->xferBool(&m_rest.separate);
 }
 
 void HordeAIUpdate::xferRetailBlocks(Xfer* xfer, Bool present)
