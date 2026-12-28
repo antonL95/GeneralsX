@@ -178,6 +178,7 @@ public:
 	static void constrainGroundMovement(const Object* member, Coord3D& movement);
 	HordeLayout::RiderRanks riderRanks() const;
 	Bool usesCavalryStart() const;
+	Bool marchesOnFoot() const;
 	Bool hasMixedRanks() const;
 	virtual Bool isHeadingAligned(Real heading) const { return TRUE; }
 	HordePoint getFormationCenter() const;

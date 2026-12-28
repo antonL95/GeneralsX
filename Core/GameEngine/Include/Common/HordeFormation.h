@@ -247,6 +247,7 @@ public:
 
 		bool onlyRiders() const { return wheeled && !other; }
 		bool usesCavalryStart(bool cavalry) const { return cavalry && wheeled; }
+		bool marchesOnFoot(bool cavalry, bool hordeAnchor) const { return !cavalry || (!wheeled && hordeAnchor); }
 		bool usesCrushApproach(bool enabled, bool unitAnchor) const { return enabled && (wheeled || unitAnchor); }
 
 		bool directTravel(bool plainMove, bool combo, bool banner, bool routed) const

@@ -2231,7 +2231,7 @@ Coord3D HordeContain::getMemberPositionAt(ObjectID id, Bool followLeader, const 
 			}
 		}
 		const HordePoint axes = HordeLayout::formationAxes(anchorOrientation, Cos(anchorOrientation), Sin(anchorOrientation),
-			horde->isKindOf(KINDOF_CAVALRY));
+			!marchesOnFoot());
 		const HordePoint worldOffset = HordeLayout::rotate(offset, axes.x, axes.y);
 		position.x += worldOffset.x;
 		position.y += worldOffset.y;
@@ -2320,6 +2320,19 @@ Bool HordeContain::usesCavalryStart() const
 {
 	const Bool cavalry = getObject()->isKindOf(KINDOF_CAVALRY);
 	return cavalry && riderRanks().usesCavalryStart(cavalry);
+}
+
+static Bool hasHordeLocomotor(const Object& horde)
+{
+	const AIUpdateInterface* ai = horde.getAI();
+	const Locomotor* locomotor = ai ? ai->getCurLocomotor() : nullptr;
+	return locomotor && locomotor->getAppearance() == LOCO_HORDE;
+}
+
+Bool HordeContain::marchesOnFoot() const
+{
+	const Object* horde = getObject();
+	return !horde->isKindOf(KINDOF_CAVALRY) || riderRanks().marchesOnFoot(TRUE, hasHordeLocomotor(*horde));
 }
 
 Bool HordeContain::hasMixedRanks() const
@@ -2422,6 +2435,7 @@ Bool HordeContain::getFormationGoal(const Object* member, FormationGoal& goal) c
 	const AIUpdateInterface* memberAI = member->getAI();
 	const Bool routed = memberAI && memberAI->hasMemberRoute();
 	const auto ranks = horde->isKindOf(KINDOF_CAVALRY) ? riderRanks() : HordeLayout::RiderRanks{};
+	const Bool onFoot = ranks.marchesOnFoot(horde->isKindOf(KINDOF_CAVALRY), hasHordeLocomotor(*horde));
 	const HordeAIUpdate* cavalryAI = !routed && ranks.usesCavalryStart(horde->isKindOf(KINDOF_CAVALRY)) &&
 		hordeAI && hordeAI->getModuleNameKey() == NAMEKEY("HordeAIUpdate")
 		? static_cast<const HordeAIUpdate*>(hordeAI) : nullptr;
@@ -2496,7 +2510,7 @@ Bool HordeContain::getFormationGoal(const Object* member, FormationGoal& goal) c
 			goal.openingPause = HordeLayout::openingPauseArrival(paused, routed);
 			if (paused)
 				turnGoalToMeleeTarget(member, goal);
-			goal.directStep = HordeLayout::directFootArrival(horde->isKindOf(KINDOF_CAVALRY), isBannerCarrier(member),
+			goal.directStep = HordeLayout::directFootArrival(!onFoot, isBannerCarrier(member),
 				ai->isMovingToPlainDestination(), ai->isEngaging() || ai->isCharging() || ai->hasRecentContact(), routed) ||
 				goal.openingPause;
 		}
@@ -2505,7 +2519,7 @@ Bool HordeContain::getFormationGoal(const Object* member, FormationGoal& goal) c
 		return TRUE;
 	}
 
-	if (!horde->isKindOf(KINDOF_CAVALRY) && !isBannerCarrier(member))
+	if (onFoot && !isBannerCarrier(member))
 	{
 		const auto stepMode = HordeLayout::footFormationStep(FALSE, m_hasPrevAnchorPose, m_prevAnchorMoving);
 		if (stepMode == HordeLayout::FootFormationStep::HoldStart)
@@ -2646,7 +2660,7 @@ void HordeContain::reassignSlotsByPosition(Real turnMagnitude, const Coord3D* an
 {
 	const Object* horde = getObject();
 	const HordeLayout& layout = getActiveFormation()->m_layout;
-	const Bool cavalry = horde->isKindOf(KINDOF_CAVALRY);
+	const Bool cavalry = !marchesOnFoot();
 	const Real angle = horde->getOrientation();
 	const Real turn = cavalry ? -angle : angle;
 	const HordePoint axes = HordeLayout::formationAxes(turn, Cos(turn), Sin(turn), cavalry);

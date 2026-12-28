@@ -1477,6 +1477,18 @@ TEST(HordeFormation, CavalryStartRequiresAWheeledRankMember)
 	EXPECT_FALSE(ranks.usesCavalryStart(false));
 }
 
+TEST(HordeFormation, ARidingHordeWhoseMenAllWalkMarchesLikeAFootHorde)
+{
+	HordeLayout::RiderRanks vanguard;
+	vanguard.include(true, false);
+	EXPECT_TRUE(vanguard.marchesOnFoot(true, true));
+	EXPECT_FALSE(vanguard.marchesOnFoot(true, false));
+	vanguard.include(true, true);
+	EXPECT_FALSE(vanguard.marchesOnFoot(true, true));
+	EXPECT_TRUE(HordeLayout::RiderRanks{}.marchesOnFoot(false, true));
+	EXPECT_TRUE(HordeLayout::RiderRanks{}.marchesOnFoot(false, false));
+}
+
 TEST(HordeFormation, OneFootSoldierInTheRanksEndsAPureRidingHorde)
 {
 	HordeLayout::RiderRanks ranks;
